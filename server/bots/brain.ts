@@ -67,7 +67,7 @@ class Brain implements BotBrain {
     rollTaste(b.who, b.skill);
     b.slot = carryWeapon(self, b.who, false);
     this.mode = 'roam'; this.foe = null; this.trail = null; this.pickup = -1;
-    this.kills = self.kills; this.hurtNews = false; this.hurtTick = -1e9;
+    this.kills = self.score.kills; this.hurtNews = false; this.hurtTick = -1e9;
     this.noRetreatUntil = 0; this.noHealUntil = 0; this.lapseUntil = 0; this.nextLapse = 0; this.panicUntil = 0; this.quietSince = 0;
     this.fresh = true;
   }
@@ -123,9 +123,9 @@ class Brain implements BotBrain {
         }
       }
     }
-    if (self.kills < this.kills) this.kills = self.kills;
-    if (self.kills > this.kills) {
-      this.kills = self.kills;
+    if (self.score.kills < this.kills) this.kills = self.score.kills;
+    if (self.score.kills > this.kills) {
+      this.kills = self.score.kills;
       const corpse = this.foe ?? this.trail;
       let danger = false;
       for (const c of b.senses.contacts) if (c.seen && c !== corpse) danger = true;

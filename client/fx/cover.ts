@@ -1,6 +1,6 @@
 /** Где большая клякса ляжет на настоящую поверхность: квадрат следа режется по граням блоков мира. */
 import type * as THREE from 'three';
-import { PROPS, type PropKind } from '../../shared/props';
+import { propDef, type AnyProp, type PropKind } from '../../shared/props';
 import { rotateBox, type World } from '../../shared/sim/world';
 
 export interface Rect { u0: number; v0: number; u1: number; v1: number }
@@ -28,13 +28,13 @@ const INSET = 0.03;
  * Плоское на стенах в столкновениях не участвует, но кофе обязан лечь поверх, а не спрятаться за доской.
  * Число — на сколько лицо модели (client/world/props) отстоит от её спинки.
  */
-const BOARDS: Partial<Record<PropKind, number>> = { poster: 0.015, posterWide: 0.015, whiteboard: 0.026, mirror: 0.031, tv: 0.097 };
+const BOARDS: Partial<Record<AnyProp, number>> = { poster: 0.015, posterWide: 0.015, whiteboard: 0.026, mirror: 0.031, tv: 0.097 };
 const boards = new WeakMap<World, Float64Array>();
 function boardsOf(world: World): Float64Array {
   let b = boards.get(world);
   if (!b) {
     b = Float64Array.from(world.map.props.flatMap((p) => {
-      const face = BOARDS[p.kind], [w, h] = PROPS[p.kind].size;
+      const face = BOARDS[p.kind], [w, h] = propDef(p.kind).size;
       if (face === undefined) return [];
       const [x0, z0, x1, z1] = rotateBox([-w / 2, 0, 0, w / 2, h, face], p.rot ?? 0);
       return [p.x + x0, p.y, p.z + z0, p.x + x1, p.y + h, p.z + z1];

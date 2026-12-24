@@ -78,5 +78,9 @@ const office: LoopDef = {
   },
 };
 
-export const LOOPS: Record<LoopId, LoopDef> = { water, pee, token, office, factory, dust };
+export const LOOPS: Record<LoopId, LoopDef> = {
+  water, pee, token, office, factory, dust,
+  jet: water, ride: factory, wind: dust, machine: factory,
+  'story:hr': office, 'story:cables': factory, 'story:slop': dust, 'story:train': factory, 'story:vc': office, 'story:cloud': dust, 'story:core': factory,
+};
 export const LOOP_IDS = Object.keys(LOOPS) as LoopId[];

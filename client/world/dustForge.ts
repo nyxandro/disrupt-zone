@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { DUST } from '../../shared/maps/dust';
-import { PROPS, type PropDef } from '../../shared/props';
+import { propDef, type PropDef } from '../../shared/props';
 import { World } from '../../shared/sim/world';
 import type { SurfaceMat } from '../../shared/maps/types';
 import type { Baker } from './bake';
@@ -36,7 +36,7 @@ export class Site {
   /** Висит ли на стене предмет: настенное сквозное, и лучи его не видят. c — середина прямоугольника, w и h — его полуразмеры. */
   covered(c: P3, n: P3, w: number, h: number): boolean {
     return DUST.props.some((p) => {
-      const def: PropDef = PROPS[p.kind]; if (!def.wall || Math.abs((p.x - c[0]) * n[0] + (p.z - c[2]) * n[2]) > 0.3) return false;
+      const def: PropDef = propDef(p.kind); if (!def.wall || Math.abs((p.x - c[0]) * n[0] + (p.z - c[2]) * n[2]) > 0.3) return false;
       return Math.abs((p.x - c[0]) * n[2] - (p.z - c[2]) * n[0]) < w + def.size[0] / 2 && p.y < c[1] + h && p.y + def.size[1] > c[1] - h;
     });
   }

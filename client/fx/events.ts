@@ -7,6 +7,7 @@ import type { Fx } from '../contracts';
 import { particleAtlas, type Cell } from './atlas';
 import { mugBlast } from './coffee';
 import { D, R, WHITE, ground, hemi, many, rnd, type Ctx } from './ctx';
+import { mobBlast, mobTrail } from './mobshots';
 import { F, type Style } from './particles';
 import { C, S } from './styles';
 
@@ -59,7 +60,7 @@ export function explosion(c: Ctx, kind: ProjectileKind, pt: V3, nn: V3): void {
       c.lights.flash(x, y + 0.5, z, BLUE, 80, 0.5, 15);
       break;
     }
-    default: never('FX_PROJECTILE_UNKNOWN', 'нет взрыва для снаряда', kind);
+    default: mobBlast(c, kind, x, y, z);
   }
 }
 
@@ -81,7 +82,7 @@ export function trail(c: Ctx, kind: ProjectileKind, v: THREE.Vector3, dt: number
       for (let i = many(c, dt * 34); i > 0; i--) p.emit(S.tile, v.x + R(0.05), v.y + R(0.05), v.z + R(0.05), R(0.5), R(0.5), R(0.5), 0.5);
       if (Math.random() < dt * 9) tint(c, p.emit(S.ring, v.x, v.y, v.z, 0, 0, 0, 0.8), C.blue);
       break;
-    default: never('FX_PROJECTILE_UNKNOWN', 'нет хвоста для снаряда', kind);
+    default: mobTrail(c, kind, v, dt);
   }
 }
 

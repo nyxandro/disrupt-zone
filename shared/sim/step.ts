@@ -1,12 +1,16 @@
-import { CAPTCHA_CD, MOVE, MUG_CD, PEE, PLAYER, TICK_RATE } from '../config';
+import { CAPTCHA_CD, DOWN, JET, MOVE, MUG_CD, PEE, PLAYER, RIDE, TICK_RATE } from '../config';
+import type { V3 } from '../protocol';
 import { TAUNTS } from '../taunts';
 import { WEAPONS } from '../weapons';
 import type { World } from './world';
 
 export const BTN = {
   FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128,
-  ALT: 256, RELOAD: 512, PEE: 1024, MUG: 2048, CAPTCHA: 4096, MELEE: 8192,
+  ALT: 256, RELOAD: 512, PEE: 1024, MUG: 2048, CAPTCHA: 4096, MELEE: 8192, USE: 16384,
 } as const;
+
+/** Что надето или в руках (биты поля gear). CARRY — несёт груз обеими руками: не стреляет и не бежит. */
+export const GEAR = { JET: 1, CARRY: 2 } as const;
 
 /** Одно нажатие за тик: ровно то, что уходит по сети. */
 export interface Cmd {
@@ -45,6 +49,15 @@ export interface SimPlayer {
   quick: boolean;
   /** Какой ствол ещё остывает после выстрела и сколько: смена оружия не сбрасывает откат. */
   gunW: number; gunCd: number;
+  /** Номер тика сервера: по нему едут площадки. Клиент продолжает счёт сам. */
+  clock: number;
+  /** Номер троса, по которому едет, плюс один; 0 — не едет. rideD — сколько метров от его начала. */
+  ride: number; rideD: number;
+  /** Тиков до того, как снова можно зацепиться за трос. */
+  airT: number;
+  gear: number; fuel: number;
+  /** Лежит раненый: столько тиков до смерти. Ползает, ругается и льёт, но не стреляет. */
+  downT: number;
 }
 
 /** Поля для сверки предсказания: список обязан совпадать с SimPlayer. */
@@ -52,6 +65,7 @@ export const SIM_FIELDS = [
   'x', 'y', 'z', 'vx', 'vy', 'vz', 'grounded', 'crouch', 'alive', 'frozen', 'weapon',
   'ammo0', 'ammo1', 'ammo2', 'ammo3', 'ammo4', 'spare', 'cdT', 'reloadT', 'drawT', 'swingT', 'heavy', 'mugT', 'capT',
   'bladder', 'peeing', 'firing', 'zoom', 'taunt', 'tauntT', 'slowT', 'wetT', 'boostT', 'tiltT', 'shots', 'bloom', 'btn', 'quick', 'gunW', 'gunCd',
+  'clock', 'ride', 'rideD', 'airT', 'gear', 'fuel', 'downT',
 ] as const satisfies readonly (keyof SimPlayer)[];
 
 type AmmoKey = 'ammo0' | 'ammo1' | 'ammo2' | 'ammo3' | 'ammo4';
@@ -84,7 +98,12 @@ export type SimEvent =
   | { k: 'taunt'; id: number }
   | { k: 'tauntEnd'; id: number; full: boolean }
   | { k: 'jump' }
-  | { k: 'land'; speed: number };
+  | { k: 'land'; speed: number }
+  /** Зацепился за трос и сошёл с него. */
+  | { k: 'mount'; rail: number }
+  | { k: 'dismount'; rail: number }
+  /** Катапульта подбросила. */
+  | { k: 'launch'; pad: number };
 
 export type Emit = (e: SimEvent) => void;
 
@@ -107,14 +126,20 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   const prev = s.btn;
   let b = cmd.buttons;
   s.btn = b;
-  if (!s.alive) { s.vx = s.vy = s.vz = 0; s.firing = s.peeing = s.zoom = false; return; }
+  if (world.movers.length) { s.clock++; world.setClock(s.clock); }
+  if (!s.alive) { s.vx = s.vy = s.vz = 0; s.firing = s.peeing = s.zoom = false; s.ride = 0; return; }
   const frozen = s.frozen;
   if (frozen) b = 0;
+  const down = s.downT > 0;
+  // Лёжа и с грузом в руках доступно не всё.
+  if (down) b = (b & (BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.PEE | BTN.USE)) | BTN.CROUCH;
+  else if (s.gear & GEAR.CARRY) b &= ~(BTN.FIRE | BTN.ALT | BTN.RELOAD | BTN.MELEE | BTN.MUG | BTN.CAPTCHA | BTN.SPRINT);
   const pressed = b & ~prev;
 
   s.cdT = dec(s.cdT); s.drawT = dec(s.drawT); s.mugT = dec(s.mugT); s.capT = dec(s.capT);
   s.gunCd = dec(s.gunCd);
   s.slowT = dec(s.slowT); s.wetT = dec(s.wetT); s.boostT = dec(s.boostT); s.tiltT = dec(s.tiltT);
+  s.airT = dec(s.airT); s.downT = dec(s.downT);
 
   // Насмешка: любое действие обрывает её.
   if (s.taunt) {
@@ -123,14 +148,14 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
     if (pressed & MOVE_MASK) { s.taunt = 0; s.tauntT = 0; emit({ k: 'tauntEnd', id, full: false }); }
     else if (s.tauntT === 0) { s.taunt = 0; emit({ k: 'tauntEnd', id, full: true }); }
     else b = 0;
-  } else if (cmd.taunt > 0 && cmd.taunt <= TAUNTS.length && s.grounded && !frozen) {
+  } else if (cmd.taunt > 0 && cmd.taunt <= TAUNTS.length && s.grounded && !frozen && !down) {
     s.taunt = cmd.taunt; s.tauntT = TAUNTS[cmd.taunt - 1].ticks;
     s.reloadT = 0; s.swingT = 0;
     emit({ k: 'taunt', id: cmd.taunt });
     b = 0;
   }
 
-  const slot = cmd.slot;
+  const slot = down ? s.weapon : cmd.slot;
   if (pressed & BTN.MELEE && !WEAPONS[s.weapon].melee && !s.taunt && !frozen) {
     // Быстрый удар: клавиатура бьёт сразу, без доставания, и сама убирается.
     coolGun(s);
@@ -148,10 +173,13 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   const w = WEAPONS[s.weapon];
 
   s.zoom = !!(b & BTN.ALT) && w.zoomFov > 0 && s.reloadT === 0 && s.drawT === 0;
-  move(s, b, cmd.yaw, w.moveMult, world, dt, emit);
+  if (world.movers.length) carry(s, world);
+  if (s.ride === 0 && s.airT === 0 && !down && world.rails.length) mount(s, world, emit);
+  if (s.ride > 0) ride(s, b, pressed, cmd.yaw, world, dt, emit);
+  else move(s, b, cmd.yaw, w.moveMult, world, dt, emit);
 
   // Перезарядка.
-  const busy = s.taunt > 0 || frozen;
+  const busy = s.taunt > 0 || frozen || down;
   if (w.mag > 0) {
     const key = ammoKey(w.id);
     if (s.reloadT > 0) {
@@ -168,7 +196,7 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   }
 
   // Моча: зажата F, пока есть запас.
-  const wantPee = !!(b & BTN.PEE) && !busy;
+  const wantPee = !!(b & BTN.PEE) && (!busy || down);
   const canPee = s.peeing ? s.bladder > 0 : s.bladder >= PEE.minToStart;
   const pee = wantPee && canPee;
   if (pee !== s.peeing) { s.peeing = pee; emit({ k: 'pee', on: pee }); }
@@ -220,7 +248,7 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
 export function currentSpread(s: SimPlayer): number {
   const w = WEAPONS[s.weapon];
   const speed = Math.min(1, Math.hypot(s.vx, s.vz) / MOVE.run);
-  let spread = w.spread + w.spreadMove * speed * (s.crouch ? 0.6 : 1) + s.bloom + (s.grounded ? 0 : 0.03);
+  let spread = w.spread + w.spreadMove * speed * (s.crouch ? 0.6 : 1) + s.bloom + (s.grounded || s.ride ? 0 : 0.03);
   if (s.zoom) spread *= w.id === 2 ? 0.02 + speed * 0.4 : 0.55;
   if (s.tiltT > 0) spread += 0.035;
   return spread;
@@ -240,6 +268,8 @@ function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, 
 
   let max: number = s.crouch ? MOVE.crouch : b & BTN.SPRINT && f > 0 && !s.zoom ? MOVE.sprint : MOVE.run;
   max *= mult;
+  if (s.downT > 0) max = DOWN.speed;
+  else if (s.gear & GEAR.CARRY) max *= 0.82;
   if (s.zoom) max *= 0.5;
   if (s.slowT > 0) max *= 0.62;
   if (s.boostT > 0) max *= MOVE.boost;
@@ -258,12 +288,15 @@ function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, 
   const cur = s.vx * wx + s.vz * wz;
   const add = max - cur;
   if (add > 0) {
-    const acc = Math.min(add, (s.grounded ? (s.wetT > 0 ? MOVE.accel * 0.4 : MOVE.accel) : MOVE.airAccel) * max * dt);
+    const acc = Math.min(add, s.downT > 0 ? DOWN.accel * dt : (s.grounded ? (s.wetT > 0 ? MOVE.accel * 0.4 : MOVE.accel) : s.gear & GEAR.JET ? JET.air : MOVE.airAccel) * max * dt);
     s.vx += wx * acc; s.vz += wz * acc;
   }
 
   if (b & BTN.JUMP && s.grounded) { s.vy = MOVE.jump; s.grounded = false; emit({ k: 'jump' }); }
   s.vy -= MOVE.gravity * dt;
+  jet(s, b, dt);
+  if (world.pads.length) pads(s, world, emit);
+  if (world.flows.length) flows(s, world, dt, h);
 
   const lim = MOVE.maxVel;
   s.vx = Math.min(lim, Math.max(-lim, s.vx));
@@ -299,6 +332,93 @@ function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, 
     moved = vertical(world, s.x, s.y, s.z, -PLAYER.step, h);
     if (moved > -PLAYER.step + 1e-6) { s.y += moved; s.vy = 0; s.grounded = true; } else s.grounded = false;
   } else s.grounded = false;
+}
+
+// ───────────── механизмы карты ─────────────
+
+const p0: V3 = [0, 0, 0], p1: V3 = [0, 0, 0];
+
+/** Стоящего на площадке она везёт с собой. */
+function carry(s: SimPlayer, world: World) {
+  if (s.ride > 0 || s.vy > 0.5) return;
+  const k = world.standingOn(s.x, s.y, s.z, s.clock - 1);
+  if (k < 0) return;
+  const m = world.movers[k];
+  m.pos(s.clock - 1, p0); m.pos(s.clock, p1);
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+  s.y += dy;
+  if (dx !== 0 || dz !== 0) { const { vx, vz } = s; slide(s, world, dx, dz, s.crouch ? PLAYER.crouchHeight : PLAYER.height); s.vx = vx; s.vz = vz; }
+}
+
+function mount(s: SimPlayer, world: World, emit: Emit) {
+  for (let i = 0; i < world.rails.length; i++) {
+    const { def, path } = world.rails[i], { min, max } = path, r = RIDE.reach + 0.1;
+    const at = s.y + (def.pose === 'hang' ? RIDE.hang : -RIDE.stand);
+    if (s.x < min[0] - r || s.x > max[0] + r || s.z < min[2] - r || s.z > max[2] + r || at < min[1] - 1 || at > max[1] + 1 || !world.works(def)) continue;
+    const d = path.nearest(s.x, at, s.z);
+    path.point(d, p0);
+    if (Math.hypot(p0[0] - s.x, p0[2] - s.z) > RIDE.reach || Math.abs(p0[1] - at) > RIDE.reachY || d > path.length - 0.5) continue;
+    path.dir(d, p1);
+    // Встречный ход гасится, попутный сохраняется.
+    const v = Math.max(def.speed * 0.35, s.vx * p1[0] + s.vy * p1[1] + s.vz * p1[2]);
+    s.ride = i + 1; s.rideD = d; s.grounded = false;
+    s.vx = p1[0] * v; s.vy = p1[1] * v; s.vz = p1[2] * v;
+    emit({ k: 'mount', rail: i });
+    return;
+  }
+}
+
+function ride(s: SimPlayer, b: number, pressed: number, yaw: number, world: World, dt: number, emit: Emit) {
+  const rail = world.rails[s.ride - 1];
+  const leave = (up: number, side: number) => {
+    const i = s.ride - 1;
+    s.vy = Math.max(s.vy, 0) + up;
+    s.vx += Math.cos(yaw) * side; s.vz -= Math.sin(yaw) * side;
+    s.ride = 0; s.airT = RIDE.lock; s.grounded = false;
+    emit({ k: 'dismount', rail: i });
+  };
+  if (!rail || !world.works(rail.def)) { leave(0, 0); return; }
+  s.crouch = !!(b & BTN.CROUCH); s.grounded = false;
+  const { def, path } = rail;
+  const want = def.speed * (b & BTN.SPRINT ? RIDE.fast : b & BTN.BACK ? RIDE.slow : 1) * (s.boostT > 0 ? 1.25 : 1);
+  const v0 = Math.hypot(s.vx, s.vy, s.vz), v = v0 < want ? Math.min(want, v0 + RIDE.accel * dt) : Math.max(want, v0 - RIDE.accel * dt);
+  s.rideD += v * dt;
+  path.dir(s.rideD, p1);
+  s.vx = p1[0] * v; s.vy = p1[1] * v; s.vz = p1[2] * v;
+  path.point(s.rideD, p0);
+  s.x = p0[0]; s.z = p0[2]; s.y = p0[1] + (def.pose === 'hang' ? -RIDE.hang : RIDE.stand);
+  if (s.rideD >= path.length) { leave(1.5, 0); return; }
+  if (pressed & BTN.JUMP) leave(MOVE.jump, ((b & BTN.RIGHT ? 1 : 0) - (b & BTN.LEFT ? 1 : 0)) * RIDE.leap);
+}
+
+/** Джетпак тянет, пока в воздухе держат прыжок. */
+function jet(s: SimPlayer, b: number, dt: number) {
+  if (!(s.gear & GEAR.JET)) return;
+  if (s.grounded) { s.fuel = Math.min(JET.fuel, s.fuel + JET.regen); return; }
+  if (b & BTN.JUMP && s.fuel > 0 && s.vy < JET.maxUp) { s.fuel--; s.vy = Math.min(JET.maxUp, s.vy + JET.thrust * dt); }
+}
+/** Горит ли сейчас джетпак: для огня и звука. */
+export const jetting = (s: SimPlayer) => !!(s.gear & GEAR.JET) && s.alive && !s.grounded && s.ride === 0 && s.fuel > 0 && !!(s.btn & BTN.JUMP);
+
+function pads(s: SimPlayer, world: World, emit: Emit) {
+  if (!s.grounded) return;
+  for (let i = 0; i < world.pads.length; i++) {
+    const { def, v, t } = world.pads[i];
+    if (Math.abs(s.x - def.x) > def.hx || Math.abs(s.z - def.z) > def.hz || Math.abs(s.y - def.y) > 0.35 || !world.works(def)) continue;
+    // Поправка на то, где именно наступили: приземление всегда в одной точке.
+    s.vx = v[0] + (def.x - s.x) / t; s.vy = v[1]; s.vz = v[2] + (def.z - s.z) / t; s.grounded = false; s.airT = 10;
+    emit({ k: 'launch', pad: i });
+    return;
+  }
+}
+
+function flows(s: SimPlayer, world: World, dt: number, h: number) {
+  for (const f of world.flows) {
+    if (s.x < f.min[0] || s.x > f.max[0] || s.z < f.min[2] || s.z > f.max[2] || s.y + h < f.min[1] || s.y > f.max[1] || !world.works(f)) continue;
+    if (f.kind === 'belt') { if (s.grounded) { const { vx, vz } = s; slide(s, world, f.v[0] * dt, f.v[2] * dt, h); s.vx = vx; s.vz = vz; } }
+    else if (f.kind === 'wind') { s.vx += f.v[0] * dt; s.vy += f.v[1] * dt; s.vz += f.v[2] * dt; }
+    else if (s.vy < f.v[1]) { s.vy = Math.min(f.v[1], s.vy + (MOVE.gravity + 16) * dt); if (s.vy > 0) s.grounded = false; }
+  }
 }
 
 const SKIN = 0.001;

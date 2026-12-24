@@ -1,3 +1,4 @@
+import type { LevelKey } from './maps/types';
 import { DUST_PROPS } from './propsets/dust';
 import { FACTORY_PROPS } from './propsets/factory';
 
@@ -81,4 +82,16 @@ export const PROPS = {
 } satisfies Record<string, PropDef>;
 
 export type PropKind = keyof typeof PROPS;
+/** Предмет уровня прохождения: «уровень:имя». Габариты лежат в shared/story/levels/<уровень>/props.ts. */
+export type LevelProp = `${LevelKey}:${string}`;
+export type AnyProp = PropKind | LevelProp;
+const levelProps = new Map<string, PropDef>();
+export function registerProps(level: LevelKey, defs: Record<string, PropDef>): void {
+  for (const [k, d] of Object.entries(defs)) levelProps.set(`${level}:${k}`, d);
+}
+export function propDef(kind: AnyProp): PropDef {
+  const d = Object.hasOwn(PROPS, kind) ? PROPS[kind as PropKind] : levelProps.get(kind);
+  if (!d) throw new Error(`PROP_KIND_UNKNOWN: у предмета «${kind}» нет габаритов`);
+  return d;
+}
 export const PROP_KINDS = Object.keys(PROPS) as PropKind[];

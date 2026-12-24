@@ -4,8 +4,8 @@
  */
 import type * as THREE from 'three';
 import type { HeroId } from '../shared/heroes';
-import type { MapDef, PickupKind, PropPlacement } from '../shared/maps/types';
-import type { PropKind } from '../shared/props';
+import type { LevelKey, MapDef, PickupKind, PropPlacement } from '../shared/maps/types';
+import type { AnyProp } from '../shared/props';
 import type { Award, ChatMsg, RoomMeta, V3 } from '../shared/protocol';
 import type { World } from '../shared/sim/world';
 import type { ProjectileKind } from '../shared/sim/projectile';
@@ -20,7 +20,7 @@ export type Quality = 'low' | 'medium' | 'high';
  * Всё, что шевелится или меняет материал на ходу, помечается userData.dynamic = true и обновляется через update.
  */
 export interface PropVisual { object: THREE.Object3D; update?(dt: number, t: number): void }
-export type BuildProp = (kind: PropKind, variant: number, placement?: PropPlacement) => PropVisual;
+export type BuildProp = (kind: AnyProp, variant: number, placement?: PropPlacement) => PropVisual;
 
 // ───────────────────────── Мир: client/world ─────────────────────────
 
@@ -32,6 +32,8 @@ export interface WorldView {
   readonly sun: THREE.Vector3;
   update(dt: number, t: number, camera: THREE.Camera): void;
   breakGlass(index: number): void;
+  /** Предмет карты: 0 — цел, 1 — побит, 2 — исчез (его место заняли обломки). */
+  setProp(index: number, stage: 0 | 1 | 2): void;
   resetGlass(broken: ReadonlySet<number>): void;
   setPickup(index: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void;
   setQuality(q: Quality): void;
@@ -230,7 +232,7 @@ export type SoundId =
   | 'jump' | 'land' | 'step' | 'splat' | 'soaked' | 'slip'
   | 'pickup' | 'eat' | 'drink' | 'laugh' | 'clap' | 'sad' | 'tilt'
   | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak';
-export type LoopId = 'water' | 'pee' | 'token' | 'office' | 'factory' | 'dust';
+export type LoopId = 'water' | 'pee' | 'token' | 'office' | 'factory' | 'dust' | 'jet' | 'ride' | 'wind' | 'machine' | `story:${LevelKey}`;
 
 export interface AudioEngine {
   /** Браузер разрешает звук только после первого клика. */
@@ -262,7 +264,7 @@ export interface RoomRow extends RoomMeta { roomId: string; clients: number; max
 
 export interface PlayerRow {
   id: string; name: string; hero: number; team: number; bot: boolean; alive: boolean; self: boolean; host: boolean;
-  kills: number; deaths: number; assists: number; peed: number; mocked: number; damage: number; ping: number;
+  kills: number; deaths: number; assists: number; peed: number; mocked: number; damage: number; revived: number; ping: number;
 }
 
 /** Всё, что нужно интерфейсу боя, раз в кадр. Обновлять DOM только при изменении значений. */

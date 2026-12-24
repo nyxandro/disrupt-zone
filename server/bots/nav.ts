@@ -1,6 +1,6 @@
 import { PLAYER } from '../../shared/config';
 import type { MapDef } from '../../shared/maps/types';
-import { PROPS, type PropKind } from '../../shared/props';
+import { propDef, type AnyProp, type PropKind } from '../../shared/props';
 import type { World } from '../../shared/sim/world';
 import { Probe, WALL } from './probe';
 
@@ -32,7 +32,7 @@ const OFFSETS: readonly (readonly [number, number])[] = [
 export type SpotFun = 'pee' | 'dance' | 'look';
 export interface Spot { node: number; lookX: number; lookY: number; lookZ: number; fun: SpotFun }
 
-const SPOT_PROPS: Partial<Record<PropKind, SpotFun>> = {
+const SPOT_PROPS: Partial<Record<AnyProp, SpotFun>> = {
   toilet: 'pee', urinal: 'pee', bigPlant: 'pee', aquarium: 'pee', goldenRobot: 'pee', bossDesk: 'pee',
   arcade: 'dance', whiteboard: 'dance', pingpong: 'dance', tv: 'dance',
   // завод
@@ -235,7 +235,7 @@ export class Nav {
     for (const p of map.props) {
       const fun = SPOT_PROPS[p.kind];
       if (!fun) continue;
-      const [, h, d] = PROPS[p.kind].size;
+      const [, h, d] = propDef(p.kind).size;
       const a = (p.rot ?? 0) * Math.PI / 2, reach = d / 2 + 0.75;
       add(p.x + Math.sin(a) * reach, p.y, p.z + Math.cos(a) * reach, p.x, p.y + h * 0.5, p.z, fun);
     }

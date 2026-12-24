@@ -5,7 +5,7 @@
  * но update вызывать всё равно нужно хотя бы у одного такого предмета в кадре.
  */
 import type { BuildProp } from '../../contracts';
-import { PROPS, PROP_KINDS, type PropKind } from '../../../shared/props';
+import { PROP_KINDS, propDef, type AnyProp, type PropKind } from '../../../shared/props';
 import { Builder, instantiate, pick, type Baked } from './build';
 import { DECOR } from './decor';
 import { DUST } from './dust';
@@ -20,14 +20,18 @@ import { WORK } from './work';
 const SPECS: Record<PropKind, PropSpec> = { ...WORK, ...KITCHEN, ...LOUNGE, ...TECH, ...DECOR, ...FACTORY, ...DUST };
 const baked = new Map<string, Baked[]>();
 let copies = 0;
+const levelSpecs = new Map<string, PropSpec>();
+/** Предметы уровня прохождения: «уровень:имя». */
+export function registerProps(level: string, specs: Record<string, PropSpec>): void { for (const [k, s] of Object.entries(specs)) levelSpecs.set(`${level}:${k}`, s); }
+const specOf = (kind: AnyProp): PropSpec | undefined => (Object.hasOwn(SPECS, kind) ? SPECS[kind as PropKind] : levelSpecs.get(kind));
 
 export const buildProp: BuildProp = (kind, variant) => {
-  const spec = SPECS[kind];
+  const spec = specOf(kind);
   if (!spec) throw new Error(`PROP_KIND_UNKNOWN: нет внешнего вида для предмета «${kind}», известны: ${PROP_KINDS.join(', ')}`);
   const v = pick(variant, spec.variants), key = `${kind}|${v}`;
   let parts = baked.get(key);
   if (!parts) {
-    const b = new Builder(PROPS[kind].size[1], spec.base);
+    const b = new Builder(propDef(kind).size[1], spec.base);
     spec.make(b, v);
     baked.set(key, (parts = b.bake()));
   }

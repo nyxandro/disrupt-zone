@@ -1,19 +1,19 @@
 /** Мягкие тени под мебелью: по пятну на предмет, все одним вызовом. Держат мебель на полу там, куда не достаёт солнце. */
 import * as THREE from 'three';
-import { PROPS, type PropDef, type PropKind } from '../../shared/props';
+import { propDef, type AnyProp, type PropDef, type PropKind } from '../../shared/props';
 import type { MapDef } from '../../shared/maps/types';
 import { canvasTexture } from '../gfx/kit';
 
 const SPREAD = 0.22;
 /** Не стоят на полу, бродят или держатся на тонких ножках: пятно под ними было бы лишним. */
-const FLOATING: ReadonlySet<PropKind> = new Set<PropKind>(['ceilingLamp', 'highbayLamp', 'craneHook', 'drone', 'laundryLine', 'chicken', 'scaffold']);
+const FLOATING: ReadonlySet<AnyProp> = new Set<PropKind>(['ceilingLamp', 'highbayLamp', 'craneHook', 'drone', 'laundryLine', 'chicken', 'scaffold']);
 /** Ширина основания, если она заметно меньше габарита. */
-const BASE: Partial<Record<PropKind, number>> = { palm: 0.5, palmYoung: 0.45, roboArm: 1, satDish: 0.6, camel: 0.9 };
+const BASE: Partial<Record<AnyProp, number>> = { palm: 0.5, palmYoung: 0.45, roboArm: 1, satDish: 0.6, camel: 0.9 };
 
 export function contactShadows(map: MapDef): THREE.Mesh {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
   for (const p of map.props) {
-    const def: PropDef = PROPS[p.kind], h = def.size[1], base = BASE[p.kind], w = base ?? def.size[0], d = base ?? def.size[2];
+    const def: PropDef = propDef(p.kind), h = def.size[1], base = BASE[p.kind], w = base ?? def.size[0], d = base ?? def.size[2];
     // У пальмы на земле стоит только ствол, у лесов — тонкие стойки: пятно по габариту кроны выглядело бы ямой.
     if (def.wall || h < 0.2 || FLOATING.has(p.kind)) continue;
     // На столах — пятно поменьше и послабее.

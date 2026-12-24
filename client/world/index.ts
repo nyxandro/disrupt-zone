@@ -102,6 +102,7 @@ export const makeWorldView = (build: BuildProp): CreateWorldView => (map, world,
     },
     breakGlass: (i) => glass.break(i),
     resetGlass: (broken) => glass.reset(broken),
+    setProp() {},
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
     setQuality(q) { lights.setQuality(q); air.group.visible = q !== 'low'; },
     dispose() {

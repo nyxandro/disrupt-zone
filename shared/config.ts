@@ -9,8 +9,11 @@ export const INTERP_DELAY_MS = 50;
 export const MAX_REWIND_MS = 400;
 
 export const ROOM_NAME = 'arena';
+export const STORY_ROOM = 'story';
 export const LOBBY_NAME = 'lobby';
 export const TEAM_SIZE = 5;
+/** Сколько человек (вместе с ботами-напарниками) проходит историю. */
+export const SQUAD_SIZE = 3;
 /** Больше комнат сервер не открывает: он общий с другими проектами, и бой не должен отбирать у них процессор. */
 export const MAX_ROOMS = 8;
 export const MAX_NAME_LEN = 16;
@@ -49,6 +52,24 @@ export const MOVE = {
   jump: 6.1,
   maxVel: 28,
 } as const;
+
+/** Езда по тросам. */
+export const RIDE = {
+  /** Как близко к тросу надо оказаться, чтобы зацепиться: вбок и по высоте. */
+  reach: 0.75, reachY: 0.9,
+  /** На сколько ноги выше троса, если стоят на нём, и ниже, если висят. */
+  stand: 0.06, hang: 2.05,
+  accel: 9, slow: 0.6, fast: 1.35,
+  /** Боковой рывок при соскоке: им перепрыгивают на соседний трос. */
+  leap: 5.2,
+  /** Сколько тиков после соскока нельзя зацепиться снова. */
+  lock: 16,
+} as const;
+
+/** Джетпак: тиков полного хода и тяга. */
+export const JET = { fuel: 132, thrust: 33, maxUp: 6.6, regen: 2, air: 3.2 } as const;
+/** Сколько раненый лежит и ждёт помощи, и с какой скоростью ползёт. */
+export const DOWN = { ticks: sec(25), speed: 0.9, accel: 32 } as const;
 
 /** Моча: шкала 0..100. */
 export const PEE = {

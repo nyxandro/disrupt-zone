@@ -452,7 +452,7 @@ export class Arena {
     const st = this.session.state;
     this.rows = [...st.players.values()].map((p: Player) => ({
       id: p.id, name: p.name, hero: p.hero, team: p.team, bot: p.bot, alive: p.alive, self: p.id === this.session.id, host: p.id === st.hostId,
-      kills: p.kills, deaths: p.deaths, assists: p.assists, peed: p.peed, mocked: p.mocked, damage: p.damage, ping: p.ping,
+      kills: p.score.kills, deaths: p.score.deaths, assists: p.score.assists, peed: p.score.peed, mocked: p.score.mocked, damage: p.score.damage, revived: p.score.revived, ping: p.ping,
     }));
     return this.rows;
   }
@@ -478,7 +478,7 @@ export class Arena {
       weapon: s.weapon, ammo: getAmmo(s, s.weapon), mag: WEAPONS[s.weapon].mag, spare: getSpare(s, s.weapon), reload: reloadProgress(s.weapon, s.reloadT),
       bladder: s.bladder / 100, mugCd: s.mugT / MUG_CD, captchaCd: s.capT / CAPTCHA_CD,
       pee: self.pee / 100, wet: self.wet / 100, tilt: s.tiltT / TICK_RATE, blind: self.alive ? self.blindT / TICK_RATE : 0, boost: s.boostT / TICK_RATE, slow: s.slowT / TICK_RATE,
-      streak: self.streak, zoom: s.zoom && this.third < 0.1, spread: currentSpread(s),
+      streak: self.score.streak, zoom: s.zoom && this.third < 0.1, spread: currentSpread(s),
       fps: Math.round(this.fps), ping: this.session.ping, players: this.playerRows(), roomTitle: st.title, map: this.parts.world.map.id,
       isHost: st.hostId === this.session.id, bots: st.bots, botLevel: st.botLevel, aimName, aimTeam,
     };

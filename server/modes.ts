@@ -18,4 +18,8 @@ export const MODES: Record<string, ModeRules> = {
     id: 'deathmatch', name: 'Командный дедматч',
     scorePerPlayer: 20, roundMs: 10 * 60_000, respawnMs: 3000, killScore: 1, spawnShieldTicks: sec(1.5),
   },
+  story: {
+    id: 'story', name: 'Прохождение',
+    scorePerPlayer: 0, roundMs: 0, respawnMs: 6000, killScore: 0, spawnShieldTicks: sec(2.5),
+  },
 };

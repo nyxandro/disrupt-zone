@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ProjectileKind } from '../../../shared/sim/projectile';
 import { PALETTE as C } from '../../gfx/kit';
 import { blob, forged, FX, part, uber } from './forge';
+import { buildMobShot } from '../../story/mobs/shots';
 
 type Flying = { object: THREE.Object3D; update?(dt: number, t: number): void };
 const PIXELS = 26;
@@ -94,6 +95,6 @@ export function buildFlying(kind: ProjectileKind): Flying {
     case 'rocket': return rocket();
     case 'mug': return mug();
     case 'captcha': return captcha();
-    default: throw new Error(`WEAPON_PROJECTILE_UNKNOWN: нет модели снаряда «${String(kind)}»`);
+    default: return buildMobShot(kind);
   }
 }

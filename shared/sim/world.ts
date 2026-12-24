@@ -1,15 +1,24 @@
-import { PLAYER } from '../config';
-import { PROPS, type PropDef } from '../props';
+import { MOVE, PLAYER } from '../config';
+import { propDef } from '../props';
 import type { MapDef } from '../maps/types';
+import type { V3 } from '../protocol';
+import { Mover, type FlowDef, type HazardDef, type PadDef, type RailDef } from './machines';
+import { Path } from './paths';
 
 export interface RayHit { t: number; nx: number; ny: number; nz: number; box: number }
 
 const CELL = 2;
 const EPS = 1e-4;
 
+export interface Rail { def: RailDef; path: Path }
+/** Катапульта с заранее посчитанной скоростью броска. */
+export interface Pad { def: PadDef; v: V3; /** Время полёта, с. */ t: number }
+
 /**
- * Неподвижный мир из осевых блоков. Один и тот же код у сервера и клиента,
+ * Мир из осевых блоков. Один и тот же код у сервера и клиента,
  * поэтому предсказание движения совпадает с сервером до ошибки округления.
+ * Меняется он только тремя способами: бьются стёкла (broken), ломаются предметы (setWrecked),
+ * сценарий переключает механизмы (setSwitch). Площадки едут сами — по номеру тика (setClock).
  */
 export class World {
   readonly map: MapDef;
@@ -22,41 +31,84 @@ export class World {
   readonly clip: Uint8Array;
   readonly glassBoxes: number[] = [];
   readonly broken = new Set<number>();
+  /** Номер предмета карты (map.props), которому принадлежит блок, или -1. */
+  readonly propOf: Int32Array;
+  readonly wrecked = new Set<number>();
+  /** Включённые сценарием механизмы и открытые ворота. */
+  readonly switched = new Map<string, boolean>();
+  readonly movers: readonly Mover[];
+  readonly rails: readonly Rail[];
+  readonly pads: readonly Pad[];
+  readonly flows: readonly FlowDef[];
+  readonly hazards: readonly { def: HazardDef; path: Path | null }[];
+  /** Тик, на который сейчас расставлены площадки. */
+  clock = 0;
+
+  /** Блок временно убран: открытые ворота, разбитый предмет. */
+  private readonly gone: Uint8Array;
+  private readonly gateBoxes = new Map<string, number[]>();
+  private readonly propBoxes = new Map<number, number[]>();
+  /** Блоки площадок лежат в конце b подряд: у каждой свой отрезок. */
+  private readonly moverStart: number[] = [];
+  private readonly moverBoxes: number[] = [];
 
   private readonly cells = new Map<number, number[]>();
   private readonly mark: Uint32Array;
   private stamp = 0;
   private readonly found: number[] = [];
 
-  constructor(map: MapDef) {
+  /** still — без ворот и площадок: по такому миру строится карта путей для ботов и мобов. */
+  constructor(map: MapDef, still = false) {
     this.map = map;
     const flat: number[] = [];
     const glass: number[] = [];
-    const clip: number[] = [];
-    const add = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, g: number, c: number) => {
-      flat.push(x0, y0, z0, x1, y1, z1); glass.push(g); clip.push(c);
+    const clip: number[] = [], props: number[] = [];
+    const add = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, g: number, c: number, prop = -1) => {
+      flat.push(x0, y0, z0, x1, y1, z1); glass.push(g); clip.push(c); props.push(prop);
     };
     for (const box of map.boxes) {
       let g = -1;
       if (box.mat === 'glass') { g = this.glassBoxes.length; this.glassBoxes.push(glass.length); }
       add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], g, box.mat === 'clip' ? 1 : 0);
     }
-    for (const pl of map.props) {
-      const def: PropDef = PROPS[pl.kind];
+    for (const [n, pl] of map.props.entries()) {
+      const def = propDef(pl.kind);
       if (!def.solid) continue;
       const [w, h, d] = def.size;
       const local = def.boxes ?? [[-w / 2, 0, -d / 2, w / 2, h, d / 2] as const];
       for (const l of local) {
         const r = rotateBox(l, pl.rot ?? 0);
-        add(pl.x + r[0], pl.y + l[1], pl.z + r[1], pl.x + r[2], pl.y + l[4], pl.z + r[3], -1, 0);
+        add(pl.x + r[0], pl.y + l[1], pl.z + r[1], pl.x + r[2], pl.y + l[4], pl.z + r[3], -1, 0, n);
+        const own = this.propBoxes.get(n);
+        if (own) own.push(glass.length - 1); else this.propBoxes.set(n, [glass.length - 1]);
       }
     }
+    if (!still) for (const gate of map.gates ?? []) {
+      this.gateBoxes.set(gate.id, gate.boxes.map((box) => {
+        add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], -1, box.mat === 'clip' ? 1 : 0);
+        return glass.length - 1;
+      }));
+    }
+    const fixed = glass.length;
+    this.movers = still ? [] : (map.movers ?? []).map((d) => new Mover(d));
+    for (const m of this.movers) {
+      this.moverStart.push(glass.length);
+      for (const l of m.def.boxes) add(l[0], l[1], l[2], l[3], l[4], l[5], -1, 0);
+    }
+    this.moverStart.push(glass.length);
+    for (let i = fixed; i < glass.length; i++) this.moverBoxes.push(i);
+    this.rails = (map.rails ?? []).map((def) => ({ def, path: new Path(def.pts) }));
+    this.pads = (map.pads ?? []).map((def) => ({ def, ...padThrow(def) }));
+    this.flows = map.flows ?? [];
+    this.hazards = (map.hazards ?? []).map((def) => ({ def, path: def.path ? new Path(def.path) : null }));
     this.b = Float64Array.from(flat);
     this.count = glass.length;
     this.glassOf = Int16Array.from(glass);
     this.clip = Uint8Array.from(clip);
+    this.propOf = Int32Array.from(props);
+    this.gone = new Uint8Array(this.count);
     this.mark = new Uint32Array(this.count);
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0; i < fixed; i++) {
       const o = i * 6;
       for (let cx = Math.floor(this.b[o] / CELL); cx <= Math.floor(this.b[o + 3] / CELL); cx++) {
         for (let cz = Math.floor(this.b[o + 2] / CELL); cz <= Math.floor(this.b[o + 5] / CELL); cz++) {
@@ -66,9 +118,58 @@ export class World {
         }
       }
     }
+    this.clock = -1;
+    this.setClock(0);
+  }
+
+  // ───────────── что меняется по ходу игры ─────────────
+
+  /** Открыть ворота, включить катапульту, трос, поток или ловушку. */
+  setSwitch(id: string, on: boolean) {
+    this.switched.set(id, on);
+    for (const i of this.gateBoxes.get(id) ?? []) this.gone[i] = on ? 1 : 0;
+  }
+  /** Работает ли механизм: по умолчанию да, если в описании нет off. */
+  works(def: { id: string; off?: boolean }): boolean { return this.switched.get(def.id) ?? !def.off; }
+  /** Разбить предмет карты или вернуть его на место. */
+  setWrecked(prop: number, on: boolean) {
+    if (on) this.wrecked.add(prop); else this.wrecked.delete(prop);
+    for (const i of this.propBoxes.get(prop) ?? []) this.gone[i] = on ? 1 : 0;
+  }
+  /** Всё как в начале: стёкла целы, предметы на местах, механизмы в исходном положении. */
+  restore() {
+    this.broken.clear(); this.wrecked.clear(); this.switched.clear(); this.gone.fill(0);
+    for (const m of this.movers) { const d = m.path.at[m.def.start ?? 0]; m.run = { from: d, to: d, at: 0 }; }
+  }
+
+  /** Расставить площадки на тик clock. */
+  setClock(clock: number) {
+    if (clock === this.clock || this.movers.length === 0) return;
+    this.clock = clock;
+    for (let k = 0; k < this.movers.length; k++) {
+      const m = this.movers[k], p = m.pos(clock, tmp), from = this.moverStart[k];
+      for (let j = 0; j < m.def.boxes.length; j++) {
+        const l = m.def.boxes[j], o = (from + j) * 6;
+        for (let a = 0; a < 3; a++) { this.b[o + a] = p[a] + l[a]; this.b[o + 3 + a] = p[a] + l[a + 3]; }
+      }
+    }
+  }
+  /**
+   * На какой площадке стоят ногами в точке в тик clock; -1 — ни на какой. top — высота её верха под ногами.
+   * Мир при этом не переставляется.
+   */
+  standingOn(x: number, y: number, z: number, clock: number, half: number = PLAYER.half): number {
+    for (let k = 0; k < this.movers.length; k++) {
+      const m = this.movers[k], p = m.pos(clock, tmp);
+      for (const l of m.def.boxes) {
+        if (Math.abs(p[1] + l[4] - y) < 0.06 && x + half > p[0] + l[0] && x - half < p[0] + l[3] && z + half > p[2] + l[2] && z - half < p[2] + l[5]) return k;
+      }
+    }
+    return -1;
   }
 
   solid(i: number): boolean {
+    if (this.gone[i]) return false;
     const g = this.glassOf[i];
     return g < 0 || !this.broken.has(g);
   }
@@ -87,6 +188,10 @@ export class World {
           if (this.solid(i)) this.found.push(i);
         }
       }
+    }
+    for (let i = this.moverStart[0]; i < this.count; i++) {
+      const o = i * 6;
+      if (this.b[o] < x1 && this.b[o + 3] > x0 && this.b[o + 2] < z1 && this.b[o + 5] > z0) this.found.push(i);
     }
     return this.found;
   }
@@ -113,10 +218,18 @@ export class World {
     let tx = dx === 0 ? Infinity : ((cx + (dx > 0 ? 1 : 0)) * CELL - ox) * ix;
     let tz = dz === 0 ? Infinity : ((cz + (dz > 0 ? 1 : 0)) * CELL - oz) * iz;
     const stepX = dx === 0 ? Infinity : CELL * Math.abs(ix), stepZ = dz === 0 ? Infinity : CELL * Math.abs(iz);
-    let entered = 0;
+    // Проверка блока написана на месте, а не отдельной функцией: лучей тысячи в секунду, и вызов почти удваивал их цену.
+    let entered = 0, k = this.moverStart[0];
+    let list: readonly number[] | undefined, n = 0;
     while (entered <= best) {
-      const list = this.cells.get(cellKey(cx, cz));
-      if (list) for (const i of list) {
+      // Первым проходом — движущиеся площадки, дальше клетки сетки по ходу луча.
+      if (k < this.count) { list = this.moverBoxes; k = this.count; }
+      else {
+        list = this.cells.get(cellKey(cx, cz));
+        if (tx < tz) { entered = tx; tx += stepX; cx += sx; } else { entered = tz; tz += stepZ; cz += sz; }
+      }
+      if (list) for (n = 0; n < list.length; n++) {
+        const i = list[n];
         if (this.mark[i] === this.stamp) continue;
         this.mark[i] = this.stamp;
         if (this.clip[i] || !this.solid(i) || (ignoreGlass && this.glassOf[i] >= 0)) continue;
@@ -132,7 +245,6 @@ export class World {
         if (t0 > t1 || t1 < 0 || t0 < 0 || t0 >= best) continue;
         best = t0; bi = i; axis = ax;
       }
-      if (tx < tz) { entered = tx; tx += stepX; cx += sx; } else { entered = tz; tz += stepZ; cz += sz; }
       if (entered === Infinity) break;
     }
     if (bi < 0) return null;
@@ -146,6 +258,17 @@ export class World {
     if (len < 1e-3) return true;
     return !this.ray(ax, ay, az, dx / len, dy / len, dz / len, len - 0.02, true);
   }
+}
+
+const tmp: V3 = [0, 0, 0];
+
+/** Скорость, с которой тело долетит от катапульты до цели, поднявшись на apex выше верхней из точек. */
+function padThrow(d: PadDef): { v: V3; t: number } {
+  const g = MOVE.gravity, top = Math.max(d.y, d.to[1]) + d.apex;
+  const up = Math.sqrt(2 * g * (top - d.y)), t = up / g + Math.sqrt((2 * (top - d.to[1])) / g);
+  const v: V3 = [(d.to[0] - d.x) / t, up, (d.to[2] - d.z) / t];
+  if (Math.max(Math.abs(v[0]), v[1], Math.abs(v[2])) > MOVE.maxVel) throw new Error(`PAD_TOO_FAR: катапульта «${d.id}» должна бросать быстрее ${MOVE.maxVel} м/с — сделай дугу выше или цель ближе`);
+  return { v, t };
 }
 
 const cellKey = (cx: number, cz: number) => (cx + 2048) * 4096 + (cz + 2048);

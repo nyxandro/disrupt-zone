@@ -1,5 +1,5 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
-import { PEE } from './config';
+import { JET, PEE } from './config';
 import { WEAPONS } from './weapons';
 import { FULL_SPARE, type SimPlayer } from './sim/step';
 
@@ -12,6 +12,18 @@ export const CmdSchema = schema({
   taunt: t.uint8(),
 }, 'Cmd');
 export type CmdSchema = SchemaType<typeof CmdSchema>;
+
+/** Счёт игрока. Отдельно, потому что в одной схеме помещается не больше 63 полей. */
+export const Score = schema({
+  kills: t.uint16().default(0), deaths: t.uint16().default(0), assists: t.uint16().default(0),
+  streak: t.uint8().default(0),
+  /** Скольких облил и скольких осмеял. */
+  peed: t.uint16().default(0), mocked: t.uint16().default(0),
+  damage: t.uint32().default(0),
+  /** Скольких поднял на ноги в прохождении. */
+  revived: t.uint16().default(0),
+}, 'Score');
+export type Score = SchemaType<typeof Score>;
 
 export const Player = schema({
   // кто это
@@ -39,6 +51,8 @@ export const Player = schema({
   slowT: t.uint16().default(0), wetT: t.uint16().default(0), boostT: t.uint16().default(0), tiltT: t.uint16().default(0),
   shots: t.uint16().default(0), bloom: t.float32().default(0), btn: t.uint16().default(0),
   quick: t.boolean().default(false), gunW: t.uint8().default(0), gunCd: t.uint16().default(0),
+  clock: t.uint32().default(0), ride: t.uint8().default(0), rideD: t.float32().default(0), airT: t.uint8().default(0),
+  gear: t.uint8().default(0), fuel: t.uint16().default(JET.fuel), downT: t.uint16().default(0),
 
   // взгляд, который видят остальные
   yaw: t.angle().default(0),
@@ -56,12 +70,7 @@ export const Player = schema({
   /** Неуязвим сразу после возрождения. */
   shieldT: t.uint8().default(0),
 
-  // счёт
-  kills: t.uint16().default(0), deaths: t.uint16().default(0), assists: t.uint16().default(0),
-  streak: t.uint8().default(0),
-  /** Скольких облил и скольких осмеял. */
-  peed: t.uint16().default(0), mocked: t.uint16().default(0),
-  damage: t.uint32().default(0),
+  score: t.ref(Score).default(() => new Score()),
 }, 'Player');
 export type Player = SchemaType<typeof Player>;
 
@@ -74,6 +83,67 @@ export type Pickup = SchemaType<typeof Pickup>;
 
 /** waiting — ждём людей; countdown — отсчёт; playing — бой; ended — итоги. */
 export type Phase = 'waiting' | 'countdown' | 'playing' | 'ended';
+
+// ───────────────────────── прохождение ─────────────────────────
+
+/** Моб или босс. Поза босса целиком лежит в p0..p7, что они значат — знает его описание (shared/story). */
+export const Mob = schema({
+  id: t.string(),
+  kind: t.string(),
+  x: t.float32().default(0), y: t.float32().default(0), z: t.float32().default(0),
+  yaw: t.angle().default(0),
+  /** Куда смотрит по вертикали. */
+  pitch: t.quantized({ min: -1.55, max: 1.55 }).default(0),
+  hp: t.uint16().default(1), maxHp: t.uint16().default(1),
+  /** Что делает (номер действия из описания) и с какого тика. */
+  act: t.uint8().default(0), actAt: t.uint32().default(0),
+  /** Состояния, биты MOB. */
+  flags: t.uint16().default(0),
+  /** За кем охотится: id игрока. */
+  foe: t.string().default(''),
+  p0: t.float32().default(0), p1: t.float32().default(0), p2: t.float32().default(0), p3: t.float32().default(0),
+  p4: t.float32().default(0), p5: t.float32().default(0), p6: t.float32().default(0), p7: t.float32().default(0),
+}, 'Mob');
+export type Mob = SchemaType<typeof Mob>;
+
+/** Куда уехала площадка с режимом call (см. MoverRun). */
+export const MoverMove = schema({ from: t.float32(), to: t.float32(), at: t.uint32() }, 'MoverMove');
+export type MoverMove = SchemaType<typeof MoverMove>;
+
+/** Кнопка, рычаг, терминал или плита на полу. */
+export const UseState = schema({
+  /** Можно ли сейчас пользоваться и сделано ли уже дело. */
+  live: t.boolean().default(false), done: t.boolean().default(false),
+  /** Насколько выполнено, 0..100, и сколько человек сейчас держат. */
+  k: t.uint8().default(0), by: t.uint8().default(0),
+}, 'UseState');
+export type UseState = SchemaType<typeof UseState>;
+
+/** Метка цели на экране. */
+export const Mark = schema({ x: t.float32(), y: t.float32(), z: t.float32(), icon: t.string().default('goal'), text: t.string().default('') }, 'Mark');
+export type Mark = SchemaType<typeof Mark>;
+
+export const Story = schema({
+  level: t.string().default(''),
+  hard: t.uint8().default(1),
+  /** Номер отрезка между контрольными точками и сколько их всего. */
+  section: t.uint8().default(0), sections: t.uint8().default(0),
+  goal: t.string().default(''), hint: t.string().default(''),
+  have: t.uint16().default(0), need: t.uint16().default(0),
+  /** Срок цели по часам комнаты, мс; 0 — без срока. */
+  until: t.float64().default(0),
+  marks: t.map(Mark),
+  mobs: t.map(Mob),
+  /** Включённые механизмы и открытые ворота (World.setSwitch). */
+  on: t.map('boolean'),
+  movers: t.map(MoverMove),
+  uses: t.map(UseState),
+  /** id босса, чья полоса жизни на экране. */
+  boss: t.string().default(''),
+  /** Начало уровня по часам комнаты и сколько раз отряд погибал целиком. */
+  startedAt: t.float64().default(0), wipes: t.uint16().default(0),
+}, 'Story');
+export type Story = SchemaType<typeof Story>;
 
 export const ArenaState = schema({
   title: t.string(),
@@ -94,6 +164,10 @@ export const ArenaState = schema({
   pickups: t.array(Pickup),
   /** Номера разбитых стёкол. */
   broken: t.map('boolean'),
+  /** Повреждённые предметы: номер в map.props → 1 побит, 2 разбит (shared/breakables.ts). */
+  props: t.map('uint8'),
+  /** Прохождение; в дедматче пусто. */
+  story: t.ref(Story).default(() => new Story()),
 }, 'ArenaState');
 export type ArenaState = SchemaType<typeof ArenaState>;
 

@@ -2,12 +2,23 @@ import { sec } from '../config';
 import { lookDir } from './math';
 import type { World } from './world';
 
-export type ProjectileKind = 'rocket' | 'mug' | 'captcha';
+/** Первые три бросают игроки, остальными стреляют мобы и боссы. */
+export type ProjectileKind = 'rocket' | 'mug' | 'captcha' | MobShot;
+/** paper — папка с отказом, token — очередь чат-бота, bolt — разряд, coin — монета, bomb — посылка дрона, spam — рекламное окно, orb — медленный шар, chunk — тяжёлый обломок. */
+export type MobShot = 'paper' | 'token' | 'bolt' | 'coin' | 'bomb' | 'spam' | 'orb' | 'chunk';
 
 export const PROJECTILES: Record<ProjectileKind, { speed: number; up: number; gravity: number; bounce: number; life: number; radius: number }> = {
   rocket: { speed: 30, up: 0, gravity: 0, bounce: 0, life: sec(5), radius: 0.12 },
   mug: { speed: 19, up: 2.2, gravity: 15, bounce: 0, life: sec(4), radius: 0.1 },
   captcha: { speed: 16, up: 2.6, gravity: 15, bounce: 0.45, life: sec(1.35), radius: 0.12 },
+  paper: { speed: 15, up: 0.6, gravity: 3, bounce: 0, life: sec(4), radius: 0.14 },
+  token: { speed: 24, up: 0, gravity: 0, bounce: 0, life: sec(3), radius: 0.08 },
+  bolt: { speed: 34, up: 0, gravity: 0, bounce: 0, life: sec(3), radius: 0.1 },
+  coin: { speed: 20, up: 1.2, gravity: 8, bounce: 0, life: sec(4), radius: 0.16 },
+  bomb: { speed: 9, up: 1, gravity: 14, bounce: 0.3, life: sec(1.6), radius: 0.2 },
+  spam: { speed: 11, up: 0, gravity: 0, bounce: 0, life: sec(5), radius: 0.3 },
+  orb: { speed: 7, up: 0, gravity: 0, bounce: 0, life: sec(8), radius: 0.4 },
+  chunk: { speed: 17, up: 5, gravity: 14, bounce: 0, life: sec(6), radius: 0.5 },
 };
 export const CAPTCHA_RADIUS = 7.5;
 

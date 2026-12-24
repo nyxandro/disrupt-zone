@@ -5,8 +5,8 @@ import { canvasTexture, clamp01, ease, gBox, gCyl, gSphere, gTorus } from '../gf
 
 type G = CanvasRenderingContext2D;
 const MAX = 16, S = 256;
-const KINDS: readonly PickupKind[] = ['doshik', 'shawarma', 'energy', 'coffee'];
-const GLOW: Record<PickupKind, THREE.Color> = { doshik: new THREE.Color('#ffb02e'), shawarma: new THREE.Color('#7cff5b'), energy: new THREE.Color('#22d3ee'), coffee: new THREE.Color('#ff8a4f') };
+const KINDS: readonly PickupKind[] = ['doshik', 'shawarma', 'energy', 'coffee', 'ammo', 'jet'];
+const GLOW: Record<PickupKind, THREE.Color> = { doshik: new THREE.Color('#ffb02e'), shawarma: new THREE.Color('#7cff5b'), energy: new THREE.Color('#22d3ee'), coffee: new THREE.Color('#ff8a4f'), ammo: new THREE.Color('#ffd23f'), jet: new THREE.Color('#ff4fa3') };
 
 /** Лист 2×2 с этикетками; угол каждой клетки — чистый белый под детали, крашенные цветом вершин. */
 function labels() {
@@ -59,6 +59,8 @@ class Parts {
 
 /** Модели крупнее настоящих раза в два: подбор должен читаться через весь опенспейс. */
 const MODELS: Record<PickupKind, () => THREE.BufferGeometry> = {
+  ammo: () => new Parts().add(gBox(0.5, 0.3, 0.34, 0.04), '#ffd23f', [0, 0, 0]).build(),
+  jet: () => new Parts().add(gCyl(0.12, 0.12, 0.5, 14), '#ff4fa3', [-0.14, 0, 0]).add(gCyl(0.12, 0.12, 0.5, 14), '#ff4fa3', [0.14, 0, 0]).build(),
   doshik: () => {
     const b = new Parts();
     b.add(gBox(0.46, 0.17, 0.36, 0.06), '#e5262f', [0, 0, 0]).add(gBox(0.472, 0.05, 0.372, 0.02), '#ffd23f', [0, -0.012, 0]).add(gBox(0.5, 0.035, 0.4, 0.015), '#ffffff', [0, 0.09, 0]).add(gBox(0.4, 0.02, 0.3, 0.008), '#ff9a3c', [0, 0.1, 0]);

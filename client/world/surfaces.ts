@@ -1,7 +1,7 @@
 /** Покрытия арены: рисунки из canvas и общие материалы. Масштаб — сколько метров накрывает один повтор. */
 import * as THREE from 'three';
 import { canvasTexture } from '../gfx/kit';
-import type { DustMat, FactoryMat, SurfaceMat } from '../../shared/maps/types';
+import type { DustMat, FactoryMat, LevelMat, SurfaceMat } from '../../shared/maps/types';
 import type { SkinId, SkinScale } from './blocks';
 import { DUST_SIDES, DUST_SKINS } from './skins/dust';
 import { FACTORY_SIDES, FACTORY_SKINS } from './skins/factory';
@@ -54,7 +54,7 @@ function tiles(n: number, base: string[], grout: string, gw: number, seed = 5) {
 }
 
 
-const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | DustMat | ExtraSkin>, Skin> = {
+const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | DustMat | LevelMat | ExtraSkin>, Skin> = {
   wall: { u: 3.6, v: 3.6, rough: 1, flat: true, map: () => plaster('#f3e6d2', '#d9cfe6', '#ff7d4d', '#4a4663') },
   wallAccent: {
     u: 3.6, v: 3.6, rough: 1, flat: true, map: () => {
@@ -183,8 +183,12 @@ function led(g: G, c: number) {
   for (const [x, y] of [[1, 1], [2, 1], [4, 4], [3, 4]] as const) { fill(g, '#fff3df', x * c + 7, y * c + 7, c - 14, c - 14); }
 }
 
-const ALL: Partial<Record<SkinId, Skin>> = { ...SKINS, ...FACTORY_SKINS, ...DUST_SKINS };
+const ALL: Partial<Record<string, Skin>> = { ...SKINS, ...FACTORY_SKINS, ...DUST_SKINS };
 const SIDES: Sides = { ...FACTORY_SIDES, ...DUST_SIDES };
+/** Покрытия уровня прохождения: «уровень:имя». */
+export function registerSkins(level: string, skins: Record<string, Skin>, sides: Record<string, NonNullable<Sides[SurfaceMat]>>): void {
+  for (const [k, s] of Object.entries(skins)) { ALL[`${level}:${k}`] = s; SIDES[`${level}:${k}` as SurfaceMat] = sides[k] ?? {}; }
+}
 /** Свои верх и низ есть у материалов новых карт; у офисных правила прописаны в blocks. */
 export const sidesOf = (m: SurfaceMat) => SIDES[m] ?? (Object.hasOwn(FACTORY_SKINS, m) || Object.hasOwn(DUST_SKINS, m) ? {} : undefined);
 

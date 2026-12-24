@@ -4,7 +4,7 @@ import type { PickupKind } from './maps/types';
 export type V3 = [number, number, number];
 
 /** Во что попал выстрел: точка, нормаль и что это было. */
-export interface ShotHit { p: V3; n: V3; what: 'world' | 'player' | 'glass' | 'none'; id?: string; head?: boolean }
+export interface ShotHit { p: V3; n: V3; what: 'world' | 'player' | 'mob' | 'glass' | 'none'; id?: string; head?: boolean }
 
 /** Разовые события боя. Сервер копит их за тик и шлёт одной пачкой. */
 export type FxEvent =
@@ -32,7 +32,47 @@ export type FxEvent =
   | { k: 'taunt'; id: string; taunt: number; line: string }
   | { k: 'pickup'; id: string; i: number; kind: PickupKind }
   | { k: 'pickupUp'; i: number }
-  | { k: 'glassReset' };
+  | { k: 'glassReset' }
+  /** Предмет обстановки: 1 — побит, 2 — разлетелся, 0 — вернулся на место. p — куда попали, d — куда летит. */
+  | { k: 'prop'; i: number; stage: 0 | 1 | 2; p: V3; d: V3 }
+  | StoryEvent;
+
+/** Кто говорит в прохождении: ключ портрета и голоса (shared/story/speakers.ts). */
+export type SpeakerId = string;
+
+/** События прохождения. */
+export type StoryEvent =
+  /** Мобу больно. crit — попали в уязвимое место, shield — пришлось в щит. */
+  | { k: 'mobHurt'; id: string; by: string; dmg: number; crit: boolean; shield?: boolean; w: number; p: V3 }
+  | { k: 'mobDie'; id: string; by: string; kind: string; w: number; p: V3; impulse: V3; line: string }
+  | { k: 'mobSpawn'; id: string; how: 'poof' | 'drop' | 'door' | 'none' }
+  /** Моб что-то сделал: удар, крик, рывок. what понимает его модель. */
+  | { k: 'mobDo'; id: string; what: string; p?: V3; line?: string }
+  /**
+   * Удар по площади: delay тиков показываем, куда прилетит, потом бьёт.
+   * circle — круг r; ring — волна от r до r2 по полу за life тиков, через неё перепрыгивают;
+   * box — полоса шириной w и длиной r вдоль yaw от точки p; cone — сектор радиуса r и шириной w радиан.
+   */
+  | { k: 'strike'; id: number; shape: 'circle' | 'ring' | 'box' | 'cone'; p: V3; yaw: number; r: number; r2: number; w: number; delay: number; life: number; look: string }
+  | { k: 'strikeEnd'; id: number }
+  /** Луч: из точки в точку, живёт life тиков; ведёт его сервер новыми событиями с тем же id. */
+  | { k: 'beam'; id: string; from: V3; to: V3; r: number; life: number; warn: boolean; look: string }
+  | { k: 'down'; id: string; by: string; line: string }
+  | { k: 'revived'; id: string; by: string }
+  /** Нажал, довёл до конца или сорвалось. */
+  | { k: 'use'; id: string; who: string; what: 'press' | 'done' | 'fail' }
+  | { k: 'switch'; id: string; on: boolean }
+  /** Реплика рассказчика. */
+  | { k: 'say'; who: SpeakerId; text: string; seconds: number }
+  /** Камера улетает показать важное: from → to, смотрит в look. title — крупная подпись. */
+  | { k: 'cinema'; from: V3; to: V3; look: V3; seconds: number; title?: string; sub?: string }
+  /** Отряд погиб, вернулись к контрольной точке. */
+  | { k: 'retry' }
+  | { k: 'checkpoint'; title: string }
+  /** Свободное событие уровня: понимает его клиентская часть (client/story/levels). */
+  | { k: 'level'; what: string; p?: V3; n?: number; s?: string }
+  /** Какая музыка сейчас. */
+  | { k: 'mood'; mood: 'explore' | 'fight' | 'boss' | 'win' };
 
 export interface ChatMsg { id: string; name: string; team: number; text: string; system?: boolean; dead?: boolean }
 export interface Award { icon: string; title: string; name: string; hero: number; team: number; text: string }
@@ -43,6 +83,17 @@ export interface ServerMessages {
   chat: ChatMsg;
   /** Крупная надпись по центру. */
   announce: { text: string; sub?: string; kind: 'info' | 'streak' | 'win' | 'lose' | 'warn' };
+  awards: Award[];
+  /** Прохождение: уровень закончен. */
+  finish: StoryResult;
+  /** Отряд едет на следующий уровень: заходи в эту комнату. */
+  travel: { roomId: string };
+}
+
+export interface StoryResult {
+  level: string; next: string | null; seconds: number; wipes: number; hard: number;
+  /** 1..3: сколько «премий» заработал отряд. */
+  stars: number;
   awards: Award[];
 }
 
@@ -67,6 +118,9 @@ export interface JoinOptions {
   mode?: string;
   bots?: boolean;
   botLevel?: number;
+  /** Прохождение: уровень и сложность 0..2. */
+  level?: string;
+  hard?: number;
 }
 
 export interface RoomMeta {
@@ -78,4 +132,6 @@ export interface RoomMeta {
   teamB: number;
   bots: number;
   score: string;
+  /** Есть только у комнат прохождения. */
+  story?: { level: string; section: number; sections: number; hard: number };
 }
