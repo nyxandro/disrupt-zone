@@ -1,11 +1,12 @@
 /** Показ арены: собирает неподвижный мир в считаные меши и ведёт всё, что в нём шевелится. */
 import * as THREE from 'three';
-import type { BuildProp, CreateWorldView, PropVisual, Quality } from '../contracts';
+import type { BuildProp, CreateWorldView, PropVisual, Quality, WorldView } from '../contracts';
 import type { World } from '../../shared/sim/world';
 import type { MapDef } from '../../shared/maps/types';
 import { createAir } from './air';
 import { createBaker } from './bake';
 import { buildBlocks, chunker } from './blocks';
+import { Breakage, type Broken, type LivePart } from './breakage';
 import { contactShadows } from './contact';
 import { createGlass } from './glass';
 import { createLights, SHADOW_LAYER } from './lights';
@@ -17,12 +18,18 @@ import { skinMaterial, skinScale } from './surfaces';
 
 const RAYS: Record<Quality, number> = { low: 9, medium: 13, high: 16 };
 
-interface Live { root: THREE.Object3D | null; sphere: THREE.Sphere; update?: PropVisual['update']; /** До какого момента считаем предмет видимым. */ until: number }
+const WRECKS: Record<Quality, number> = { low: 0.35, medium: 0.7, high: 1 };
+
+/** Мир вместе с тем, что нужно только разлёту мебели (shatter.ts). */
+export interface WreckView extends WorldView { readonly breakage: Breakage }
+export type { Broken };
+
+interface Live extends LivePart { sphere: THREE.Sphere; update?: PropVisual['update']; /** До какого момента считаем предмет видимым. */ until: number }
 /** Сколько предметов за кадр проверяем на «не за стеной ли», и как долго держим показ после последней видимости. */
 const PEEKS = 10, LINGER = 0.9;
 
 /** Сборщик предметов передаётся снаружи: лаборатория может подставить коробки. */
-export const makeWorldView = (build: BuildProp): CreateWorldView => (map, world, scene, quality) => {
+export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, scene: THREE.Scene, quality: Quality): WreckView => {
   const group = new THREE.Group();
   group.name = `world:${map.id}`;
   const look = lookOf(map.id), chunkOf = chunker(look.cuts);
@@ -45,13 +52,14 @@ export const makeWorldView = (build: BuildProp): CreateWorldView => (map, world,
     if (v.update) updates.set(v.update, (updates.get(v.update) ?? 0) + 1);
     return v;
   });
-  for (const v of visuals) {
+  const parts = new Map<number, Live>();
+  for (const [i, v] of visuals.entries()) {
     v.object.updateMatrixWorld(true);
     const sphere = new THREE.Box3().setFromObject(v.object).getBoundingSphere(new THREE.Sphere());
-    const kept = merger.add(v.object, baker);
+    const kept = merger.add(v.object, baker, i);
     if (kept) group.add(v.object);
     if (v.update && updates.get(v.update)! > 1) shared.add(v.update);
-    else if (kept || v.update) live.push({ root: kept ? v.object : null, sphere, update: v.update, until: Infinity });
+    else if (kept || v.update) { const l: Live = { root: kept ? v.object : null, sphere, update: v.update, until: Infinity }; live.push(l); parts.set(i, l); }
   }
   const decor = look.decor?.();
   if (decor) { merger.add(decor.statics); group.add(...decor.extra); }
@@ -59,10 +67,13 @@ export const makeWorldView = (build: BuildProp): CreateWorldView => (map, world,
   merger.build(solid).dispose();
   const contact = contactShadows(map);
   const panes = windows(map), casters = shadowProxy(world);
-  group.add(solid, contact, panes, casters);
+  group.add(solid, contact.mesh, panes, casters.mesh);
 
   const lights = createLights(map, look, quality), glass = createGlass(world), pickups = createPickups(), air = createAir(map, look), sky = look.sky();
   group.add(lights.group, glass.group, pickups.group, air.group, sky);
+  const breakage = new Breakage({ map, merger, contact, casters, live: parts, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
+  breakage.detail = WRECKS[quality];
+  group.add(breakage.group, sample);
   for (const [i, p] of map.pickups.entries()) pickups.set(i, p.kind, p.x, p.y, p.z, true);
 
   const env = look.environment(), before = { env: scene.environment, k: scene.environmentIntensity, bg: scene.background };
@@ -93,33 +104,37 @@ export const makeWorldView = (build: BuildProp): CreateWorldView => (map, world,
       for (const u of shared) u(dt, t);
       for (let n = Math.min(PEEKS, live.length); n > 0; n--) { const l = live[peek = (peek + 1) % live.length]; if (inSight(l.sphere)) l.until = t + LINGER; else if (l.until === Infinity) l.until = t; }
       for (const l of live) {
+        if (l.off) continue;
         const seen = l.until >= t && l.sphere.center.distanceTo(eye) < look.liveRange + l.sphere.radius && frustum.intersectsSphere(l.sphere);
         if (l.root) l.root.visible = seen;
-        if (seen) l.update?.(dt, t);
+        // Побитое заедает: движется короткими рывками.
+        if (seen && !(l.hurt && Math.sin(t * 5.3 + l.sphere.center.x) + Math.sin(t * 13.7) < 0.55)) l.update?.(dt, t);
       }
       lights.update(dt, camera); pickups.update(dt, t); decor?.update?.(dt, t, camera);
       if (air.group.visible) air.update(t, camera);
+      breakage.update(dt, eye);
     },
     breakGlass: (i) => glass.break(i),
     resetGlass: (broken) => glass.reset(broken),
-    setProp() {},
+    breakage,
+    setProp: (i, stage) => breakage.set(i, stage),
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
-    setQuality(q) { lights.setQuality(q); air.group.visible = q !== 'low'; },
+    setQuality(q) { lights.setQuality(q); air.group.visible = q !== 'low'; breakage.detail = WRECKS[q]; },
     dispose() {
       scene.remove(group);
       if (scene.environment === env) { scene.environment = before.env; scene.environmentIntensity = before.k; scene.background = before.bg; }
-      env.dispose(); merger.dispose(); lights.dispose(); glass.dispose(); pickups.dispose(); air.dispose();
+      env.dispose(); breakage.dispose(); sample.geometry.dispose(); merger.dispose(); lights.dispose(); glass.dispose(); pickups.dispose(); air.dispose();
       group.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose(); });
       // Склеенные геометрии наши; материалы kit и исходные геометрии предметов общие и переживут смену карты.
       solid.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-      for (const m of [panes, casters]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); }
-      const own = [sky, contact, ...(decor?.extra ?? [])];
+      for (const m of [panes, casters.mesh]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); }
+      const own = [sky, contact.mesh, ...(decor?.extra ?? [])];
       for (const root of own) root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const mt = m.material as THREE.MeshBasicMaterial; mt.map?.dispose(); mt.dispose(); });
     },
   };
 };
 
-export const createWorldView: CreateWorldView = makeWorldView(buildProp);
+export const createWorldView = makeWorldView(buildProp) satisfies CreateWorldView;
 
 /** Небьющиеся окна: один прозрачный меш на все. */
 function windows(map: MapDef): THREE.InstancedMesh {
@@ -135,16 +150,23 @@ function windows(map: MapDef): THREE.InstancedMesh {
 /**
  * Копия неподвижного мира для карты теней: блоки столкновений вместо полных моделей.
  * Тени чуть проще по форме, зато перерисовка вдвое легче. Основной камере копия не видна.
+ * set — убрать или вернуть тень разбитого предмета.
  */
-function shadowProxy(world: World): THREE.InstancedMesh {
+function shadowProxy(world: World): { mesh: THREE.InstancedMesh; set(prop: number, on: boolean): void } {
   const b = world.b, windows = world.map.boxes, list: number[] = [];
   // Блоки карты идут в World первыми и в том же порядке, за ними — мебель.
   for (let i = 0; i < world.count; i++) if (world.glassOf[i] < 0 && !world.clip[i] && windows[i]?.mat !== 'window') list.push(i);
   // Пишем в карту ближние к солнцу грани: с дальними свет просачивался полосой под потолком.
   const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ shadowSide: THREE.FrontSide }), list.length);
-  const mat = new THREE.Matrix4();
+  const mat = new THREE.Matrix4(), own = new Map<number, number[]>();
   // Коробки мебели чуть поджимаем: они больше моделей, и тень рябила бы на самих предметах.
-  list.forEach((n, i) => { const o = n * 6, k = n < windows.length ? 0 : 0.07; m.setMatrixAt(i, mat.makeScale(Math.max(0.02, b[o + 3] - b[o] - k), Math.max(0.02, b[o + 4] - b[o + 1] - k), Math.max(0.02, b[o + 5] - b[o + 2] - k)).setPosition((b[o] + b[o + 3]) / 2, (b[o + 1] + b[o + 4]) / 2, (b[o + 2] + b[o + 5]) / 2)); });
+  const put = (i: number) => { const n = list[i], o = n * 6, k = n < windows.length ? 0 : 0.07; m.setMatrixAt(i, mat.makeScale(Math.max(0.02, b[o + 3] - b[o] - k), Math.max(0.02, b[o + 4] - b[o + 1] - k), Math.max(0.02, b[o + 5] - b[o + 2] - k)).setPosition((b[o] + b[o + 3]) / 2, (b[o + 1] + b[o + 4]) / 2, (b[o + 2] + b[o + 5]) / 2)); };
+  list.forEach((n, i) => { put(i); const p = world.propOf[n]; if (p >= 0) own.set(p, [...(own.get(p) ?? []), i]); });
   m.castShadow = true; m.frustumCulled = false; m.layers.set(SHADOW_LAYER);
-  return m;
+  return {
+    mesh: m,
+    set(prop, on) {
+      for (const i of own.get(prop) ?? []) { if (on) put(i); else m.setMatrixAt(i, mat.makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; }
+    },
+  };
 }

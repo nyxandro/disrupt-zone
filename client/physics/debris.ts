@@ -1,13 +1,13 @@
 /** Мелочь, которая разлетается и валяется: общий предел тел, старые исчезают с уменьшением. */
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import type { DebrisKind } from '../contracts';
 import type { V3 } from '../../shared/protocol';
 import { DEBRIS_BIT, groups } from './groups';
-import { debrisDefs, type DebrisDef } from './shapes';
+import { debrisDefs, type AnyDebris, type DebrisDef } from './shapes';
 
-const MAX_BODIES = 200;
+const MAX_BODIES = 240;
 const SHRINK = 0.45;
+const POINT: V3 = [0.05, 0.05, 0.05];
 
 interface Piece {
   body: RAPIER.RigidBody | null;
@@ -27,7 +27,7 @@ const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion
 const rv = { x: 0, y: 0, z: 0 }, rq = { x: 0, y: 0, z: 0, w: 1 };
 
 export class Debris {
-  private readonly kinds: Record<DebrisKind, Kind>;
+  private readonly kinds: Record<AnyDebris, Kind>;
   private readonly list: Kind[];
   private bodies = 0;
   private t = 0;
@@ -54,12 +54,13 @@ export class Debris {
       group.add(mesh);
       const pieces = Array.from({ length: def.capacity }, (): Piece => ({ body: null, pose: new Float32Array(14), sx: 1, sy: 1, sz: 1, age: 0, life: 0, phase: 0, calm: 0, moving: false }));
       return [k, { def, mesh, cell, pieces, next: 0, top: 0 } satisfies Kind];
-    })) as unknown as Record<DebrisKind, Kind>;
+    })) as unknown as Record<AnyDebris, Kind>;
     this.list = Object.values(this.kinds);
     scene.add(group);
   }
 
-  spawn(kind: DebrisKind, p: V3, v: V3, count: number): void {
+  /** size — полуразмеры того, что рассыпалось: крошка летит из всего объёма, а не из точки. */
+  spawn(kind: AnyDebris, p: V3, v: V3, count: number, size: V3 = POINT): void {
     const k = this.kinds[kind];
     if (!k) throw new Error(`DEBRIS_KIND_UNKNOWN: неизвестный вид обломка «${String(kind)}»`);
     const h = Math.hypot(v[0], v[2]) || 1, ax = -v[2] / h, az = v[0] / h;
@@ -68,7 +69,7 @@ export class Debris {
         // Стекло высыпается всей плоскостью рамы, а не из одной точки.
         const a = sym(0.75), y = rnd(-0.7, 0.8);
         this.one(k, p[0] + ax * a, p[1] + y, p[2] + az * a, v);
-      } else this.one(k, p[0] + sym(0.05), p[1] + sym(0.05), p[2] + sym(0.05), v);
+      } else this.one(k, p[0] + sym(size[0]), p[1] + sym(size[1]), p[2] + sym(size[2]), v);
     }
   }
 
@@ -84,7 +85,7 @@ export class Debris {
     Q.setFromEuler(euler.set(sym(3.1), sym(3.1), sym(3.1)));
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation({ x: Q.x, y: Q.y, z: Q.z, w: Q.w })
       .setLinvel(v[0] + sym(d.spread), v[1] + rnd(-0.3, 1) * d.spread, v[2] + sym(d.spread)).setAngvel({ x: sym(d.spin), y: sym(d.spin), z: sym(d.spin) })
-      .setGravityScale(d.gravity).setLinearDamping(d.drag).setAngularDamping(d === this.kinds.paper.def ? 2.2 : 0.4));
+      .setGravityScale(d.gravity).setLinearDamping(d.drag).setAngularDamping(d.flutter ? 2.2 : 0.4));
     this.world.createCollider(d.collider(s).setMass(d.mass).setFriction(d.friction).setRestitution(d.bounce).setCollisionGroups(groups(DEBRIS_BIT, 0xffff & ~DEBRIS_BIT)), body);
     c.body = body; this.bodies++;
     this.read(c); c.pose.copyWithin(0, 7, 14);
@@ -104,12 +105,12 @@ export class Debris {
     if (best) { this.kill(best); best.age = Math.max(best.age, best.life - SHRINK); best.moving = true; }
   }
 
-  /** Бумага не падает камнем: раскачивается и планирует, пока не ляжет. */
+  /** Бумага, перья и листья не падают камнем: раскачиваются и планируют, пока не лягут. */
   before(dt: number): void {
     this.t += dt;
-    const paper = this.kinds.paper;
-    for (let i = 0; i < paper.top; i++) {
-      const c = paper.pieces[i], b = c.body;
+    this.flop(this.kinds.fish, dt);
+    for (const k of this.list) if (k.def.flutter) for (let i = 0; i < k.top; i++) {
+      const c = k.pieces[i], b = c.body;
       if (!b || b.isSleeping()) continue;
       b.linvel(rv);
       c.calm = Math.abs(rv.y) < 0.12 ? c.calm + 1 : 0;
@@ -123,6 +124,17 @@ export class Debris {
         rv.x = P.z * sgn * -4 + Math.sin(w) * 2.6; rv.z = P.x * sgn * 4 - Math.cos(w * 0.8 + 1) * 2.6; rv.y = Math.sin(c.phase * 5) * 2.2;
         b.setAngvel(rv, true);
       }
+    }
+  }
+
+  /** Рыбка на полу подпрыгивает всё реже и слабее; у каждой свой ритм. */
+  private flop(k: Kind, dt: number): void {
+    for (let i = 0; i < k.top; i++) {
+      const c = k.pieces[i], left = c.life - c.age;
+      if (!c.body || left < 2 || Math.random() > dt * 2.6 * (left / c.life)) continue;
+      c.body.linvel(rv); if (Math.abs(rv.y) > 0.5) continue;
+      rv.x += sym(0.9); rv.y = rnd(1.4, 3) * (0.4 + 0.6 * (left / c.life)); rv.z += sym(0.9); c.body.setLinvel(rv, true);
+      rv.x = sym(9); rv.y = sym(9); rv.z = sym(9); c.body.setAngvel(rv, true); c.moving = true;
     }
   }
 

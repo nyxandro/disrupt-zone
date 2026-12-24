@@ -20,6 +20,6 @@ export const MODES: Record<string, ModeRules> = {
   },
   story: {
     id: 'story', name: 'Прохождение',
-    scorePerPlayer: 0, roundMs: 0, respawnMs: 6000, killScore: 0, spawnShieldTicks: sec(2.5),
+    scorePerPlayer: 0, roundMs: 0, respawnMs: 8000, killScore: 0, spawnShieldTicks: sec(2.5),
   },
 };

@@ -35,6 +35,7 @@ export class Band {
 
   hit(id: InstrumentId, t: number, g: number, o: NoteOpt = {}) {
     const src = this.ctx.createBufferSource(), amp = this.ctx.createGain(), buf = this.orch[id];
+    if (!buf) throw new Error(`AUDIO_NO_INSTRUMENT: инструмент «${id}» не записан, а пьеса его просит`);
     const rate = o.n === undefined ? 1 : 2 ** ((o.n - INSTRUMENTS[id].base) / 12);
     src.buffer = buf; src.playbackRate.setValueAtTime(rate, t);
     amp.gain.setValueAtTime(g, t);

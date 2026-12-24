@@ -23,6 +23,7 @@ const VERDICT: Record<number, readonly [string, string]> = {
   [CAUSE.CAPTCHA]: ['Не прошёл капчу', 'Светофор был в другом квадрате'],
   [CAUSE.FALL]: ['Проебал пол', 'Гравитация снова победила'],
   [CAUSE.SELF]: ['Сам себя уволил', 'По собственному желанию'],
+  [CAUSE.MOB]: ['Сокращён', 'Корпорация благодарит за вклад'],
 };
 
 export function createDeath() {
@@ -37,7 +38,7 @@ export function createDeath() {
       if (!e) { el.replaceChildren(); return; }
       const v = VERDICT[e.weapon];
       if (!v) throw new Error(`UI_WEAPON_UNKNOWN: нет текста для причины смерти ${e.weapon}`);
-      const self = e.weapon >= CAUSE.FALL || e.killer === '' || e.killer === me;
+      const self = e.weapon === CAUSE.FALL || e.weapon === CAUSE.SELF || e.killer === '' || e.killer === me;
       el.replaceChildren(
         stickerText(v[0], [P.pink], 6, v[0].length > 14 ? 'is-m' : 'is-l'),
         h('div', 'dz-death-c',

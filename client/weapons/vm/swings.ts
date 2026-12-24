@@ -1,7 +1,7 @@
 /** Удары клавиатурой. Время в секундах: момент контакта совпадает с тиком удара из shared/weapons. */
 import { TICK_RATE } from '../../../shared/config';
 import { W, WEAPONS } from '../../../shared/weapons';
-import { clip, type Clip, type HandKey } from './anim';
+import { clip, type Clip, type Grab, type HandKey } from './anim';
 import { KEYB, rel } from './kits';
 
 const home = (t: number): HandKey => ({ t, on: 'home' });
@@ -26,8 +26,15 @@ function build(weapon: number, hip: typeof KEYB) {
 export interface Swings { fore: Clip; back: Clip; heavy: Clip }
 export const SWINGS: Record<number, Swings> = { [W.KEYBOARD]: build(W.KEYBOARD, KEYB) };
 
+/** Как лежат в руке кружка и капча. */
+export const THROWN: Record<'mug' | 'captcha', Grab> = {
+  mug: { p: [-0.01, 0, 0.004], r: [0, 0, 0], f: 'around', thumb: [0.022, -0.012] },
+  captcha: { p: [-0.032, -0.006, 0.012], r: [0, 0, 0], f: 'ball' },
+};
 /** Бросок левой: замах уже почти закончен, потому что снаряд вылетает сразу. */
 export const THROW = clip({ dur: 0.62, fade: 0.05,
+  // Обе вещи появляются в самом начале; какая именно в руке, решает снаряд
+  carry: (['mug', 'captcha'] as const).map((item) => ({ item, a: 2, b: 3, grab: THROWN[item] })),
   L: [{ t: 0, on: 'cam', p: [-0.2, 0.06, -0.26], r: [70, -20, -10], f: 'ball' }, { t: 0.14, on: 'cam', p: [-0.1, 0.05, -0.5], r: [18, -14, -10], f: 'ball', e: 'in' }, { t: 0.3, on: 'cam', p: [-0.02, -0.16, -0.62], r: [-46, -22, -20], f: 'spread', e: 'out' }, { t: 0.52, on: 'cam', p: [-0.1, -0.26, -0.5], r: [-20, -30, 0], f: 'rest' }, home(1)],
   gun: [[0, 0, 0, 0, 0, 0, 0], [0.12, 0.03, -0.01, 0.05, 6, -6, 6], [0.32, 0.01, -0.03, 0.01, -5, 4, -6], [1, 0, 0, 0, 0, 0, 0]] });
 

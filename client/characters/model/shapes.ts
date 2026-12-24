@@ -3,6 +3,7 @@
  * половина — левый бок, три четверти — спина. Поэтому надпись на развёртке читается и спереди, и сзади.
  */
 import * as THREE from 'three';
+import { Profile } from './field';
 
 export type P3 = readonly [number, number, number];
 
@@ -148,37 +149,35 @@ export function plate(points: readonly (readonly [number, number])[], depth: num
   return g;
 }
 
-/** Форма головы таблицей по высоте: рот и брови каждый кадр спрашивают, где кожа под точкой (x, y). */
+/**
+ * Форма головы: рот и брови каждый кадр спрашивают, где кожа под точкой (x, y). raw — простые срезы, front — то же
+ * с надбровьями, скулами и глазницами, когда голову уже вылепили (bake).
+ */
 export class HeadShape {
-  private static readonly STEPS = 72;
-  /** По пять чисел на шаг: z, zf, zb, rx, p. */
-  private readonly t = new Float64Array((HeadShape.STEPS + 1) * 5);
-  private readonly y0: number; private readonly k: number;
-  private f = 0; private o = 0;
-  constructor(readonly rings: readonly Ring[]) {
-    const rs = smoothRings(rings, 6), last = rs[rs.length - 1];
-    this.y0 = rs[0].y; this.k = HeadShape.STEPS / (last.y - rs[0].y);
-    for (let s = 0, i = 1; s <= HeadShape.STEPS; s++) {
-      const y = this.y0 + s / this.k;
-      while (i < rs.length - 1 && rs[i].y < y) i++;
-      const a = rs[i - 1], b = rs[i], w = THREE.MathUtils.clamp((y - a.y) / (b.y - a.y || 1), 0, 1);
-      this.t.set([a.z + (b.z - a.z) * w, a.zf + (b.zf - a.zf) * w, a.zb + (b.zb - a.zb) * w, a.rx + (b.rx - a.rx) * w, a.p + (b.p - a.p) * w], s * 5);
-    }
+  private static readonly NX = 26; private static readonly NY = 46;
+  private readonly pr: Profile;
+  private skin: Float64Array | null = null; private w = 0; private y0 = 0; private h = 0;
+  constructor(readonly rings: readonly Ring[]) { this.pr = new Profile(rings); }
+  raw(x: number, y: number): number {
+    const p = this.pr.at(y), k = Math.min(0.985, Math.abs(x) / p.rx);
+    return p.z - p.zf * (1 - k ** p.p) ** (1 / p.p);
   }
-  private seek(y: number): void {
-    const s = Math.min(HeadShape.STEPS - 0.0001, Math.max(0, (y - this.y0) * this.k)), i = Math.floor(s);
-    this.o = i * 5; this.f = s - i;
-  }
-  private get(c: number): number { const a = this.t[this.o + c]; return a + (this.t[this.o + 5 + c] - a) * this.f; }
   /** z кожи спереди. За краем лица прижимается к боку. */
   front(x: number, y: number): number {
-    this.seek(y);
-    const p = this.get(4), k = Math.min(0.985, Math.abs(x) / this.get(3));
-    return this.get(0) - this.get(1) * (1 - k ** p) ** (1 / p);
+    const t = this.skin; if (!t) return this.raw(x, y);
+    const { NX, NY } = HeadShape, u = Math.min(NX - 1e-4, (Math.abs(x) / this.w) * NX), v = Math.min(NY - 1e-4, Math.max(0, ((y - this.y0) / this.h) * NY)), i = Math.floor(u), j = Math.floor(v), fx = u - i, fy = v - j, o = j * (NX + 1) + i;
+    const a = t[o] + (t[o + 1] - t[o]) * fx, b = t[o + NX + 1] + (t[o + NX + 2] - t[o + NX + 1]) * fx;
+    return a + (b - a) * fy;
   }
   /** Полуширина на высоте y. */
-  side(y: number): number { this.seek(y); return this.get(3); }
-  back(y: number): number { this.seek(y); return this.get(0) + this.get(2); }
+  side(y: number): number { return this.pr.at(y).rx; }
+  back(y: number): number { const p = this.pr.at(y); return p.z + p.zb; }
+  /** Снять слепок с готового лица: поле симметрично, поэтому хватает половины. */
+  bake(face: (x: number, y: number) => number): void {
+    const { NX, NY } = HeadShape, t = new Float64Array((NX + 1) * (NY + 1)); this.y0 = this.pr.y0; this.h = this.pr.y1 - this.pr.y0; this.w = Math.max(...this.rings.map((r) => r.rx));
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) t[j * (NX + 1) + i] = face((i / NX) * this.w, this.y0 + (j / NY) * this.h);
+    this.skin = t;
+  }
 }
 
 /** Лоскут по поверхности: нашивка, нагрудный знак, пластырь. z(x,y) — глубина основы, lift — подъём над ней. */

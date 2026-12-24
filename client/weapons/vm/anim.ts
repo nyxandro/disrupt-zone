@@ -1,7 +1,7 @@
 /** Дорожки анимации вида от первого лица. Всё разбирается заранее, в кадре память не выделяется. */
 import * as THREE from 'three';
 import { clamp01, ease } from '../../gfx/kit';
-import type { FingerPose } from './hands';
+import { POSES, type FingerPose, type Pose } from './poses';
 
 export const RAD = Math.PI / 180;
 const E = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -41,10 +41,23 @@ export class Track {
   }
 }
 
-/** К чему привязан ключ руки: камера, оружие, обычное место на оружии или подвижная деталь. */
-export type Hold = 'cam' | 'gun' | 'home' | `part:${string}`;
+/** К чему привязан ключ руки: камера, оружие, обычное место на оружии, подвижная деталь (part) или её штатное место (rest). */
+export type Hold = 'cam' | 'gun' | 'home' | `part:${string}` | `rest:${string}`;
+/** Как рука берёт предмет: место ладони и поворот кисти в системе предмета, поза до касания. Пальцы сомкнутся сами. */
+export interface Grab {
+  p?: readonly [number, number, number]; r: readonly [number, number, number]; f: FingerPose;
+  /** Взять щепотью: середина между подушечками большого и указательного ложится в точку p предмета. */
+  pinch?: boolean;
+  /** Только коснуться: в точке p — кончик указательного. */
+  tip?: boolean;
+  thumb?: readonly [number, number];
+}
+/** Готовый хват под конкретную кисть: место кисти в предмете и предмета в кисти. */
+export interface Fit { pose: Pose; p: THREE.Vector3; q: THREE.Quaternion; op: THREE.Vector3; oq: THREE.Quaternion }
 export interface HandKey {
   t: number; on: Hold;
+  /** Рука держит предмет: p и r тогда говорят, где сам предмет в системе привязки. slack — ладонь ещё (или уже) отведена, пальцы раскрыты. */
+  grab?: Grab; slack?: number;
   /** Центр ладони (точка хвата) и поворот кисти в системе привязки. Для home не нужны. */
   p?: readonly [number, number, number]; r?: readonly [number, number, number];
   f?: FingerPose;
@@ -52,11 +65,11 @@ export interface HandKey {
   /** Выгиб пути к этому ключу, метры в системе камеры. */
   arc?: readonly [number, number, number];
 }
-export interface HandState { pos: THREE.Vector3; quat: THREE.Quaternion; fingers: FingerPose }
-export const handState = (): HandState => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fingers: 'rest' });
+export interface HandState { pos: THREE.Vector3; quat: THREE.Quaternion; fingers: Pose }
+export const handState = (): HandState => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fingers: POSES.rest });
 
 /** Кто знает, где сейчас камера, оружие и детали: пишет место привязки в системе вида. */
-export interface Places { place(on: Hold, side: 1 | -1, p: THREE.Vector3, q: THREE.Quaternion): FingerPose | null }
+export interface Places { place(on: Hold, side: 1 | -1, p: THREE.Vector3, q: THREE.Quaternion): Pose | null; fit(g: Grab): Fit }
 
 const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 const curve = { io: (t: number) => t * t * (3 - 2 * t), lin: (t: number) => t, in: (t: number) => t * t, out: (t: number) => 1 - (1 - t) * (1 - t), back: ease.back };
@@ -68,10 +81,15 @@ export class HandTrack {
     this.rot = keys.map((k) => setDeg(new THREE.Quaternion(), ...(k.r ?? [0, 0, 0])));
     this.arcs = keys.map((k) => (k.arc ? new THREE.Vector3(...k.arc) : null));
   }
-  private solve(i: number, side: 1 | -1, w: Places, p: THREE.Vector3, q: THREE.Quaternion): FingerPose {
+  private solve(i: number, side: 1 | -1, w: Places, p: THREE.Vector3, q: THREE.Quaternion): Pose {
     const k = this.keys[i], home = w.place(k.on, side, p, q);
+    if (k.grab) {
+      const f = w.fit(k.grab); p.add(p1b.copy(this.pos[i]).applyQuaternion(q)); q.multiply(this.rot[i]);
+      p1b.copy(f.p); if (k.slack) p1b.add(p1c.set(k.slack * side, 0, k.slack * 0.4).applyQuaternion(f.q));
+      p.add(p1b.applyQuaternion(q)); q.multiply(f.q); return k.slack ? POSES[k.grab.f] : f.pose;
+    }
     if (k.on !== 'home') { p1b.copy(this.pos[i]).applyQuaternion(q); p.add(p1b); q.multiply(this.rot[i]); }
-    return k.f ?? home ?? 'rest';
+    return k.f ? POSES[k.f] : home ?? POSES.rest;
   }
   at(t: number, side: 1 | -1, w: Places, out: HandState) {
     const n = this.keys.length;
@@ -87,19 +105,21 @@ export class HandTrack {
     out.fingers = raw > 0.45 ? fb : fa;
   }
 }
-const p1b = new THREE.Vector3();
+const p1b = new THREE.Vector3(), p1c = new THREE.Vector3();
 
-/** Деталь оружия или реквизит, которые рука несёт сама с момента a до b. */
-export interface Carry { part?: string; item?: string; a: number; b: number; p?: readonly [number, number, number]; r?: readonly [number, number, number]; pop?: boolean; hide?: boolean }
+/** Деталь оружия или реквизит, которые рука несёт сама с момента a до b; hide — деталь спрятана, пока рука занята другим. */
+export interface Carry { part?: string; item?: string; a: number; b: number; grab?: Grab; pop?: boolean; hide?: boolean }
 export interface Clip {
   /** Секунды; для перезарядки и доставания ход приходит из симуляции. */
   dur?: number;
   gun?: Track; L?: HandTrack; R?: HandTrack;
   carry?: readonly Carry[];
-  /** Прятать обычное поведение «руки на оружии» не нужно: ключи home возвращают руку сами. */
   fade?: number;
+  /** Все хваты клипа с предметом, к которому они относятся: подбираются заранее, при выборе героя. */
+  grabs: readonly { grab: Grab; part?: string; item?: string }[];
 }
 export const clip = (o: { dur?: number; gun?: readonly (readonly number[])[]; L?: readonly HandKey[]; R?: readonly HandKey[]; carry?: readonly Carry[]; fade?: number }): Clip => ({
   dur: o.dur, carry: o.carry, fade: o.fade,
+  grabs: [...(o.carry ?? []).filter((c) => c.grab).map((c) => ({ grab: c.grab!, part: c.part, item: c.item })), ...[...(o.L ?? []), ...(o.R ?? [])].filter((k) => k.grab).map((k) => ({ grab: k.grab!, part: k.on.includes(':') ? k.on.slice(5) : undefined }))],
   gun: o.gun && new Track(o.gun), L: o.L && new HandTrack(o.L), R: o.R && new HandTrack(o.R),
 });

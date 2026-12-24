@@ -1,7 +1,8 @@
-/** Три пьесы. Каждая сочиняет себя по шагам (шестнадцатым), поэтому не повторяется дословно. */
+/** Пьесы меню, дедматча и победы. Каждая сочиняет себя по шагам (шестнадцатым), поэтому не повторяется дословно. */
 import type { Band } from './band';
 import { Rng } from './synth';
 
+/** bpm и swing можно менять на ходу: дирижёр спрашивает их на каждом шаге. */
 export interface Tune {
   readonly bpm: number;
   /** Задержка чётных шестнадцатых, доли шага. */
@@ -219,3 +220,45 @@ export class Parade implements Tune {
     }
   }
 }
+
+// ───────────────────────── Уровень пройден: зарплата пришла ─────────────────────────
+
+const PAYDAY: readonly Riff[] = [
+  [[0, 67, 2], [2, 72, 2], [4, 76, 2], [6, 79, 4], [10, 76, 2], [12, 79, 4]],
+  [[0, 81, 6], [6, 77, 2], [8, 81, 2], [10, 84, 6]],
+  [[0, 83, 3], [3, 79, 3], [6, 83, 2], [8, 86, 4], [12, 83, 4]],
+  [[0, 84, 14]],
+];
+const PAY_CHORDS = [ch(36, 60, 64, 67), ch(41, 57, 60, 65), ch(43, 59, 62, 67), ch(36, 60, 64, 67)];
+/** Пока бухгалтерия считает звёзды: тихий круг без солиста. */
+const AFTER = [ch(36, 59, 64, 67, 71), ch(33, 57, 60, 64, 67), ch(38, 57, 60, 65, 69), ch(31, 57, 59, 65, 69)];
+
+export class Payday implements Tune {
+  readonly bpm = 132; readonly swing = 0.08; readonly fadeIn = 0.02;
+  private r = new Rng(Math.floor(Math.random() * 1e6));
+  constructor(private b: Band) {}
+
+  step(i: number, t: number) {
+    const b = this.b, r = this.r, len = stepSec(this.bpm), bar = i >> 4, s = i & 15;
+    if (bar < 4) {
+      const c = PAY_CHORDS[bar];
+      for (const [st, n, l] of PAYDAY[bar]) if (st === s) {
+        const o = { d: l * len * 0.92 };
+        b.hit('brass', t, 0.62, { ...o, n }); b.hit('kazoo', t + 0.008, 0.5, { ...o, n, to: b.right }); b.hit('brass', t, 0.36, { ...o, n: n - 5, to: b.left });
+      }
+      if (s === 0) { b.chord('strings', t, 0.42, c.notes, { d: len * (bar === 3 ? 20 : 15) }); b.hit('timp', t, 0.8, { n: c.root }); b.hit('crash', t, bar === 0 || bar === 3 ? 0.75 : 0.3, { to: b.right }); }
+      if (s % 8 === 0) { b.hit('tuba', t, 0.7, { n: c.root + (s ? 7 : 0) }); b.hit('kick', t, 0.8); }
+      if (bar < 3) b.hit('snare', t, (s % 4 === 0 ? 0.3 : 0.13) + (bar === 2 ? s * 0.018 : 0));
+      // деньги посыпались
+      if (bar === 3) { if (s === 0) b.hit('boom', t, 0.6); if (s > 1 && s < 15) b.hit('glock', t + r.range(0, 0.03), 0.34 * (1 - s / 20), { n: r.pick([84, 88, 91, 96, 100]), to: s % 2 ? b.left : b.right }); if (s === 2 || s === 6) b.hit('bell', t, 0.4); }
+      return;
+    }
+    const c = AFTER[(bar >> 1) % 4], q = Math.min(1, (bar - 3) / 4);
+    if (s === 0 || (s === 6 && bar % 2)) b.chord('ep', t, 0.3 * q, c.notes, { d: len * 5, to: b.left }, 0.012);
+    if (s === 0 || s === 10) b.hit('upright', t, 0.6 * q, { n: c.root, d: len * 5 });
+    if (s === 0) b.hit('softKick', t, 0.6 * q); if (s === 8) b.hit('rim', t, 0.32 * q, { to: b.right });
+    if (s % 2 === 0) b.hit('shaker', t, (s % 4 ? 0.36 : 0.22) * q, { to: b.right });
+    if (s % 4 === 2 && r.chance(0.3)) b.hit('vibes', t, 0.3 * q, { n: r.pick(c.notes) + 12, d: len * 6, to: b.echo });
+  }
+}
+export const PAYDAY_USES = ['brass', 'kazoo', 'strings', 'timp', 'crash', 'tuba', 'kick', 'snare', 'boom', 'glock', 'bell', 'ep', 'upright', 'softKick', 'rim', 'shaker', 'vibes'] as const;

@@ -1,6 +1,7 @@
 /**
  * Склейка неподвижного. Меши раскладываются по сведённым материалам и кускам карты в общие буферы,
  * подвижное (userData.dynamic) остаётся отдельными узлами на своих местах.
+ * Для каждого предмета карты помним, какие отрезки буферов его: по ним его можно спрятать, вернуть и расколоть.
  */
 import * as THREE from 'three';
 import type { Baker } from './bake';
@@ -26,7 +27,10 @@ export class LightCube {
   }
 }
 
-interface Piece { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; cube: LightCube; source: THREE.Material; shadow: boolean; fold?: Fold }
+interface Piece { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; cube: LightCube; source: THREE.Material; shadow: boolean; owner: number; fold?: Fold }
+/** Отрезок общего буфера, занятый предметом: вершины и индексы. */
+export interface Span { geometry: THREE.BufferGeometry; source: THREE.Material; fold: Fold; v0: number; verts: number; i0: number; indices: number }
+export interface Owned { cube: LightCube; spans: Span[] }
 interface Pile { material: THREE.Material; pieces: Piece[]; indices: number }
 
 export class StaticMerger {
@@ -35,22 +39,35 @@ export class StaticMerger {
   private readonly pieces: Piece[] = [];
   private readonly identity = new LightCube();
   private folder: Folder | null = null;
+  private readonly owned = new Map<number, Owned>();
 
-  /** Забирает из дерева всё неподвижное. Возвращает true, если внутри остались живые узлы. */
-  add(root: THREE.Object3D, baker?: Baker): boolean {
+  /** Забирает из дерева всё неподвижное. Возвращает true, если внутри остались живые узлы. owner — номер предмета карты. */
+  add(root: THREE.Object3D, baker?: Baker, owner = -1): boolean {
     root.updateMatrixWorld(true);
     const cube = baker ? new LightCube(baker, new THREE.Box3().setFromObject(root)) : this.identity;
-    return this.strip(root, cube);
+    if (owner >= 0) this.owned.set(owner, { cube, spans: [] });
+    return this.strip(root, cube, owner);
+  }
+  /** Что от предмета лежит в общих буферах; полно после build. */
+  of(owner: number): Owned {
+    const o = this.owned.get(owner);
+    if (!o) throw new Error(`STATIC_OWNER_UNKNOWN: предмета с номером ${owner} нет в склеенном мире`);
+    return o;
+  }
+  /** Сведённый материал мира для посторонней сетки: те же текстуры и та же программа видеокарты. */
+  skin(source: THREE.Material): Fold {
+    if (!this.folder) throw new Error('STATIC_NOT_BUILT: материалы мира появляются только после склейки');
+    return this.folder.fold(source);
   }
 
-  private strip(o: THREE.Object3D, cube: LightCube): boolean {
+  private strip(o: THREE.Object3D, cube: LightCube, owner: number): boolean {
     if (o.userData.dynamic === true) return true;
     let kept = false;
-    for (const c of [...o.children]) if (this.strip(c, cube)) kept = true; else o.remove(c);
+    for (const c of [...o.children]) if (this.strip(c, cube, owner)) kept = true; else o.remove(c);
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return kept || !((o as THREE.Group).isGroup || o.type === 'Object3D');
     if (Array.isArray(mesh.material) || (mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return true;
-    if (o.visible) this.pieces.push({ geometry: mesh.geometry, source: mesh.material, matrix: mesh.matrixWorld.clone(), cube, shadow: mesh.castShadow && !mesh.material.transparent });
+    if (o.visible) this.pieces.push({ geometry: mesh.geometry, source: mesh.material, matrix: mesh.matrixWorld.clone(), cube, shadow: mesh.castShadow && !mesh.material.transparent, owner });
     if (!kept) return false;
     // У неподвижного меша есть живые дети: оставляем пустой узел с тем же положением.
     const stub = new THREE.Object3D();
@@ -76,7 +93,7 @@ export class StaticMerger {
       // Кусками держим только тяжёлое: мелочь дешевле нарисовать целиком, чем лишними вызовами.
       const out = total < HEAVY ? [{ material: list[0].material, pieces: list.flatMap((p) => p.pieces) }] : list;
       for (const p of out) {
-        const mesh = new THREE.Mesh(merge(p.pieces, true), p.material);
+        const mesh = new THREE.Mesh(merge(p.pieces, true, this.owned), p.material);
         mesh.receiveShadow = !(p.material as THREE.MeshBasicMaterial).isMeshBasicMaterial; mesh.matrixAutoUpdate = false;
         group.add(mesh);
       }
@@ -89,14 +106,15 @@ export class StaticMerger {
 const HEAVY = 60000;
 const indexCount = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count);
 
-function merge(pieces: Piece[], full: boolean): THREE.BufferGeometry {
+function merge(pieces: Piece[], full: boolean, owned?: Map<number, Owned>): THREE.BufferGeometry {
   let verts = 0, indices = 0;
   for (const p of pieces) { verts += p.geometry.getAttribute('position').count; indices += indexCount(p.geometry); }
   const pos = new Float32Array(verts * 3), idx = new Uint32Array(indices);
   const nor = full ? new Float32Array(verts * 3) : null, uv = full ? new Float32Array(verts * 2) : null, col = full ? new Float32Array(verts * 3) : null, surf = full ? new Float32Array(verts * 2) : null;
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
   let vo = 0, io = 0;
-  for (const { geometry, matrix, cube, fold } of pieces) {
+  const g = new THREE.BufferGeometry();
+  for (const { geometry, matrix, cube, fold, source, owner } of pieces) {
     const P = geometry.getAttribute('position'), N = geometry.getAttribute('normal'), U = geometry.getAttribute('uv');
     nm.getNormalMatrix(matrix);
     for (let i = 0; i < P.count; i++) {
@@ -116,9 +134,9 @@ function merge(pieces: Piece[], full: boolean): THREE.BufferGeometry {
       const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2;
       idx[io + i] = vo + a; idx[io + i + 1] = vo + (mirrored ? c : b); idx[io + i + 2] = vo + (mirrored ? b : c);
     }
+    if (owned && owner >= 0) owned.get(owner)!.spans.push({ geometry: g, source, fold: fold!, v0: vo, verts: P.count, i0: io, indices: n });
     vo += P.count; io += n;
   }
-  const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   if (full) {
     g.setAttribute('normal', new THREE.BufferAttribute(nor!, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv!, 2));

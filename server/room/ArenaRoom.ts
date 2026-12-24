@@ -1,10 +1,8 @@
 import { ServerError, type Client, type StepContext } from '@colyseus/core';
-import { MAX_NAME_LEN, PEE, TEAMS, TEAM_SIZE, sec, type TeamId } from '../../shared/config';
-import { HEROES } from '../../shared/heroes';
+import { MAX_NAME_LEN, TEAMS, TEAM_SIZE, sec, type TeamId } from '../../shared/config';
 import { MAPS, getMap } from '../../shared/maps';
 import type { PickupKind, SpawnPoint } from '../../shared/maps/types';
-import { BOT_NAMES, botChat } from '../../shared/phrases';
-import type { FxEvent, JoinOptions, RoomMeta } from '../../shared/protocol';
+import type { JoinOptions, RoomMeta } from '../../shared/protocol';
 import { Pickup, Player, type Phase } from '../../shared/schema';
 import { eyeHeight } from '../../shared/sim/step';
 import { createBotBrain } from '../bots/brain';
@@ -13,6 +11,7 @@ import { MODES } from '../modes';
 import { awards } from './awards';
 import { BattleRoom, clean, isHero } from './BattleRoom';
 import { resetForSpawn } from './body';
+import { eat, touches } from './pickups';
 
 const COUNTDOWN_MS = 5000;
 const ENDED_MS = 16_000;
@@ -22,7 +21,6 @@ export class ArenaRoom extends BattleRoom {
   maxClients = TEAM_SIZE * 2;
   private readonly brains = new Map<string, BotBrain>();
   private readonly pickupAt: number[] = [];
-  private botSeq = 0;
   /** 0 — команды на своих базах, 1 — поменялись. */
   private sides = 0;
   private rounds = 0;
@@ -60,9 +58,7 @@ export class ArenaRoom extends BattleRoom {
     this.system(`${p.name} ворвался в бой, команда «${TEAMS[team].name}»`);
     this.balanceBots();
     this.spawn(p);
-    for (const pr of this.combat.flying) {
-      client.send('fx', [{ k: 'proj', id: pr.id, kind: pr.kind, owner: pr.owner, p: [pr.x, pr.y, pr.z], v: [pr.vx, pr.vy, pr.vz] }] satisfies FxEvent[]);
-    }
+    this.showFlying(client);
     this.publishMeta();
   }
 
@@ -111,9 +107,6 @@ export class ArenaRoom extends BattleRoom {
 
   // ───────────── состав ─────────────
 
-  private count(team: number) { let n = 0; for (const p of this.state.players.values()) if (p.team === team) n++; return n; }
-  private humans(team: number) { let n = 0; for (const p of this.state.players.values()) if (p.team === team && !p.bot) n++; return n; }
-
   private removePlayer(id: string) {
     this.state.players.delete(id);
     this.bodies.delete(id);
@@ -133,13 +126,8 @@ export class ArenaRoom extends BattleRoom {
         continue;
       }
       while (this.count(team) < TEAM_SIZE) {
-        const used = new Set([...this.state.players.values()].map((p) => p.name));
-        const names = BOT_NAMES.filter((n) => !used.has(n));
-        const heroes = HEROES.map((h) => h.id).filter((h) => ![...this.state.players.values()].some((p) => p.team === team && p.hero === h));
-        const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
-        const id = `bot-${++this.botSeq}`;
-        const p = this.newPlayer(id, pick(names), pick(heroes), team, true);
-        this.brains.set(id, createBotBrain(id, this.state.botLevel as BotLevel, this.world));
+        const p = this.newBot(team);
+        this.brains.set(p.id, createBotBrain(p.id, this.state.botLevel as BotLevel, this.world));
         this.spawn(p);
       }
     }
@@ -163,11 +151,6 @@ export class ArenaRoom extends BattleRoom {
     if (this.state.phase === 'playing' && Math.max(this.state.scoreA, this.state.scoreB) >= this.state.scoreLimit) this.finish();
   }
 
-  private botSays(p: Player, kind: Parameters<typeof botChat>[0]) {
-    this.clock.setTimeout(() => {
-      if (this.state.players.has(p.id)) this.say({ id: p.id, name: p.name, team: p.team, text: botChat(kind, p.hero, this.world.map.id), dead: !p.alive });
-    }, 500 + Math.random() * 1400);
-  }
   // ───────────── возрождение ─────────────
 
   private spawn(p: Player) {
@@ -287,13 +270,8 @@ export class ArenaRoom extends BattleRoom {
 
   private takePickups(p: Player) {
     this.state.pickups.forEach((k: Pickup, i: number) => {
-      if (!k.active || Math.abs(p.x - k.x) > 0.95 || Math.abs(p.z - k.z) > 0.95 || Math.abs(p.y - k.y) > 1.3) return;
       const kind = k.kind as PickupKind;
-      if (kind === 'doshik') { if (p.hp >= 100) return; this.combat.heal(p, 35); }
-      else if (kind === 'shawarma') { if (p.hp >= 100) return; this.combat.heal(p, 100); }
-      else if (kind === 'ammo' || kind === 'jet') return; // встречаются только в прохождении
-      else if (kind === 'energy') { if (p.boostT > 60) return; p.boostT = sec(8); p.tiltT = 0; }
-      else { if (p.bladder > PEE.max - 20 && p.hp >= 100) return; p.bladder = PEE.max; this.combat.heal(p, 15); p.mugT = 0; }
+      if (!k.active || !touches(p, k) || !eat(this.combat, p, kind)) return;
       k.active = false;
       this.pickupAt[i] = this.tick + PICKUP_RESPAWN[kind];
       this.fx({ k: 'pickup', id: p.id, i, kind });

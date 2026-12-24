@@ -1,11 +1,14 @@
 /** Дирижёр: ставит ноты наперёд по часам звуковой карты и плавно меняет пьесы. */
+import type { LevelKey } from '../../shared/maps/types';
+import type { MusicMode } from '../contracts';
 import { Band } from './band';
 import type { Bank } from './bank';
-import { INSTRUMENTS, type InstrumentId, type Orchestra } from './instruments';
+import { BASE_IDS, INSTRUMENTS, type InstrumentId, type Orchestra } from './instruments';
 import { renderShot } from './render';
-import { Fight, Lounge, Parade, stepSec, type Tune } from './tunes';
+import { instrumentsOf, LevelTune, type Mood } from './score';
+import { THEMES } from './themes';
+import { Fight, Lounge, Parade, Payday, PAYDAY_USES, stepSec, type Tune } from './tunes';
 
-import type { MusicMode } from '../contracts';
 export type { MusicMode };
 type TuneMode = Exclude<MusicMode, 'off'>;
 
@@ -13,66 +16,75 @@ export const TUNES: Record<TuneMode, { make: new (b: Band) => Tune; echo: number
   menu: { make: Lounge, echo: 0.33, level: 0.4 },
   fight: { make: Fight, echo: 0.366, level: 0.18 },
   end: { make: Parade, echo: 0.25, level: 0.4 },
+  // без темы уровня (theme(null)) спокойное и босс звучат обычными пьесами
   explore: { make: Lounge, echo: 0.33, level: 0.3 },
   boss: { make: Fight, echo: 0.366, level: 0.22 },
-  won: { make: Parade, echo: 0.25, level: 0.4 },
+  won: { make: Payday, echo: 0.25, level: 0.34 },
 };
+const MOODS: Partial<Record<MusicMode, Mood>> = { explore: 0, fight: 1, boss: 2 };
 
 const FADE_OUT = 0.9;
 const AHEAD = 0.28;
 /** В свёрнутой вкладке таймеры ходят раз в секунду — запас должен их перекрыть. */
 const AHEAD_HIDDEN = 1.7;
 
-interface Playing { tune: Tune; gain: GainNode; start: number; i: number }
+interface Playing { key: string; tune: Tune; gain: GainNode; at: number; i: number }
 
-const INSTRUMENT_IDS = Object.keys(INSTRUMENTS) as InstrumentId[];
-const orchestras = new WeakMap<Bank, Promise<Orchestra>>();
-/** Записать весь оркестр. Одна запись на всех: меню и бой могут попросить его одновременно. */
-export function buildOrchestra(bank: Bank): Promise<Orchestra> {
-  let o = orchestras.get(bank);
-  if (!o) { o = record(bank); orchestras.set(bank, o); }
-  return o;
+/** Записанные инструменты. Каждый пишется один раз, кто бы его ни попросил. */
+export class Studio {
+  readonly orch: Orchestra = {};
+  constructor(private bank: Bank) {}
+
+  has(ids: readonly InstrumentId[]) { return ids.every((id) => this.orch[id]); }
+  async record(ids: readonly InstrumentId[], urgent = true): Promise<void> {
+    await Promise.all(ids.map((id) => this.orch[id] ? undefined : this.bank.add(`inst:${id}`, async () => {
+      const def = INSTRUMENTS[id];
+      this.orch[id] = await renderShot(id, def, 401 + id.length * 17 + id.charCodeAt(0), def.db);
+    }, urgent)));
+    const missing = ids.filter((id) => !this.orch[id]);
+    if (missing.length) throw new Error(`AUDIO_ORCHESTRA_INCOMPLETE: не записались инструменты: ${missing.join(', ')}`);
+  }
 }
-
-async function record(bank: Bank): Promise<Orchestra> {
-  const out: Partial<Orchestra> = {};
-  await Promise.all(INSTRUMENT_IDS.map((id, n) => bank.add(`inst:${id}`, async () => {
-    const def = INSTRUMENTS[id];
-    out[id] = await renderShot(id, def, 401 + n, def.db);
-  }, true)));
-  const missing = INSTRUMENT_IDS.filter((id) => !out[id]);
-  if (missing.length) throw new Error(`AUDIO_ORCHESTRA_INCOMPLETE: не записались инструменты: ${missing.join(', ')}`);
-  return out as Orchestra;
-}
-
-/** Момент i-го шага от начала пьесы. */
-export const stepTime = (tune: Tune, i: number) => { const s = stepSec(tune.bpm); return i * s + (i % 2 ? tune.swing * s : 0); };
+/** Что записать, чтобы сыграть уровень целиком, вместе с победой. */
+export const levelInstruments = (level: LevelKey): InstrumentId[] => [...new Set([...instrumentsOf(THEMES[level]), ...PAYDAY_USES])];
 
 export class Music {
   private mode: MusicMode = 'off';
-  private orch: Orchestra | null = null;
+  private level: LevelKey | null = null;
+  private studio: Studio;
   private now: Playing | null = null;
   private retired: { gain: GainNode; until: number }[] = [];
 
-  constructor(private ctx: AudioContext, private bank: Bank, private out: AudioNode) {}
+  constructor(private ctx: AudioContext, bank: Bank, private out: AudioNode) { this.studio = new Studio(bank); }
 
-  set(mode: MusicMode) {
-    if (mode === this.mode) return;
-    this.mode = mode;
-    this.fadeOut();
-    if (mode === 'off') return;
-    if (this.orch) { this.begin(mode); return; }
-    buildOrchestra(this.bank).then((o) => { this.orch = o; if (!this.now && this.mode !== 'off') this.begin(this.mode); })
-      .catch((e) => console.error('AUDIO_MUSIC_FAILED: музыка не запустилась', e));
+  set(mode: MusicMode) { if (mode !== this.mode) { this.mode = mode; this.retune(); } }
+  theme(level: LevelKey | null) {
+    if (level === this.level) return;
+    this.level = level;
+    if (level) this.studio.record(levelInstruments(level)).catch(report);
+    this.retune();
   }
 
-  private begin(mode: TuneMode) {
-    if (!this.orch) return;
-    const cfg = TUNES[mode], gain = this.ctx.createGain(), start = this.ctx.currentTime + 0.1;
-    const tune = new cfg.make(new Band(this.ctx, this.orch, gain, cfg.echo));
-    gain.gain.setValueAtTime(0, start - 0.05); gain.gain.linearRampToValueAtTime(cfg.level, start + tune.fadeIn);
+  private retune() {
+    const { mode, level } = this, mood = level ? MOODS[mode] : undefined, key = mood === undefined ? mode : `theme:${level}`;
+    if (this.now?.key === key) {
+      // та же тема, другое напряжение: пьеса переходит сама, не прерываясь
+      if (mood !== undefined && this.now.tune instanceof LevelTune) this.now.tune.turn(mood);
+      return;
+    }
+    this.fadeOut();
+    if (mode === 'off') return;
+    const uses = mood !== undefined ? levelInstruments(level!) : mode === 'won' ? PAYDAY_USES : BASE_IDS;
+    if (this.studio.has(uses)) { this.begin(key, mode, mood); return; }
+    this.studio.record(uses).then(() => { if (this.mode === mode && this.level === level && this.now?.key !== key) this.begin(key, mode, mood); }).catch(report);
+  }
+
+  private begin(key: string, mode: TuneMode, mood: Mood | undefined) {
+    const { ctx, studio: { orch } } = this, gain = ctx.createGain(), at = ctx.currentTime + 0.1, cfg = TUNES[mode];
+    const tune = mood === undefined ? new cfg.make(new Band(ctx, orch, gain, cfg.echo)) : new LevelTune(ctx, orch, gain, THEMES[this.level!], mood);
+    gain.gain.setValueAtTime(0, at - 0.05); gain.gain.linearRampToValueAtTime(mood === undefined ? cfg.level : 1, at + tune.fadeIn);
     gain.connect(this.out);
-    this.now = { tune, gain, start, i: 0 };
+    this.now = { key, tune, gain, at, i: 0 };
   }
 
   private fadeOut() {
@@ -89,17 +101,23 @@ export class Music {
     if (this.retired.length && t > this.retired[0].until) this.retired.shift()!.gain.disconnect();
     const p = this.now;
     if (!p || this.ctx.state !== 'running') return;
-    const limit = t + (document.hidden ? AHEAD_HIDDEN : AHEAD);
-    for (;;) {
-      const at = p.start + stepTime(p.tune, p.i);
-      if (at > limit) break;
-      if (at < t - 0.02) {
-        // вкладка спала: не играть пропущенное разом, а сдвинуть пьесу к текущему моменту
-        p.start += t - at + 0.05;
-        continue;
-      }
-      p.tune.step(p.i, Math.max(at, t));
-      p.i++;
+    conduct(p, t, t + (document.hidden ? AHEAD_HIDDEN : AHEAD));
+  }
+}
+const report = (e: unknown) => console.error('AUDIO_MUSIC_FAILED: музыка не запустилась', e);
+
+/** Сыграть все шаги до момента limit. Темп и свинг пьеса может менять на ходу. */
+export function conduct(p: { tune: Tune; at: number; i: number }, now: number, limit: number) {
+  for (;;) {
+    const sec = stepSec(p.tune.bpm), at = p.at + (p.i % 2 ? p.tune.swing * sec : 0);
+    if (at > limit) return;
+    if (at < now - 0.02) {
+      // вкладка спала: не играть пропущенное разом, а сдвинуть пьесу к текущему моменту
+      p.at += now - at + 0.05;
+      continue;
     }
+    p.tune.step(p.i, Math.max(at, now));
+    p.at += stepSec(p.tune.bpm);
+    p.i++;
   }
 }

@@ -1,11 +1,12 @@
 /** Картинки арен наклейками: выбор карты, список комнат, ожидание боя. */
 import { getMap } from '../../shared/maps';
+import { LEVELS } from '../../shared/story';
+import type { StoryLevel } from '../../shared/story/types';
 import { PALETTE as P } from '../gfx/kit';
 import { h, markup } from './dom';
+import { INK as K, tube } from './draw';
+import { LEVEL_ART } from './levelart';
 
-const K = P.ink;
-/** Жирная линия с обводкой: труба, рука робота, кабель. */
-const tube = (d: string, color: string, w: number) => `<path fill="none" stroke="${K}" stroke-width="${w + 5.5}" d="${d}"/><path fill="none" stroke="${color}" stroke-width="${w}" d="${d}"/>`;
 /** Голова агента с конвейера: та же зелёная рожа, что у Жопатэ. x и y — середина низа. */
 const agent = (x: number, y: number, face: string) => `<g transform="translate(${x} ${y})"><path fill="none" d="M0-28v-6"/><circle fill="${P.orange}" cy="-36" r="3"/><rect fill="#f4f7fa" x="-17" y="-28" width="34" height="28" rx="8"/><rect fill="#0c2b24" x="-12" y="-23" width="24" height="17" rx="4"/><path fill="none" stroke="#5dffc4" stroke-width="2.6" d="${face}"/></g>`;
 const SMILE = 'M-7-17v3M7-17v3M-5-11c3 3 7 3 10 0', SLEEP = 'M-9-16h5M4-16h5M-3-10h6';
@@ -41,8 +42,13 @@ const ART: Readonly<Record<string, string>> = {
     <path fill="${P.red}" stroke-width="2" d="M119 83c-2-6 3-7 4-4 2-4 6-2 5 2"/><path fill="none" stroke="${P.orange}" d="M127 101v6M133 101v6"/><path fill="${P.orange}" stroke-width="2" d="m117 86-7 3 7 3z"/><path fill="#fff" d="M116 89c0-8 6-11 10-7 3 3 8 4 14 0 2 12-4 20-13 20-7 0-11-5-11-13z"/><circle class="k" cx="121" cy="87.500" r="1.700"/>`,
 };
 
-/** Картинка арены. Новой карте нужна своя строка в ART. */
+/** Уровень прохождения, если карта из него; у дедматча — null. */
+export const storyOf = (map: string): StoryLevel | null => LEVELS.find((l) => l.map.id === map) ?? null;
+
+/** Картинка арены или уровня. Новой карте дедматча нужна своя строка в ART, уровню — в LEVEL_ART. */
 export function mapArt(map: string, cls = ''): HTMLElement {
+  const level = storyOf(map);
+  if (level) return markup(`<svg class="dz-map-a ${cls}" viewBox="0 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${LEVEL_ART[level.key]}</svg>`);
   if (!Object.hasOwn(ART, map)) throw new Error(`UI_MAP_ART_MISSING: нет картинки для карты «${map}»`);
   return markup(`<svg class="dz-map-a ${cls}" viewBox="0 0 240 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[map]}</svg>`);
 }

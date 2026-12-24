@@ -1,10 +1,11 @@
 /** Сведение: ограниченный набор голосов в пространстве, общая комната, лимитер. */
+import type { LevelKey } from '../../shared/maps/types';
 import type { V3 } from '../../shared/protocol';
 import type { LoopId, SoundId } from '../contracts';
 import type { Bank } from './bank';
 import { SOUNDS } from './catalog';
 import { LOOPS } from './loops';
-import { officeImpulse } from './render';
+import { room } from './rooms';
 import { driveCurve } from './synth';
 
 const SPATIAL_VOICES = 24;
@@ -19,6 +20,8 @@ const LOOP_FADE_OUT = 0.07;
 /** Если звук ещё рисуется, ждём его не дольше: опоздавший выстрел хуже пропавшего. */
 const LATE_LIMIT_MS = 140;
 const DEFAULT_JITTER = 0.035;
+/** Звуки, слышные в полную силу дальше этого, — исполины: воздух глушит их медленнее. */
+const BIG = 9;
 
 interface Voice {
   gain: GainNode; lp: BiquadFilterNode | null; pan: PannerNode | null;
@@ -33,7 +36,7 @@ export interface PlayOpt { at?: V3; vol?: number; pitch?: number }
 /** Громкость по расстоянию: та же формула, что у PannerNode с моделью inverse. */
 export const falloff = (dist: number, ref: number) => ref / (ref + ROLLOFF * Math.max(0, dist - ref));
 /** Издалека звук глуше: воздух, стены, гипсокартон. */
-const muffle = (dist: number) => Math.max(900, 21000 * Math.exp(-Math.max(0, dist - 5) / 13));
+const muffle = (dist: number, ref: number) => Math.max(900, 21000 * Math.exp(-Math.max(0, dist * (ref > BIG ? BIG / ref : 1) - 5) / 13));
 
 export class Mixer {
   readonly master: GainNode;
@@ -51,6 +54,9 @@ export class Mixer {
   private lastAt = new Map<SoundId, number>();
   private lx = 0; private ly = 0; private lz = 0;
   private duckUntil = 0;
+  private conv: ConvolverNode;
+  private wet: GainNode;
+  private swap = 0;
 
   constructor(readonly ctx: AudioContext, private bank: Bank) {
     const c = ctx;
@@ -68,14 +74,25 @@ export class Mixer {
     this.spatial.connect(this.master); this.flat.connect(this.master); this.voiceIn.connect(this.master);
     this.musicIn.connect(this.duck).connect(this.master);
 
-    const room = c.createConvolver(), wet = c.createGain();
-    room.normalize = true; room.buffer = officeImpulse(c.sampleRate); wet.gain.value = 0.55;
-    const send = (from: GainNode, k: number) => { const g = c.createGain(); g.gain.value = k; from.connect(g).connect(room); };
+    this.conv = c.createConvolver(); this.wet = c.createGain();
+    this.conv.normalize = true;
+    const send = (from: GainNode, k: number) => { const g = c.createGain(); g.gain.value = k; from.connect(g).connect(this.conv); };
     send(this.spatial, 0.5); send(this.flat, 0.14); send(this.voiceIn, 0.3);
-    room.connect(wet).connect(this.master);
+    this.conv.connect(this.wet).connect(this.master);
+    const office = room(null, c.sampleRate);
+    this.conv.buffer = office.buffer; this.wet.gain.value = office.wet;
 
     for (let i = 0; i < SPATIAL_VOICES; i++) this.spatialVoices.push(this.voice(true));
     for (let i = 0; i < FLAT_VOICES; i++) this.flatVoices.push(this.voice(false));
+  }
+
+  /** Сменить помещение: зал казино отзывается не так, как открытое небо. */
+  setRoom(level: LevelKey | null) {
+    const { buffer, wet } = room(level, this.ctx.sampleRate), g = this.wet.gain;
+    // отклик подменяем в тишине, иначе оборванный хвост щёлкнет
+    g.cancelScheduledValues(0); g.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+    clearTimeout(this.swap);
+    this.swap = window.setTimeout(() => { this.conv.buffer = buffer; g.setTargetAtTime(wet, this.ctx.currentTime, 0.06); }, 100);
   }
 
   private voice(spatial: boolean): Voice {
@@ -98,7 +115,7 @@ export class Mixer {
     if (!p || !lp) return;
     p.positionX.value = at[0]; p.positionY.value = at[1]; p.positionZ.value = at[2];
     if (p.refDistance !== ref) p.refDistance = ref;
-    lp.frequency.value = muffle(dist);
+    lp.frequency.value = muffle(dist, ref);
   }
 
   listener(px: number, py: number, pz: number, fx: number, fy: number, fz: number) {

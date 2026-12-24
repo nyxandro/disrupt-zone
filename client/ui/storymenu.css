@@ -1,0 +1,99 @@
+/* Вкладка «История». Крышка разъезжается на весь экран: семи этажам тесно на половине. */
+.dz-menu .dz-lid { transition: width .32s cubic-bezier(.3, 1.2, .5, 1); }
+.dz-menu.is-wide .dz-lid { width: calc(var(--u) * 1216); }
+.dz-badge { transition: opacity .15s, transform .25s; }
+.dz-menu.is-wide .dz-badge { opacity: 0; transform: translateX(calc(var(--u) * 60)) rotate(4deg); }
+.dz-menu.is-wide .dz-corner { display: flex; flex-direction: row-reverse; align-items: center; }
+.dz-tabs { align-items: center; }
+.dz-tab { position: relative; }
+.dz-tab-new { position: absolute; right: calc(var(--u) * -2); top: calc(var(--u) * -11); padding: calc(var(--u) * 2) calc(var(--u) * 6) calc(var(--u) * 1); border-radius: calc(var(--u) * 6); background: var(--pink); color: var(--ink); font-size: calc(var(--u) * 11.5); letter-spacing: .04em; line-height: 1.1; transform: rotate(6deg); }
+.dz-tab[aria-selected='true'] .dz-tab-new { display: none; }
+.dz-story-sum { display: none; align-items: center; gap: calc(var(--u) * 7); margin-left: auto; padding-right: calc(var(--u) * 10); font: 400 calc(var(--u) * 16)/1 var(--head); color: var(--yellow); }
+.dz-story-sum b { font-weight: 400; }
+.dz-menu.is-wide .dz-story-sum { display: flex; }
+
+.dz-star { width: calc(var(--u) * 17); height: calc(var(--u) * 17); fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+.dz-star.is-on { fill: var(--yellow); stroke: var(--ink); stroke-width: 2.4; paint-order: stroke fill; }
+.dz-stars { display: inline-flex; gap: calc(var(--u) * 2); }
+
+/* Скрепыч вместо нейросети */
+.dz-menu.is-wide .dz-ai { height: calc(var(--u) * 44); }
+.dz-ai-f { display: none; width: calc(var(--u) * 44); height: calc(var(--u) * 44); margin: calc(var(--u) * -10) 0 calc(var(--u) * -6); border-color: var(--ink); transform: rotate(-5deg); }
+.dz-ai.is-clip { background: var(--yellow); color: var(--ink); }
+.dz-ai.is-clip .dz-ai-f { display: block; }
+.dz-ai.is-clip .dz-ai-who { background: var(--ink); color: var(--yellow); }
+
+/* Шахта лифта: закрытая карточка — щель в 100 единиц, выбранная раскрывает обе створки. */
+.dz-story { display: flex; gap: calc(var(--u) * 8); padding: calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 5); overflow: visible !important; }
+.dz-lv { position: relative; flex: 1 1 0; min-width: 0; height: 100%; border-radius: calc(var(--u) * 16); background: var(--lid-2); overflow: hidden; transition: flex-grow .36s cubic-bezier(.3, 1.25, .5, 1), box-shadow .16s, transform .16s var(--slap); }
+.dz-lv > .dz-map-a { position: absolute; left: 50%; top: 0; width: auto; height: 100%; aspect-ratio: 1.6; transform: translateX(-50%); transition: left .36s cubic-bezier(.3, 1.25, .5, 1); }
+.dz-lv::after { content: ''; position: absolute; inset: -.6px; border-radius: inherit; box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--lid-3); pointer-events: none; }
+.dz-lv:hover { transform: translateY(calc(var(--u) * -4)); }
+.dz-lv:hover::after { box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--paper); }
+.dz-lv[aria-checked='true'] { flex-grow: 5.2; transform: none; box-shadow: 0 0 0 calc(var(--u) * 4) var(--paper), 0 calc(var(--u) * 5) 0 calc(var(--u) * 4) rgba(12, 11, 24, .55); z-index: 1; }
+.dz-lv[aria-checked='true']::after { display: none; }
+.dz-lv[aria-checked='true'] > .dz-map-a { left: calc(var(--u) * 109); }
+
+.dz-lv-no { position: absolute; left: calc(var(--u) * 9); top: calc(var(--u) * 9); z-index: 2; display: flex; align-items: center; min-width: calc(var(--u) * 32); height: calc(var(--u) * 32); justify-content: center; border-radius: calc(var(--u) * 10); background: var(--ink); color: var(--paper); font: 400 calc(var(--u) * 21)/1 var(--head); box-shadow: 0 0 0 calc(var(--u) * 2.5) var(--paper); }
+.dz-lv-no i { display: none; font-style: normal; font-size: calc(var(--u) * 14); margin-right: calc(var(--u) * 6); }
+.dz-lv[aria-checked='true'] .dz-lv-no { background: var(--yellow); color: var(--ink); padding: 0 calc(var(--u) * 10); transform: rotate(-3deg); }
+.dz-lv[aria-checked='true'] .dz-lv-no i { display: inline; }
+
+.dz-lv-s { position: absolute; inset: auto 0 0; padding: calc(var(--u) * 26) calc(var(--u) * 6) calc(var(--u) * 10) calc(var(--u) * 8); background: linear-gradient(transparent, rgba(27, 26, 43, .9) calc(var(--u) * 24)); transition: opacity .12s; }
+.dz-lv-n { display: block; font: 400 calc(var(--u) * var(--fs))/1.08 var(--head); letter-spacing: .02em; color: var(--paper); }
+.dz-lv-s .dz-lv-g { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: calc(var(--u) * 4) 0 calc(var(--u) * 6); font-size: max(10px, calc(var(--u) * 11.5)); line-height: 1.18; color: #d9d6ee; }
+.dz-lv-r { display: flex; align-items: center; gap: calc(var(--u) * 7); }
+.dz-lv-r small { font-size: max(10px, calc(var(--u) * 12)); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dz-lv-s .dz-lv-r { flex-wrap: wrap; gap: calc(var(--u) * 2) calc(var(--u) * 6); color: var(--soft); }
+.dz-lv-s .dz-star { width: calc(var(--u) * 14); height: calc(var(--u) * 14); }
+.dz-lv[aria-checked='true'] .dz-lv-s { opacity: 0; }
+
+/* Бумага с описанием фиксированной ширины: пока створки едут, текст не прыгает по строкам. */
+.dz-lv-p { position: absolute; left: calc(var(--u) * 218); top: 0; bottom: 0; width: calc(var(--u) * 298); display: flex; flex-direction: column; gap: calc(var(--u) * 8); padding: calc(var(--u) * 14) calc(var(--u) * 16) calc(var(--u) * 12); background: var(--paper); color: var(--ink); overflow: hidden; visibility: hidden; opacity: 0; transform: translateX(calc(var(--u) * 40)); }
+.dz-lv[aria-checked='true'] .dz-lv-p { visibility: visible; opacity: 1; transform: none; transition: opacity .16s .12s, transform .28s .1s var(--slap); }
+.dz-lv-t { font: 400 calc(var(--u) * 24)/1.05 var(--head); }
+.dz-lv-p .dz-lv-g { font-weight: 700; font-size: max(11px, calc(var(--u) * 13.5)); line-height: 1.22; color: var(--violet); }
+.dz-lv-i { flex: none; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; font-size: max(11px, calc(var(--u) * var(--fs, 13.5))); line-height: 1.27; color: #33344a; }
+.dz-lv-k { margin-top: auto; display: flex; flex-wrap: wrap; gap: calc(var(--u) * 4); }
+.dz-lv-k span { padding: calc(var(--u) * 2.5) calc(var(--u) * 8); border-radius: calc(var(--u) * 7); background: var(--ink); color: var(--paper); font-weight: 600; font-size: max(10.5px, calc(var(--u) * 12)); line-height: 1.2; }
+.dz-lv-b { position: absolute; left: calc(var(--u) * 10); bottom: calc(var(--u) * 11); width: max-content; max-width: calc(var(--u) * 196); padding: calc(var(--u) * 6) calc(var(--u) * 12) calc(var(--u) * 7); border-radius: calc(var(--u) * 11); background: var(--ink); box-shadow: 0 0 0 calc(var(--u) * 2.5) var(--paper); line-height: 1.15; opacity: 0; transform: translateY(calc(var(--u) * 30)); }
+.dz-lv[aria-checked='true'] .dz-lv-b { opacity: 1; transform: rotate(-2deg); transition: opacity .16s .16s, transform .28s .16s var(--slap); }
+.dz-lv-b b { display: block; font: 400 calc(var(--u) * 17)/1.1 var(--head); color: var(--yellow); }
+.dz-lv-b small { display: block; font-size: max(10.5px, calc(var(--u) * 12)); color: #d9d6ee; }
+.dz-lv-p .dz-lv-r { color: #6b6d80; }
+
+/* Сложность и отряд встают в одну строку с ником */
+.dz-composer-x { display: none; }
+.dz-menu.is-wide .dz-composer-x { display: block; }
+.dz-composer-x .dz-composer-l { display: block; }
+.dz-composer-x .dz-seg-b { height: calc(var(--u) * 44); padding-inline: calc(var(--u) * 14); white-space: nowrap; }
+.dz-composer-x .dz-seg-b[aria-checked='true'] { background: var(--yellow); }
+
+/* Комната прохождения в общем списке: тёмный билет среди бумажных. */
+.dz-tag { display: inline-flex; align-items: center; gap: calc(var(--u) * 5); padding: calc(var(--u) * 2) calc(var(--u) * 8) calc(var(--u) * 1.5) calc(var(--u) * 6); border-radius: calc(var(--u) * 7); background: var(--yellow); color: var(--ink); font: 400 calc(var(--u) * 13)/1.3 var(--head); white-space: nowrap; }
+.dz-room.is-story { grid-template-columns: calc(var(--u) * 92) 1fr calc(var(--u) * 130) calc(var(--u) * 54) calc(var(--u) * 100); background: var(--violet); color: var(--paper); box-shadow: inset 0 0 0 calc(var(--u) * 2.5) var(--yellow); }
+.dz-room.is-story .dz-room-map { display: flex; align-items: center; gap: calc(var(--u) * 8); min-width: 0; margin: calc(var(--u) * 2) 0; font: 600 calc(var(--u) * 13)/1.2 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dz-room.is-story .dz-room-t { font: 400 calc(var(--u) * 18)/1.15 var(--head); }
+.dz-room.is-story .dz-room-p { color: #e3d9ff; }
+.dz-room.is-story .dz-btn-join { border-color: var(--paper); }
+.dz-room.is-story .dz-btn-join:disabled { background: none; color: var(--paper); border-color: currentColor; box-shadow: none; }
+.dz-room-go { display: grid; gap: calc(var(--u) * 6); }
+.dz-room-sec { font-weight: 700; font-size: max(11px, calc(var(--u) * 13)); white-space: nowrap; }
+.dz-track { display: flex; gap: calc(var(--u) * 3); }
+.dz-track i { flex: 1; height: calc(var(--u) * 9); border-radius: calc(var(--u) * 3); background: rgba(27, 26, 43, .45); }
+.dz-track i.on { background: var(--yellow); }
+.dz-track i.now { background: linear-gradient(90deg, var(--yellow) 50%, rgba(27, 26, 43, .45) 0); }
+.dz-room-crew { display: grid; justify-items: center; gap: calc(var(--u) * 4); }
+.dz-room-crew b { font: 400 calc(var(--u) * 18)/1 var(--head); }
+.dz-room-crew .dz-pips i { box-shadow: inset 0 0 0 calc(var(--u) * 2) #b79bff; }
+.dz-room-crew .dz-pips i.on { box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--ink); }
+.dz-empty-b { display: flex; gap: calc(var(--u) * 16); }
+.dz-empty-b > div { display: grid; justify-items: center; gap: calc(var(--u) * 7); }
+.dz-empty-b small { color: var(--soft); font-size: max(11px, calc(var(--u) * 13)); }
+
+/* Управление: дедматч в две колонки и отдельная полка для истории. */
+.dz-keys .dz-keys-r { min-height: calc(var(--u) * 35); }
+.dz-keys small { line-height: 1.1; }
+.dz-keys-h { margin: calc(var(--u) * 9) 0 calc(var(--u) * 5) calc(var(--u) * 4); color: var(--yellow); }
+.dz-keys.is-story { columns: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 8); }
+.dz-keys.is-story .dz-keys-r { padding: calc(var(--u) * 5) calc(var(--u) * 10); border: 0; border-radius: calc(var(--u) * 10); background: var(--lid-2); font-size: max(11px, calc(var(--u) * 13.5)); line-height: 1.15; }

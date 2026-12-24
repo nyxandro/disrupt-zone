@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { LobbyRoom, defineRoom, defineServer } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import express from 'express';
-import { LOBBY_NAME, ROOM_NAME, SERVER_PORT } from '../shared/config';
+import { LOBBY_NAME, ROOM_NAME, SERVER_PORT, STORY_ROOM } from '../shared/config';
 import { MAPS } from '../shared/maps';
 import { World } from '../shared/sim/world';
+import { LEVELS } from '../shared/story';
 import { navFor } from './bots/nav';
 import { ArenaRoom } from './room/ArenaRoom';
+import { StoryRoom } from './story/StoryRoom';
+import { levelNav } from './story/nav';
 
 class Lobby extends LobbyRoom { seatReservationTimeout = 40; }
 
@@ -23,6 +26,7 @@ const server = defineServer({
   rooms: {
     [LOBBY_NAME]: defineRoom(Lobby),
     [ROOM_NAME]: defineRoom(ArenaRoom).enableRealtimeListing().sortBy({ clients: -1 }),
+    [STORY_ROOM]: defineRoom(StoryRoom).enableRealtimeListing().sortBy({ clients: -1 }),
   },
   express: (app) => {
     app.get('/healthz', (_req, res) => { res.type('text').send('ok'); });
@@ -45,3 +49,14 @@ for (const map of Object.values(MAPS)) navFor(new World(map));
 
 await server.listen(SERVER_PORT);
 console.log(`Сервер Disrupt Zone: порт ${SERVER_PORT}`);
+
+// Уровни прохождения крупнее арен: их дороги считаем уже на ходу, по одной карте, чтобы сервер поднялся сразу.
+const ahead = [...LEVELS];
+function prepareNext() {
+  const level = ahead.shift();
+  if (!level) return;
+  // Сломанная карта одного уровня не должна уронить остальную игру: при входе на уровень ошибка повторится и дойдёт до игрока.
+  try { levelNav(level); } catch (e) { console.error(`STORY_NAV_FAILED: уровень «${level.key}»`, e); }
+  setImmediate(prepareNext);
+}
+setImmediate(prepareNext);

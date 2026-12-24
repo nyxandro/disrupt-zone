@@ -36,6 +36,8 @@ export class Avatar {
   /** Для ников: видна ли голова врага, проверяется не каждый кадр. */
   seen = false;
   seenAt = 0;
+  /** Едет по тросу, вися под ним, а не стоя сверху. */
+  hangs = false;
   private hero: number;
   private team: number;
 
@@ -76,7 +78,7 @@ export class Avatar {
     if (d < 3 || see(0, 1.6) || see(0, 0.9) || see(1, 1.3) || see(-1, 1.3) || see(0, 0.25) || see(0, 2.1)) this.lastPeek = t;
     this.behind = f.alive && t - this.lastPeek > 0.5;
     if (this.behind) return;
-    const open = (y: number) => { const h = skyRay(world, f.x, f.y + y, f.z, sun); return h; };
+    const open = (y: number) => underSun(world, f.x, f.y + y, f.z, sun);
     const shaded = f.alive && !open(1.7) && !open(0.3);
     if (shaded !== this.shaded) { this.shaded = shaded; this.view.rig.root.traverse((o) => { if (shaded ? o.castShadow : o.userData.casts) { o.userData.casts = true; o.castShadow = !shaded; } }); }
   }
@@ -93,6 +95,9 @@ export class Avatar {
     f.tauntTime = src.taunt ? (TAUNTS[src.taunt - 1].ticks - src.tauntT) / TICK_RATE : 0;
     f.pee = p.pee / 100; f.wet = p.wet / 100;
     f.tilt = src.tiltT > 0; f.blind = p.blindT > 0; f.boost = src.boostT > 0; f.slow = src.slowT > 0; f.shield = p.shieldT > 0; f.frozen = src.frozen;
+    // Прохождение: едущий по тросу стоит в стойке или висит, поджав ноги; раненый ползёт на животе с поднятой головой (лежачим его делает story/gear).
+    if (src.ride > 0) { f.vx = f.vy = f.vz = 0; f.grounded = !this.hangs; f.crouch = false; }
+    else if (p.alive && src.downT > 0) { f.crouch = false; f.pitch = 0.9; f.zoom = false; }
 
     if (this.wasAlive && !p.alive) physics.ragdoll(p.id, this.view.rig, [f.vx, f.vy, f.vz], this.impulse);
     if (!this.wasAlive && p.alive) { physics.release(p.id); this.view.play({ k: 'spawn' }); this.impulse = [0, 0, 0]; }
@@ -138,7 +143,7 @@ export class Avatar {
 }
 
 /** Доходит ли до точки солнце. Окна и фонари крыши свет пропускают. */
-function skyRay(world: World, x: number, y: number, z: number, sun: THREE.Vector3): boolean {
+export function underSun(world: World, x: number, y: number, z: number, sun: THREE.Vector3): boolean {
   for (let i = 0; i < 4; i++) {
     const h = world.ray(x, y, z, sun.x, sun.y, sun.z, 60, true);
     if (!h) return true;

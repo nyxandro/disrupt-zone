@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Expression } from '../../contracts';
 import { clamp01, damp } from '../../gfx/kit';
 import { FONT } from './atlas';
+import { dress } from './sculpt';
 import { grid } from './shapes';
 
 const W = 256, H = 208;
@@ -112,8 +113,7 @@ function screenGeometry(w: number, h: number, bulge: number): THREE.BufferGeomet
     pos[k * 3] = (-a * sx * w) / 2; pos[k * 3 + 1] = (b * sy * h) / 2; pos[k * 3 + 2] = -bulge * (1 - a * a * 0.6) * (1 - b * b * 0.6);
     uv[k * 2] = u; uv[k * 2 + 1] = v;
   }
-  const g = grid(pos, uv, cols, rows, false), n = cols * rows, white = new Float32Array(n * 3).fill(1), surf = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { surf[i * 3] = 0.14; surf[i * 3 + 2] = 1.15; }
-  g.setAttribute('color', new THREE.BufferAttribute(white, 3)); g.setAttribute('surf', new THREE.BufferAttribute(surf, 3));
-  return g;
+  const g = grid(pos, uv, cols, rows, false);
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cols * rows * 3).fill(1), 3));
+  return dress(g, () => [0.14, 0, 1.15, 'plain']);
 }

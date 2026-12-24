@@ -1,13 +1,26 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { CreatePhysics, Physics } from '../contracts';
+import type { V3 } from '../../shared/protocol';
+import { Chunks } from './chunks';
 import { Debris } from './debris';
 import { STATIC_BIT, groups, MAX_DOLLS } from './groups';
 import { Ragdoll } from './ragdoll';
+import type { AnyDebris } from './shapes';
 
 const STEP = 1 / 60;
 const MAX_STEPS = 3;
+/** Неподвижный мир разложен по квадратам: разбитая мебель пересобирает только свой, а не всю карту. */
+const TILE = 12;
+
+/** Физика вместе с тем, что нужно только разбитой мебели (client/world/shatter.ts). */
+export interface WreckPhysics extends Physics {
+  readonly chunks: Chunks;
+  /** Мелкая крошка из всего объёма size (полуразмеры) вокруг точки p. */
+  crumbs(kind: AnyDebris, p: V3, velocity: V3, count: number, size: V3): void;
+}
 
 let ready: Promise<void> | null = null;
+const at: V3 = [0, 0, 0];
 
 export const createPhysics: CreatePhysics = async (scene, first) => {
   ready ??= RAPIER.init();
@@ -16,35 +29,66 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   sim.timestep = STEP;
 
   let world = first;
+  /** Стоящие на месте блоки, по одному телу на квадрат: тысяча отдельных удорожала каждый шаг. Стёкла — отдельно, они бьются чаще. */
+  const tiles = new Map<number, { boxes: number[]; body: RAPIER.Collider | null }>();
   const glass = new Map<number, RAPIER.Collider>();
-  /** Все небьющиеся блоки арены — одно тело: тысяча отдельных удорожала каждый шаг. */
-  let ground: RAPIER.Collider | null = null;
-  const pane = (g: number) => glass.set(g, block(world.glassBoxes[g]));
+  /** Какие блоки сейчас есть в физике: разбитая мебель и открытые ворота выпадают из неё, вернувшиеся — возвращаются. */
+  let there = new Uint8Array(0);
+  const movers: RAPIER.RigidBody[] = [];
+
   const size = (i: number) => { const o = i * 6, b = world.b; return { x: (b[o + 3] - b[o]) / 2, y: (b[o + 4] - b[o + 1]) / 2, z: (b[o + 5] - b[o + 2]) / 2 }; };
   const middle = (i: number) => { const o = i * 6, b = world.b; return { x: (b[o] + b[o + 3]) / 2, y: (b[o + 1] + b[o + 4]) / 2, z: (b[o + 2] + b[o + 5]) / 2 }; };
-  const place = (d: RAPIER.ColliderDesc) => sim.createCollider(d.setFriction(0.8).setRestitution(0.2).setCollisionGroups(groups(STATIC_BIT, 0xffff)));
-  function block(i: number): RAPIER.Collider {
-    const h = size(i), c = middle(i);
-    return place(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z));
-  }
+  const tileOf = (i: number) => { const c = middle(i); return Math.floor(c.x / TILE) * 1000 + Math.floor(c.z / TILE); };
+  const dress = (d: RAPIER.ColliderDesc) => d.setFriction(0.8).setRestitution(0.2).setCollisionGroups(groups(STATIC_BIT, 0xffff));
+  const pile = (key: number) => {
+    const t = tiles.get(key)!, list = t.boxes.filter((i) => there[i]);
+    if (t.body) sim.removeCollider(t.body, true);
+    t.body = list.length ? sim.createCollider(dress(RAPIER.ColliderDesc.compound(list.map((i) => { const h = size(i); return new RAPIER.Cuboid(h.x, h.y, h.z); }), list.map(middle), list.map(() => ({ x: 0, y: 0, z: 0, w: 1 }))))) : null;
+  };
+  const pane = (i: number) => { const h = size(i), c = middle(i); return sim.createCollider(dress(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z))); };
+  /** Где в списке блоков начинаются движущиеся площадки: они лежат последними. */
+  const moversAt = () => world.count - world.movers.reduce((n, m) => n + m.def.boxes.length, 0);
+
   const raise = () => {
-    const list: number[] = [];
-    for (let i = 0; i < world.count; i++) {
+    there = new Uint8Array(world.count);
+    for (let i = 0, n = moversAt(); i < n; i++) {
       // Невидимые барьеры держат только живых: кукла об воздух биться не должна.
       if (world.clip[i]) continue;
-      const g = world.glassOf[i];
-      if (g < 0) list.push(i); else if (!world.broken.has(g)) pane(g);
+      there[i] = world.solid(i) ? 1 : 0;
+      if (world.glassOf[i] >= 0) { if (there[i]) glass.set(i, pane(i)); continue; }
+      const key = tileOf(i), t = tiles.get(key);
+      if (t) t.boxes.push(i); else tiles.set(key, { boxes: [i], body: null });
     }
-    ground = place(RAPIER.ColliderDesc.compound(list.map((i) => { const h = size(i); return new RAPIER.Cuboid(h.x, h.y, h.z); }), list.map(middle), list.map(() => ({ x: 0, y: 0, z: 0, w: 1 }))));
+    for (const k of tiles.keys()) pile(k);
+    for (const m of world.movers) {
+      const body = sim.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+      for (const l of m.def.boxes) sim.createCollider(dress(RAPIER.ColliderDesc.cuboid((l[3] - l[0]) / 2, (l[4] - l[1]) / 2, (l[5] - l[2]) / 2).setTranslation((l[0] + l[3]) / 2, (l[1] + l[4]) / 2, (l[2] + l[5]) / 2)), body);
+      const p = m.pos(world.clock, at); body.setTranslation({ x: p[0], y: p[1], z: p[2] }, false); movers.push(body);
+    }
+  };
+  const raze = () => {
+    for (const t of tiles.values()) if (t.body) sim.removeCollider(t.body, false);
+    for (const c of glass.values()) sim.removeCollider(c, false);
+    for (const b of movers) sim.removeRigidBody(b);
+    tiles.clear(); glass.clear(); movers.length = 0;
   };
   raise();
-  /** Стёкла бьются и вставляются заново в общем мире; здесь только догоняем. */
-  const syncGlass = () => {
-    for (const g of world.broken) { const c = glass.get(g); if (c) { sim.removeCollider(c, true); glass.delete(g); } }
-    if (glass.size + world.broken.size < world.glassBoxes.length) for (let g = 0; g < world.glassBoxes.length; g++) if (!glass.has(g) && !world.broken.has(g)) pane(g);
+  /** Общий мир меняют другие; здесь только догоняем: что исчезло, что вернулось, куда уехали площадки. */
+  const dirty = new Set<number>();
+  const sync = () => {
+    dirty.clear();
+    for (let i = 0, n = moversAt(); i < n; i++) {
+      if (world.clip[i] || world.solid(i) === (there[i] === 1)) continue;
+      there[i] ^= 1;
+      if (world.glassOf[i] < 0) { dirty.add(tileOf(i)); continue; }
+      if (there[i]) glass.set(i, pane(i)); else { sim.removeCollider(glass.get(i)!, true); glass.delete(i); }
+    }
+    for (const k of dirty) pile(k);
+    for (const [k, b] of movers.entries()) { const p = world.movers[k].pos(world.clock, at); b.setNextKinematicTranslation({ x: p[0], y: p[1], z: p[2] }); }
   };
 
   const debris = new Debris(sim, scene, world.map.bounds.min[1] - 3);
+  const chunks = new Chunks(sim, scene, world.map.bounds.min[1] - 3);
   const dolls = new Map<string, Ragdoll>();
   const slots: (Ragdoll | null)[] = new Array(MAX_DOLLS).fill(null);
   let acc = 0;
@@ -58,32 +102,32 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     d.dispose();
   };
 
-  const physics: Physics = {
+  const physics: WreckPhysics = {
+    chunks,
+    crumbs: (kind, p, v, count, size) => debris.spawn(kind, p, v, count, size),
     setWorld(w) {
       physics.clear();
-      if (ground) sim.removeCollider(ground, false);
-      for (const c of glass.values()) sim.removeCollider(c, false);
-      glass.clear();
-      world = w; debris.floorY = w.map.bounds.min[1] - 3;
+      raze();
+      world = w; debris.floorY = chunks.floorY = w.map.bounds.min[1] - 3;
       raise();
     },
     update(dt) {
-      syncGlass();
+      sync();
       acc += dt;
       let n = Math.floor(acc / STEP);
       if (n > MAX_STEPS) { n = MAX_STEPS; acc = n * STEP; }
       acc -= n * STEP;
-      if (!dolls.size && !debris.busy) n = 0;
+      if (!dolls.size && !debris.busy && !chunks.busy) n = 0;
       for (let i = 0; i < n; i++) {
         for (const d of dolls.values()) d.before(STEP);
         debris.before(STEP);
         sim.step();
         for (const d of dolls.values()) d.after();
-        debris.after();
+        debris.after(); chunks.after();
       }
       const k = acc / STEP;
       for (const d of dolls.values()) d.pose(k, dt);
-      debris.draw(k, dt);
+      debris.draw(k, dt); chunks.draw(k, dt);
     },
     ragdoll(id, rig, velocity, impulse) {
       release(id);
@@ -100,9 +144,9 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     debris: (kind, p, v, count) => debris.spawn(kind, p, v, count),
     blast(p, radius, power) {
       for (const d of dolls.values()) d.push(p[0], p[1], p[2], radius, power);
-      debris.push(p[0], p[1], p[2], radius, power);
+      debris.push(p[0], p[1], p[2], radius, power); chunks.push(p[0], p[1], p[2], radius, power);
     },
-    clear() { for (const id of [...dolls.keys()]) release(id); debris.clear(); acc = 0; },
+    clear() { for (const id of [...dolls.keys()]) release(id); debris.clear(); chunks.clear(); acc = 0; },
   };
   return physics;
 };

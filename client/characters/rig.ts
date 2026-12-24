@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { BuildHero, Expression, HeroRig, JointName } from '../contracts';
 import type { TeamId } from '../../shared/config';
+import { TEAMS } from '../../shared/config';
 import type { HeroId } from '../../shared/heroes';
 import { clamp01, damp } from '../gfx/kit';
 import type { Bones, HeroPlan } from './model/body';
@@ -12,43 +13,50 @@ import { Jiggle } from './model/jiggle';
 import { heroMaterial, heroUniforms } from './model/material';
 import { ScreenFace } from './model/screenFace';
 import { JOINTS } from './model/sculpt';
+import { SoftMesh, SoftSkeleton } from './model/soft';
 import type { BoneDef } from './model/sculpt';
 import { HERO_PLANS } from './heroes';
 
-interface Blueprint { plan: HeroPlan; bones: readonly BoneDef[]; geometry: THREE.BufferGeometry; map: THREE.Texture; face: FaceRest | null; hose: THREE.Vector3 }
+interface Blueprint { plan: HeroPlan; bones: readonly BoneDef[]; geometry: THREE.BufferGeometry; glass: THREE.BufferGeometry | null; map: THREE.Texture; face: FaceRest | null; hose: THREE.Vector3 }
 
-/** Лепка дорогая, поэтому делается один раз и живёт до конца страницы. */
-const blueprints = new Map<string, Blueprint>();
-function blueprint(hero: HeroId, team: TeamId): Blueprint {
-  const key = `${hero}/${team}`, ready = blueprints.get(key);
+/** Лепка дорогая, поэтому делается один раз на вид и живёт до конца страницы: цвет команды даёт юниформа. */
+const blueprints = new Map<HeroId, Blueprint>();
+function blueprint(hero: HeroId): Blueprint {
+  const ready = blueprints.get(hero);
   if (ready) return ready;
   const make = HERO_PLANS[hero];
   if (!make) throw new Error(`HERO_UNKNOWN: нет модели для героя с номером ${String(hero)}`);
-  const plan = make(hero, team), face = plan.face ? sculptFace(plan.body, plan.face) : null, geometry = plan.body.s.build();
-  const b: Blueprint = { plan, bones: plan.body.s.bones, geometry, map: plan.body.atlas.texture(), face, hose: new THREE.Vector3(0, -0.02, plan.hoseZ) };
-  blueprints.set(key, b);
+  const plan = make(hero), face = plan.face ? sculptFace(plan.body, plan.face) : null, geometry = plan.body.s.build();
+  if (!geometry) throw new Error(`HERO_EMPTY: у героя «${plan.body.def.key}» нет ни одной детали`);
+  const b: Blueprint = { plan, bones: plan.body.s.bones, geometry, glass: plan.body.s.build(true), map: plan.body.atlas.texture(), face, hose: new THREE.Vector3(0, -0.02, plan.hoseZ) };
+  blueprints.set(hero, b);
   return b;
 }
 
 const v3 = new THREE.Vector3();
 
 export const buildHero: BuildHero = (hero, team) => {
-  const bp = blueprint(hero, team), { plan } = bp;
+  const bp = blueprint(hero), { plan } = bp;
   const root = new THREE.Group(); root.name = `hero-${plan.body.def.key}`;
   const nodes = new Map<string, THREE.Bone>();
   const list = bp.bones.map((d) => { const b = new THREE.Bone(); b.name = d.name; b.position.copy(d.at); nodes.set(d.name, b); return b; });
   const bones: Bones = (name) => { const b = nodes.get(name); if (!b) throw new Error(`HERO_BONE_UNKNOWN: у героя «${plan.body.def.key}» нет косточки «${name}»`); return b; };
   bp.bones.forEach((d, i) => (d.parent === null ? root : bones(d.parent)).add(list[i]));
 
-  const u = heroUniforms(plan.body.teamColor), materials: THREE.Material[] = [];
+  const u = heroUniforms(TEAMS[team].color), materials: THREE.Material[] = [];
   // Рот и экран — обычные меши: свой экземпляр материала, чтобы three не перебирал программы каждый кадр.
   const material = (map: THREE.Texture | null) => { const m = heroMaterial(map, u); materials.push(m); return m; };
-  const body = new THREE.SkinnedMesh(bp.geometry, material(bp.map));
+  const body = new SoftMesh(bp.geometry, material(bp.map));
   body.castShadow = true; body.receiveShadow = true; body.name = 'body';
-  body.bind(new THREE.Skeleton(list, bp.bones.map((d) => new THREE.Matrix4().makeTranslation(-d.world.x, -d.world.y, -d.world.z))), new THREE.Matrix4());
+  const skeleton = new SoftSkeleton(list, bp.bones, plan.body.s.helpers, bones);
+  body.bind(skeleton, new THREE.Matrix4()); body.soft = skeleton;
   // Сфера отсечения едет за тазом: при падении тело уезжает от корня.
   body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
   root.add(body);
+  if (bp.glass) {
+    const m = heroMaterial(null, u, { glass: true }), lens = new THREE.SkinnedMesh(bp.glass, m);
+    materials.push(m); lens.bind(skeleton, new THREE.Matrix4()); lens.boundingSphere = body.boundingSphere; lens.name = 'glass'; lens.renderOrder = 2; root.add(lens);
+  }
 
   const face = plan.face && bp.face ? new Face(plan.face, bp.face, bones, material(bp.map)) : null;
   let screen: ScreenFace | null = null;

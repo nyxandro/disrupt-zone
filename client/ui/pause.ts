@@ -4,7 +4,7 @@ import type { HudFrame } from '../contracts';
 import type { Ctx } from './context';
 import { Flag, h, Live, segmented, toggle } from './dom';
 import { icon } from './icons';
-import { mapChip } from './mapart';
+import { mapChip, storyOf } from './mapart';
 import { heroGrid } from './menu';
 import { BOT_LEVELS, botNote } from './rooms';
 import { settingsForm } from './settings';
@@ -35,11 +35,17 @@ export function createPause(ctx: Ctx, onHero: (hero: number) => void) {
   const host = h('section', 'dz-p-host', h('h3', 'dz-h3', 'Ты хозяин комнаты'), bots.el, seg.el, note.el, start);
   const isHost = new Flag(host, 'is-on'), canStart = new Flag(start, 'is-on');
 
+  // Прохождение: команда одна, а боты — напарники без уровня: силу врагов задаёт сложность.
+  const buddies = toggle(ctx.snd, 'Боты-напарники на свободных местах', false, (on) => { botsOn = on; botsAt = performance.now(); ctx.actions.setBots(on, level); });
+  const crew = h('section', 'dz-p-host', h('h3', 'dz-h3', 'Ты хозяин комнаты'), buddies.el, h('p', 'dz-note', 'Прикроют, поднимут, нажмут рычаг. Живым место уступят'));
+  const isBoss = new Flag(crew, 'is-on');
+  const sides = h('section', '', h('h3', 'dz-h3', 'Команда'), h('div', 'dz-teams', ...teams.map((t) => t.b)));
+
   const main = h('div', 'dz-p-main',
     resume,
-    h('section', '', h('h3', 'dz-h3', 'Команда'), h('div', 'dz-teams', ...teams.map((t) => t.b))),
+    sides,
     h('section', '', h('h3', 'dz-h3', 'Герой, со следующего появления'), heroes.el),
-    host,
+    host, crew,
     h('div', 'dz-p-foot',
       ctx.snd.button('Настройки', 'dz-btn', () => view(true)),
       ctx.snd.button('Выйти в меню', 'dz-btn dz-btn-bad', () => ctx.actions.leaveRoom(), 'uiBack')));
@@ -70,8 +76,10 @@ export function createPause(ctx: Ctx, onHero: (hero: number) => void) {
         t.on.set(i === team);
         t.n.set(i === team ? `ты здесь, ${n}/${TEAM_SIZE}` : `перейти, ${n}/${TEAM_SIZE}`);
       });
-      isHost.set(f.isHost);
-      if (f.isHost && now - botsAt > TRUST_MS) { botsOn = f.bots; level = f.botLevel; bots.set(f.bots); seg.set(f.botLevel as 0 | 1 | 2); note.set(botNote(f.botLevel)); }
+      const story = storyOf(f.map) !== null;
+      sides.hidden = story;
+      isHost.set(f.isHost && !story); isBoss.set(f.isHost && story);
+      if (f.isHost && now - botsAt > TRUST_MS) { botsOn = f.bots; level = f.botLevel; bots.set(f.bots); buddies.set(f.bots); seg.set(f.botLevel as 0 | 1 | 2); note.set(botNote(f.botLevel)); }
       canStart.set(f.phase === 'countdown');
     },
   };

@@ -18,7 +18,7 @@ function make(weapon: number, team: TeamId, fp: boolean): WeaponModel {
     case W.RAIL: return railGun(team, fp);
     case W.DIFFUSER: return diffuserGun(team, fp);
     case W.COOLER: return coolerGun(team, fp);
-    case W.KEYBOARD: return keyboard(team);
+    case W.KEYBOARD: return keyboard(team, fp);
     default: throw new Error(`WEAPON_MODEL_UNKNOWN: нет модели оружия с номером ${weapon}`);
   }
 }

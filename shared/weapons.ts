@@ -4,7 +4,7 @@ import { sec } from './config';
 export const W = { TOKEN: 0, HALLU: 1, RAIL: 2, DIFFUSER: 3, COOLER: 4, KEYBOARD: 5 } as const;
 export type WeaponId = 0 | 1 | 2 | 3 | 4 | 5;
 /** Причины смерти, которые не являются оружием в руках. */
-export const CAUSE = { PEE: 20, MUG: 21, CAPTCHA: 22, FALL: 23, SELF: 24 } as const;
+export const CAUSE = { PEE: 20, MUG: 21, CAPTCHA: 22, FALL: 23, SELF: 24, MOB: 25 } as const;
 
 export type WeaponKind = 'hitscan' | 'projectile' | 'stream' | 'melee';
 
@@ -95,6 +95,7 @@ export const weaponName = (cause: number): string => {
     case CAUSE.MUG: return 'Кружка';
     case CAUSE.CAPTCHA: return 'Капча';
     case CAUSE.FALL: return 'Гравитация';
+    case CAUSE.MOB: return 'Корпорация';
     default: return 'Собственная тупость';
   }
 };

@@ -1,4 +1,4 @@
-import { PEE, PLAYER } from '../../shared/config';
+import { JET, PEE, PLAYER } from '../../shared/config';
 import type { Player } from '../../shared/schema';
 import { FULL_SPARE } from '../../shared/sim/step';
 import { WEAPONS } from '../../shared/weapons';
@@ -49,5 +49,7 @@ function resetBody(p: Player) {
   p.taunt = p.tauntT = 0;
   p.slowT = p.wetT = p.boostT = p.tiltT = p.blindT = 0;
   p.bloom = 0; p.quick = false; p.gunCd = 0;
+  p.ride = 0; p.rideD = 0; p.airT = 0; p.downT = 0;
+  p.gear = 0; p.fuel = JET.fuel;
   p.hp = PLAYER.maxHp; p.pee = 0; p.wet = 0;
 }

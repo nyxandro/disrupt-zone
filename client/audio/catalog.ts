@@ -20,4 +20,5 @@ export interface SoundDef extends Recipe {
 }
 
 export const SOUNDS: Record<SoundId, SoundDef> = { ...WEAPON_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS, ...STORY_SOUNDS };
-export const SOUND_IDS = Object.keys(SOUNDS) as SoundId[];
+/** Нужные всем и всегда; звуки прохождения готовятся отдельно. */
+export const ARENA_SOUND_IDS = Object.keys({ ...WEAPON_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS }) as SoundId[];

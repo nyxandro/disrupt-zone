@@ -1,0 +1,63 @@
+/* Итоги уровня */
+.dz-fin { position: absolute; inset: 0; display: none; place-items: center; background: rgba(27, 26, 43, .86); z-index: 2; }
+.dz-fin.is-on { display: grid; }
+.dz-fin-in { display: grid; grid-template: auto auto / calc(var(--u) * 392) 1fr; gap: calc(var(--u) * 18) calc(var(--u) * 34); width: calc(var(--u) * 1190); }
+.dz-fin-l { display: grid; align-content: center; justify-items: center; gap: calc(var(--u) * 14); }
+.dz-fin-card { position: relative; width: 100%; transform: rotate(-3deg); animation: dz-up .4s var(--slap) both; }
+.dz-fin-card .dz-map-a { width: 100%; height: auto; aspect-ratio: 1.6; border-radius: calc(var(--u) * 18); border: calc(var(--u) * 6) solid var(--paper); box-shadow: 0 calc(var(--u) * 7) 0 rgba(12, 11, 24, .5); }
+.dz-fin-stamp { position: absolute; right: calc(var(--u) * -10); bottom: calc(var(--u) * 14); padding: calc(var(--u) * 7) calc(var(--u) * 16) calc(var(--u) * 5); border: calc(var(--u) * 5) solid var(--red); border-radius: calc(var(--u) * 10); background: rgba(247, 244, 236, .9); color: var(--red); font: 400 calc(var(--u) * 38)/1 var(--head); transform: rotate(-9deg); animation: dz-stamp .26s .55s cubic-bezier(.5, 0, 1, .6) both; }
+@keyframes dz-stamp { from { transform: rotate(8deg) scale(3); opacity: 0; } }
+.dz-fin-s { display: flex; gap: calc(var(--u) * 8); }
+.dz-fin-s .dz-star { width: calc(var(--u) * 98); height: calc(var(--u) * 98); stroke: var(--lid-3); stroke-width: 1.6; fill: rgba(27, 26, 43, .5); }
+.dz-fin-s .dz-star:nth-child(2) { transform: translateY(calc(var(--u) * -12)); }
+.dz-fin-s .dz-star.is-on path { fill: var(--yellow); stroke: var(--paper); stroke-width: 3; paint-order: stroke fill; transform-origin: 50% 50%; animation: dz-medal .5s calc(var(--i) * .38s + .9s) var(--slap) both; }
+.dz-fin-s .dz-star.is-on { fill: rgba(27, 26, 43, .5); filter: drop-shadow(0 calc(var(--u) * 4) 0 rgba(12, 11, 24, .6)); }
+@keyframes dz-medal { from { transform: scale(3.2) rotate(-70deg); opacity: 0; } 40% { opacity: 1; } }
+.dz-fin-pr { padding: calc(var(--u) * 4) calc(var(--u) * 13); border-radius: calc(var(--u) * 9); background: var(--yellow); color: var(--ink); font-weight: 700; animation: dz-pop .3s 2s var(--slap) both; }
+
+.dz-fin-m { display: grid; align-content: center; gap: calc(var(--u) * 12); min-width: 0; }
+.dz-fin-m header { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 16); }
+.dz-fin-m header .dz-letters { flex-wrap: nowrap; font-size: calc(var(--u) * 68); }
+.dz-fin-m header .dz-letter { animation: dz-slap .34s calc(var(--i) * 40ms) var(--slap) both; }
+.dz-fin-sub { font-weight: 600; font-size: calc(var(--u) * 17); }
+.dz-fin-ns { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 10); }
+.dz-fin-n { padding: calc(var(--u) * 8) calc(var(--u) * 13) calc(var(--u) * 9); border-radius: calc(var(--u) * 13); background: var(--lid-2); line-height: 1.2; }
+.dz-fin-n small, .dz-fin-n span { display: block; font-size: max(11px, calc(var(--u) * 13)); font-weight: 600; color: var(--soft); }
+.dz-fin-n b { display: block; font: 400 calc(var(--u) * 30)/1.1 var(--head); color: var(--yellow); }
+.dz-fin .dz-tb.is-squad td { height: calc(var(--u) * 34); }
+.dz-fin .dz-awards { grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 8); }
+.dz-fin .dz-award { padding: calc(var(--u) * 6) calc(var(--u) * 44) calc(var(--u) * 6) calc(var(--u) * 14); gap: calc(var(--u) * 10); min-height: calc(var(--u) * 62); }
+.dz-fin .dz-award .dz-face { width: calc(var(--u) * 44); height: calc(var(--u) * 44); }
+.dz-fin .dz-award h3 { font-size: calc(var(--u) * 14.5); }
+.dz-fin .dz-award b { display: none; }
+.dz-fin .dz-award p { font-size: max(10.5px, calc(var(--u) * 12)); }
+.dz-fin .dz-award-i { right: calc(var(--u) * 10); font-size: calc(var(--u) * 26); }
+
+.dz-fin-f { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(var(--u) * 18); padding: calc(var(--u) * 11) calc(var(--u) * 14) calc(var(--u) * 11) calc(var(--u) * 12); border-radius: calc(var(--u) * 20); background: var(--lid); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3); }
+.dz-fin-f > .dz-map-a { width: calc(var(--u) * 100); height: calc(var(--u) * 60); border-radius: calc(var(--u) * 11); }
+.dz-fin-f > .dz-face { width: calc(var(--u) * 64); height: calc(var(--u) * 64); }
+.dz-fin-f > div { flex: 1; min-width: 0; }
+.dz-fin-f p { color: var(--soft); font-weight: 600; }
+.dz-fin-f div > b { font: 400 calc(var(--u) * 23)/1.15 var(--head); }
+.dz-fin-c { font: 400 calc(var(--u) * 21)/1 var(--head); color: var(--yellow); white-space: nowrap; }
+.dz-fin-go { pointer-events: auto; font-size: calc(var(--u) * 22); padding: calc(var(--u) * 13) calc(var(--u) * 20) calc(var(--u) * 12); }
+.dz-fin-go .dz-kbd { font-size: calc(var(--u) * 17); background: var(--ink); color: var(--paper); box-shadow: 0 .16em 0 #000; animation: dz-throb 1.2s ease-in-out infinite; }
+
+/* Беда на итогах важнее заголовка, но таблицу не закрывает. */
+.dz-game.is-ended:not([hidden]) ~ .dz-errors { top: calc(var(--u) * 14); }
+
+/* Расчётный листок: конец истории ради трёх рублей */
+.dz-pay { position: relative; width: calc(var(--u) * 366); padding: calc(var(--u) * 24) calc(var(--u) * 24) calc(var(--u) * 58); background: var(--paper); color: var(--ink); transform: rotate(-2.5deg); clip-path: polygon(0 0, 100% 0, 100% 98%, 95% 100%, 90% 98%, 85% 100%, 80% 98%, 75% 100%, 70% 98%, 65% 100%, 60% 98%, 55% 100%, 50% 98%, 45% 100%, 40% 98%, 35% 100%, 30% 98%, 25% 100%, 20% 98%, 15% 100%, 10% 98%, 5% 100%, 0 98%); animation: dz-pay 1.4s .3s steps(18) both; }
+@keyframes dz-pay { from { translate: 0 calc(var(--u) * -720); } }
+.dz-pay h3 { font: 400 calc(var(--u) * 26)/1.05 var(--head); text-align: center; }
+.dz-pay-d { text-align: center; font-weight: 600; font-size: calc(var(--u) * 14); color: #55576b; padding-bottom: calc(var(--u) * 12); border-bottom: calc(var(--u) * 2) dashed #b7b9c9; }
+.dz-pay dl > div { display: flex; justify-content: space-between; gap: calc(var(--u) * 14); padding: calc(var(--u) * 7) 0 0; font-weight: 600; font-size: max(11px, calc(var(--u) * 14.5)); line-height: 1.25; }
+.dz-pay dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dz-pay .is-bad dd { color: #c21340; }
+.dz-pay-s { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin-top: calc(var(--u) * 14); padding-top: calc(var(--u) * 10); border-top: calc(var(--u) * 2) dashed #b7b9c9; font: 400 calc(var(--u) * 24)/1.1 var(--head); }
+.dz-pay-s b { font-weight: 400; font-size: calc(var(--u) * 40); }
+.dz-pay-s small { grid-column: 1 / -1; justify-self: end; font: 700 calc(var(--u) * 15)/1.2 var(--text); color: #b3125f; }
+.dz-pay-x { position: absolute; left: calc(var(--u) * 34); bottom: calc(var(--u) * 26); padding: calc(var(--u) * 5) calc(var(--u) * 12) calc(var(--u) * 3); border: calc(var(--u) * 4) solid var(--violet); border-radius: calc(var(--u) * 8); color: var(--violet); font: 400 calc(var(--u) * 24)/1 var(--head); transform: rotate(-11deg); animation: dz-stamp .26s 2.1s cubic-bezier(.5, 0, 1, .6) both; }
+.dz-fin.is-last .dz-fin-m header .dz-letters { font-size: calc(var(--u) * 46); }
+.dz-fin.is-last .dz-fin-s .dz-star { width: calc(var(--u) * 52); height: calc(var(--u) * 52); }
+.dz-fin.is-last .dz-fin-s .dz-star:nth-child(2) { transform: none; }

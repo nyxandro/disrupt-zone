@@ -1,142 +1,90 @@
-/** Диффузор: базука-принтер. На боку картинка проступает из шума, сверху — цветные картриджи. */
+/**
+ * Диффузор: базука из офисного принтера. Из шума в казённике проступает взрыв о шести пальцах,
+ * кольца по очереди гасят шум, а вместо дульного среза — рука, которая этот взрыв и кидает.
+ */
 import * as THREE from 'three';
 import { TEAMS, type TeamId } from '../../../shared/config';
 import type { WeaponModel } from '../../contracts';
-import { canvasTexture, damp, PALETTE as C } from '../../gfx/kit';
-import { anchor, forged, METAL, part, RUBBER } from './forge';
-import { Counter, Gauge, grip, hump, smooth, span } from './bits';
+import { damp, Spring } from '../../gfx/kit';
+import { grip, hump, smooth, span } from './bits';
+import { bands, cartridge, crown, cuff, foregripBody, handMaterial, inkLines, monitor, monitorMount, PANE_Z, rings, sheet } from './diffuserHand';
+import { desk, fins, GRAPH, HATCH, hatch, INK, printer, SCREEN, tube, TY } from './diffuserParts';
+import { diffusionMaterial, INKS, Panes } from './diffusion';
+import { ANOD, anchor, fillet, forged, lensGlass, part as piece, turned } from './forge';
+import { officeUber } from './officeArt';
 
-const TY = 0.13;
-export const INKS = ['#22d3ee', '#ff4fa3', '#ffd23f'] as const;
-
-/** Картинка, которую «генерирует» базука: кот-космонавт на закате, рука с шестью пальцами машет. */
-const picture = (() => {
-  let t: THREE.CanvasTexture | undefined;
-  return () => {
-    if (t) return t;
-    t = canvasTexture(128, 96, (g, w, h) => {
-      const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#3b1a8f'); sky.addColorStop(0.55, '#ff4fa3'); sky.addColorStop(1, '#ffb84d');
-      g.fillStyle = sky; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(98, 58, 17, 0, 7); g.fill();
-      g.fillStyle = '#2a1457'; g.beginPath(); g.moveTo(0, 84); g.lineTo(30, 64); g.lineTo(58, 82); g.lineTo(96, 68); g.lineTo(128, 80); g.lineTo(128, 96); g.lineTo(0, 96); g.fill();
-      g.fillStyle = '#f4f7fa'; g.beginPath(); g.arc(46, 44, 25, 0, 7); g.fill(); g.fillStyle = '#1d2b52'; g.beginPath(); g.arc(46, 44, 20, 0, 7); g.fill();
-      g.fillStyle = '#ff9a3d'; g.beginPath(); g.arc(46, 48, 14, 0, 7); g.fill();
-      for (const k of [-1, 1]) { g.beginPath(); g.moveTo(46 + k * 14, 28); g.lineTo(46 + k * 3, 37); g.lineTo(46 + k * 14, 46); g.fill(); }
-      g.fillStyle = '#fff'; for (const k of [-6, 6]) { g.beginPath(); g.arc(46 + k, 46, 4, 0, 7); g.fill(); } g.fillStyle = '#111'; for (const k of [-5, 7]) g.fillRect(45 + k, 45, 3, 3);
-      g.fillStyle = '#f4f7fa'; g.beginPath(); g.ellipse(46, 84, 24, 17, 0, 0, 7); g.fill();
-      g.strokeStyle = '#ffd6b0'; g.lineCap = 'round'; g.lineWidth = 5; g.beginPath(); g.moveTo(70, 82); g.lineTo(84, 40); g.stroke(); g.lineWidth = 3;
-      for (let i = 0; i < 6; i++) { const a = -2.6 + i * 0.42; g.beginPath(); g.moveTo(84, 38); g.lineTo(84 + Math.cos(a) * 14, 38 + Math.sin(a) * 14); g.stroke(); }
-    });
-    t.magFilter = THREE.NearestFilter;
-    return t;
-  };
-})();
-
-interface ScreenMat extends THREE.MeshBasicMaterial { u: { uK: { value: number }; uT: { value: number } } }
-function screenMaterial(): ScreenMat {
-  const m = new THREE.MeshBasicMaterial({ map: picture() }) as ScreenMat;
-  m.u = { uK: { value: 0 }, uT: { value: 0 } };
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, m.u);
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float uK, uT;
-float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
-      // Как у диффузионной модели: сперва цветной шум, потом крупные пятна, потом детали.
-      .replace('#include <map_fragment>', `
-float cells = mix(10., 64., uK * uK);
-vec2 q = (floor(vMapUv * vec2(cells, cells * .75)) + .5) / vec2(cells, cells * .75);
-vec3 pic = texture2D(map, q).rgb;
-float ft = floor(uT * 14.);
-vec2 np = floor(vMapUv * vec2(48., 36.));
-vec3 noi = vec3(h1(np + ft), h1(np + ft + 7.3), h1(np + ft + 3.1));
-float k = smoothstep(0., 1., uK * 1.5 - h1(np + 1.7) * .5);
-diffuseColor.rgb = mix(noi * vec3(.9, .7, 1.1), pic, k) * 1.25;
-diffuseColor.rgb *= .88 + .12 * sin(vMapUv.y * 220.);`);
-  };
-  m.customProgramCacheKey = () => 'dz-diffusion';
-  return m;
-}
+export { INKS };
+/** Насколько экран откинут к стрелку в покое. */
+const FLIP = 0.16;
+const part = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0) => piece(g, x, y, z, officeUber());
+const cache = new Map<string, THREE.BufferGeometry>();
+const once = (key: string, make: () => THREE.BufferGeometry) => { let g = cache.get(key); if (!g) { g = make(); cache.set(key, g); } return g; };
 
 export function diffuserGun(team: TeamId, fp = false): WeaponModel {
-  const tc = TEAMS[team].color, beige = '#e8dfca';
+  const tc = TEAMS[team].color, lod = fp ? '/fp' : '', zb = fp ? 0.054 : 0.19;
   const root = new THREE.Group();
-  const body = part(forged(`diff/body/${team}${fp ? '/fp' : ''}`, (f) => {
-    grip(f, C.graphite, C.ink);
-    f.box(0.05, 0.03, 0.16, 0.01, C.ink, 0, 0.056, -0.02);
-    // Труба: казённик с раструбом и дуло
-    if (fp) {
-      f.drum(0.06, 0.09, '#2c3142', 0, TY, 0.04, { metal: 0.35, rough: 0.4 }, 18); f.ring(0.068, 0.05, 0.02, tc, 0, TY, 0.084, { glow: 0.3 }, 20); f.drum(0.05, 0.006, '#0c0d14', 0, TY, 0.084, {}, 16);
-      for (let i = 0; i < 6; i++) f.box(0.01, 0.01, 0.006, 0, INKS[i % 3], Math.cos(i * 2.4) * 0.028, TY + Math.sin(i * 2.4) * 0.028, 0.088, { glow: 1.2 });
-    } else {
-    f.drum(0.06, 0.24, '#2c3142', 0, TY, 0.12, { metal: 0.35, rough: 0.4 }, 16);
-    f.lathe([[0.05, 0.3], [0.088, 0.302], [0.092, 0.29], [0.062, 0.225]], tc, 0, TY, 0, {}, 18);
-    f.lathe([[0.004, 0.24], [0.05, 0.25], [0.082, 0.303]].reverse(), '#0c0d14', 0, TY, 0, {}, 18);
-    f.ring(0.066, 0.056, 0.016, C.steel, 0, TY, 0.06, METAL, 18);
-    f.box(0.052, 0.03, 0.12, 0.012, C.ink, 0, 0.066, 0.16, RUBBER);
-    }
-    f.drum(0.064, 0.17, '#2c3142', 0, TY, -0.37, { metal: 0.35, rough: 0.4 }, 18);
-    ['#22d3ee', '#ff4fa3', '#ffd23f', '#1b1a2b'].forEach((c, i) => f.ring(0.0705 + i * 0.0035, 0.06, 0.02, c, 0, TY, -0.405 - i * 0.026, { glow: i < 3 ? 0.55 : 0, rough: 0.3 }, 16));
-    f.lathe([[0.066, -0.48], [0.088, -0.52], [0.09, -0.535], [0.08, -0.54]], beige, 0, TY, 0, {}, 16);
-    f.lathe([[0.08, -0.54], [0.062, -0.5], [0.05, -0.42], [0.002, -0.4]], '#15101f', 0, TY, 0, {}, 18);
-    // Недогенерированные пиксели в дуле
-    for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.014 + (i % 3) * 0.016; f.box(0.013, 0.013, 0.013, 0, INKS[i % 3], Math.cos(a) * r, TY + Math.sin(a) * r, -0.425 - (i % 4) * 0.008, { rx: i, ry: i * 2, glow: 1.5 }); }
-    // Корпус офисного принтера вокруг трубы
-    f.box(0.172, 0.15, 0.25, 0.022, beige, 0, TY + 0.004, -0.15);
-    f.box(0.178, 0.018, 0.256, 0.006, C.graphite, 0, 0.076, -0.15);
-    f.box(0.178, 0.008, 0.24, 0.003, tc, 0, 0.093, -0.15, { glow: 0.4 });
-    f.box(0.008, 0.122, 0.166, 0.004, C.ink, -0.086, TY + 0.012, -0.152, { rough: 0.25 });
-    f.decal('diffLogo', 0.17, 0.034, beige, 0.0865, TY + 0.034, -0.15, { ry: Math.PI / 2 });
-    f.box(0.004, 0.05, 0.15, 0.002, C.graphite, 0.0865, TY - 0.012, -0.15); for (let i = 0; i < 4; i++) f.box(0.004, 0.005, 0.13, 0, '#0c0d14', 0.0885, TY + 0.005 - i * 0.011, -0.15);
-    // Панель управления, лицом к стрелку
-    f.box(0.15, 0.052, 0.02, 0.006, C.graphite, 0, 0.196, -0.022, { rx: -0.35 });
-    f.box(0.084, 0.034, 0.008, 0.003, '#0b2a5a', -0.022, 0.197, -0.0115, { rx: -0.35, rough: 0.2 });
-    f.decal('jam', 0.08, 0.024, '#ffb84d', -0.022, 0.1985, -0.0065, { rx: -0.35, glow: 41.8 });
-    for (let i = 0; i < 3; i++) f.drum(0.0065, 0.008, ['#3ddc5b', '#ffd23f', '#ff3b47'][i], 0.034 + i * 0.0165, 0.199, -0.0105, { rx: -0.35, glow: i === 2 ? 1.8 : 0.3 }, 6);
-    // Гнездо картриджей и задний лоток
-    f.box(0.128, 0.03, 0.1, 0.008, C.graphite, 0, 0.206, -0.12);
-    f.box(0.13, 0.008, 0.09, 0.003, beige, 0, 0.226, -0.235, { rx: 0.62 });
-    f.box(0.034, 0.1, 0.042, 0.014, C.graphite, 0, 0.012, -0.34, { rx: 0.14, rough: 0.8 });
-    f.box(0.038, 0.012, 0.047, 0.005, tc, 0, -0.037, -0.347, { rx: 0.14 });
-    f.box(0.03, 0.02, 0.05, 0.006, C.ink, 0, 0.062, -0.34);
+  const body = part(forged(`diff/body/${team}${lod}`, (f) => {
+    grip(f, GRAPH, INK, { fine: fp, accent: tc });
+    // Ложемент: рукоять держит трубу снизу
+    f.slab(fillet([[0.036, 0.076], [0.036, 0.052, 0.006], [0.004, 0.044, 0.01], [-0.09, 0.046, 0.008], [-0.112, 0.062], [-0.112, 0.076]], fp ? 3 : 1), 0.046, 0.0028, GRAPH, 0, 0, 0, ANOD);
+    printer(f, tc, fp); desk(f, tc, fp); tube(f, tc, fp, zb); monitorMount(f, fp); inkLines(f, fp);
+    rings(f, fp); cuff(f, tc, fp); foregripBody(f, tc, fp);
+    fp ? fins(f, tc, fp, [Math.PI * 1.17, -Math.PI * 0.17], 0.012) : fins(f, tc, fp, [0.25, 0.75, 1.25, 1.75].map((k) => k * Math.PI), 0.135, 1.12);
   }));
 
-  const screenMat = screenMaterial();
-  const screen = new THREE.Mesh(forged('diff/screen', (f) => { f.add(new THREE.PlaneGeometry(0.15, 0.108), '#fff', 0, 0, 0); }).clone(), screenMat);
-  // UV картинки — свои, полные: этот меш рисуется не атласом.
-  (screen.geometry as THREE.BufferGeometry).setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2));
-  screen.position.set(-0.0905, TY + 0.012, -0.152); screen.rotation.y = -Math.PI / 2;
+  // Светящееся: патронник за стеклом люка и ленты колец
+  const net = diffusionMaterial();
+  const latent = new THREE.Mesh(once(`latent${lod}`, () => bands(new Panes().disc(0.0502, TY, zb + 0.002, fp ? 24 : 10).disc(0.0484, TY, -0.474, fp ? 14 : 12, true), fp ? 24 : 15).build()), net);
+  const screen = new THREE.Group(); screen.position.set(SCREEN.x, SCREEN.y, SCREEN.z);
+  const pane = new THREE.Mesh(once('screen', () => new Panes().screen(SCREEN.w, SCREEN.h, 0.004, 0).build()), net);
+  pane.rotation.y = -Math.PI / 2; pane.position.set(-0.0006, 0, PANE_Z);
+  screen.add(part(forged(`diff/monitor/${team}${lod}`, (f) => monitor(f, tc, fp))), pane);
+  for (const m of [latent, pane]) m.userData.soft = true;
 
-  const cart = new THREE.Group(); cart.position.set(0, 0.214, -0.12);
-  const cartBody = part(forged('diff/cart', (f) => {
-    f.box(0.116, 0.022, 0.084, 0.006, C.ink, 0, 0.004, 0); f.box(0.116, 0.008, 0.084, 0.003, C.ink, 0, 0.052, 0);
-    for (const x of [-0.055, -0.0185, 0.0185, 0.055]) f.box(0.005, 0.046, 0.08, 0.001, C.ink, x, 0.03, 0);
-    f.box(0.04, 0.018, 0.014, 0.005, C.ink, 0, 0.063, 0.02);
-  }));
-  const inks = new Gauge(INKS.length, (f, i) => f.box(0.03, 0.038, 0.076, 0.006, '#fff', (i - 1) * 0.0365, 0.031, 0, { rough: 0.15 }), (i) => INKS[i], '#4a4e60', 0.9);
-  cart.add(cartBody, inks.mesh);
+  const breech = new THREE.Group(); breech.position.set(HATCH.x, TY, zb + 0.0125);
+  breech.add(part(forged(`diff/hatch/${team}${lod}`, (f) => hatch(f, tc, fp))));
+  if (fp) { const glass = new THREE.Mesh(once('porthole', () => turned([[0, 0.0212], [0.02, 0.0196], [0.0355, 0.0152], [0.0448, 0.0108], [0.0446, 0.0025], [0, 0.0022]], 20)), lensGlass()); glass.position.x = -HATCH.x; glass.userData.soft = true; breech.add(glass); }
 
-  const paper = part(forged('diff/paper', (f) => { f.box(0.1, 0.13, 0.0015, 0, '#fbfaf5', 0, 0.065, 0); f.decal('sheet', 0.098, 0.124, '#fbfaf5', 0, 0.065, 0.0012); }), 0, 0.218, -0.2);
-  paper.rotation.x = -0.5;
-
-  const pct = new Counter(2, 0.032, 0.02, '#7cff5b');
-  pct.mesh.position.set(-0.0915, TY - 0.034, -0.2); pct.mesh.rotation.y = -Math.PI / 2;
+  const full = forged(`diff/cart${lod}`, (f) => cartridge(f, fp, false)), drained = forged(`diff/cart/dry${lod}`, (f) => cartridge(f, fp, true));
+  const cart = part(full, 0, 0.214, -0.12);
+  const paper = part(forged(`diff/paper${lod}`, (f) => sheet(f, fp)), 0, 0.218, -0.2);
+  paper.rotation.x = -0.5; paper.userData.soft = true;
+  const skin = handMaterial(), hand = piece(forged(`diff/crown${lod}`, (f) => crown(f, fp)), 0, TY, 0, skin);
+  hand.userData.soft = true;
 
   const muzzle = anchor(0, TY, -0.55), foregrip = anchor(0, 0.012, -0.34);
-  root.add(body, screen, cart, paper, pct.mesh, muzzle, foregrip);
-  let k = 1, shown = 1, feed = 1;
+  root.add(body, latent, screen, breech, cart, paper, hand, muzzle, foregrip);
+
+  const flex = new Spring(0, 150, 9), flip = new Spring(FLIP, 220, 13), door = new Spring(0, 130, 10);
+  let k = 1, shown = 1, feed = 1, prevAmmo = -1, since = 9;
   return {
-    root, muzzle, foregrip, parts: { cart, paper, screen },
+    root, muzzle, foregrip, parts: { cart, paper, screen, breech, hand },
     update(dt, t, s) {
       const rl = s.reload, loaded = s.ammo > 0;
+      since += dt;
+      // Выстрел: пальцы разжимаются и кидают, по кольцам бежит волна.
+      if (prevAmmo > s.ammo && rl < 0) { flex.kick(17); since = 0; }
+      prevAmmo = s.ammo;
       // Заряд один: выстрелил — на экране шум и лист втянут, пока новый снаряд не «отрендерится» к концу перезарядки.
       k = rl >= 0 ? span(rl, 0.7, 1) : loaded ? Math.min(1, k + dt / 0.85) : 0;
       shown = damp(shown, k, 14, dt);
-      screenMat.u.uK.value = shown; screenMat.u.uT.value = t;
-      pct.set(shown * 99, shown < 0.4);
+      net.u.uK.value = shown > 0.985 ? 1 : shown; net.u.uT.value = t; net.u.uPulse.value = Math.max(0, 1 - since * 1.6);
       feed = rl >= 0 ? smooth(span(rl, 0.68, 0.95)) : loaded ? Math.min(1, feed + dt * 1.1) : 0;
-      paper.position.y = 0.128 + feed * 0.09 + (feed < 1 && feed > 0 ? Math.sin(t * 70) * 0.0012 : 0);
+      const buzz = feed < 1 && feed > 0 ? Math.sin(t * 70) * 0.0012 : 0;
+      paper.position.y = 0.128 + feed * 0.09 + buzz;
       paper.position.z = -0.151 - feed * 0.049;
+      paper.visible = feed > 0.01;
+      // Экран откинут к стрелку; палец при перезарядке прижимает его к корпусу, и он отщёлкивает обратно.
+      screen.rotation.y = flip.update(rl > 0.78 && rl < 0.885 ? 0 : FLIP, dt);
+      // Люк: распахнуть, вытряхнуть недосчитанное, захлопнуть кулаком.
+      breech.rotation.y = Math.max(0, door.update(rl < 0 ? 0 : 1.4 * hump(rl, 0.225, 0.29, 0.705, 0.745), dt));
+      // Пальцы: от скуки перебирают, пустые обвисают, ждут снаряд — барабанят, готово — потянулись.
+      const wide = flex.update(0, dt), bored = loaded && rl < 0 ? 0 : 1, ready = rl < 0 ? 0 : hump(rl, 0.88, 0.94, 0.97, 1);
+      for (let i = 0; i < 6; i++) {
+        const drum = rl > 0.3 && rl < 0.88 ? Math.max(0, Math.sin(t * 9 - i * 0.75)) ** 3 * 0.3 : 0, idle = Math.sin(t * 1.25 + i * 1.7) * 0.045 + Math.sin(t * 0.7 + i * 2.6) * 0.035, b = skin.bend.value[i];
+        b.x = damp(b.x, idle - bored * 0.26 + drum + ready * 0.5, 9, dt) ; b.y = damp(b.y, idle * 1.4 - bored * 0.5 - drum * 0.4 + ready * 0.45, 9, dt);
+      }
+      skin.open.value = wide;
       // Картридж: старый вылетает дугой влево перед лицом, новый возвращается той же дорогой и защёлкивается.
       const lift = rl < 0 ? 0 : hump(rl, 0.12, 0.24, 0.52, 0.64);
       // Новый перед установкой трясут, как тонер.
@@ -144,8 +92,8 @@ export function diffuserGun(team: TeamId, fp = false): WeaponModel {
       cart.position.set(-lift * 0.42, 0.214 - lift * 0.05 + Math.sin(lift * Math.PI) * 0.13 + shake * 0.035, -0.12 - lift * 0.22);
       cart.rotation.set(0, 0, lift * 0.7 + shake * 0.2);
       cart.visible = !(rl > 0.25 && rl < 0.4);
-      inks.set(loaded || rl >= 0.32 ? INKS.length : 0);
+      cart.geometry = loaded || rl >= 0.32 ? full : drained;
     },
-    dispose() { inks.dispose(); pct.dispose(); screenMat.dispose(); screen.geometry.dispose(); },
+    dispose() { net.dispose(); skin.dispose(); },
   };
 }

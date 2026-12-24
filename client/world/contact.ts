@@ -10,15 +10,20 @@ const FLOATING: ReadonlySet<AnyProp> = new Set<PropKind>(['ceilingLamp', 'highba
 /** Ширина основания, если она заметно меньше габарита. */
 const BASE: Partial<Record<AnyProp, number>> = { palm: 0.5, palmYoung: 0.45, roboArm: 1, satDish: 0.6, camel: 0.9 };
 
-export function contactShadows(map: MapDef): THREE.Mesh {
+export interface ContactShadows { mesh: THREE.Mesh; /** Убрать или вернуть пятно под предметом с этим номером. */ set(prop: number, on: boolean): void }
+
+export function contactShadows(map: MapDef): ContactShadows {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
-  for (const p of map.props) {
+  /** Предмет → первая вершина и сила его пятна. */
+  const spots = new Map<number, [number, number]>();
+  for (const [i, p] of map.props.entries()) {
     const def: PropDef = propDef(p.kind), h = def.size[1], base = BASE[p.kind], w = base ?? def.size[0], d = base ?? def.size[2];
     // У пальмы на земле стоит только ствол, у лесов — тонкие стойки: пятно по габариту кроны выглядело бы ямой.
     if (def.wall || h < 0.2 || FLOATING.has(p.kind)) continue;
     // На столах — пятно поменьше и послабее.
     const table = Math.abs(p.y % 0.3) > 0.02 && Math.abs(p.y - 3.6) > 0.02, s = table ? 0.05 : SPREAD, k = table ? 0.4 : h > 1.2 ? 0.75 : 0.55;
     const a = (p.rot ?? 0) * (Math.PI / 2) + (p.yaw ?? 0), c = Math.cos(a), n = Math.sin(a), hw = w / 2 + s, hd = d / 2 + s, o = pos.length / 3;
+    spots.set(i, [o, k]);
     for (const [x, z] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
       const lx = x * hw, lz = z * hd;
       pos.push(p.x + lx * c + lz * n, p.y + 0.004, p.z - lx * n + lz * c); uv.push((x + 1) / 2, (1 - z) / 2); col.push(1, 1, 1, k);
@@ -30,5 +35,14 @@ export function contactShadows(map: MapDef): THREE.Mesh {
   const t = canvasTexture(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(11px)'; c.fillStyle = '#1a1030'; c.beginPath(); c.roundRect(26, 26, w - 52, h - 52, 14); c.fill(); });
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 }));
   m.name = 'contact'; m.matrixAutoUpdate = false;
-  return m;
+  const color = g.getAttribute('color') as THREE.BufferAttribute;
+  return {
+    mesh: m,
+    set(prop, on) {
+      const s = spots.get(prop);
+      if (!s) return; // настенное и подвесное пятна не отбрасывают
+      for (let i = 0; i < 4; i++) color.setW(s[0] + i, on ? s[1] : 0);
+      color.addUpdateRange(s[0] * 4, 16); color.needsUpdate = true;
+    },
+  };
 }

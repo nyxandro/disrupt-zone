@@ -1,6 +1,7 @@
 import { h } from './dom';
 
-const KEYS: readonly [string, readonly string[], string][] = [
+type Row = readonly [what: string, keys: readonly string[], note: string];
+const KEYS: readonly Row[] = [
   ['Ходить', ['W', 'A', 'S', 'D'], ''],
   ['Бежать', ['Shift'], ''],
   ['Присесть', ['C', 'Ctrl'], ''],
@@ -11,15 +12,19 @@ const KEYS: readonly [string, readonly string[], string][] = [
   ['Оружие', ['1', '…', '6'], 'или колесо мыши; X — прошлое'],
   ['Ударить клавиатурой', ['V'], 'или средней кнопкой мыши'],
   ['Обоссать', ['F'], 'держи, пока пузырь не пуст'],
-  ['Кинуть кружку', ['G'], ''],
-  ['Кинуть капчу', ['Q'], 'слепит всех, кто рядом'],
+  ['Кинуть кружку или капчу', ['G', 'Q'], 'капча слепит всех, кто рядом'],
   ['Насмешка', ['T'], 'держи и выбирай мышью'],
-  ['Счёт', ['Tab'], ''],
-  ['Чат', ['Enter'], ''],
-  ['Пауза', ['Esc'], ''],
+  ['Счёт, чат, пауза', ['Tab', 'Enter', 'Esc'], ''],
 ];
+/** Чего нет в дедматче. */
+const STORY: readonly Row[] = [
+  ['Нажать, взять, поднять', ['E'], 'рычаг и раненого — держать'],
+  ['Джетпак', ['Пробел'], 'держи в воздухе, бак полнится на земле'],
+  ['Кабели и тросы', ['Пробел'], 'цепляешься сам, пробел — соскочить'],
+];
+const row = ([what, keys, note]: Row) => h('div', 'dz-keys-r',
+  h('dt', '', what, note ? h('small', '', note) : null),
+  h('dd', '', ...keys.map((k) => (k === '…' ? h('span', '', '…') : h('kbd', 'dz-kbd', k)))));
 export function controlsView(): HTMLElement {
-  return h('dl', 'dz-keys', ...KEYS.map(([what, keys, note]) => h('div', 'dz-keys-r',
-    h('dt', '', what, note ? h('small', '', note) : null),
-    h('dd', '', ...keys.map((k) => (k === '…' ? h('span', '', '…') : h('kbd', 'dz-kbd', k)))))));
+  return h('div', 'dz-keys-in', h('dl', 'dz-keys', ...KEYS.map(row)), h('h3', 'dz-h3 dz-keys-h', 'Только в истории'), h('dl', 'dz-keys is-story', ...STORY.map(row)));
 }

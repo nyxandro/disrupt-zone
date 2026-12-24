@@ -1,12 +1,72 @@
 /** Что из обстановки ломается и насколько это крепкое. Чего здесь нет — то не ломается вовсе. */
-import type { AnyProp } from './props';
+import type { LevelKey } from './maps/types';
+import type { AnyProp, PropKind } from './props';
+
+/** Из чего сделан: какие обломки, искры и звук. cloth — тряпки, feather — курица, ceramic — унитазы и горшки, sand — мешки с песком. */
+export type Stuff = 'wood' | 'electronics' | 'glass' | 'plastic' | 'metal' | 'soft' | 'paper' | 'water' | 'stone' | 'plant' | 'ceramic' | 'cloth' | 'feather' | 'sand';
 
 export interface Breakable {
-  /** Прочность. На половине предмет выглядит побитым, на нуле разлетается. */
+  /** Прочность. На половине предмет выглядит побитым, на нуле разлетается. Для сравнения: пуля токеномёта — 13, рельса — 78, взрыв рядом — 136. */
   hp: number;
-  /** Из чего сделан: какие обломки, искры и звук. */
-  stuff: 'wood' | 'electronics' | 'glass' | 'plastic' | 'metal' | 'soft' | 'paper' | 'water' | 'stone' | 'plant';
+  stuff: Stuff;
+  /** Слишком тяжёлый: выглядит побитым, но с места не денется. */
+  stays?: true;
 }
 
-const BREAKABLES: Partial<Record<AnyProp, Breakable>> = {};
-export const breakable = (kind: AnyProp): Breakable | undefined => BREAKABLES[kind];
+const b = (stuff: Stuff, hp: number): Breakable => ({ hp, stuff });
+const heavy = (stuff: Stuff, hp: number): Breakable => ({ hp, stuff, stays: true });
+
+/**
+ * Мелочь и экраны — пара попаданий, мебель — сосредоточенный огонь или взрыв, укрытия — полмагазина команды.
+ * Числа подобраны прогоном десятиминутных боёв ботов 5 на 5: за бой разбивается от четверти до 45 % ломаемого.
+ */
+const BREAKABLES: Partial<Record<PropKind, Breakable>> = {
+  // рабочие места
+  desk: b('wood', 780), bossDesk: b('wood', 620), chair: b('plastic', 270), gamerChair: b('soft', 290), partition: b('soft', 560),
+  monitor: b('electronics', 48), monitorDual: b('electronics', 72), laptopOpen: b('electronics', 39), deskClutter: b('paper', 39), paperStack: b('paper', 20), rubberDuck: b('plastic', 13),
+  // кухня
+  waterCooler: b('water', 120), coffeeMachine: b('electronics', 120), counter: b('wood', 460), fridge: heavy('metal', 700), microwave: b('electronics', 60),
+  kitchenTable: b('wood', 280), barStool: b('wood', 80), vending: b('electronics', 900),
+  // отдых
+  sofa: b('soft', 560), beanbag: b('soft', 210), arcade: b('electronics', 420), pingpong: b('wood', 700), aquarium: b('water', 210),
+  // переговорки
+  meetingTable: b('wood', 560), whiteboard: b('plastic', 200), tv: b('electronics', 104),
+  // серверная
+  serverRack: heavy('electronics', 520),
+  // туалет
+  toilet: b('ceramic', 190), urinal: b('ceramic', 110), sink: b('ceramic', 200), mirror: b('glass', 24),
+  // прочее
+  plant: b('plant', 140), bigPlant: b('plant', 290), shelf: b('wood', 540), printer: b('electronics', 260), boxStack: b('paper', 290), trashBin: b('plastic', 50),
+  receptionDesk: b('wood', 760), goldenRobot: heavy('metal', 900), floorLamp: b('glass', 52), ceilingLamp: b('glass', 52),
+  poster: b('paper', 78), posterWide: b('paper', 104), neonSign: b('glass', 78), clock: b('plastic', 39), extinguisher: b('metal', 40), ledTicker: b('electronics', 78),
+
+  // завод: линия
+  conveyor: heavy('metal', 900), conveyorEnd: heavy('metal', 800), roboArm: b('electronics', 330), press: heavy('metal', 1400), cncMachine: heavy('electronics', 900), scanGate: heavy('electronics', 520),
+  // агенты и роботы
+  agentWorker: b('electronics', 104), chargePod: heavy('electronics', 600), deliveryBot: b('electronics', 90), drone: b('electronics', 26), bossHologram: b('electronics', 90),
+  // склад
+  palletBoxes: b('paper', 117), palletLow: b('paper', 104), forklift: heavy('metal', 900), barrelGroup: heavy('metal', 700), crateMetal: b('metal', 200), cableReel: b('wood', 200),
+  // инженерия
+  ventUnit: heavy('metal', 700), generator: heavy('electronics', 800), controlDesk: b('electronics', 180), powerCabinet: b('electronics', 220), turnstile: b('metal', 220),
+  highbayLamp: b('glass', 26), warningBeacon: b('glass', 20), factorySign: b('metal', 26), factoryPoster: b('paper', 26), kpiBoard: b('electronics', 65), timeClock: b('electronics', 40), bigFan: heavy('metal', 420),
+
+  // песчаный город: ящики и укрытия
+  woodCrate: b('wood', 240), woodCrateBig: b('wood', 390), dataCrate: b('electronics', 310), barrelRust: b('metal', 104), sandbags: b('sand', 280),
+  // техника
+  oldCar: heavy('metal', 1100), cyberPickup: heavy('metal', 1300), dieselGen: heavy('electronics', 800), solarPanel: b('glass', 110), satDish: b('metal', 60),
+  // базар
+  gpuStall: b('wood', 240), clayPot: b('ceramic', 45), clayPots: b('ceramic', 65), rugStack: b('cloth', 220), stoneWell: heavy('stone', 1100),
+  palmYoung: b('plant', 180), dryBush: b('plant', 20), chicken: b('feather', 13), bombDeploy: b('electronics', 50),
+  // стены и верёвки
+  wantedPoster: b('paper', 26), shutters: b('wood', 36), oldDoor: b('wood', 104), awning: b('cloth', 39), wallRug: b('cloth', 26), acUnit: b('electronics', 80), wallLantern: b('glass', 20), laundryLine: b('cloth', 40),
+};
+
+const own = new Map<string, Breakable>();
+/** Предметы уровня прохождения: ключи без приставки, как в registerProps. */
+export function registerBreakables(level: LevelKey, defs: Record<string, Breakable>): void {
+  for (const [k, d] of Object.entries(defs)) {
+    if (!(d.hp > 0)) throw new Error(`BREAKABLE_HP_INVALID: у предмета «${level}:${k}» прочность ${d.hp}, а должна быть больше нуля`);
+    own.set(`${level}:${k}`, d);
+  }
+}
+export const breakable = (kind: AnyProp): Breakable | undefined => (Object.hasOwn(BREAKABLES, kind) ? BREAKABLES[kind as PropKind] : own.get(kind));

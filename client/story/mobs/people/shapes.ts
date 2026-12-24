@@ -1,0 +1,174 @@
+/**
+ * Заготовки форм для мобов: те же приёмы, что у героев, но свои — герои обрастают подробностями, а мобов на экране десяток. Везде один порядок обхода: угол 0 — правый бок (+X), четверть круга — лицо (-Z),
+ * половина — левый бок, три четверти — спина. Поэтому надпись на развёртке читается и спереди, и сзади.
+ */
+import * as THREE from 'three';
+
+export type P3 = readonly [number, number, number];
+
+/** Поперечный срез: полуширина rx, глубина вперёд zf и назад zb, p — «квадратность» (2 — овал, 4 — почти коробка). */
+export interface Ring { y: number; rx: number; zf: number; zb?: number; x?: number; z?: number; p?: number }
+type FullRing = Required<Ring>;
+
+const full = (r: Ring): FullRing => ({ x: 0, z: 0, p: 2, ...r, zb: r.zb ?? r.zf });
+const FIELDS = ['y', 'rx', 'zf', 'zb', 'x', 'z', 'p'] as const;
+
+function catmull(a: number, b: number, c: number, d: number, t: number): number {
+  const t2 = t * t;
+  return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t2 * t);
+}
+
+/** Плавно уплотняет редкие опорные срезы. */
+export function smoothRings(rings: readonly Ring[], sub: number): FullRing[] {
+  const src = rings.map(full);
+  const out: FullRing[] = [];
+  for (let i = 0; i < src.length - 1; i++) {
+    const a = src[Math.max(0, i - 1)], b = src[i], c = src[i + 1], d = src[Math.min(src.length - 1, i + 2)];
+    for (let k = 0; k < sub; k++) {
+      const r = {} as FullRing;
+      for (const f of FIELDS) r[f] = catmull(a[f], b[f], c[f], d[f], k / sub);
+      r.rx = Math.max(r.rx, 0.0005); r.zf = Math.max(r.zf, 0.0005); r.zb = Math.max(r.zb, 0.0005);
+      out.push(r);
+    }
+  }
+  out.push(src[src.length - 1]);
+  return out;
+}
+
+const superR = (c: number, s: number, p: number) => (Math.abs(c) ** p + Math.abs(s) ** p) ** (-1 / p);
+
+export interface LoftOptions {
+  seg?: number; sub?: number;
+  /** Высота купола на концах; 0 — плоская крышка, false — открытый край. */
+  top?: number | false; bottom?: number | false;
+  /** Множитель радиуса: пряди, рёбра, складки. a — угол, v — 0 снизу, 1 сверху. */
+  mod?: (a: number, v: number) => number;
+}
+
+/** Тело вращения по срезам снизу вверх: торс, руки, ноги, головы, ботинки. */
+export function loft(rings: readonly Ring[], o: LoftOptions = {}): THREE.BufferGeometry {
+  const seg = o.seg ?? 16;
+  // Срезы можно давать и сверху вниз; обход граней требует снизу вверх.
+  let rs = smoothRings(rings[0].y > rings[rings.length - 1].y ? [...rings].reverse() : rings, o.sub ?? 2);
+  const y0 = rs[0].y, y1 = rs[rs.length - 1].y;
+  const dome = (r: FullRing, h: number, sign: number): FullRing[] => {
+    const steps = h === 0 ? [1] : h < 0.02 ? [0.65, 1] : h < 0.06 ? [0.4, 0.78, 1] : [0.28, 0.54, 0.78, 1];
+    return steps.map((k) => {
+      const w = h === 0 ? 0.001 : Math.max(0.001, Math.cos((k * Math.PI) / 2));
+      return { ...r, y: r.y + sign * h * Math.sin((k * Math.PI) / 2), rx: r.rx * w, zf: r.zf * w, zb: r.zb * w };
+    });
+  };
+  if (o.top !== false) rs = rs.concat(dome(rs[rs.length - 1], o.top ?? 0, 1));
+  if (o.bottom !== false) rs = dome(rs[0], o.bottom ?? 0, -1).reverse().concat(rs);
+  const cols = seg + 1, pos = new Float32Array(rs.length * cols * 3), uv = new Float32Array(rs.length * cols * 2);
+  rs.forEach((r, j) => {
+    const v = THREE.MathUtils.clamp((r.y - y0) / (y1 - y0 || 1), 0, 1);
+    for (let i = 0; i < cols; i++) {
+      const a = ((i % seg) / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const k = superR(c, s, r.p) * (o.mod ? o.mod(a, v) : 1), at = j * cols + i;
+      pos[at * 3] = r.x + c * k * r.rx; pos[at * 3 + 1] = r.y; pos[at * 3 + 2] = r.z - s * k * (s >= 0 ? r.zf : r.zb);
+      uv[at * 2] = i / seg; uv[at * 2 + 1] = v;
+    }
+  });
+  return grid(pos, uv, cols, rs.length, true);
+}
+
+/** Собирает сетку cols×rows в геометрию с гладкими нормалями; wrap сшивает крайние столбцы. */
+export function grid(pos: Float32Array, uv: Float32Array, cols: number, rows: number, wrap: boolean): THREE.BufferGeometry {
+  const index: number[] = [];
+  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+    const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
+    index.push(a, b, d, a, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  if (wrap) {
+    const n = g.getAttribute('normal') as THREE.BufferAttribute;
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    for (let j = 0; j < rows; j++) {
+      const a = j * cols, b = a + cols - 1;
+      v.fromBufferAttribute(n, a).add(w.fromBufferAttribute(n, b)).normalize();
+      n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z);
+    }
+  }
+  return g;
+}
+
+export interface TubeOptions { seg?: number; steps?: number; closed?: boolean; flat?: number; caps?: boolean | 'end' }
+/** Трубка вдоль плавной линии: провода, пальцы, брови, пряди. r — толщина или функция от 0..1. flat сплющивает. */
+export function tube(points: readonly P3[], r: number | ((t: number) => number), o: TubeOptions = {}): THREE.BufferGeometry {
+  const seg = o.seg ?? 6, steps = o.steps ?? points.length * 2, closed = o.closed ?? false, flat = o.flat ?? 1;
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed);
+  const fr = curve.computeFrenetFrames(steps, closed);
+  const rad = typeof r === 'number' ? () => r : r;
+  const rows: { c: THREE.Vector3; n: THREE.Vector3; b: THREE.Vector3; r: number }[] = [];
+  for (let i = 0; i <= steps; i++) rows.push({ c: curve.getPointAt(i / steps), n: fr.normals[i], b: fr.binormals[i], r: rad(i / steps) });
+  if (!closed && o.caps !== false) {
+    const both = o.caps !== 'end';
+    const cap = (row: typeof rows[0], t: THREE.Vector3, sign: number) => [0.62, 1].map((k) => ({
+      ...row, c: row.c.clone().addScaledVector(t, sign * row.r * Math.sin((k * Math.PI) / 2) * 0.9), r: Math.max(0.0002, row.r * Math.cos((k * Math.PI) / 2)),
+    }));
+    if (both) rows.unshift(...cap(rows[0], fr.tangents[0], -1).reverse());
+    rows.push(...cap(rows[rows.length - 1], fr.tangents[steps], 1));
+  }
+  const cols = seg + 1, pos = new Float32Array(rows.length * cols * 3), uv = new Float32Array(rows.length * cols * 2);
+  rows.forEach((w, j) => {
+    for (let i = 0; i < cols; i++) {
+      const a = ((i % seg) / seg) * Math.PI * 2, c = Math.cos(a) * w.r, s = Math.sin(a) * w.r * flat, at = j * cols + i;
+      pos[at * 3] = w.c.x + w.n.x * c + w.b.x * s; pos[at * 3 + 1] = w.c.y + w.n.y * c + w.b.y * s; pos[at * 3 + 2] = w.c.z + w.n.z * c + w.b.z * s;
+      uv[at * 2] = i / seg; uv[at * 2 + 1] = j / (rows.length - 1);
+    }
+  });
+  return grid(pos, uv, cols, rows.length, true);
+}
+
+const cache = new Map<string, THREE.BufferGeometry>();
+const once = (key: string, make: () => THREE.BufferGeometry) => { let g = cache.get(key); if (!g) { g = make(); cache.set(key, g); } return g; };
+/** Единичный шар; размеры задаются масштабом при добавлении. */
+export const ball = (seg = 12) => once(`b${seg}`, () => new THREE.SphereGeometry(1, seg, Math.max(5, Math.round(seg * 0.6))));
+/** Дешёвый шарик для кудрей и заклёпок. */
+export const bead = (detail = 1) => once(`i${detail}`, () => {
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  g.setAttribute('normal', g.getAttribute('position').clone());
+  return g;
+});
+/** Купол с полюсом вверх, theta — раствор от полюса. */
+export const cap = (seg: number, theta: number) => once(`c${seg},${theta}`, () => new THREE.SphereGeometry(1, seg, Math.max(3, Math.round(seg * theta / 5)), 0, Math.PI * 2, 0, theta));
+export const cyl = (rt: number, rb: number, h: number, seg = 14, open = false) => once(`y${rt},${rb},${h},${seg},${open}`, () => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open));
+export const ringGeo = (r: number, tubeR: number, seg = 16, tubeSeg = 5) => once(`t${r},${tubeR},${seg},${tubeSeg}`, () => new THREE.TorusGeometry(r, tubeR, tubeSeg, seg));
+
+/** Форма головы таблицей по высоте: рот и брови каждый кадр спрашивают, где кожа под точкой (x, y). */
+export class HeadShape {
+  private static readonly STEPS = 72;
+  /** По пять чисел на шаг: z, zf, zb, rx, p. */
+  private readonly t = new Float64Array((HeadShape.STEPS + 1) * 5);
+  private readonly y0: number; private readonly k: number;
+  private f = 0; private o = 0;
+  constructor(readonly rings: readonly Ring[]) {
+    const rs = smoothRings(rings, 6), last = rs[rs.length - 1];
+    this.y0 = rs[0].y; this.k = HeadShape.STEPS / (last.y - rs[0].y);
+    for (let s = 0, i = 1; s <= HeadShape.STEPS; s++) {
+      const y = this.y0 + s / this.k;
+      while (i < rs.length - 1 && rs[i].y < y) i++;
+      const a = rs[i - 1], b = rs[i], w = THREE.MathUtils.clamp((y - a.y) / (b.y - a.y || 1), 0, 1);
+      this.t.set([a.z + (b.z - a.z) * w, a.zf + (b.zf - a.zf) * w, a.zb + (b.zb - a.zb) * w, a.rx + (b.rx - a.rx) * w, a.p + (b.p - a.p) * w], s * 5);
+    }
+  }
+  private seek(y: number): void {
+    const s = Math.min(HeadShape.STEPS - 0.0001, Math.max(0, (y - this.y0) * this.k)), i = Math.floor(s);
+    this.o = i * 5; this.f = s - i;
+  }
+  private get(c: number): number { const a = this.t[this.o + c]; return a + (this.t[this.o + 5 + c] - a) * this.f; }
+  /** z кожи спереди. За краем лица прижимается к боку. */
+  front(x: number, y: number): number {
+    this.seek(y);
+    const p = this.get(4), k = Math.min(0.985, Math.abs(x) / this.get(3));
+    return this.get(0) - this.get(1) * (1 - k ** p) ** (1 / p);
+  }
+  /** Полуширина на высоте y. */
+  side(y: number): number { this.seek(y); return this.get(3); }
+  back(y: number): number { this.seek(y); return this.get(0) + this.get(2); }
+}

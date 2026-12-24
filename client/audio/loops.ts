@@ -1,6 +1,8 @@
 /** Длящиеся звуки. Кольца сшиваются в render.ts, здесь только содержимое. */
 import type { LoopId } from '../contracts';
+import { jet, machine, ride, wind } from './loops-gear';
 import { factory, dust } from './places';
+import { cables, cloud, core, hr, slop, train, vc } from './places-story';
 import { TAIL, type LoopDef } from './render';
 import { keyClack } from './sounds-weapons';
 
@@ -80,7 +82,9 @@ const office: LoopDef = {
 
 export const LOOPS: Record<LoopId, LoopDef> = {
   water, pee, token, office, factory, dust,
-  jet: water, ride: factory, wind: dust, machine: factory,
-  'story:hr': office, 'story:cables': factory, 'story:slop': dust, 'story:train': factory, 'story:vc': office, 'story:cloud': dust, 'story:core': factory,
+  jet, ride, wind, machine,
+  'story:hr': hr, 'story:cables': cables, 'story:slop': slop, 'story:train': train, 'story:vc': vc, 'story:cloud': cloud, 'story:core': core,
 };
-export const LOOP_IDS = Object.keys(LOOPS) as LoopId[];
+export const ARENA_LOOPS: readonly LoopId[] = ['water', 'pee', 'token', 'office', 'factory', 'dust'];
+/** Петли, без которых прохождению не обойтись; фон уровня готовится отдельно. */
+export const STORY_LOOPS: readonly LoopId[] = ['machine', 'jet', 'ride', 'wind'];

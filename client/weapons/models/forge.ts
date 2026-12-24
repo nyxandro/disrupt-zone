@@ -1,84 +1,20 @@
 /**
  * Кузница: собирает много мелких деталей в один меш с общим материалом.
- * Цвет, шероховатость, металл и свечение лежат в вершинах, картинки — в общем атласе,
- * поэтому целое оружие рисуется за несколько вызовов.
+ * Цвет, шероховатость, металл, свечение, фактура и затенение лежат в вершинах, картинки — в общем атласе,
+ * поэтому целое оружие рисуется за несколько вызовов. Формы — в shapes.ts, материал — в uber.ts,
+ * фактуры — в detail.ts, готовые узлы (винты, разъёмы, вентиляторы, кабели) — в hardware.ts.
  */
 import * as THREE from 'three';
-import { atlasTexture, cellRect, BLANK_UV, type Cell } from './atlas';
+import { cellRect, subRect, BLANK_UV, type Cell } from './atlas';
+import { TEX, type Tex } from './detail';
+import { occlusion } from './shade';
+import { bevelBox, blades, drum, hose, latheZ, loft, prism, ring, roundRect, slab, torus, turned, type BladeOpt, type Contour, type HoseOpt, type PrismOpt, type Section } from './shapes';
+import { CLEAR, FX, uber } from './uber';
 
-/**
- * Режимы свечения. Обычное свечение — число до 10; особые режимы сдвинуты на десяток,
- * остаток от него — сила. Фаза радуги хранится на месте шероховатости.
- */
-export const FX = { rainbow: 10, keycap: 20, heat: 30, mask: 40 } as const;
-
-/** Общее время для радуги: одно на все стволы. */
-const uTime = { value: 0 };
-export const setForgeTime = (t: number) => { uTime.value = t; };
-
-export interface UberUniforms { uHeat: { value: number }; uWet: { value: number }; uPee: { value: number }; uFlash: { value: number } }
-export interface UberMaterial extends THREE.MeshStandardMaterial { u: UberUniforms }
-
-const FRAG_PARS = /* glsl */`
-varying vec3 vMat; varying vec3 vObj;
-uniform float uTime, uHeat, uWet, uPee, uFlash;
-vec3 hue(float h){ return clamp(abs(fract(h + vec3(0., .6667, .3333)) * 6. - 3.) - 1., 0., 1.); }
-float cellNoise(vec2 p){ return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
-`;
-const FRAG_COLOR = /* glsl */`
-vec4 decal = texture2D(map, vMapUv);
-bool isMask = vMat.z >= 39.5;
-diffuseColor.rgb = isMask ? vec3(.012,.015,.03) : vColor.rgb * (1. - decal.a) + decal.rgb;
-#ifdef SOAKABLE
-  // Потёки стекают по предплечью: вытянутый шум, который медленно ползёт.
-  float dr = cellNoise(vec2(vObj.x * 130., 3.)) * .6 + .4;
-  float run = smoothstep(.5, .66, sin(vObj.x * 160. + sin(vObj.z * 34. + uTime * .8) * 1.6) * .5 + .5) * dr;
-  float pk = uPee * (.05 + .93 * run);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .7, .01), pk);
-  diffuseColor.rgb *= 1. - .22 * uWet;
-#endif
-`;
-const FRAG_EMIT = /* glsl */`
-if (vMat.z < 9.5) totalEmissiveRadiance += diffuseColor.rgb * vMat.z;
-else if (vMat.z < 19.5) { vec3 c = hue(vMat.x - uTime * .22); diffuseColor.rgb = c * .5; totalEmissiveRadiance += (c * c + .04) * (vMat.z - 10.); }
-else if (vMat.z < 29.5) { vec3 c = hue(vMat.x - uTime * .22); totalEmissiveRadiance += (c * .9 + .1) * decal.a * (vMat.z - 20.); }
-else if (vMat.z < 39.5) {
-  float h = clamp(uHeat, 0., 1.);
-  vec3 cold = vec3(.05, .75, .45), hot = mix(vec3(1., .22, .02), vec3(1., .8, .35), smoothstep(.55, 1., h));
-  totalEmissiveRadiance += mix(cold * .45, hot * (1. + 2.4 * h), smoothstep(.04, .4, h)) * (vMat.z - 30.);
-}
-else totalEmissiveRadiance += vColor.rgb * decal.a * (vMat.z - 40.);
-totalEmissiveRadiance += vec3(uFlash);
-#ifdef SOAKABLE
-totalEmissiveRadiance += vec3(.42, .27, .0) * uPee * run;
-#endif
-`;
-
-function makeUber(soakable: boolean): UberMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlasTexture() }) as UberMaterial;
-  m.u = { uHeat: { value: 0 }, uWet: { value: 0 }, uPee: { value: 0 }, uFlash: { value: 0 } };
-  if (soakable) m.defines = { ...m.defines, SOAKABLE: '' };
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, m.u, { uTime });
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aMat; varying vec3 vMat; varying vec3 vObj;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vObj = position;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
-      .replace('#include <map_fragment>', '')
-      .replace('#include <color_fragment>', FRAG_COLOR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = (vMat.z >= 9.5 && vMat.z < 29.5) ? .5 : vMat.x;\n#ifdef SOAKABLE\nroughnessFactor = mix(roughnessFactor, .06, uWet * .85);\n#endif')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
-      .replace('#include <emissivemap_fragment>', FRAG_EMIT);
-  };
-  m.customProgramCacheKey = () => 'dz-uber' + (soakable ? '-soak' : '');
-  return m;
-}
-let shared: UberMaterial | undefined;
-/** Общий материал всего оружия. Не менять: им рисуются все стволы сразу. */
-export const uber = (): UberMaterial => (shared ??= makeUber(false));
-/** Свой экземпляр: для нагрева рельсы и мокрых рук. Программа видеокарты при этом общая. */
-export const ownUber = (soakable = false): UberMaterial => makeUber(soakable);
+export { FX, lensGlass, ownUber, setForgeTime, uber, type UberMaterial, type UberUniforms } from './uber';
+export { bevelBox, blades, blob, bundle, circle, drum, fillet, gear, hose, latheZ, loft, prism, ring, roundRect, slab, torus, turned } from './shapes';
+export type { BladeOpt, Contour, HoseOpt, PrismOpt, Section } from './shapes';
+export type { Tex } from './detail';
 
 export interface Opt {
   rx?: number; ry?: number; rz?: number;
@@ -86,6 +22,24 @@ export interface Opt {
   rough?: number; metal?: number; glow?: number;
   /** Картинка из атласа, натянутая на UV детали. */
   cell?: Cell;
+  /** Прозрачные места картинки не рисовать вовсе; у decal включено. */
+  clear?: boolean;
+  /** Кусок картинки: столбец, ряд (сверху), столбцов, рядов. */
+  sub?: readonly [number, number, number, number];
+  /** Фактура поверхности; по умолчанию металл шлифован, остальное — литой пластик, светящееся гладко. */
+  tex?: Tex;
+  /** Сила фактуры и крупность её рисунка: 1 — обычные. */
+  texK?: number; texS?: number;
+  /** Потёртость кромок 0..1; по умолчанию лёгкая. У проводов, шаров и прутков её нет. */
+  wear?: number;
+  /** Затенение 0..1 вместо посчитанного при сборке: для деталей, которые утоплены в другом меше. */
+  ao?: number;
+  /** Затенение по месту вершины, если нужен свой переход света в глубину. */
+  shade?: (p: THREE.Vector3) => number;
+  /** Поправка цвета по месту вершины: копоть, цвета побежалости, переход краски. */
+  tint?: (p: THREE.Vector3, c: THREE.Color) => void;
+  /** Сегменты скругления у box: 1 — дёшево, 2–3 — для крупного у самого глаза. */
+  seg?: number;
   /** Фаза радуги по месту вершины. */
   phase?: (p: THREE.Vector3) => number;
   /** UV детали уже указывают в атлас; отрицательные — «без картинки». */
@@ -94,16 +48,36 @@ export interface Opt {
   skin?: (p: THREE.Vector3) => readonly [number, number, number];
 }
 
+/** Место узла: углы или направление лица, масштаб, зеркало по X. */
+export interface Spot { rx?: number; ry?: number; rz?: number; dir?: readonly [number, number, number]; s?: number; flip?: boolean }
+const FACE = new THREE.Vector3(0, 0, 1);
 const M = new THREE.Matrix4(), N = new THREE.Matrix3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-const P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color();
+const L = [0, 0, 0], AXES = [[0, 1, 2], [1, 0, 2], [2, 0, 1]] as const;
+/** Самая длинная сторона детали — первой: вдоль неё идёт шлифовка. */
+function longest(g: THREE.BufferGeometry, o: Opt) {
+  g.computeBoundingBox(); const b = g.boundingBox!, x = (b.max.x - b.min.x) * Math.abs(o.sx ?? 1), y = (b.max.y - b.min.y) * Math.abs(o.sy ?? 1), z = (b.max.z - b.min.z) * Math.abs(o.sz ?? 1);
+  return z >= x && z >= y ? AXES[2] : y > x ? AXES[1] : AXES[0];
+}
+const P = new THREE.Vector3(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), CT = new THREE.Color();
 
 export const METAL: Opt = { rough: 0.28, metal: 0.85 };
 export const GOLD: Opt = { rough: 0.22, metal: 0.9 };
 export const RUBBER: Opt = { rough: 0.85 };
+/** Готовые поверхности для новых моделей. */
+export const STEEL: Opt = { rough: 0.3, metal: 0.95, tex: 'brushed' };
+export const COPPER: Opt = { rough: 0.24, metal: 1, tex: 'brushed', texK: 0.6 };
+/** Анодированный или крашеный металл. */
+export const ANOD: Opt = { rough: 0.42, metal: 0.6, tex: 'cast', texK: 0.4, wear: 0.6 };
+export const CARBON: Opt = { rough: 0.3, metal: 0.35, tex: 'carbon' };
+/** Мягкая накладка на рукоять. */
+export const SOFT: Opt = { rough: 0.78, tex: 'stipple', wear: 0.12 };
+/** Дно щелей и отверстий: чернота, которую не берёт блик. */
+export const VOID: Opt = { rough: 1, tex: 'none', ao: 1 };
 
 export class Forge {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = [];
   private col: number[] = []; private mat: number[] = []; private idx: number[] = [];
+  private surf: number[] = []; private loc: number[] = [];
   private si: number[] = []; private sw: number[] = [];
   /** Дополнительное преобразование поверх места детали: так детали пальцев кладутся в систему их кости. */
   pre: THREE.Matrix4 | null = null;
@@ -115,11 +89,20 @@ export class Forge {
     C.set(color);
     const p = g.getAttribute('position'), nn = g.getAttribute('normal'), t = g.getAttribute('uv');
     const base = this.pos.length / 3;
-    const rect = o.cell ? cellRect(o.cell) : null;
+    const rect = o.cell ? (o.sub ? subRect(o.cell, ...o.sub) : cellRect(o.cell)) : null;
     const rough = o.rough ?? 0.5, metal = o.metal ?? 0, glow = o.glow ?? 0;
+    const tex = TEX[o.tex ?? (o.skin || (glow > 0 && glow < FX.engrave) ? 'none' : metal >= 0.5 ? 'brushed' : 'grain')];
+    const power = tex.k * (o.texK ?? 1), wear = o.wear ?? 0.45, shade = o.ao ?? -1;
+    // Фактура ложится по самой детали: у точёных и гнутых — по развёртке, у остальных — вдоль длинной стороны.
+    const layer = tex.layer + (o.clear ? CLEAR : 0), loc = tex.layer ? g.getAttribute('loc') : undefined, per = (o.texS ?? 1) * tex.tile, axis = g.userData.axis as number;
+    const wrap = loc ? Math.max(1, Math.round(((g.userData.around as number) * Math.abs(o.sx ?? 1)) / per)) / (g.userData.around as number) : 0, k0 = loc && axis === 0 ? wrap : 1 / per, k1 = loc && axis === 1 ? wrap : 1 / per;
+    const order = tex.layer && !loc ? longest(g, o) : AXES[0];
     for (let i = 0; i < p.count; i++) {
       V.fromBufferAttribute(p, i).applyMatrix4(M);
       this.pos.push(V.x, V.y, V.z);
+      if (loc) this.loc.push(loc.getX(i) * k0, loc.getY(i) * k1, 0);
+      else { L[0] = p.getX(i) * (o.sx ?? 1); L[1] = p.getY(i) * (o.sy ?? 1); L[2] = p.getZ(i) * (o.sz ?? 1); this.loc.push(L[order[0]] / per, L[order[1]] / per, L[order[2]] / per); }
+      this.surf.push(layer, power, wear, o.shade ? o.shade(V) : shade);
       if (o.skin) { const [a, b, w] = o.skin(V); this.si.push(a, b, 0, 0); this.sw.push(1 - w, w, 0, 0); }
       this.mat.push(o.phase ? o.phase(V) : rough, metal, glow);
       V.fromBufferAttribute(nn, i).applyMatrix3(N).normalize();
@@ -127,7 +110,7 @@ export class Forge {
       if (o.rawUv && t && t.getX(i) >= 0) this.uv.push(t.getX(i), t.getY(i));
       else if (rect && t) this.uv.push(rect[0] + (rect[2] - rect[0]) * t.getX(i), rect[1] + (rect[3] - rect[1]) * t.getY(i));
       else this.uv.push(BLANK_UV[0], BLANK_UV[1]);
-      this.col.push(C.r, C.g, C.b);
+      if (o.tint) { V.fromArray(this.pos, this.pos.length - 3); o.tint(V, CT.copy(C)); this.col.push(CT.r, CT.g, CT.b); } else this.col.push(C.r, C.g, C.b);
     }
     const flip = M.determinant() < 0;
     const n = g.index ? g.index.count : p.count;
@@ -135,25 +118,69 @@ export class Forge {
     for (let i = 0; i < n; i += 3) flip ? this.idx.push(at(i), at(i + 2), at(i + 1)) : this.idx.push(at(i), at(i + 1), at(i + 2));
     return this;
   }
-  box(w: number, h: number, d: number, r: number, color: string, x = 0, y = 0, z = 0, o?: Opt) { return this.add(bevelBox(w, h, d, r), color, x, y, z, o); }
+  /**
+   * Узел целиком: всё, что сделано внутри make, лепится у начала координат и встаёт на место с поворотом и масштабом.
+   * dir — куда развернуть ось +Z узла (вместо углов). Можно вкладывать.
+   */
+  at(x: number, y: number, z: number, o: Spot, make: (f: this) => void): this {
+    const was = this.pre, q = new THREE.Quaternion(), s = o.s ?? 1;
+    if (o.dir) q.setFromUnitVectors(FACE, new THREE.Vector3(...o.dir).normalize()); else q.setFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0));
+    if (o.dir && o.rz) q.multiply(new THREE.Quaternion().setFromAxisAngle(FACE, o.rz));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(o.flip ? -s : s, s, s));
+    this.pre = was ? was.clone().multiply(m) : m;
+    try { make(this); } finally { this.pre = was; }
+    return this;
+  }
+  box(w: number, h: number, d: number, r: number, color: string, x = 0, y = 0, z = 0, o?: Opt) { return this.add(bevelBox(w, h, d, r, o?.seg), color, x, y, z, o); }
   /** Диск или труба вдоль Z с мягкими кромками. */
   drum(r: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 16, bevel = Math.min(r, h) * 0.18) { return this.add(drum(r, r, h, bevel, seg), color, x, y, z, o); }
   /** Простой цилиндр вдоль Z без фаски: для мелочи и стволов. */
-  rod(r: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 7) { return this.add(new THREE.CylinderGeometry(r, r, h, seg).rotateX(Math.PI / 2), color, x, y, z, o); }
+  rod(r: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 7) { return this.add(new THREE.CylinderGeometry(r, r, h, seg).rotateX(Math.PI / 2), color, x, y, z, { wear: 0, ...o }); }
   cone(r0: number, r1: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 14, bevel = Math.min(r0, r1, h) * 0.15) { return this.add(drum(r0, r1, h, bevel, seg), color, x, y, z, o); }
-  /** Кольцо вокруг оси Z. */
-  ring(ro: number, ri: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 20) { return this.add(ring(ro, ri, h, seg), color, x, y, z, o); }
-  ball(r: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 10) { return this.add(new THREE.SphereGeometry(r, seg, Math.max(5, Math.round(seg * 0.7))), color, x, y, z, o); }
-  tube(pts: number[][], r: number, color: string, o?: Opt, seg = 14, rad = 6, closed = false) {
-    const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2])), closed);
-    return this.add(new THREE.TubeGeometry(c, seg, r, rad, closed), color, 0, 0, 0, o);
-  }
-  /** Тело вращения вокруг Z: пары [радиус, z] от заднего конца к переднему. */
+  /** Кольцо вокруг оси Z с овальным сечением. */
+  ring(ro: number, ri: number, h: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 20, sides = 6) { return this.add(ring(ro, ri, h, seg, sides), color, x, y, z, { wear: 0.15, ...o }); }
+  ball(r: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 10) { return this.add(new THREE.SphereGeometry(r, seg, Math.max(5, Math.round(seg * 0.7))), color, x, y, z, { wear: 0, ...o }); }
+  tube(pts: number[][], r: number, color: string, o?: Opt, seg = 14, rad = 6, closed = false) { return this.add(hose(pts, r, { seg, rad, closed }), color, 0, 0, 0, { wear: 0, ...o }); }
+  /** Тело вращения вокруг Z: пары [радиус, z] от заднего конца к переднему. Профиль сглажен целиком; точёные детали с рёбрами — turned. */
   lathe(profile: number[][], color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 16) { return this.add(latheZ(profile, seg), color, x, y, z, o); }
   /** Плоская фигура в плоскости YZ, выдавленная по X: приклады, скобы, плавники. Точки [z, y]. */
-  slab(pts: number[][], depth: number, bevel: number, color: string, x = 0, y = 0, z = 0, o?: Opt) { return this.add(slab(pts, depth, bevel), color, x, y, z, o); }
-  /** Картинка из атласа; без поворота смотрит в +Z. under — цвет поверхности под прозрачными местами. */
-  decal(cell: Cell, w: number, h: number, under: string, x: number, y: number, z: number, o: Opt = {}) { return this.add(new THREE.PlaneGeometry(w, h), under, x, y, z, { ...o, cell }); }
+  slab(pts: number[][], depth: number, bevel: number, color: string, x = 0, y = 0, z = 0, o?: Opt & { holes?: number[][][] }) { return this.add(slab(pts, depth, bevel, o?.seg, o?.holes), color, x, y, z, o); }
+  /**
+   * Картинка из атласа; без поворота смотрит в +Z. Прозрачные места не рисуются, под ними видна сама деталь;
+   * under — её цвет: он нужен полупрозрачным краям букв и гравировке. clear: false — залить фон цветом under.
+   */
+  decal(cell: Cell, w: number, h: number, under: string, x: number, y: number, z: number, o: Opt = {}) { return this.add(new THREE.PlaneGeometry(w, h), under, x, y, z, { clear: true, ...o, cell }); }
+
+  // ── Чистовая работа ──
+  /** Пластина по контуру в плоскости XY, толщина по Z: вырезы, скруглённые кромки. Контур — fillet, roundRect, circle, gear. */
+  prism(contour: Contour, depth: number, color: string, x = 0, y = 0, z = 0, o: Opt & PrismOpt = {}) { return this.add(prism(contour, depth, o), color, x, y, z, o); }
+  /** Плашка со скруглёнными углами: w×h в плоскости XY, толщина d. */
+  plate(w: number, h: number, d: number, corner: number, color: string, x = 0, y = 0, z = 0, o: Opt & PrismOpt & { round?: number } = {}) { return this.add(prism(roundRect(w, h, corner, o.round ?? 3), d, { bevel: Math.min(d * 0.3, 0.0015), ...o }), color, x, y, z, o); }
+  /** Точёная деталь вокруг Z: резкие рёбра остаются резкими. Профиль [радиус, z] от +Z к −Z. */
+  turned(profile: number[][], color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 24) { return this.add(turned(profile, seg), color, x, y, z, o); }
+  /** Круглый бублик: ободки, уплотнители, подсветка. */
+  torus(R: number, r: number, color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 32, sides = 8) { return this.add(torus(R, r, seg, sides), color, x, y, z, { wear: 0, ...o }); }
+  /** Шланг, провод, трубка: r — радиус или функция от доли длины. */
+  hose(pts: number[][], r: number | ((t: number) => number), color: string, o: Opt & Omit<HoseOpt, 'seg'> = {}, seg = 20) { return this.add(hose(pts, r, { ...o, seg }), color, 0, 0, 0, { wear: 0, ...o }); }
+  /** Литая форма через сечения вдоль Z. */
+  loft(sec: Section[], color: string, x = 0, y = 0, z = 0, o?: Opt, seg = 16) { return this.add(loft(sec, seg), color, x, y, z, o); }
+  /** Лопасти вокруг Z. */
+  blades(b: BladeOpt, color: string, x = 0, y = 0, z = 0, o?: Opt) { return this.add(blades(b), color, x, y, z, o); }
+  /**
+   * Стык панелей: тонкая тёмная канавка с настоящими стенками света. Ломаная из точек на плоской поверхности,
+   * up — её нормаль, w — ширина. Лежит на 0.2 мм выше поверхности.
+   */
+  groove(pts: number[][], up: readonly [number, number, number], w: number, color: string, o: Opt = {}) {
+    const g = new THREE.BufferGeometry(), pos: number[] = [], nor: number[] = [], idx: number[] = [], [ux, uy, uz] = up, lift = 0.0002;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l], s = [d[1] * uz - d[2] * uy, d[2] * ux - d[0] * uz, d[0] * uy - d[1] * ux], at = pos.length / 3;
+      // Левая половина смотрит вправо, правая — влево: свет сам рисует канавку.
+      for (const side of [-1, 1]) for (const p of [a, b]) for (const e of [side, 0]) { for (let k = 0; k < 3; k++) { pos.push(p[k] + s[k] * e * w * 0.5 + up[k] * lift); nor.push(up[k] * 0.6 - s[k] * side * 0.8); } }
+      idx.push(at, at + 1, at + 3, at, at + 3, at + 2, at + 4, at + 6, at + 7, at + 4, at + 7, at + 5);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+    return this.add(g, color, 0, 0, 0, { tex: 'none', ao: 0.8, rough: 0.7, ...o });
+  }
 
   get triangles() { return this.idx.length / 3; }
 
@@ -173,6 +200,11 @@ export class Forge {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mat, 3));
+    // Гнутым рукам затенение не считаем: в позе привязки пальцы лежат не там, где окажутся.
+    if (this.si.length) { for (let i = 3; i < this.surf.length; i += 4) this.surf[i] = Math.max(0, this.surf[i]); }
+    else { const r = occlusion(this.pos, this.nor, this.idx, this.surf); this.idx = r.seen; for (let i = 0; i < r.shade.length; i++) this.surf[i * 4 + 3] = r.shade[i]; }
+    g.setAttribute('aSurf', new THREE.Float32BufferAttribute(this.surf, 4));
+    g.setAttribute('aLoc', new THREE.Float32BufferAttribute(this.loc, 3));
     if (this.si.length) {
       this.slim();
       if (this.si.length / 4 !== this.pos.length / 3) throw new Error('WEAPON_SKIN_PARTIAL: часть деталей не привязана к костям');
@@ -204,113 +236,6 @@ export function anchor(x: number, y: number, z: number, rx = 0, ry = 0, rz = 0):
   const o = new THREE.Object3D();
   o.position.set(x, y, z); o.rotation.set(rx, ry, rz);
   return o;
-}
-
-// ───────── Геометрии ─────────
-
-/** Ящик с фаской за 44 треугольника: нормали у фаски переходные, поэтому выглядит скруглённым. */
-export function bevelBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
-  const half = [w / 2, h / 2, d / 2], b = Math.min(r, half[0] * 0.95, half[1] * 0.95, half[2] * 0.95);
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
-  // Номер вершины: угол (3 бита знаков) × ось грани.
-  const id = (sx: number, sy: number, sz: number, a: number) => ((sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0) + (sz > 0 ? 4 : 0)) * 3 + a;
-  for (let c = 0; c < 8; c++) {
-    const s = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1];
-    for (let a = 0; a < 3; a++) {
-      const p = s.map((v, i) => v * (i === a ? half[i] : half[i] - b));
-      pos.push(...p); nor.push(a === 0 ? s[0] : 0, a === 1 ? s[1] : 0, a === 2 ? s[2] : 0);
-      const u = a === 0 ? -s[0] * p[2] / d : p[0] / w, v = a === 1 ? -s[1] * p[2] / d : p[1] / h;
-      uv.push((a === 2 ? s[2] * u : u) + 0.5, v + 0.5);
-    }
-  }
-  const tri = (i: number, j: number, k: number) => {
-    const ax = pos[j * 3] - pos[i * 3], ay = pos[j * 3 + 1] - pos[i * 3 + 1], az = pos[j * 3 + 2] - pos[i * 3 + 2];
-    const bx = pos[k * 3] - pos[i * 3], by = pos[k * 3 + 1] - pos[i * 3 + 1], bz = pos[k * 3 + 2] - pos[i * 3 + 2];
-    const out = (ay * bz - az * by) * (nor[i * 3] + nor[j * 3] + nor[k * 3]) + (az * bx - ax * bz) * (nor[i * 3 + 1] + nor[j * 3 + 1] + nor[k * 3 + 1]) + (ax * by - ay * bx) * (nor[i * 3 + 2] + nor[j * 3 + 2] + nor[k * 3 + 2]);
-    out >= 0 ? idx.push(i, j, k) : idx.push(i, k, j);
-  };
-  const S2 = [-1, 1];
-  for (const s of S2) {
-    tri(id(s, -1, -1, 0), id(s, 1, -1, 0), id(s, 1, 1, 0)); tri(id(s, -1, -1, 0), id(s, 1, 1, 0), id(s, -1, 1, 0));
-    tri(id(-1, s, -1, 1), id(1, s, -1, 1), id(1, s, 1, 1)); tri(id(-1, s, -1, 1), id(1, s, 1, 1), id(-1, s, 1, 1));
-    tri(id(-1, -1, s, 2), id(1, -1, s, 2), id(1, 1, s, 2)); tri(id(-1, -1, s, 2), id(1, 1, s, 2), id(-1, 1, s, 2));
-  }
-  if (b > 0) {
-    for (const s of S2) for (const t of S2) {
-      const q = (a: number, bb: number, c: number, d2: number) => { tri(a, bb, c); tri(a, c, d2); };
-      q(id(s, t, -1, 0), id(s, t, -1, 1), id(s, t, 1, 1), id(s, t, 1, 0));
-      q(id(s, -1, t, 0), id(s, -1, t, 2), id(s, 1, t, 2), id(s, 1, t, 0));
-      q(id(-1, s, t, 1), id(-1, s, t, 2), id(1, s, t, 2), id(1, s, t, 1));
-      for (const v of S2) tri(id(s, t, v, 0), id(s, t, v, 1), id(s, t, v, 2));
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  return g;
-}
-
-/** Цилиндр вдоль Z с фаской. r0 — задний радиус (+Z), r1 — передний (−Z). UV торцов — круг в картинке. */
-export function drum(r0: number, r1: number, h: number, bevel: number, seg: number): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
-  const hh = h / 2, slope = (r0 - r1) / h, sl = Math.hypot(1, slope);
-  // Четыре кольца: торец +Z, бок у +Z, бок у −Z, торец −Z.
-  const rings: [number, number, number, number, number][] = [
-    [r0 - bevel, hh, 0, 1, 1], [r0, hh - bevel, 1 / sl, -slope / sl, 0], [r1, -hh + bevel, 1 / sl, -slope / sl, 0], [r1 - bevel, -hh, 0, -1, 1]];
-  for (const [r, z, nr, nz, cap] of rings) for (let i = 0; i < seg; i++) {
-    const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    pos.push(c * r, s * r, z); nor.push(c * nr, s * nr, nz);
-    cap ? uv.push(0.5 + (z > 0 ? c : -c) * 0.5, 0.5 + s * 0.5) : uv.push(0, 0);
-  }
-  for (let k = 0; k < 3; k++) for (let i = 0; i < seg; i++) {
-    const j = (i + 1) % seg, a = k * seg + i, b = k * seg + j, c = a + seg, d = b + seg;
-    idx.push(a, c, b, b, c, d);
-  }
-  for (let i = 1; i < seg - 1; i++) { idx.push(0, i, i + 1); idx.push(3 * seg, 3 * seg + i + 1, 3 * seg + i); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  return g;
-}
-
-export function ring(ro: number, ri: number, h: number, seg: number): THREE.BufferGeometry {
-  const hh = h / 2, m = (ro + ri) / 2;
-  // Ромбовидное сечение с мягкими нормалями читается как круглое.
-  return latheZ([[ri, 0], [m, hh], [ro, 0], [m, -hh], [ri, 0]], seg);
-}
-
-/** Тело вращения вокруг Z. Обход профиля — снаружи внешняя сторона, если z убывает. */
-export function latheZ(profile: number[][], seg: number): THREE.BufferGeometry {
-  const g = new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(Math.max(r, 1e-5), -z)), seg);
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-export function slab(pts: number[][], depth: number, bevel: number): THREE.BufferGeometry {
-  const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y)));
-  const g = new THREE.ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, curveSegments: 4 });
-  g.translate(0, 0, -(depth - bevel * 2) / 2);
-  g.rotateY(Math.PI / 2);
-  return g;
-}
-
-/** Сверхэллипсоид: округлая «мыльная» форма. p=1 — шар, меньше — ближе к ящику. */
-export function blob(w: number, h: number, d: number, p = 0.6, seg = 12): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, seg, Math.max(6, Math.round(seg * 0.7)));
-  const a = g.getAttribute('position');
-  const f = (v: number, k: number) => Math.sign(v) * Math.abs(v) ** p * k * 0.5;
-  const nrm = g.getAttribute('normal');
-  for (let i = 0; i < a.count; i++) {
-    const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
-    a.setXYZ(i, f(x, w), f(y, h), f(z, d));
-    V.set(Math.sign(x) * Math.abs(x) ** (2 - p) / w, Math.sign(y) * Math.abs(y) ** (2 - p) / h, Math.sign(z) * Math.abs(z) ** (2 - p) / d).normalize();
-    nrm.setXYZ(i, V.x, V.y, V.z);
-  }
-  return g;
 }
 
 export const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();

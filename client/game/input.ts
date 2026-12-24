@@ -5,7 +5,7 @@ import { clamp, wrapAngle } from '../../shared/sim/math';
 const KEYS: Record<string, number> = {
   KeyW: BTN.FWD, ArrowUp: BTN.FWD, KeyS: BTN.BACK, ArrowDown: BTN.BACK, KeyA: BTN.LEFT, ArrowLeft: BTN.LEFT, KeyD: BTN.RIGHT, ArrowRight: BTN.RIGHT,
   Space: BTN.JUMP, KeyC: BTN.CROUCH, ControlLeft: BTN.CROUCH, ShiftLeft: BTN.SPRINT, ShiftRight: BTN.SPRINT,
-  KeyR: BTN.RELOAD, KeyF: BTN.PEE, KeyG: BTN.MUG, KeyQ: BTN.CAPTCHA, KeyV: BTN.MELEE,
+  KeyR: BTN.RELOAD, KeyF: BTN.PEE, KeyG: BTN.MUG, KeyQ: BTN.CAPTCHA, KeyV: BTN.MELEE, KeyE: BTN.USE,
 };
 
 export interface InputHooks {
@@ -31,6 +31,8 @@ export class Input {
   zoomScale = 1;
   enabled = false;
   locked = false;
+  /** Взгляд не слушается мыши: идёт пролёт камеры. */
+  still = false;
   /** Поворот за кадр, радианы: для инерции оружия. */
   turnX = 0;
   turnY = 0;
@@ -81,6 +83,8 @@ export class Input {
     this.latch = 0;
     return b;
   }
+  /** Зажаты ли прямо сейчас эти кнопки; короткое нажатие при этом не теряется. */
+  holds(bits: number): boolean { return ((this.held | this.latch) & bits) !== 0; }
   endFrame() { this.turnX = 0; this.turnY = 0; }
 
   look(yaw: number, pitch: number) { this.yaw = yaw; this.pitch = pitch; }
@@ -124,6 +128,7 @@ export class Input {
   private move(e: MouseEvent) {
     if (!this.enabled || !this.locked) return;
     if (this.wheelOpen) { this.hooks.wheelMove(e.movementX, e.movementY); return; }
+    if (this.still) return;
     const k = 0.0022 * this.sensitivity * this.zoomScale;
     const dx = -e.movementX * k, dy = -e.movementY * k * (this.invertY ? -1 : 1);
     this.yaw = wrapAngle(this.yaw + dx);

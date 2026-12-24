@@ -2,15 +2,33 @@
 import * as THREE from 'three';
 import { clamp01 } from '../../gfx/kit';
 import { subRect } from './atlas';
-import { Forge, FX, forged, part, uber, type Opt } from './forge';
+import { fillet, Forge, FX, forged, part, roundRect, SOFT, uber, type Opt } from './forge';
+import { screw } from './hardware';
 
-/** Пистолетная рукоять вокруг начала координат, спусковая скоба и крючок. */
-export function grip(f: Forge, color: string, trim: string) {
-  f.box(0.036, 0.125, 0.05, 0.014, color, 0, -0.012, 0.008, { rx: -0.2, rough: 0.8 });
-  f.box(0.04, 0.016, 0.056, 0.006, trim, 0, -0.072, 0.022, { rx: -0.2 });
-  for (let i = 0; i < 3; i++) f.box(0.0385, 0.006, 0.04, 0, trim, 0, 0.012 - i * 0.022, 0.006 + i * 0.0045, { rx: -0.2 });
-  f.slab([[-0.022, 0.05], [-0.022, 0.012], [-0.03, 0.004], [-0.07, 0.004], [-0.08, 0.014], [-0.08, 0.05], [-0.072, 0.05], [-0.072, 0.017], [-0.066, 0.012], [-0.034, 0.012], [-0.03, 0.017], [-0.03, 0.05]], 0.014, 0, trim);
-  f.box(0.009, 0.03, 0.01, 0.003, '#ff3b47', 0, 0.032, -0.044, { rx: 0.25, glow: 0.4 });
+/**
+ * Пистолетная рукоять вокруг начала координат, спусковая скоба и крючок. Литая форма под ладонь: выемки под пальцы,
+ * упор сзади, мягкие накладки на винтах. fine — для вида из глаз, accent — цвет пятки и крючка.
+ */
+export function grip(f: Forge, color: string, trim: string, o: { fine?: boolean; accent?: string } = {}) {
+  const fine = o.fine ?? false, n = fine ? 9 : 3, seg = fine ? 12 : 8;
+  f.at(0, -0.012, 0.008, { rx: -0.2 }, () => {
+    // Сечения сверху вниз; спинка ровная, спереди три выемки под пальцы
+    f.loft(Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, y = 0.066 - t * 0.13, dent = 0.0032 * Math.sin(Math.max(0, Math.min(1, (0.034 - y) / 0.082)) * Math.PI * 3) ** 2, palm = 0.003 * Math.sin(Math.min(1, t * 1.1) * Math.PI), h = 0.047 + palm + (fine ? 0.003 - dent : 0);
+      return { z: y, w: 0.034 + palm * 0.7, h, p: 3.2, y: fine ? (0.003 - dent - palm) / 2 : 0 };
+    }), color, 0, 0, 0, { rx: -Math.PI / 2, rough: 0.72, tex: 'grain', texK: 1.3, wear: 0.15 }, seg);
+    // Накладки: одна пластина насквозь, видна с обеих сторон
+    f.slab(fillet([[-0.014, 0.036, 0.007], [0.017, 0.04, 0.007], [0.019, -0.034, 0.007], [-0.011, -0.043, 0.007]], fine ? 2 : 1), 0.0385, fine ? 0.0016 : 0, trim, 0, 0, 0, SOFT);
+    if (fine) for (const s of [-1]) screw(f, 0.0034, 0.0189 * s, -0.03, 0.003, { ry: (Math.PI / 2) * s, kind: 'hex', h: 0.0013, seg: 8 });
+    // Пятка
+    f.at(0, -0.0665, 0.0005, { rx: -Math.PI / 2 }, () => { f.plate(0.0395, 0.055, 0.011, 0.012, trim, 0, 0, 0, { rough: 0.45, bevel: 0.002, round: fine ? 3 : 1 }); if (o.accent) f.prism(roundRect(0.0402, 0.0557, 0.0122, fine ? 3 : 1), 0.0026, o.accent, 0, 0, 0.0008, { rough: 0.4 }); });
+    // Упор под перепонку большого пальца
+    f.slab(fillet([[0.012, 0.066], [0.031, 0.066, 0.004], [0.036, 0.057, 0.003], [0.024, 0.05, 0.008], [0.02, 0.036]], 1), 0.026, fine ? 0.002 : 0, color, 0, 0, 0, { rough: 0.6 });
+  });
+  const q = fine ? 2 : 1;
+  f.slab(fillet([[-0.012, 0.058], [-0.016, 0.004, 0.006], [-0.03, -0.001, 0.008], [-0.074, -0.001, 0.012], [-0.086, 0.012, 0.012], [-0.086, 0.058]], q), 0.013, 0, trim, 0, 0, 0, { rough: 0.42, metal: 0.4, tex: 'cast', holes: [fillet([[-0.02, 0.053], [-0.023, 0.007, 0.006], [-0.033, 0.0045, 0.006], [-0.072, 0.0045, 0.009], [-0.081, 0.014, 0.009], [-0.081, 0.053]], q)] });
+  // Крючок-полумесяц: вогнутая сторона смотрит на палец
+  f.slab([[-0.034, 0.054], [-0.0352, 0.038], [-0.0395, 0.024], [-0.046, 0.0125], [-0.0518, 0.0108], [-0.0532, 0.0142], [-0.048, 0.0235], [-0.0457, 0.036], [-0.0466, 0.054]], 0.0085, fine ? 0.0012 : 0, o.accent ?? '#ff3b47', 0, 0, 0, { rough: 0.35, metal: 0.3, tex: 'none' });
 }
 
 /** Цифровое табло: лицом в +Z, меняет цифры правкой UV без перерисовки текстур. */
@@ -62,7 +80,9 @@ export class Gauge {
   constructor(private n: number, shape: (f: Forge, i: number) => void, private on: (i: number) => string, private off = '#23263a', private glow = 2.2) {
     const f = new Forge();
     for (let i = 0; i < n; i++) shape(f, i);
-    const g = f.build();
+    const g = f.build(), surf = g.getAttribute('aSurf') as THREE.BufferAttribute;
+    // Лампочки гладкие: шагрень на свету выглядела бы грязью.
+    for (let i = 0; i < surf.count; i++) surf.setX(i, 0);
     this.per = g.getAttribute('position').count / n;
     this.mesh = part(g);
     this.mesh.castShadow = false;

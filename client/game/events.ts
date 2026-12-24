@@ -6,6 +6,9 @@ import { deathTip, streakText } from '../../shared/phrases';
 import { eyeHeight } from '../../shared/sim/step';
 import { CAUSE, W } from '../../shared/weapons';
 import type { SoundId } from '../contracts';
+import { fxCause, handleStory } from '../story/events';
+import { isMobShot, landSound, launchSound } from '../story/mob-sounds';
+import { shatterProp } from '../world/shatter';
 import { voicePitch, type Arena } from './arena';
 
 const from = new THREE.Vector3(), dir = new THREE.Vector3(), to = new THREE.Vector3();
@@ -18,7 +21,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
   switch (e.k) {
     case 'shot': {
       if (e.id === me) {
-        for (const h of e.hits) if (h.what === 'player' && h.id) fx.hit(e.w, h.p, h.n, !!h.head, false);
+        for (const h of e.hits) if ((h.what === 'player' || h.what === 'mob') && h.id) fx.hit(e.w, h.p, h.n, !!h.head, false);
         return;
       }
       const av = a.avatars.get(e.id);
@@ -31,7 +34,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
       fx.muzzle(e.w, from, dir, false);
       for (const h of e.hits) {
         fx.tracer(e.w, from, to.set(h.p[0], h.p[1], h.p[2]));
-        if (h.what === 'player') fx.hit(e.w, h.p, h.n, !!h.head, false);
+        if (h.what === 'player' || h.what === 'mob') fx.hit(e.w, h.p, h.n, !!h.head, false);
         else if (h.what === 'world') { fx.impact(e.w, h.p, h.n); }
       }
       const last = e.hits.at(-1);
@@ -44,8 +47,8 @@ export function handleFx(a: Arena, e: FxEvent): void {
       audio.play(e.heavy ? 'swingHeavy' : 'swing', { at: a.where(e.id) });
       return;
     case 'melee': {
-      const player = e.hit.what === 'player';
-      if (player) fx.hit(e.w, e.hit.p, e.hit.n, !!e.hit.head, false); else fx.impact(e.w, e.hit.p, e.hit.n);
+      const body = e.hit.what === 'player' || e.hit.what === 'mob';
+      if (body) fx.hit(e.w, e.hit.p, e.hit.n, !!e.hit.head, false); else fx.impact(e.w, e.hit.p, e.hit.n);
       physics.debris('key', e.hit.p, [e.hit.n[0] * 2, 3, e.hit.n[2] * 2], e.heavy ? 14 : 6);
       if (e.id !== me) audio.play('hitKeyboard', { at: e.hit.p });
       return;
@@ -55,10 +58,22 @@ export function handleFx(a: Arena, e: FxEvent): void {
       a.avatars.get(e.id)?.view.play({ k: 'throw' });
       audio.play('throw', { at: a.where(e.id) });
       return;
-    case 'proj': a.projectiles.onSpawn(e, e.owner === me, a.t); return;
+    case 'proj': {
+      a.projectiles.onSpawn(e, e.owner === me, a.t);
+      // Самонаводящийся снаряд доворачивает отрезками: новый начинается в тот же миг, когда погас прежний, и это не выстрел.
+      if (isMobShot(e.kind) && a.projectiles.hushedAt !== a.t) launchSound(audio, e.kind, a.story?.mobs.shot(e.owner, e.p), e.p);
+      return;
+    }
     case 'projEnd': {
       a.projectiles.onEnd(e.id);
+      // Нулевая нормаль — сервер убрал снаряд тихо.
+      if (!e.n[0] && !e.n[1] && !e.n[2]) { a.projectiles.hushedAt = a.t; return; }
       fx.explosion(e.kind, e.p, e.n);
+      if (isMobShot(e.kind)) {
+        landSound(audio, e.kind, e.p);
+        if (e.kind === 'bomb' || e.kind === 'chunk') { physics.blast(e.p, 4, 6); a.shake(e.p, 0.6); }
+        return;
+      }
       if (e.kind === 'rocket') { audio.play('explosion', { at: e.p }); physics.blast(e.p, 6, 9); a.shake(e.p, 1); }
       else if (e.kind === 'mug') {
         audio.play('mugBreak', { at: e.p });
@@ -78,6 +93,10 @@ export function handleFx(a: Arena, e: FxEvent): void {
       audio.play('glass', { at: e.p });
       return;
     }
+    case 'prop':
+      // Стадию в мире меняет сам разлёт; следом она придёт и из состояния комнаты, уже без эффектов (Arena.setProp).
+      shatterProp({ worldView, fx, physics, audio, world: a.parts.world, scene: a.parts.renderer.scene }, e);
+      return;
     case 'glassReset': a.parts.world.broken.clear(); worldView.resetGlass(a.parts.world.broken); return;
     case 'hurt': {
       const at = a.where(e.id);
@@ -144,12 +163,13 @@ export function handleFx(a: Arena, e: FxEvent): void {
     case 'pickup': {
       const p = a.session.state.pickups[e.i];
       if (p) fx.burst('pickup', from.set(p.x, p.y + 0.6, p.z));
-      const id: SoundId = e.kind === 'energy' || e.kind === 'coffee' ? 'drink' : 'eat';
+      const id: SoundId = e.kind === 'ammo' ? 'ammo' : e.kind === 'jet' ? 'jetOn' : e.kind === 'energy' || e.kind === 'coffee' ? 'drink' : 'eat';
       audio.play('pickup', { at: e.id === me ? undefined : a.where(e.id), vol: 0.5 });
       audio.play(id, { at: e.id === me ? undefined : a.where(e.id) });
       return;
     }
     case 'pickupUp': return; // видимость берётся из состояния комнаты
+    default: if (a.story) handleStory(a.story, e);
   }
 }
 
@@ -158,18 +178,20 @@ function kill(a: Arena, e: Extract<FxEvent, { k: 'kill' }>) {
   const me = a.session.id;
   const victim = a.session.state.players.get(e.id), killer = a.session.state.players.get(e.by);
   if (!victim) return;
+  // Убил моб или сама корпорация: имени игрока у убийцы нет, а реплика — от рассказчика, вслух её никто не говорит.
+  const foe = killer?.name ?? (a.story && e.by ? a.name(e.by) : ''), foeTeam = killer?.team ?? (a.story ? 1 : 2);
   const av = a.avatars.get(e.id);
   if (av) av.impulse = e.impulse;
   const at = a.where(e.id) ?? [victim.x, victim.y, victim.z];
-  fx.hit(e.w, [at[0], at[1] + eyeHeight(victim) * 0.7, at[2]], [0, 1, 0], e.head, true);
+  fx.hit(fxCause(e.w), [at[0], at[1] + eyeHeight(victim) * 0.7, at[2]], [0, 1, 0], e.head, true);
   if (e.head) physics.debris('hat', [at[0], at[1] + 1.7, at[2]], [e.impulse[0] * 0.3, 4, e.impulse[2] * 0.3], 1);
   physics.debris('paper', [at[0], at[1] + 1.1, at[2]], [e.impulse[0] * 0.2, 2.5, e.impulse[2] * 0.2], 5);
   audio.play('death', { at: e.id === me ? undefined : at, pitch: voicePitch(victim.hero) });
   ui.kill({
-    killer: killer?.name ?? '', killerTeam: killer?.team ?? 2, victim: victim.name, victimTeam: victim.team,
+    killer: foe, killerTeam: foeTeam, victim: victim.name, victimTeam: victim.team,
     weapon: e.w, head: e.head, mine: e.by === me || e.id === me, line: e.line,
   });
-  if (e.line) a.speak(killer?.id ?? e.id, e.line);
+  if (e.line && (killer || !a.story)) a.speak(killer?.id ?? e.id, e.line);
   if (killer) a.avatars.get(killer.id)?.view.play({ k: 'kill' });
   if (e.by === me) { screen.hitmarker(e.head, true); audio.play('killConfirm'); }
   const streak = streakText(e.streak);
@@ -178,6 +200,6 @@ function kill(a: Arena, e: Extract<FxEvent, { k: 'kill' }>) {
   else if (streak && killer && e.streak >= 4) ui.chat({ id: '', name: '', team: 2, system: true, text: `${killer.name}: ${streak.text}. ${streak.sub}` });
   if (e.id === me) {
     a.onSelfDeath(e.by);
-    ui.death({ killer: killer?.name ?? '', hero: (killer?.hero ?? victim.hero) as HeroId, weapon: e.w, line: e.line || deathTip(e.w) });
+    ui.death({ killer: foe, hero: (killer?.hero ?? victim.hero) as HeroId, weapon: e.w, line: e.line || deathTip(e.w) });
   }
 }

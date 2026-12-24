@@ -21,6 +21,8 @@ const WEAPON_ART: Record<number, string> = {
   [CAUSE.CAPTCHA]: '<path fill-rule="evenodd" d="M18 0h28v28H18zm3 3v6h6V3zm8.500 0v6h6V3zM38 3v6h5V3zM21 11v6h6v-6zm17 0v6h5v-6zM21 19v6h6v-6zm8.500 0v6h6v-6zm8.500 0v6h5v-6z"/><path d="m29.500 13.500 1.500-1.200 1.500 1.700 3-3.500 1.500 1.200-4.500 5.200z"/>',
   [CAUSE.FALL]: '<path d="M27 0h10v13h8L32 27 19 13h8z"/><path d="M6 25h14l3 3H6zM58 25H44l-3 3h17z"/>',
   [CAUSE.SELF]: '<path fill-rule="evenodd" d="M32 0c9 0 15 5 15 12 0 5-2 7-5 9v6H22v-6c-3-2-5-4-5-9C17 5 23 0 32 0m-6 9a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7m12 0a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7m-6 7-2.500 4h5z"/>',
+  // Мобы корпорации: увольнительная с печатью.
+  [CAUSE.MOB]: '<path fill-rule="evenodd" d="M14 0h22l8 8v20H14zM19 7v3h12V7zm0 6v3h9v-3zm0 6v3h7v-3z"/><path fill-rule="evenodd" d="M44 12a8 8 0 1 1 0 16 8 8 0 0 1 0-16m-3.500 2.700-2 2L42 20l-3.500 3.300 2 2L44 22l3.500 3.300 2-2L46 20l3.500-3.300-2-2L44 18z"/>',
 };
 
 export function weaponIcon(cause: number, cls = ''): HTMLElement {
@@ -48,6 +50,16 @@ const ART = {
   shrink: '<path d="M5 1h4v8H1V5h4zM15 1h4v4h4v4h-8zM1 15h8v8H5v-4H1zM15 15h8v4h-4v4h-4z"/>',
   install: '<path d="M9.500 1h5v8H20l-8 8-8-8h5.500zM1 15h4v4h14v-4h4v8H1z"/>',
   back: '<path d="M11 3v5h12v8H11v5L1 12z"/>',
+  // Прохождение: лифт, метки целей, приборы.
+  lift: '<path fill-rule="evenodd" d="M3 1h18l2 2v18l-2 2H3l-2-2V3zm5 4-4 6h8zm8 14 4-6h-8z"/>',
+  goal: '<path d="M4 1h3v2c5-3 8 2 14-1v11c-6 3-9-2-14 1v9H4z"/>',
+  use: '<path fill-rule="evenodd" d="M16 1a4 4 0 1 1-1.800 7.600L11 15h7l3 3v5H3v-5l3-3h2l3.700-7.800A4 4 0 0 1 16 1"/>',
+  kill: '<path fill-rule="evenodd" d="M10.500 0h3v3.200a9 9 0 0 1 7.300 7.300H24v3h-3.200a9 9 0 0 1-7.300 7.300V24h-3v-3.200a9 9 0 0 1-7.300-7.300H0v-3h3.200a9 9 0 0 1 7.300-7.300zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12m0 3.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5"/>',
+  defend: '<path fill-rule="evenodd" d="M12 0c3 3 6 3.500 10 3.500V11c0 6-4 10.500-10 13C6 21.500 2 17 2 11V3.500C6 3.500 9 3 12 0m0 4.500V19c3.500-2 6-4.500 6-8.500V7c-2.500-.3-4.500-1-6-2.500"/>',
+  item: '<path fill-rule="evenodd" d="m12 0 10 5v13l-10 6-10-6V5zm0 3L6.500 5.800 12 8.500l5.500-2.700zM5 8.500v8l5.500 3.300v-8.600zm14 0-5.500 2.700v8.600L19 16.500z"/>',
+  heal: '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>',
+  flame: '<path fill-rule="evenodd" d="M13 0c1 5 7 7 7 14a8 8 0 0 1-16 0c0-4 2-6 4-9 0 3 1 4 2 5 1-3 3-6 3-10m-1 13c-1 2-3 3-3 5a3 3 0 0 0 6 0c0-2-2-3-3-5"/>',
+  save: '<path fill-rule="evenodd" d="M1 3l2-2h15l5 5v15l-2 2H3l-2-2zm5 0v6h10V3zm7 1h2v4h-2zM6 13v8h12v-8zm2 2h8v1.500H8zm0 3h8v1.500H8z"/>',
 } as const;
 export type IconId = keyof typeof ART;
 export const icon = (id: IconId, cls = ''): HTMLElement => markup(`<svg class="dz-i ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ART[id]}</svg>`);

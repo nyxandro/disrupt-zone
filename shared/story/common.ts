@@ -16,7 +16,7 @@ const shield = (h: number) => ({ x: 0, y: h * 0.48, z: -0.62, hx: 0.6, hy: h * 0
 export const COMMON_MOBS: readonly MobDef[] = [
   {
     // Толпой лезет в ближний бой с кружкой остывшего кофе.
-    key: 'intern', name: 'Стажёр-зомби', hp: 45, half: 0.3, height: 1.7, move: 'walk', speed: 3.4, traits: ['shy'], loot: 0.14, top: 1.95,
+    key: 'intern', name: 'Стажёр-зомби', hp: 55, half: 0.3, height: 1.7, move: 'walk', speed: 3.6, traits: ['shy'], loot: 0.14, top: 1.95,
     parts: humanoid(1.7),
     lines: { spawn: ['Я за опыт!', 'А где у вас кофе?', 'Мне сказали, тут печеньки'], attack: ['Можно вопросик?', 'Подпишите!'], death: ['Наконец-то… выходной…', 'Пойду… в айтишники…'] },
   },

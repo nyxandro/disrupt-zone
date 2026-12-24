@@ -1,10 +1,11 @@
 import { Callbacks, Client, ErrorCode, MatchMakeError, Predict, type Room } from '@colyseus/sdk';
-import { INTERP_DELAY_MS, LOBBY_NAME, ROOM_NAME, SERVER_PORT } from '../../shared/config';
+import { INTERP_DELAY_MS, LOBBY_NAME, ROOM_NAME, SERVER_PORT, STORY_ROOM, TICK_MS } from '../../shared/config';
 import type { ClientMessages, JoinOptions, RoomMeta, ServerMessages } from '../../shared/protocol';
 import { CmdSchema, type ArenaState, type Player } from '../../shared/schema';
 import { SIM_FIELDS, stepPlayer, type Cmd, type SimEvent, type SimPlayer } from '../../shared/sim/step';
 import type { World } from '../../shared/sim/world';
 import type { RoomRow } from '../contracts';
+import { gated, syncWorld, type Hooks, type PropStage } from './sync';
 
 /** В разработке игра и сервер на соседних портах; собранную игру раздаёт сам сервер. */
 const endpoint = import.meta.env.DEV ? `${location.protocol}//${location.hostname}:${SERVER_PORT}` : location.origin;
@@ -28,10 +29,10 @@ export function explain(e: unknown): GameError {
   return new GameError('SERVER_UNREACHABLE', 'Не удалось достучаться до сервера. Проверь, что он запущен, и попробуй ещё раз.', e);
 }
 
-/** Живой список комнат для меню. */
+/** Живой список комнат для меню: и дедматч, и прохождение (у него в описании есть story). */
 export async function watchLobby(onRooms: (rooms: RoomRow[]) => void, onLost: () => void): Promise<() => void> {
   type Raw = { roomId: string; clients: number; maxClients: number; metadata?: RoomMeta };
-  const lobby = await client.joinOrCreate(LOBBY_NAME, { filter: { name: ROOM_NAME } });
+  const lobby = await client.joinOrCreate(LOBBY_NAME);
   const rooms = new Map<string, Raw>();
   const push = () => onRooms([...rooms.values()].flatMap((r) => (r.metadata ? [{ ...r.metadata, roomId: r.roomId, clients: r.clients, maxClients: r.maxClients }] : [])));
   lobby.onMessage('rooms', (list: Raw[]) => { rooms.clear(); for (const r of list) rooms.set(r.roomId, r); push(); });
@@ -49,8 +50,12 @@ export interface SessionEvents {
   onChat(m: ServerMessages['chat']): void;
   onAnnounce(m: ServerMessages['announce']): void;
   onAwards(m: ServerMessages['awards']): void;
+  onFinish(m: ServerMessages['finish']): void;
+  onTravel(m: ServerMessages['travel']): void;
   onPlayerAdd(p: Player): void;
   onPlayerRemove(id: string): void;
+  /** Предмет карты цел, побит или разбит; при входе приходит за каждый повреждённый. */
+  onProp(i: number, stage: PropStage): void;
   /** Действие нашего игрока, сыгранное сразу, не дожидаясь сервера. */
   onLocal(e: SimEvent): void;
   onDrop(): void;
@@ -58,19 +63,32 @@ export interface SessionEvents {
   onLeave(code: number): void;
 }
 
+/** quick — к людям в дедматч; create и story — открыть свою комнату; join — в любую по номеру. */
+export type OpenKind = 'quick' | 'create' | 'story' | { join: string };
+
 type ArenaRoomClient = Room<any, ArenaState>;
+/** Поза моба и босса: p0..p7 сглаживаются вместе с положением. */
+const MOB_POSE = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 
 const NOOP = () => {};
 
 /** Одна игровая комната: ввод, предсказание своего игрока и сглаживание чужих. */
 export class Session {
+  /** Насколько номер тика сервера впереди часов комнаты, в тиках. */
+  private tickLead = NaN;
+  private lastTick = 0;
+  private left = false;
+
   private constructor(
     readonly room: ArenaRoomClient,
     readonly self: Player,
     readonly predict: Predict<ArenaState>,
     private readonly input: { data: Cmd; send(): void },
     private readonly me: { state: SimPlayer; reset(): void },
-  ) {}
+    private readonly world: World,
+  ) {
+    if (room.state.mode === 'story') room.onStateChange(() => this.countTicks());
+  }
 
   get state(): ArenaState { return this.room.state; }
   get id(): string { return this.room.sessionId; }
@@ -79,12 +97,31 @@ export class Session {
   get serverNow(): number { return this.room.clock.serverNow(); }
   get ping(): number { return Math.round(this.room.clock.smoothedRtt()); }
 
-  static async open(kind: 'quick' | 'create' | { join: string }, o: JoinOptions, prepare: (map: string) => Promise<World>, ev: SessionEvents): Promise<Session> {
+  /** Сервер подписывает номером тика каждый шаг игрока; запоминаем, как он соотносится с часами комнаты. */
+  private countTicks() {
+    let c = 0;
+    for (const p of this.state.players.values()) if (p.clock > c) c = p.clock;
+    if (c === this.lastTick) return;
+    this.lastTick = c;
+    // Без площадок шаг свой номер не прибавляет (см. stepPlayer), и он отстаёт на единицу.
+    const lead = c + (this.world.movers.length ? 0 : 1) - this.room.clock.lastServerTime() / TICK_MS;
+    this.tickLead = Math.abs(lead - this.tickLead) < 8 ? this.tickLead + (lead - this.tickLead) * 0.1 : lead;
+  }
+  private get serverTick(): number { return Number.isNaN(this.tickLead) ? this.lastTick : this.serverNow / TICK_MS + this.tickLead; }
+  /** Тик (дробный), в котором сервер разберёт то, что игрок делает прямо сейчас: по нему едут площадки и бьют ловушки. */
+  get ownTick(): number {
+    return this.world.movers.length ? this.predict.value(this.self, 'clock') : this.serverTick + this.room.clock.smoothedRtt() / 2 / TICK_MS;
+  }
+  /** Тик (дробный), в котором нарисованы мобы и чужие игроки: они всегда немного в прошлом. */
+  get farTick(): number { return this.serverTick - (INTERP_DELAY_MS + this.room.clock.smoothedRtt() / 2) / TICK_MS; }
+
+  static async open(kind: OpenKind, o: JoinOptions, prepare: (map: string) => Promise<World>, ev: SessionEvents): Promise<Session> {
     let raw: Room;
     try {
       // Быстрая игра только заходит к людям: новую комнату игрок открывает сам и сам решает про ботов.
       raw = kind === 'quick' ? await client.join(ROOM_NAME, o)
         : kind === 'create' ? await client.create(ROOM_NAME, o)
+        : kind === 'story' ? await client.create(STORY_ROOM, o)
         : await client.joinById(kind.join, o);
     } catch (e) {
       if (kind === 'quick' && e instanceof MatchMakeError && e.code === ErrorCode.MATCHMAKE_INVALID_CRITERIA) throw new GameError(NO_ROOMS, 'Открытых комнат сейчас нет. Создай свою.', e);
@@ -96,6 +133,8 @@ export class Session {
     room.onMessage('chat', (m) => ev.onChat(m));
     room.onMessage('announce', (m) => ev.onAnnounce(m));
     room.onMessage('awards', (m) => ev.onAwards(m));
+    room.onMessage('finish', (m) => ev.onFinish(m));
+    room.onMessage('travel', (m) => ev.onTravel(m));
 
     const self = await new Promise<Player>((resolve, reject) => {
       const timer = setTimeout(() => { void room.leave(); reject(new GameError('JOIN_TIMEOUT', 'Сервер впустил, но молчит. Попробуй зайти ещё раз.')); }, 8000);
@@ -110,7 +149,8 @@ export class Session {
     room.onDrop(() => ev.onDrop());
     room.onReconnect(() => ev.onReconnect());
     room.onLeave((code) => { gone = true; ev.onLeave(code); });
-    const world = await prepare(room.state.map);
+    let world: World;
+    try { world = await prepare(room.state.map); } catch (e) { void room.leave(); throw e; }
     if (gone) throw new GameError('ROOM_LOST', 'Связь с комнатой пропала, пока строилась арена. Попробуй зайти ещё раз.');
 
     const input = room.input({ type: CmdSchema });
@@ -118,6 +158,15 @@ export class Session {
     const predict = Predict.get(room, { mode: 'lerp', delay: INTERP_DELAY_MS }) as unknown as Predict<ArenaState>;
     predict.attachAll('players', { mode: 'lerp', fields: ['x', 'y', 'z'], snap: 3 } as never);
     predict.attachAll('players', { mode: 'lerp', fields: ['yaw', 'pitch'], angle: true } as never);
+    const story = room.state.mode === 'story';
+    if (story) {
+      const nest = predict as unknown as { attachAll(owner: object, key: string, o: object): void };
+      nest.attachAll(room.state.story, 'mobs', { mode: 'lerp', fields: ['x', 'y', 'z'], snap: 3 });
+      nest.attachAll(room.state.story, 'mobs', { mode: 'lerp', fields: ['yaw', 'pitch'], angle: true });
+      nest.attachAll(room.state.story, 'mobs', { mode: 'lerp', fields: MOB_POSE });
+      // Номер тика, в котором нарисован чужой игрок: по нему видно, где тогда была его площадка.
+      predict.attachAll('players', { mode: 'lerp', fields: ['clock'], snap: 30 } as never);
+    }
     const me = predict.reconciler(self as object as SimPlayer, {
       input: input as never,
       fields: SIM_FIELDS as never,
@@ -127,12 +176,9 @@ export class Session {
       ...(import.meta.env.DEV ? { warnOnDivergence: 0.08 } : {}),
     } as never) as unknown as { state: SimPlayer; reset(): void };
 
-    const session = new Session(room, self, predict, input as unknown as { data: Cmd; send(): void }, me);
-    const cb = Callbacks.get(room as never) as unknown as {
-      onAdd(k: string, f: (v: never, key: string) => void): void; onRemove(k: string, f: (v: never, key: string) => void): void;
-    };
-    cb.onAdd('broken', (_v, key) => { world.broken.add(Number(key)); });
-    cb.onRemove('broken', (_v, key) => { world.broken.delete(Number(key)); });
+    const session = new Session(room, self, predict, input as unknown as { data: Cmd; send(): void }, me, world);
+    const cb = gated(Callbacks.get(room as never) as unknown as Hooks, () => !session.left);
+    syncWorld(cb, room.state, world, (i, stage) => ev.onProp(i, stage));
     cb.onAdd('players', (p) => ev.onPlayerAdd(p));
     cb.onRemove('players', (_p, key) => ev.onPlayerRemove(key));
     return session;
@@ -149,5 +195,5 @@ export class Session {
 
   send<K extends keyof ClientMessages>(k: K, m: ClientMessages[K]) { this.room.send(k, m); }
 
-  leave() { this.predict.dispose(); void this.room.leave(); }
+  leave() { this.left = true; this.predict.dispose(); void this.room.leave(); }
 }

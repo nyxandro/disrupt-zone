@@ -3,19 +3,25 @@
  * Внутри всё считается в метрах, но рисуется уменьшенным к глазу: на экране то же самое, а ствол не протыкает стены.
  */
 import * as THREE from 'three';
-import type { HeroId } from '../../shared/heroes';
+import { HEROES, type HeroId } from '../../shared/heroes';
 import { MOVE, type TeamId } from '../../shared/config';
 import { W, WEAPONS } from '../../shared/weapons';
 import type { CreateViewModel, ViewModelEvent, ViewModelFrame, WeaponModel } from '../contracts';
 import { clamp01, damp, lerp, Spring } from '../gfx/kit';
 import { buildFirstPersonModel } from './models';
 import { PUMP } from './models/hallu';
-import { ownUber } from './models/forge';
-import { handState, setDeg, type Carry, type Clip, type Hold, type Places } from './vm/anim';
-import { Arm, GRIP_AT, type FingerPose } from './vm/hands';
+import { type Carry, type Clip, type Fit, type Grab, handState, type Hold, type Places, setDeg } from './vm/anim';
+import { Arm, GRIP_AT } from './vm/hands';
+import { type Pose, POSES } from './vm/poses';
+import { fitGrip, grabFit, type Grip } from './vm/grip';
+import { armMaterial } from './vm/armMat';
+import { armOf, type ArmPlan } from './vm/heroArms';
+import { Paint } from './vm/paint';
+import { webbing } from './vm/trinkets';
+import { Digit } from './vm/shape';
 import { KITS } from './vm/kits';
 import { buildItems, type ItemName } from './vm/items';
-import { DRY, SHAKE_OFF, SWINGS, THROW } from './vm/swings';
+import { DRY, SHAKE_OFF, SWINGS, THROW, THROWN } from './vm/swings';
 import { peeing, TAUNT_GESTURES, type Scene } from './vm/gestures';
 import { Puffs } from './vm/puffs';
 
@@ -23,6 +29,9 @@ import { Puffs } from './vm/puffs';
 const SQUEEZE = 0.3;
 /** Угол обзора самих рук: не зависит от настройки игрока и приближения, поэтому поза всегда одна. */
 const VM_TAN = Math.tan((62 / 2) * (Math.PI / 180));
+
+/** Передняя грань спуска в системе рукояти: сюда ложится подушечка указательного. */
+const TRIGGER = new THREE.Vector3(0, 0.032, -0.0495);
 
 type Mode = 'none' | 'taunt' | 'pee' | 'draw' | 'reload' | 'swing' | 'dry' | 'inspect' | 'soaked';
 const KEYS = ['#ff6b35', '#7b3ff2', '#2b2f40', '#e8e4da', '#ff3b47', '#10a37f'];
@@ -32,12 +41,17 @@ export const createViewModel: CreateViewModel = () => {
   const group = new THREE.Group(), root = new THREE.Group(), gun = new THREE.Group();
   group.name = 'viewmodel'; group.add(root); root.add(gun);
   gun.rotation.order = 'YXZ';
-  const skinMat = ownUber(true);
+  const skinMat = armMaterial();
+  let skinTex: ReturnType<Paint['bake']> | null = null;
   const armR = new Arm(false, skinMat), armL = new Arm(true, skinMat);
   root.add(armR.group, armL.group);
   const weapons: WeaponModel[] = [];
   /** Детали каждого ствола под именами привязок «part:имя». */
   const holds: Record<string, THREE.Object3D>[] = [];
+  /** Хваты [правая, левая] каждого ствола, подобранные под пальцы этого героя. */
+  let grips: (Grip | null)[][] = [];
+  /** Хваты деталей и реквизита и штатные места подвижных деталей. */
+  const fits = new Map<Grab, Fit>(), rests: Record<string, { p: THREE.Vector3; q: THREE.Quaternion }>[] = [];
   let team: TeamId | null = null, hero: HeroId | null = null;
   let puffs: Puffs | null = null;
   const items = buildItems(), itemList = Object.values(items);
@@ -49,7 +63,7 @@ export const createViewModel: CreateViewModel = () => {
   /** Первые кадры рисуем все стволы невидимо мелкими: шейдеры собираются сразу, а не рывком при смене оружия. */
   let warm = 0;
   let fade = 0, fadeLen = 0.12, fadeGun = true, overFade = 0;
-  let zoom = 0, sprint = 0, crouch = 0, pace = 0, walk = 0, phase = 0, air = 0, fire = 0, tremble = 0, wet = 0, pee = 0, idle = 0, trig = 0, stop = 0, drip = 0, steam = 0, emit = 0, pumpT = 9, heat = 0;
+  let zoom = 0, sprint = 0, crouch = 0, pace = 0, walk = 0, phase = 0, air = 0, fire = 0, tremble = 0, wet = 0, pee = 0, idle = 0, trig = 0, stop = 0, drip = 0, steam = 0, emit = 0, pumpT = 9, heat = 0, clench = 0, regrip = 0;
   const kz = new Spring(0, 200, 16), ky = new Spring(0, 200, 16), kp = new Spring(0, 200, 16), kr = new Spring(0, 200, 16);
   const sx = new Spring(0, 110, 13), sy = new Spring(0, 110, 13), land = new Spring(0, 170, 13), jx = new Spring(0, 260, 14);
   const gunFrom = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -59,28 +73,31 @@ export const createViewModel: CreateViewModel = () => {
     if (kind === 'tear') puffs?.drop(tmp, (Math.random() - 0.5) * 0.2, 0.05, 0, 0.007 + Math.random() * 0.004, 0.6, '#8fdcff');
     else for (let i = 0; i < 5; i++) puffs?.bit(tmp, (Math.random() - 0.5) * 0.7, Math.random() * 0.5, (Math.random() - 0.5) * 0.3, 0.006, 0.3, RAINBOW[i], 1);
   } };
-  const tmp = new THREE.Vector3(), tq = new THREE.Quaternion(), iq = new THREE.Quaternion(), off = new THREE.Vector3(), cq = new THREE.Quaternion();
+  const tmp = new THREE.Vector3(), tq = new THREE.Quaternion(), iq = new THREE.Quaternion(), off = new THREE.Vector3();
   const zero6 = new Float32Array(6);
 
   const places: Places = {
-    place(on: Hold, side, p, q): FingerPose | null {
+    place(on: Hold, side, p, q): Pose | null {
       p.set(0, 0, 0); q.identity();
       if (on === 'cam') return null;
       const w = weapons[cur], kit = KITS[cur];
-      let pose: FingerPose | null = null;
+      let pose: Pose | null = null;
       if (on === 'home') {
         const h = side > 0 ? kit.right : kit.left;
-        p.fromArray(h.p as unknown as number[]); setDeg(q, h.r[0], h.r[1], h.r[2]); pose = h.f;
+        const g = grips[cur][side > 0 ? 0 : 1];
+        p.fromArray(h.p as unknown as number[]); setDeg(q, h.r[0], h.r[1], h.r[2]); pose = POSES[h.f];
+        if (g) { pose = g.pose; p.add(off.set(-g.shift * side, 0, 0).applyQuaternion(q)); }
         if (side < 0 && kit.left.guard) { p.y += Math.sin(phase + 1) * 0.02 * walk + sprint * 0.02; p.z += Math.sin(phase) * 0.05 * walk * (0.4 + sprint); p.x += sx.x * 0.4; return pose; }
         if (side < 0) { if (!w.foregrip) throw new Error(`VIEWMODEL_FOREGRIP_MISSING: у оружия ${cur} нет места для левой руки`); climb(w.foregrip, p, q); }
       } else if (on !== 'gun') {
-        const part = holds[cur][on];
+        const part = holds[cur][on.replace('rest:', 'part:')];
         if (!part) throw new Error(`VIEWMODEL_PART_UNKNOWN: у оружия ${cur} нет детали «${on}»`);
-        climb(part, p, q);
+        if (on.startsWith('rest:')) { const h = rests[cur][on.slice(5)]; p.copy(h.p); q.copy(h.q); } else climb(part, p, q);
       }
       p.applyQuaternion(gun.quaternion).add(gun.position); q.premultiply(gun.quaternion);
       return pose;
     },
+    fit(g): Fit { const f = fits.get(g); if (!f) throw new Error('VIEWMODEL_GRAB_UNKNOWN: хват не подобран: его нет среди клипов'); return f; },
   };
   /** Поднимаемся от детали до самого оружия: место в системе рукояти. */
   function climb(from: THREE.Object3D, p: THREE.Vector3, q: THREE.Quaternion) {
@@ -112,13 +129,18 @@ export const createViewModel: CreateViewModel = () => {
     setHero(h: HeroId, tm: TeamId) {
       if (team !== tm) {
         for (const w of weapons) { gun.remove(w.root); w.dispose(); }
-        weapons.length = 0; holds.length = 0;
-        for (const d of WEAPONS) { const w = buildFirstPersonModel(d.id, tm); quiet(w.root); w.root.visible = false; gun.add(w.root); weapons.push(w); holds.push(Object.fromEntries(Object.entries(w.parts).map(([k, o]) => [`part:${k}`, o]))); }
+        weapons.length = 0; holds.length = 0; rests.length = 0;
+        for (const d of WEAPONS) { const w = buildFirstPersonModel(d.id, tm); quiet(w.root); w.root.visible = false; gun.add(w.root); weapons.push(w); holds.push(Object.fromEntries(Object.entries(w.parts).map(([k, o]) => [`part:${k}`, o]))); rests.push(Object.fromEntries(Object.entries(w.parts).map(([k, o]) => [k, { p: o.position.clone(), q: o.quaternion.clone() }]))); }
         if (cur >= 0) weapons[cur].root.visible = true;
         warm = 3;
       }
       if (!puffs) { puffs = new Puffs(); quiet(puffs.group); root.add(puffs.group); }
-      if (hero !== h || team !== tm) { armR.dress(h, tm); armL.dress(h, tm); }
+      if (hero !== h || team !== tm) { const plan = armOf(HEROES[h]); if (hero !== h) dye(plan); armR.dress(plan, tm); armL.dress(plan, tm); }
+      if (hero !== h || team !== tm) {
+        grips = weapons.map((_, i) => [fit(i, 1), KITS[i].left.guard ? null : fit(i, -1)]);
+        fits.clear();
+        KITS.forEach((k, i) => { for (const c of [k.reload, k.draw, k.inspect]) if (c) seize(c, i); }); seize(THROW, -1);
+      }
       hero = h; team = tm;
     },
 
@@ -130,7 +152,7 @@ export const createViewModel: CreateViewModel = () => {
         case 'shot': {
           const soft = zoom > 0.5 ? 0.55 : 1, s = Math.random() < 0.5 ? -1 : 1;
           kz.kick(k.back * soft); ky.kick(k.up * soft); kp.kick(k.pitch * soft); kr.kick(k.roll * soft * (cur === W.TOKEN || cur === W.COOLER ? s : 1)); jx.kick((Math.random() - 0.5) * k.back * 0.25);
-          trig = 1; if (mode === 'inspect' || mode === 'soaked' || mode === 'dry') enter('none', '', null, 1e9, 0.08);
+          trig = 1; clench = 1; if (mode === 'inspect' || mode === 'soaked' || mode === 'dry') enter('none', '', null, 1e9, 0.08);
           if (cur === W.TOKEN) puffs?.coin(at(0.045, 0.125, -0.1), 0.75 + Math.random() * 0.5, 0.55 + Math.random() * 0.5, 0.15 + rnd(0.3), 0.55); // потраченный токен летит вбок
           if (cur === W.HALLU) pumpT = 0;
           if (cur === W.RAIL) { steam = 1.5; heat = 1; }
@@ -251,29 +273,39 @@ export const createViewModel: CreateViewModel = () => {
 
       // Руки
       if (mode !== 'taunt' && mode !== 'pee') {
-        if (active?.R) active.R.at(lastP, 1, places, R); else { R.fingers = places.place('home', 1, R.pos, R.quat) ?? 'grip'; }
-        if (active?.L) active.L.at(lastP, -1, places, L); else { L.fingers = places.place('home', -1, L.pos, L.quat) ?? 'grip'; }
+        if (active?.R) active.R.at(lastP, 1, places, R); else { R.fingers = places.place('home', 1, R.pos, R.quat) ?? POSES.grip; }
+        if (active?.L) active.L.at(lastP, -1, places, L); else { L.fingers = places.place('home', -1, L.pos, L.quat) ?? POSES.grip; }
       }
+      if (active?.carry) for (const c of active.carry) if (c.grab && lastP >= c.a - 0.012 && lastP < c.b) L.fingers = places.fit(c.grab).pose;
       if (fade > 0) {
         L.pos.lerp(Lf.pos, fk); L.quat.slerp(Lf.quat, fk);
         if (fadeGun && (mode === 'taunt' || mode === 'pee' || fadeLen > 0.2)) { R.pos.lerp(Rf.pos, fk); R.quat.slerp(Rf.quat, fk); }
       }
-      if (throwing && mode !== 'taunt') THROW.L!.at(throwT / THROW.dur!, -1, places, L);
+      if (throwing && mode !== 'taunt') { THROW.L!.at(throwT / THROW.dur!, -1, places, L); if (throwT < 0.085) L.fingers = places.fit(THROWN[thrown]).pose; }
       if (overFade > 0) { overFade = Math.max(0, overFade - dt / (throwing ? 0.05 : 0.14)); L.pos.lerp(Lo.pos, overFade); L.quat.slerp(Lo.quat, overFade); }
       if (tremble > 0.01) { L.pos.x += Math.sin(t * 58) * 0.0022 * tremble; L.pos.y += Math.sin(t * 66) * 0.0022 * tremble; if (mode === 'taunt') R.pos.y += Math.sin(t * 62) * 0.002 * tremble; }
       Ll.pos.copy(L.pos); Ll.quat.copy(L.quat); Rl.pos.copy(R.pos); Rl.quat.copy(R.quat);
       trig = damp(trig, f.firing && cur !== W.HALLU ? 1 : 0, 13, dt);
       armR.curl = trig;
+      // Живой хват: сжимается на отдаче, дышит, а от безделья левая рука перехватывает цевьё
+      clench = damp(clench, f.firing ? 0.6 : 0, 7, dt); const breath = Math.sin(t * 1.65) * 0.12;
+      armR.squeeze = clench * 0.9 + breath; armL.squeeze = clench + breath + sprint * 0.5;
+      regrip = two && !busy && zoom < 0.1 && idle > 2.2 ? (regrip + dt / 0.85) % 7.4 : 0; armL.loose = regrip > 1 && regrip < 2 ? regrip - 1 : 0;
+      if (armL.loose > 0) { const k = Math.sin(armL.loose * Math.PI); L.pos.add(off.set(-0.004 * k, -0.002 * k, 0.005 * Math.sin(armL.loose * 6.28)).applyQuaternion(L.quat)); }
+      armR.drift.set(-sx.x * 1.6 + s1 * 0.012 * bobK, sy.x * 1.2 + land.x * 0.6 - c2 * 0.008 * bobK, kz.x * 0.35); armL.drift.set(-sx.x * 1.9 + s1 * 0.014 * bobK, sy.x * 1.4 + land.x * 0.6 - c2 * 0.01 * bobK, kz.x * 0.35);
       // От скуки барабанит пальцами; на клавиатуре при осмотре — печатает
       armL.tap = cur === W.KEYBOARD && mode === 'inspect' && lastP < 0.52 ? 1.6 : idle > 4 && idle % 7 < 1.6 ? 1 : 0;
       setArm(armR, R); setArm(armL, L); armR.update(dt, t); armL.update(dt, t);
       const gloss = Math.max(wet, pee * 0.55, tremble * (f.tilt ? 0.35 : 0));
-      skinMat.u.uWet.value = gloss; skinMat.u.uPee.value = pee;
+      skinMat.u.uWet.value = gloss; skinMat.u.uPee.value = pee; skinMat.u.uTime.value = t;
+      // Тень от корпуса и от рукояти на руки: две капсулы едут вместе с оружием
+      const ca = skinMat.u.uCapA.value, cb = skinMat.u.uCapB.value, sh = kit.shade;
+      for (let i = 0; i < 2; i++) { const c = sh[i]; if (!c) { ca[i].w = 0; continue; } at(c[0], c[1], c[2]); ca[i].set(tmp.x, tmp.y, tmp.z, c[6]); at(c[3], c[4], c[5]); cb[i].set(tmp.x, tmp.y, tmp.z, 0); }
 
       // Реквизит
       for (let i = 0; i < itemList.length; i++) itemList[i].visible = false;
       if (active?.carry) for (const c of active.carry) if (lastP >= c.a && lastP < c.b) carry(c, w);
-      if (throwing && throwT < 0.085 && mode !== 'taunt') put(items[thrown], L.pos, L.quat, 1);
+      if (throwing && throwT < 0.085 && mode !== 'taunt') { const f = places.fit(THROWN[thrown]); put(items[thrown], tmp.copy(f.op).applyQuaternion(L.quat).add(L.pos), tq.copy(L.quat).multiply(f.oq), 1); }
       effects(dt, t, f);
       puffs!.update(dt);
 
@@ -295,6 +327,28 @@ export const createViewModel: CreateViewModel = () => {
     },
   };
 
+  /** Смыкаем пальцы вокруг рукояти или цевья настоящей модели. */
+  function fit(i: number, side: 1 | -1): Grip {
+    const kit = KITS[i], h = side > 0 ? kit.right : kit.left, w = weapons[i], arm = side > 0 ? armR : armL, p = new THREE.Vector3(...h.p), q = setDeg(new THREE.Quaternion(), ...h.r);
+    if (side < 0) { if (!w.foregrip) throw new Error(`VIEWMODEL_FOREGRIP_MISSING: у оружия ${i} нет места для левой руки`); for (let o: THREE.Object3D | null = w.foregrip; o && o !== w.root; o = o.parent) { p.applyQuaternion(o.quaternion).add(o.position); q.premultiply(o.quaternion); } }
+    const at = new THREE.Vector3(GRIP_AT.x * side, GRIP_AT.y, GRIP_AT.z), m = new THREE.Matrix4().compose(p.sub(at.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1));
+    return fitGrip(arm.rig, arm.stiff, w.root, m, at, { from: POSES[h.f], seat: 0.012, trigger: side > 0 && i !== W.KEYBOARD ? TRIGGER : undefined, thumb: h.thumb });
+  }
+  /** Хваты всех предметов клипа левой рукой. */
+  function seize(c: Clip, weapon: number) {
+    for (const { grab: g, part, item } of c.grabs) {
+      if (fits.has(g)) continue;
+      const o = item ? items[item as ItemName] : part ? weapons[weapon]?.parts[part] : null; if (!o && !g.tip) throw new Error(`VIEWMODEL_PART_UNKNOWN: у оружия ${weapon} нет детали «${part ?? item}»`);
+      const f = grabFit(armL.rig, armL.stiff, o, g, GRIP_AT); fits.set(g, f);
+    }
+  }
+  /** Краски рук: одна текстура на обе, живёт до смены героя. */
+  function dye(plan: ArmPlan) {
+    const paint = new Paint(plan.base, plan.rough);
+    plan.paint(paint, plan.hand.digits.map((d, i) => new Digit(d, i, plan.hand.shape)));
+    webbing(paint); skinTex?.dispose(); skinTex = paint.bake();
+    skinMat.u.uTint.value = skinTex.tint; skinMat.u.uRelief.value = skinTex.relief; skinMat.u.uFuzz.value = plan.fuzz; skinMat.u.uWarm.value.set(plan.glowUnder);
+  }
   function setArm(a: Arm, h: typeof L) {
     tmp.set(GRIP_AT.x * a.side, GRIP_AT.y, GRIP_AT.z).applyQuaternion(h.quat);
     a.pos.copy(h.pos).sub(tmp); a.quat.copy(h.quat); a.fingers(h.fingers);
@@ -302,9 +356,7 @@ export const createViewModel: CreateViewModel = () => {
   function put(o: THREE.Object3D, p: THREE.Vector3, q: THREE.Quaternion, s: number) { o.visible = true; o.position.copy(p); o.quaternion.copy(q); o.scale.setScalar(s); }
   function carry(c: Carry, w: WeaponModel) {
     if (c.hide && c.part) { w.parts[c.part].visible = false; return; }
-    if (c.p) off.fromArray(c.p as unknown as number[]); else off.set(0, 0, 0);
-    if (c.r) setDeg(cq, c.r[0], c.r[1], c.r[2]); else cq.identity();
-    tmp.copy(off).applyQuaternion(L.quat).add(L.pos); tq.copy(L.quat).multiply(cq);
+    const f = places.fit(c.grab!); tmp.copy(f.op).applyQuaternion(L.quat).add(L.pos); tq.copy(L.quat).multiply(f.oq);
     if (c.part) {
       const o = w.parts[c.part]; iq.copy(gun.quaternion).invert();
       o.position.copy(tmp).sub(gun.position).applyQuaternion(iq); o.quaternion.copy(iq).multiply(tq); o.visible = true;

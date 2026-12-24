@@ -1,6 +1,6 @@
 /** Насмешки и «вторая сцена»: жесты обеими руками, оружие убрано. Координаты — центр ладони перед камерой. */
 import { clamp01, ease, lerp } from '../../gfx/kit';
-import type { FingerPose } from './hands';
+import { POSES, type FingerPose } from './poses';
 import { setDeg, type HandState } from './anim';
 
 export interface Scene {
@@ -10,7 +10,7 @@ export interface Scene {
   /** Капля или искра рядом с рукой. */
   spark(kind: 'tear' | 'clap', x: number, y: number, z: number): void;
 }
-const put = (h: HandState, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, f: FingerPose) => { h.pos.set(x, y, z); setDeg(h.quat, pitch, yaw, roll); h.fingers = f; };
+const put = (h: HandState, x: number, y: number, z: number, pitch: number, yaw: number, roll: number, f: FingerPose) => { h.pos.set(x, y, z); setDeg(h.quat, pitch, yaw, roll); h.fingers = POSES[f]; };
 const hide = (s: Scene, k = 1) => { s.gun[0] = 0.08 * k; s.gun[1] = -0.62 * k; s.gun[2] = 0.05 * k; s.gun[3] = -50 * k; s.gun[4] = 0; s.gun[5] = 20 * k; };
 const sin = Math.sin, PI = Math.PI;
 /** Мягкий меандр: быстро перелетает и держит край. */

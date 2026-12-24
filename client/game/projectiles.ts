@@ -11,6 +11,9 @@ interface Flying {
   ghost: boolean; born: number; stopped: boolean;
 }
 
+/** Летят носом вперёд; остальное кувыркается. */
+const POINTED: ReadonlySet<ProjectileKind> = new Set(['rocket', 'token', 'bolt', 'spam', 'orb']);
+
 /** Полёт снарядов. Свои видны в момент броска, сервер потом лишь подтверждает их. */
 export class Projectiles {
   private readonly list = new Map<number, Flying>();
@@ -18,6 +21,8 @@ export class Projectiles {
   private ghostId = -1;
   private acc = 0;
   private readonly tmp = new THREE.Vector3();
+  /** Когда сервер в последний раз убрал снаряд тихо. */
+  hushedAt = -1;
 
   constructor(private readonly scene: THREE.Scene, private readonly world: World, private readonly fx: Fx, private readonly build: BuildProjectileModel) {}
 
@@ -51,11 +56,11 @@ export class Projectiles {
       }
     }
     for (const [id, f] of this.list) {
-      if (t - f.born > (f.ghost ? 1.2 : 7)) { this.remove(id, f); continue; }
+      if (t - f.born > (f.ghost ? 1.2 : 9)) { this.remove(id, f); continue; }
       if (f.stopped) continue;
       const o = f.model.object, k = this.acc;
       o.position.set(f.p.x + f.p.vx * k, f.p.y + f.p.vy * k, f.p.z + f.p.vz * k);
-      if (f.p.kind === 'rocket') o.lookAt(this.tmp.set(o.position.x - f.p.vx, o.position.y - f.p.vy, o.position.z - f.p.vz));
+      if (POINTED.has(f.p.kind)) o.lookAt(this.tmp.set(o.position.x - f.p.vx, o.position.y - f.p.vy, o.position.z - f.p.vz));
       else { o.rotation.x += dt * 9; o.rotation.z += dt * 6; }
       f.model.update?.(dt, t);
       this.fx.trail(f.p.kind, o.position, dt);

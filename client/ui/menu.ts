@@ -2,7 +2,7 @@
 import { MAX_NAME_LEN } from '../../shared/config';
 import { HEROES } from '../../shared/heroes';
 import { PALETTE as P } from '../gfx/kit';
-import type { RoomRow, WindowState } from '../contracts';
+import type { RoomRow, StoryProgress, WindowState } from '../contracts';
 import type { Ctx } from './context';
 import { controlsView } from './controls';
 import { guardTyping, h, Live, pick, plural } from './dom';
@@ -11,6 +11,8 @@ import { stickerText } from './letters';
 import { portrait } from './portraits';
 import { createView, roomsView } from './rooms';
 import { settingsForm } from './settings';
+import { speakerFace } from './speakers';
+import { HELLO, storyView } from './storymenu';
 
 const MIN_NAME_LEN = 2;
 const NICKS = ['Легаси', 'НеМойБаг', 'Токсик', 'ДжунНаПроде', 'Костыль', 'ПивоИРелиз', 'Откат', 'Ctrl+V', 'НеТрогайРаботает', 'Душнила', 'ВчераРаботало', 'Дедлайн'];
@@ -25,8 +27,8 @@ const TALK = [
   'Клод. Сначала извинится, потом выстрелит, потом извинится ещё раз.',
   'Кит. Стреляет так же, а стоит шесть копеек.',
 ];
-type MenuTab = 'heroes' | 'rooms' | 'create' | 'settings' | 'keys';
-const TABS: readonly [MenuTab, string][] = [['heroes', 'Герой'], ['rooms', 'Комнаты'], ['create', 'Создать'], ['settings', 'Настройки'], ['keys', 'Управление']];
+type MenuTab = 'heroes' | 'story' | 'rooms' | 'create' | 'settings' | 'keys';
+const TABS: readonly [MenuTab, string][] = [['heroes', 'Герой'], ['story', 'История'], ['rooms', 'Комнаты'], ['create', 'Создать'], ['settings', 'Настройки'], ['keys', 'Управление']];
 
 /** Карточки героев; используются в меню и на паузе. */
 export function heroGrid(ctx: Ctx, onPick: (hero: number) => void, full: boolean): { el: HTMLElement; set(hero: number): void } {
@@ -53,12 +55,13 @@ export function heroGrid(ctx: Ctx, onPick: (hero: number) => void, full: boolean
 }
 
 export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
-  const say = new Live(h('p', 'dz-ai-t'));
-  const ai = h('div', 'dz-ai', h('span', 'dz-ai-who', 'Нейросеть'), say.el);
+  const say = new Live(h('p', 'dz-ai-t')), who = new Live(h('span', 'dz-ai-who'));
+  const ai = h('div', 'dz-ai', speakerFace('clip', 'dz-ai-f'), who.el, say.el);
   ai.setAttribute('aria-live', 'polite');
-  const speak = (text: string, bad = false) => {
-    say.set(text);
-    ai.classList.toggle('is-bad', bad);
+  /** На вкладке истории вместо нейросети говорит Скрепыч: там его территория. */
+  const speak = (text: string, bad = false, clip = false) => {
+    say.set(text); who.set(clip ? 'Скрепыч' : 'Нейросеть');
+    ai.classList.toggle('is-bad', bad); ai.classList.toggle('is-clip', clip);
     ai.classList.remove('is-new'); void ai.offsetWidth; ai.classList.add('is-new');
   };
 
@@ -90,7 +93,7 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
   const play = ctx.snd.button('В бой', 'dz-btn dz-btn-play', () => { if (canGo()) ctx.run(play, async () => { if (!await ctx.actions.quickPlay()) offerRoom(); }); });
   play.title = 'Быстрая игра: зайдёт к людям, а если комнат нет — предложит открыть свою';
   const offerRoom = () => { open('create'); speak('Открытых комнат нет. Создай свою и реши: ждём живых или берём ботов?'); };
-  nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') (current === 'create' ? create.go : play).click(); });
+  nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') (current === 'create' ? create.go : current === 'story' ? story.go : play).click(); });
 
   // Герои и бейдж справа внизу.
   const bName = new Live(h('b', 'dz-badge-n')), bTitle = new Live(h('span', 'dz-badge-t')), bBio = new Live(h('p', 'dz-badge-b'));
@@ -99,9 +102,10 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
   const grid = heroGrid(ctx, (hero) => { profile.hero = hero; showHero(hero); speak(TALK[hero]); ctx.actions.setProfile({ ...profile }); }, true);
 
   // Вкладки.
-  const rooms = roomsView(ctx, canGo, () => open('create'));
+  const rooms = roomsView(ctx, canGo, () => open('create'), () => open('story'));
   const create = createView(ctx, canGo, speak);
-  const views: Record<MenuTab, HTMLElement> = { heroes: grid.el, rooms: rooms.el, create: create.el, settings: settingsForm(ctx), keys: controlsView() };
+  const story = storyView(ctx, canGo, (text) => speak(text, false, true));
+  const views: Record<MenuTab, HTMLElement> = { heroes: grid.el, story: story.el, rooms: rooms.el, create: create.el, settings: settingsForm(ctx), keys: controlsView() };
   const count = new Live(h('span', 'dz-tab-n'));
   const nav = h('nav', 'dz-tabs');
   nav.setAttribute('role', 'tablist');
@@ -110,17 +114,23 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
     const b = ctx.snd.button(label, 'dz-tab', () => open(id));
     b.setAttribute('role', 'tab');
     if (id === 'rooms') b.append(count.el);
+    if (id === 'story') b.append(h('span', 'dz-tab-new', 'новое'));
     tabs.set(id, b); nav.append(b);
     views[id].classList.add('dz-view'); views[id].setAttribute('role', 'tabpanel');
   }
+  nav.append(story.sum);
   let current: MenuTab | null = null;
   function open(id: MenuTab) {
     if (id === current) return;
+    const was = current;
     current = id;
     for (const [k, b] of tabs) { b.setAttribute('aria-selected', String(k === id)); views[k].hidden = k !== id; }
     // Одна главная кнопка на экран: рядом с настройками своей комнаты «В бой» увёл бы в чужую.
-    play.hidden = id === 'create'; create.go.hidden = id !== 'create';
+    play.hidden = id === 'create' || id === 'story'; create.go.hidden = id !== 'create'; story.go.hidden = id !== 'story';
+    // Семи этажам нужна вся ширина: герой с бейджем на это время уходит за крышку.
+    el.classList.toggle('is-wide', id === 'story');
     if (id === 'create') create.focus();
+    if (id === 'story') { story.fit(); speak(HELLO, false, true); } else if (was === 'story') speak(TALK[profile.hero]);
   }
 
   // Окно игры: установка и весь экран. Обе кнопки видны, только когда браузер это умеет.
@@ -142,7 +152,7 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
     h('div', 'dz-lid', nav,
       h('div', 'dz-views', ...Object.values(views)),
       ai,
-      h('div', 'dz-composer', h('div', 'dz-composer-n', nickLabel, h('div', 'dz-field-r', nick, dice)), play, create.go)),
+      h('div', 'dz-composer', h('div', 'dz-composer-n', nickLabel, h('div', 'dz-field-r', nick, dice)), ...story.fields, play, create.go, story.go)),
     badge,
     h('div', 'dz-corner', h('div', 'dz-inv', people.el), h('div', 'dz-win', setup, full)));
   open('heroes');
@@ -163,6 +173,7 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
       fullText.set(w.full ? 'В окно' : 'На весь экран');
       fullIcons.forEach((i, n) => i.classList.toggle('is-off', (n === 1) !== w.full));
     },
+    setProgress(p: StoryProgress) { story.setProgress(p); },
     setRooms(list: RoomRow[]) {
       rooms.set(list);
       count.set(list.length || '');

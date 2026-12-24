@@ -1,39 +1,37 @@
 /** Отрисовка рецепта в буфер: громкость приводится к заданной, хвост тишины обрезается. */
 import { Rng, SR, Synth } from './synth';
 
+/** Дать кадру игры пройти между кусками долгой работы. Канал, а не таймер: таймеры в свёрнутой вкладке ходят раз в секунду. */
+export const breathe = () => new Promise<void>((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
+
 export interface Recipe {
   /** Секунды с запасом на хвост; лишняя тишина отрежется. */
   dur: number;
-  make(s: Synth): void;
+  /** Большой рецепт собирается с передышками: сотни узлов разом останавливают кадр. */
+  make(s: Synth): void | Promise<void>;
 }
 export interface LoopDef extends Recipe { db: number; ref: number; channels: 1 | 2 }
 
-/** Взвешивание по слуху (ITU-R BS.1770, коэффициенты для 48 кГц): басы ухо слышит тише, чем показывает пик. */
-function weighted(src: Float32Array): Float32Array {
-  const out = new Float32Array(src.length);
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, v1 = 0, v2 = 0;
-  for (let i = 0; i < src.length; i++) {
-    const x = src[i];
-    const y = 1.53512485958697 * x - 2.69169618940638 * x1 + 1.19839281085285 * x2 + 1.69065929318241 * y1 - 0.73248077421585 * y2;
-    x2 = x1; x1 = x; y2 = y1; y1 = y;
-    const v = y - 2 * u1 + u2 + 1.99004745483398 * v1 - 0.99007225036621 * v2;
-    u2 = u1; u1 = y; v2 = v1; v1 = v;
-    out[i] = v;
-  }
-  return out;
-}
-
-/** Громкость самого громкого отрезка в 100 мс, дБ. */
+/**
+ * Громкость самого громкого отрезка в 100 мс, дБ. Взвешивание по слуху — ITU-R BS.1770, коэффициенты для 48 кГц:
+ * басы ухо слышит тише, чем показывает пик. Фильтр и сумма идут одним проходом: круги по двадцать секунд считаются в главном потоке.
+ */
 export function loudness(b: AudioBuffer): number {
   const win = Math.round(b.sampleRate * 0.1), hop = win >> 2;
   let best = 0;
   for (let c = 0; c < b.numberOfChannels; c++) {
-    const w = weighted(b.getChannelData(c));
-    for (let i = 0; i === 0 || i + win <= w.length; i += hop) {
-      let sum = 0;
-      const end = Math.min(i + win, w.length);
-      for (let j = i; j < end; j++) sum += w[j] * w[j];
-      best = Math.max(best, sum / win);
+    const src = b.getChannelData(c), n = src.length;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, v1 = 0, v2 = 0;
+    // энергия последних четырёх четвертей окна
+    let q0 = 0, q1 = 0, q2 = 0, sum = 0;
+    for (let i = 0, left = hop; i < n; i++) {
+      const x = src[i];
+      const y = 1.53512485958697 * x - 2.69169618940638 * x1 + 1.19839281085285 * x2 + 1.69065929318241 * y1 - 0.73248077421585 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      const v = y - 2 * u1 + u2 + 1.99004745483398 * v1 - 0.99007225036621 * v2;
+      u2 = u1; u1 = y; v2 = v1; v1 = v;
+      sum += v * v;
+      if (--left === 0 || i === n - 1) { best = Math.max(best, (q0 + q1 + q2 + sum) / win); q0 = q1; q1 = q2; q2 = sum; sum = 0; left = hop; }
     }
   }
   return best > 0 ? -0.691 + 10 * Math.log10(best) : -Infinity;
@@ -52,9 +50,13 @@ const soft = (x: number) => {
   return a <= KNEE ? x : Math.sign(x) * (KNEE + (PEAK_LIMIT - KNEE) * Math.tanh((a - KNEE) / (PEAK_LIMIT - KNEE)));
 };
 
-function finish(raw: AudioBuffer, db: number, id: string, trim: boolean): AudioBuffer {
-  const peak = peakOf(raw);
+/** Длиннее этого звук обрабатывается с передышками, с. */
+const LONG = 4;
+
+async function finish(raw: AudioBuffer, db: number, id: string, trim: boolean): Promise<AudioBuffer> {
+  const long = raw.duration > LONG, peak = peakOf(raw);
   if (!(peak > 1e-5) || !Number.isFinite(peak)) throw new Error(`AUDIO_BAD_RENDER: звук «${id}» получился пустым или с ошибкой расчёта (пик ${peak})`);
+  if (long) await breathe();
   const gain = 10 ** ((db - loudness(raw)) / 20);
   let len = raw.length;
   if (trim) {
@@ -66,25 +68,34 @@ function finish(raw: AudioBuffer, db: number, id: string, trim: boolean): AudioB
       while (i > last && Math.abs(d[i]) < floor) i--;
       last = Math.max(last, i);
     }
-    len = Math.min(raw.length, last + 1 + Math.round(SR * 0.004));
+    len = Math.min(raw.length, last + 1 + Math.round(raw.sampleRate * 0.004));
   }
   const out = new AudioBuffer({ length: len, sampleRate: raw.sampleRate, numberOfChannels: raw.numberOfChannels });
-  const fade = trim ? Math.min(len, Math.round(SR * 0.004)) : 0;
+  const fade = trim ? Math.min(len, Math.round(raw.sampleRate * 0.004)) : 0;
   for (let c = 0; c < raw.numberOfChannels; c++) {
-    const s = raw.getChannelData(c), d = out.getChannelData(c);
-    for (let i = 0; i < len; i++) d[i] = soft(s[i] * gain) * (i >= len - fade ? (len - i) / fade : 1);
+    if (long) await breathe();
+    const s = raw.getChannelData(c), d = out.getChannelData(c), calm = peak * gain <= KNEE, body = len - fade;
+    if (calm) for (let i = 0; i < body; i++) d[i] = s[i] * gain; else for (let i = 0; i < body; i++) d[i] = soft(s[i] * gain);
+    for (let i = body; i < len; i++) d[i] = soft(s[i] * gain) * (len - i) / fade;
   }
   return out;
 }
 
-async function offline(r: Recipe, seed: number, channels: number, extra = 0, variant = 0): Promise<AudioBuffer> {
-  const ctx = new OfflineAudioContext(channels, Math.ceil((r.dur + extra) * SR), SR);
-  r.make(new Synth(ctx, new Rng(seed), variant));
+async function offline(r: Recipe, seed: number, channels: number, extra = 0, variant = 0, rate = SR): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(channels, Math.ceil((r.dur + extra) * rate), rate);
+  await r.make(new Synth(ctx, new Rng(seed), variant));
   return ctx.startRendering();
 }
 
 export async function renderShot(id: string, r: Recipe, seed: number, db: number, variant = 0): Promise<AudioBuffer> {
   return finish(await offline(r, seed, 1, 0, variant), db, id, true);
+}
+
+/** Речи верх не нужен, а готовится она вдвое быстрее. */
+const SPEECH_RATE = 24000;
+/** Реплика говорилки: собирается под каждый текст заново. */
+export async function renderSpoken(id: string, dur: number, make: (s: Synth) => void, db: number): Promise<AudioBuffer> {
+  return finish(await offline({ dur, make }, id.length, 1, 0, 0, SPEECH_RATE), db, id, true);
 }
 
 const LOOP_FADE = 0.25;
@@ -93,12 +104,13 @@ export const TAIL = 0.3;
 /** Бесшовное кольцо: хвост перетекает в начало с равной мощностью. */
 export async function renderLoop(id: string, r: Recipe, seed: number, db: number, channels: number): Promise<AudioBuffer> {
   const raw = await offline(r, seed, channels, LOOP_FADE);
+  await breathe();
   const len = Math.round(r.dur * SR), fade = Math.round(LOOP_FADE * SR);
   const out = new AudioBuffer({ length: len, sampleRate: SR, numberOfChannels: channels });
   for (let c = 0; c < channels; c++) {
     const s = raw.getChannelData(c), d = out.getChannelData(c);
-    for (let i = 0; i < len; i++) {
-      if (i >= fade) { d[i] = s[i]; continue; }
+    d.set(s.subarray(fade, len), fade);
+    for (let i = 0; i < fade; i++) {
       const k = (i / fade) * (Math.PI / 2);
       d[i] = s[i] * Math.sin(k) + s[len + i] * Math.cos(k);
     }

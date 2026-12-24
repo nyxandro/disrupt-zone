@@ -1,8 +1,12 @@
 /** Склад готовых буферов: всё рисуется заранее в фоне, самое нужное — без очереди. */
+import type { LevelKey } from '../../shared/maps/types';
+import { SPEAKERS, type SpeakerKey } from '../../shared/story/speakers';
 import type { LoopId, SoundId } from '../contracts';
-import { SOUNDS, SOUND_IDS } from './catalog';
-import { LOOPS, LOOP_IDS } from './loops';
-import { renderLoop, renderShot } from './render';
+import { ARENA_SOUND_IDS, SOUNDS } from './catalog';
+import { CUES } from './cues';
+import { ARENA_LOOPS, LOOPS, STORY_LOOPS } from './loops';
+import { breathe, renderLoop, renderShot } from './render';
+import { STORY_SOUND_IDS } from './sounds-story';
 
 const PARALLEL = 3;
 /** Долгий гул мест: готовим последним. */
@@ -21,15 +25,27 @@ export class Bank {
   private active = 0;
   private shots = new Map<SoundId, AudioBuffer[]>();
   private loops = new Map<LoopId, AudioBuffer>();
+  private cues = new Map<SpeakerKey, AudioBuffer>();
 
-  /** Сначала по одной вариации каждого звука, потом струи, потом остальные вариации; долгий гул офиса — последним. */
+  /** Сначала по одной вариации каждого звука, потом струи, потом остальные вариации; долгий гул мест — последним. Прохождение сюда не входит. */
   preload() {
-    const vars = (id: SoundId) => SOUNDS[id].vars ?? DEFAULT_VARS;
-    for (const id of SOUND_IDS) this.addShot(id, 0);
-    for (const id of LOOP_IDS) if (!AMBIENT.has(id)) this.addLoop(id);
-    for (let v = 1; v < 10; v++) for (const id of SOUND_IDS) if (v < vars(id)) this.addShot(id, v);
+    for (const id of ARENA_SOUND_IDS) this.addShot(id, 0);
+    for (const id of ARENA_LOOPS) if (!AMBIENT.has(id)) this.addLoop(id);
+    this.addVariants(ARENA_SOUND_IDS);
     for (const id of AMBIENT) this.addLoop(id);
   }
+
+  /** Зашли в прохождение: звуки мобов и механизмов, фон уровня, позывные говорящих. Фоны пройденных уровней отпускаем. */
+  story(level: LevelKey) {
+    const place: LoopId = `story:${level}`;
+    for (const id of this.loops.keys()) if (id.startsWith('story:') && id !== place) { this.loops.delete(id); this.byKey.delete(`loop:${id}`); }
+    void this.addLoop(place, true);
+    for (const who of Object.keys(SPEAKERS) as SpeakerKey[]) this.add(`cue:${who}`, async () => { this.cues.set(who, await renderShot(`cue:${who}`, CUES[who], who.length * 7 + 3, CUES[who].db)); });
+    for (const id of STORY_SOUND_IDS) this.addShot(id, 0);
+    for (const id of STORY_LOOPS) this.addLoop(id);
+    this.addVariants(STORY_SOUND_IDS);
+  }
+  private addVariants(ids: readonly SoundId[]) { for (let v = 1; v < 10; v++) for (const id of ids) if (v < (SOUNDS[id].vars ?? DEFAULT_VARS)) this.addShot(id, v); }
 
   /** Поставить отрисовку в очередь; повторный ключ возвращает ту же работу. */
   add(key: string, run: () => Promise<void>, urgent = false): Promise<void> {
@@ -50,6 +66,7 @@ export class Bank {
 
   shot(id: SoundId): readonly AudioBuffer[] | undefined { return this.shots.get(id); }
   loop(id: LoopId): AudioBuffer | undefined { return this.loops.get(id); }
+  cue(who: SpeakerKey): AudioBuffer | undefined { return this.cues.get(who); }
   needShot(id: SoundId): Promise<void> { return this.addShot(id, 0, true); }
   needLoop(id: LoopId): Promise<void> { return this.addLoop(id, true); }
 
@@ -72,7 +89,8 @@ export class Bank {
     while (this.active < PARALLEL && this.jobs.length) {
       const job = this.jobs.shift()!;
       this.active++;
-      job.run()
+      // передышка нужна, чтобы обработка прошлого звука и сборка следующего не слиплись в одну долгую задачу
+      breathe().then(job.run)
         // фоновая работа, ждать её некому: сообщаем здесь, игра остаётся без одного звука
         .catch((e) => console.error(`AUDIO_RENDER_FAILED: не удалось приготовить «${job.key}»`, e))
         .finally(() => { this.active--; job.finish(); this.pump(); });

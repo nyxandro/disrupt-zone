@@ -3,6 +3,7 @@ import { Room, ServerError, matchMaker, type Client, type RewindView, type StepC
 import { MAX_CHAT_LEN, MAX_NAME_LEN, MAX_REWIND_MS, MAX_ROOMS, ROOM_NAME, STORY_ROOM, TICK_RATE } from '../../shared/config';
 import { HEROES } from '../../shared/heroes';
 import type { MapDef } from '../../shared/maps/types';
+import { BOT_NAMES, botChat } from '../../shared/phrases';
 import type { ChatMsg, ClientMessages, FxEvent, JoinOptions, RoomMeta } from '../../shared/protocol';
 import { ArenaState, CmdSchema, Player, type Phase } from '../../shared/schema';
 import { stepPlayer, type Cmd, type SimEvent } from '../../shared/sim/step';
@@ -21,6 +22,8 @@ const MAX_CATCHUP = 12;
 export const isHero = (v: unknown): v is number => Number.isInteger(v) && !!HEROES[v as number];
 export const clean = (s: unknown, max: number) => (typeof s === 'string' ? s.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, max) : '');
 
+const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
+
 export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: RoomMeta; input: CmdSchema }> implements CombatHost {
   state = new ArenaState();
   /** Слабый компьютер может надолго задуматься над первой отрисовкой: место за ним держим подольше. */
@@ -38,12 +41,16 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
   protected queue: FxEvent[] = [];
   private metaKey = '';
   private crashed = false;
+  private botSeq = 0;
   private readonly idle: Cmd = { buttons: 0, yaw: 0, pitch: 0, slot: 0, taunt: 0 };
 
-  /** Проверяет, что сервер потянет ещё одну комнату, и готовит мир. Зовётся первым делом в onCreate наследника. */
-  protected async prepare(map: MapDef, rules: ModeRules, title: string) {
+  /**
+   * Проверяет, что сервер потянет ещё одну комнату, и готовит мир. Зовётся первым делом в onCreate наследника.
+   * from — комната, которую эта сменит: место на сервере у них одно на двоих.
+   */
+  protected async prepare(map: MapDef, rules: ModeRules, title: string, from = '') {
     const open = [...await matchMaker.query({ name: ROOM_NAME }), ...await matchMaker.query({ name: STORY_ROOM })];
-    if (open.filter((r) => r.roomId !== this.roomId).length >= MAX_ROOMS) throw new ServerError(503, 'SERVER_FULL: Свободных комнат больше нет. Заходи в одну из открытых или подожди, пока кто-нибудь доиграет.');
+    if (open.filter((r) => r.roomId !== this.roomId && r.roomId !== from).length >= MAX_ROOMS) throw new ServerError(503, 'SERVER_FULL: Свободных комнат больше нет. Заходи в одну из открытых или подожди, пока кто-нибудь доиграет.');
     this.rules = rules;
     this.world = new World(map);
     this.state.title = title; this.state.map = map.id; this.state.mode = rules.id;
@@ -110,6 +117,30 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
     this.bodies.set(id, new Body());
     this.state.players.set(id, p);
     return p;
+  }
+
+  protected count(team: number) { let n = 0; for (const p of this.state.players.values()) if (p.team === team) n++; return n; }
+  protected humans(team: number) { let n = 0; for (const p of this.state.players.values()) if (p.team === team && !p.bot) n++; return n; }
+
+  /** Бот с именем, которого в комнате ещё нет, и героем, которого нет в его команде. Мозги ему даёт наследник. */
+  protected newBot(team: number): Player {
+    const all = [...this.state.players.values()];
+    const names = BOT_NAMES.filter((n) => !all.some((p) => p.name === n));
+    const heroes = HEROES.map((h) => h.id).filter((h) => !all.some((p) => p.team === team && p.hero === h));
+    return this.newPlayer(`bot-${++this.botSeq}`, pick(names), pick(heroes), team, true);
+  }
+
+  protected botSays(p: Player, kind: Parameters<typeof botChat>[0]) {
+    this.clock.setTimeout(() => {
+      if (this.state.players.has(p.id)) this.say({ id: p.id, name: p.name, team: p.team, text: botChat(kind, p.hero, this.world.map.id), dead: !p.alive });
+    }, 500 + Math.random() * 1400);
+  }
+
+  /** Вошедшему посреди боя: снаряды, которые уже летят. */
+  protected showFlying(client: Client) {
+    for (const pr of this.combat.flying) {
+      client.send('fx', [{ k: 'proj', id: pr.id, kind: pr.kind, owner: pr.owner, p: [pr.x, pr.y, pr.z], v: [pr.vx, pr.vy, pr.vz] }] satisfies FxEvent[]);
+    }
   }
 
   // ───────────── CombatHost ─────────────

@@ -17,6 +17,8 @@ import { buildProjectileModel } from '../weapons/models';
 import type { Parts } from './parts';
 import { Avatar, drawProgress, reloadProgress, type Pose } from './players';
 import { Projectiles } from './projectiles';
+import { StoryLayer } from '../story/layer';
+import type { PropStage } from '../net/sync';
 
 const RAD = 180 / Math.PI;
 /** Тон криков и смеха подстраивается под голос героя. */
@@ -32,6 +34,8 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 export class Arena {
   readonly avatars = new Map<string, Avatar>();
   readonly projectiles: Projectiles;
+  /** Всё, чего нет в дедматче; в нём — null. */
+  readonly story: StoryLayer | null;
   /** Глаза игрока в мире. */
   readonly eye = new THREE.Vector3();
   t = 0;
@@ -76,7 +80,9 @@ export class Arena {
   private rows: PlayerRow[] = [];
   private rowsAt = -1;
   private readonly plates = new Set<string>();
-  private readonly later: { at: number; run: () => void }[] = [];
+  private readonly later: { at: number; run: () => void; key?: string }[] = [];
+  /** Повреждённые предметы, как они сейчас нарисованы. */
+  private readonly props = new Map<number, PropStage>();
 
   constructor(readonly parts: Parts, readonly session: Session) {
     this.projectiles = new Projectiles(parts.renderer.scene, parts.world, parts.fx, buildProjectileModel);
@@ -85,18 +91,27 @@ export class Arena {
     parts.input.slot = session.self.weapon;
     parts.input.look(session.self.yaw, 0);
     this.lastY = session.self.y;
-    parts.audio.music('fight');
+    this.story = session.state.mode === 'story' ? new StoryLayer(this) : null;
+    if (!this.story) parts.audio.music('fight');
   }
 
   // ───────────── справки для разбора событий ─────────────
 
-  name(id: string) { return this.session.state.players.get(id)?.name ?? 'Кто-то'; }
+  name(id: string) { return this.session.state.players.get(id)?.name ?? this.story?.mobs.name(id) ?? 'Кто-то'; }
   team(id: string) { return this.session.state.players.get(id)?.team ?? 2; }
   /** Где игрок сейчас нарисован. */
   where(id: string): V3 | undefined {
     if (id === this.session.id) return [this.eye.x, this.eye.y - 1.4, this.eye.z];
     const f = this.avatars.get(id)?.frame;
-    return f ? [f.x, f.y, f.z] : undefined;
+    return f ? [f.x, f.y, f.z] : this.story?.mobs.where(id);
+  }
+  /** Сделать через столько секунд; key позволяет передумать. */
+  after(seconds: number, run: () => void, key?: string) { this.later.push({ at: this.t + seconds, run, key }); }
+  forget(key: string) { const i = this.later.findIndex((x) => x.key === key); if (i >= 0) this.later.splice(i, 1); }
+  /** Показать предмет карты целым, побитым или исчезнувшим, без эффектов: так его видит вошедший посреди боя. */
+  setProp(i: number, stage: PropStage) {
+    if ((this.props.get(i) ?? 0) === stage) return;
+    this.props.set(i, stage); this.parts.worldView.setProp(i, stage);
   }
 
   addPlayer(p: Player) {
@@ -107,6 +122,7 @@ export class Arena {
     this.avatars.get(id)?.dispose(this.parts.physics);
     this.avatars.delete(id);
     this.plates.delete(id);
+    this.story?.removePlayer(id);
     this.parts.ui.removeNameplate(id);
   }
 
@@ -133,10 +149,11 @@ export class Arena {
   tauntSound(id: string, taunt: number) {
     const at = id === this.session.id ? undefined : this.where(id);
     const pitch = voicePitch(this.session.state.players.get(id)?.hero);
-    if (taunt === 7) for (const s of CLAPS) this.later.push({ at: this.t + s, run: () => this.parts.audio.play('clap', { at }) });
+    if (taunt === 7) for (const s of CLAPS) this.after(s, () => this.parts.audio.play('clap', { at }));
     else this.parts.audio.play(taunt === 8 ? 'sad' : 'laugh', { at, vol: 0.6, pitch });
   }
-  shake(p: V3, k: number) { this.shakeK = Math.min(1, this.shakeK + k * Math.max(0, 1 - Math.hypot(p[0] - this.eye.x, p[1] - this.eye.y, p[2] - this.eye.z) / 16)); }
+  /** reach — на каком расстоянии тряска сходит на нет, м. */
+  shake(p: V3, k: number, reach = 16) { this.shakeK = Math.min(1, this.shakeK + k * Math.max(0, 1 - Math.hypot(p[0] - this.eye.x, p[1] - this.eye.y, p[2] - this.eye.z) / reach)); }
   punch(k: number) { this.kickView.kick(-k * 1.4); this.shakeK = Math.min(1, this.shakeK + k * 0.35); }
   onSelfSpawn() { this.killer = ''; this.parts.ui.death(null); this.parts.screen.clear(); }
   onSelfDeath(by: string) { this.killer = by; this.orbit = this.parts.input.yaw; this.parts.screen.clear(); }
@@ -173,6 +190,9 @@ export class Arena {
             const h = rayPlayer(ex, ey, ez, d.x, d.y, d.z, end, a.frame.x, a.frame.y, a.frame.z, a.frame.crouch);
             if (h) { end = h.t; body = true; }
           }
+          // Рельса прошивает насквозь всех, остальные пули вязнут в первом же мобе.
+          const mob = e.w !== W.RAIL ? this.story?.mobs.ray(ex, ey, ez, d.x, d.y, d.z, end) : null;
+          if (mob) { end = mob.t; body = true; }
           const p: V3 = [ex + d.x * end, ey + d.y * end, ez + d.z * end];
           fx.tracer(e.w, v1, v3.set(p[0], p[1], p[2]));
           if (wall && !body) { fx.impact(e.w, p, [wall.nx, wall.ny, wall.nz]); if (i === 0) audio.play('impactWall', { at: p, vol: 0.35 }); }
@@ -184,7 +204,7 @@ export class Arena {
         vm.play({ k: 'swing', heavy: e.heavy, left: this.swingLeft });
         audio.play(e.heavy ? 'swingHeavy' : 'swing', { vol: 0.7 });
         return;
-      case 'meleeHit': if (this.meleeTouches(e.yaw, e.pitch, WEAPONS[e.w].range)) {
+      case 'meleeHit': if (this.meleeTouches(e.yaw, e.pitch, WEAPONS[e.w].range, e.heavy)) {
         vm.play({ k: 'meleeImpact' });
         audio.play('hitKeyboard');
         this.shakeK = Math.min(1, this.shakeK + (e.heavy ? 0.5 : 0.2));
@@ -200,12 +220,13 @@ export class Arena {
       case 'jump': audio.play('jump', { vol: 0.35 }); return;
       case 'land': if (e.speed > 3) { this.dip.kick(-Math.min(3.2, e.speed * 0.28)); vm.play({ k: 'land', speed: e.speed }); audio.play('land', { vol: Math.min(1, e.speed / 12) }); } return;
       case 'taunt': this.orbit = input.yaw + Math.PI; return;
+      default: this.story?.local(e);
     }
   }
 
-  private meleeTouches(yaw: number, pitch: number, range: number): boolean {
+  private meleeTouches(yaw: number, pitch: number, range: number, heavy: boolean): boolean {
     const s = this.session.sim, ey = s.y + eyeHeight(s), d = lookDir(yaw, pitch);
-    if (this.parts.world.ray(s.x, ey, s.z, d.x, d.y, d.z, range)) return true;
+    if (this.parts.world.ray(s.x, ey, s.z, d.x, d.y, d.z, range) || this.story?.mobs.touches(s.x, ey, s.z, d, range, heavy)) return true;
     for (const a of this.avatars.values()) {
       if (!a.p.alive || a.p.team === this.session.self.team) continue;
       const dx = a.frame.x - s.x, dy = a.frame.y + 1.1 - ey, dz = a.frame.z - s.z, l = Math.hypot(dx, dy, dz);
@@ -220,12 +241,13 @@ export class Arena {
     this.t += dt;
     for (let i = this.later.length - 1; i >= 0; i--) if (this.t >= this.later[i].at) this.later.splice(i, 1)[0].run();
     const { input, fx, physics, worldView, screen, audio, renderer } = this.parts;
-    const st = this.session.state, self = this.session.self;
+    const st = this.session.state, self = this.session.self, { story } = this;
 
     // Сначала шлём ввод, потом читаем положения: таков порядок у предсказания Colyseus.
     for (let n = this.session.steps(now); n > 0; n--) {
       const c = this.cmd;
-      c.buttons = this.paused ? 0 : input.take();
+      const held = this.paused ? 0 : input.take();
+      c.buttons = story?.locked ? 0 : held;
       c.yaw = input.yaw; c.pitch = input.pitch; c.slot = input.slot; c.taunt = this.tauntQueued;
       this.tauntQueued = 0;
       this.session.sendCmd(c);
@@ -233,22 +255,26 @@ export class Arena {
 
     const sim = this.session.sim, pr = this.session.predict;
     const x = pr.value(self, 'x'), y = pr.value(self, 'y'), z = pr.value(self, 'z');
+    story?.begin(dt);
     this.moveCamera(dt, x, y, z);
+    const outside = this.third > 0.12 || !!story?.film.outside;
 
     for (const a of this.avatars.values()) {
       const p = a.p, own = p === self;
       const o = this.pose;
       if (own) { o.x = x; o.y = y; o.z = z; o.yaw = input.yaw; o.pitch = input.pitch; }
-      else { o.x = pr.value(p, 'x'); o.y = pr.value(p, 'y'); o.z = pr.value(p, 'z'); o.yaw = pr.value(p, 'yaw'); o.pitch = pr.value(p, 'pitch'); }
+      else { o.x = pr.value(p, 'x'); o.y = pr.value(p, 'y'); o.z = pr.value(p, 'z'); o.yaw = pr.value(p, 'yaw'); o.pitch = pr.value(p, 'pitch'); story?.carry(a, o, dt); }
       if (!own) a.cull(this.t, renderer.camera.position, this.parts.world, worldView.sun);
       const src = own ? (sim as unknown as Player) : p;
-      a.update(dt, this.t, o, !own || this.third > 0.12, src, fx, audio, physics, own);
+      a.update(dt, this.t, o, !own || outside, src, fx, audio, physics, own);
+      story?.gear.dress(a, src, own, dt);
       if (src.firing && p.alive) {
         if (src.weapon === W.COOLER) this.water(a, own, dt);
         else if (src.weapon === W.TOKEN) audio.loop('token', p.id, { at: own ? undefined : [o.x, o.y + 1.3, o.z], vol: 0.5 });
       }
       if (!own) this.nameplate(a);
     }
+    story?.update(dt);
     this.projectiles.update(dt, this.t);
     this.viewModel(dt);
     st.pickups.forEach((p: Pickup, i: number) => worldView.setPickup(i, p.kind as PickupKind, p.x, p.y, p.z, p.active));
@@ -263,8 +289,9 @@ export class Arena {
     audio.listener(this.eye, lookVec(input.yaw, input.pitch));
     audio.loop(worldView.ambience, 'ambience', { vol: 0.25 });
     audio.update(dt);
-    this.phase();
+    if (!story) this.phase();
     this.hud(dt);
+    this.parts.ui.story(story ? story.hud(dt) : null);
     if (this.t - this.pingAt > 2) { this.pingAt = this.t; this.session.send('ping', this.session.ping); }
     input.endFrame();
   }
@@ -283,7 +310,7 @@ export class Arena {
       const h = rayPlayer(ex, ey, ez, d.x, d.y, d.z, end, o.frame.x, o.frame.y, o.frame.z, o.frame.crouch, 0.2);
       if (h) end = h.t;
     }
-    end = Math.max(end, 1.2);
+    end = Math.max(this.story?.mobs.ray(ex, ey, ez, d.x, d.y, d.z, end, 0.2)?.t ?? end, 1.2);
     v2.set(ex + d.x * end, ey + d.y * end, ez + d.z * end).sub(v1);
     const { speed, up, grav } = LIQUIDS.water, time = v2.length() / speed;
     v2.y += (0.5 * grav * time - up) * time;
@@ -300,13 +327,13 @@ export class Arena {
     this.lastY = y;
     this.stepOffset = damp(this.stepOffset, 0, 14, dt);
     this.eyeY = damp(this.eyeY, eyeHeight(s), 16, dt);
-    const speed = Math.hypot(s.vx, s.vz);
+    const speed = Math.hypot(s.vx, s.vz), feel = this.story?.film.feel(dt, s, this.t);
     if (s.grounded) this.bob += (speed / MOVE.run) * dt * 9.6;
     const bobK = Math.min(1, speed / MOVE.run) * (s.grounded ? 1 : 0) * (s.zoom ? 0.2 : 1);
     this.dip.update(0, dt); this.kickView.update(0, dt);
     this.shakeK = damp(this.shakeK, 0, 5, dt);
 
-    this.eye.set(x, y + this.eyeY + this.stepOffset, z);
+    this.eye.set(x, y + this.eyeY + this.stepOffset - (feel?.drop ?? 0), z);
     const strafe = (s.vx * Math.cos(input.yaw) - s.vz * Math.sin(input.yaw)) / 7;
     this.roll = damp(this.roll, -strafe * 0.018, 9, dt);
     const tilt = s.tiltT > 0 && s.alive ? 1 : 0;
@@ -331,14 +358,15 @@ export class Arena {
       cam.rotation.set(
         input.pitch + this.kickView.x * 0.09 + Math.sin(t * 47) * sh,
         input.yaw + Math.sin(t * 41 + 1.3) * sh,
-        this.roll + Math.sin(this.bob * 0.5) * 0.004 * bobK + Math.sin(t * 37) * sh * 0.6,
+        this.roll + (feel?.roll ?? 0) + Math.sin(this.bob * 0.5) * 0.004 * bobK + Math.sin(t * 37) * sh * 0.6,
       );
     }
     const w = WEAPONS[s.weapon];
-    const base = settings.fov + (s.boostT > 0 ? 7 : 0) + (speed > SPRINTING && s.grounded ? 4 : 0);
+    const base = settings.fov + (s.boostT > 0 ? 7 : 0) + (speed > SPRINTING && s.grounded ? 4 : 0) + (feel?.fov ?? 0);
     this.fov = damp(this.fov, s.zoom && this.third < 0.1 ? w.zoomFov : base, 14, dt);
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     input.zoomScale = Math.tan(this.fov / 2 / RAD) / Math.tan(settings.fov / 2 / RAD);
+    this.story?.film.apply(dt, cam);
     cam.updateMatrixWorld();
   }
 
@@ -385,7 +413,7 @@ export class Arena {
     f.firing = s.firing; f.peeing = s.peeing; f.reload = reloadProgress(s.weapon, s.reloadT); f.draw = drawProgress(s.weapon, s.drawT);
     f.turnX = dt > 0 ? input.turnX / dt : 0; f.turnY = dt > 0 ? input.turnY / dt : 0; f.vy = s.vy;
     f.wet = self.wet / 100; f.pee = self.pee / 100; f.tilt = s.tiltT > 0; f.boost = s.boostT > 0; f.taunt = s.taunt; f.frozen = s.frozen;
-    const inHands = s.alive && this.third < 0.12;
+    const inHands = s.alive && this.third < 0.12 && !this.story?.handsHidden;
     // В прицеле рельсы видно только сам прицел: корпус винтовки закрывал бы цель.
     vm.group.visible = inHands && !(s.zoom && s.weapon === W.RAIL && this.fov < 34);
     // Камера рук повторяет основную: точка дула сразу получается в координатах мира.
@@ -409,7 +437,7 @@ export class Arena {
     v1.project(renderer.camera);
     // Ники своих за стеной не должны толпиться на прицеле.
     const clear = a.seen || Math.hypot(v1.x * renderer.camera.aspect, v1.y) > 0.3;
-    const show = p.alive && (ally ? clear : a.seen && d < PLATE_RANGE) && v1.z < 1 && Math.abs(v1.x) < 1.1 && Math.abs(v1.y) < 1.2;
+    const show = p.alive && !this.story?.film.playing && (ally ? clear : a.seen && d < PLATE_RANGE) && v1.z < 1 && Math.abs(v1.x) < 1.1 && Math.abs(v1.y) < 1.2;
     if (!show && !this.plates.has(p.id)) return;
     if (show) this.plates.add(p.id); else this.plates.delete(p.id);
     ui.nameplate(p.id, (v1.x * 0.5 + 0.5) * innerWidth, (-v1.y * 0.5 + 0.5) * innerHeight, Math.min(1.1, Math.max(0.55, 9 / Math.max(4, d))), show,
@@ -418,7 +446,7 @@ export class Arena {
 
   // ───────────── фаза и показатели ─────────────
 
-  private get secondsLeft(): number {
+  get secondsLeft(): number {
     const st = this.session.state;
     return st.phaseEndsAt > 0 ? Math.max(0, (st.phaseEndsAt - this.session.serverNow) / 1000) : 0;
   }
@@ -472,6 +500,8 @@ export class Arena {
     }
     // Вблизи имя и так висит над головой; вторая плашка под прицелом закрывала бы цель.
     if (near < PLATE_RANGE && !s.zoom) aimName = '';
+    const mob = this.story?.mobs.ray(this.eye.x, this.eye.y, this.eye.z, d.x, d.y, d.z, near, 0.05)?.l;
+    if (mob) { aimName = mob.plate || mob.def.boss ? '' : mob.def.name; aimTeam = 1; }
     const f: HudFrame = {
       phase: st.phase, secondsLeft: this.secondsLeft, scoreA: st.scoreA, scoreB: st.scoreB, scoreLimit: st.scoreLimit, myTeam: self.team,
       alive: self.alive, hp: self.hp, respawnIn: self.alive ? 0 : Math.max(0, (self.respawnAt - this.session.serverNow) / 1000),
@@ -487,12 +517,14 @@ export class Arena {
 
   dispose() {
     const { fx, physics, screen, ui, vm, world, worldView, renderer, input } = this.parts;
+    this.story?.dispose();
     for (const id of [...this.avatars.keys()]) this.removePlayer(id);
     this.projectiles.clear();
     fx.clear(); physics.clear(); screen.clear();
     ui.death(null); ui.results(null);
     vm.group.visible = false;
-    world.broken.clear(); worldView.resetGlass(world.broken);
+    world.restore(); worldView.resetGlass(world.broken);
+    for (const i of this.props.keys()) this.setProp(i, 0);
     input.zoomScale = 1;
     renderer.camera.rotation.set(0, 0, 0);
   }

@@ -2,8 +2,8 @@
 import { TAIL, type LoopDef } from './render';
 import type { Synth } from './synth';
 
-const FULL = (d: number) => [[0, 1], [d, 1]] as const;
-const side = (s: Synth, pan: number): AudioNode => {
+export const FULL = (d: number) => [[0, 1], [d, 1]] as const;
+export const side = (s: Synth, pan: number): AudioNode => {
   const p = s.ctx.createStereoPanner();
   p.pan.value = pan; p.connect(s.out);
   return p;
@@ -12,9 +12,9 @@ const side = (s: Synth, pan: number): AudioNode => {
  * Частота, которая за оборот кольца сдвигается ровно на четверть периода: на шве старый и новый тон
  * складываются под прямым углом, и громкость не прыгает.
  */
-const ringing = (f: number, dur: number) => (Math.round(f * dur) + 0.25) / dur;
+export const ringing = (f: number, dur: number) => (Math.round(f * dur) + 0.25) / dur;
 /** Медленная волна громкости, которая к концу кольца возвращается в начало. waves — [число волн за кольцо, глубина, фаза]. */
-function swell(dur: number, base: number, waves: readonly (readonly [number, number, number])[]): [number, number][] {
+export function swell(dur: number, base: number, waves: readonly (readonly [number, number, number])[]): [number, number][] {
   const out: [number, number][] = [];
   for (let t = 0; t <= dur + TAIL + 0.01; t += 0.1) {
     let v = base;
