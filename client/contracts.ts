@@ -10,6 +10,9 @@ import type { Award, ChatMsg, RoomMeta, V3 } from '../shared/protocol';
 import type { World } from '../shared/sim/world';
 import type { ProjectileKind } from '../shared/sim/projectile';
 import type { TeamId } from '../shared/config';
+import type { StoryResult } from '../shared/protocol';
+import type { SpeakerKey } from '../shared/story/speakers';
+import type { StoryHud } from './story/contracts';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -231,7 +234,15 @@ export type SoundId =
   | 'impactWall' | 'hitmarker' | 'headshot' | 'killConfirm' | 'hurt' | 'death' | 'respawn'
   | 'jump' | 'land' | 'step' | 'splat' | 'soaked' | 'slip'
   | 'pickup' | 'eat' | 'drink' | 'laugh' | 'clap' | 'sad' | 'tilt'
-  | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak';
+  | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak'
+  | StorySound;
+/** Прохождение: мобы и боссы, потом механизмы. mobHit — попал по мобу, shieldHit — в щит; useTick — шаг удержания кнопки. */
+export type StorySound =
+  | 'mobSpawn' | 'mobHit' | 'mobCrit' | 'shieldHit' | 'shieldBreak' | 'mobDie' | 'bugBite' | 'virusHop' | 'virusSplit'
+  | 'botShot' | 'turretShot' | 'trollShot' | 'spam' | 'stamp' | 'coin' | 'bomb' | 'yell' | 'charge'
+  | 'bossRoar' | 'bossHit' | 'bossDie' | 'slam' | 'shock' | 'laser'
+  | 'gate' | 'lever' | 'useTick' | 'useDone' | 'lift' | 'launch' | 'railOn' | 'railOff' | 'jetOn'
+  | 'alarm' | 'checkpoint' | 'goal' | 'down' | 'revive' | 'ammo' | 'propHit' | 'propBreak' | 'sparks';
 export type LoopId = 'water' | 'pee' | 'token' | 'office' | 'factory' | 'dust' | 'jet' | 'ride' | 'wind' | 'machine' | `story:${LevelKey}`;
 
 export interface AudioEngine {
@@ -244,10 +255,16 @@ export interface AudioEngine {
   loop(id: LoopId, key: string, opt?: { at?: V3; vol?: number; pitch?: number }): void;
   /** Реплика голосом героя; возвращает примерную длину в секундах. */
   say(text: string, hero: HeroId, at?: V3): number;
-  music(mode: 'menu' | 'fight' | 'end' | 'off'): void;
+  /** Реплика персонажа прохождения (shared/story/speakers.ts); возвращает длину в секундах. */
+  speak(who: SpeakerKey, text: string): number;
+  music(mode: MusicMode): void;
+  /** Тема уровня: ею играют explore, fight и boss в прохождении; null — обычная музыка дедматча. */
+  theme(level: LevelKey | null): void;
   setVolume(v: { master: number; music: number; voice: number }): void;
   update(dt: number): void;
 }
+/** explore — спокойные участки прохождения, boss — битва с боссом, won — уровень пройден. */
+export type MusicMode = 'menu' | 'fight' | 'end' | 'off' | 'explore' | 'boss' | 'won';
 export type CreateAudio = () => AudioEngine;
 
 // ───────────────────────── Интерфейс: client/ui ─────────────────────────
@@ -284,6 +301,9 @@ export interface HudFrame {
 }
 
 /** Что интерфейс просит сделать. Ошибка из промиса показывается игроку понятным текстом. */
+/** Личные успехи в прохождении: хранятся в браузере игрока. */
+export type StoryProgress = Partial<Record<LevelKey, { stars: number; best: number; hard: number }>>;
+
 /** Что браузер разрешает делать с окном игры и что сейчас. */
 export interface WindowState { canFull: boolean; full: boolean; canInstall: boolean }
 
@@ -292,6 +312,10 @@ export interface UiActions {
   quickPlay(): Promise<boolean>;
   createRoom(o: { title: string; map: string; bots: boolean; botLevel: number }): Promise<void>;
   joinRoom(roomId: string): Promise<void>;
+  /** Открыть комнату прохождения: уровень, сложность 0..2 и нужны ли боты-напарники. */
+  createStory(o: { level: LevelKey; hard: number; bots: boolean }): Promise<void>;
+  /** Экран итогов уровня: ехать дальше, не дожидаясь отсчёта. */
+  advance(): void;
   leaveRoom(): void;
   setProfile(p: { name: string; hero: number }): void;
   setTeam(team: TeamId): void;
@@ -313,10 +337,19 @@ export interface UI {
   showMenu(profile: { name: string; hero: number }, settings: Settings): void;
   setRooms(rooms: RoomRow[]): void;
   setWindow(w: WindowState): void;
+  setProgress(p: StoryProgress): void;
   /** Экран боя. Меню паузы открывается, когда мышь отпущена. */
   showGame(): void;
   setPaused(paused: boolean): void;
   hud(f: HudFrame): void;
+  /** Показания прохождения, каждый кадр после hud(); null — дедматч. */
+  story(h: StoryHud | null): void;
+  /** Реплика персонажа с портретом внизу экрана. */
+  dialog(who: SpeakerKey, text: string, seconds: number): void;
+  /** Пролёт камеры: чёрные полосы и крупная подпись; null — конец. */
+  cinema(o: { title?: string; sub?: string } | null): void;
+  /** Итоги уровня; seconds — через сколько поедем дальше сами, -1 — уровень последний. */
+  finish(r: (StoryResult & { seconds: number; players: PlayerRow[] }) | null): void;
   scoreboard(open: boolean): void;
   tauntWheel(open: boolean): void;
   /** Движение мыши при открытом колесе; возвращает выбранную насмешку или 0. */

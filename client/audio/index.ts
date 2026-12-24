@@ -65,6 +65,8 @@ export const createAudio: CreateAudio = () => {
     loop(id, key, opt?: PlayOpt) { live?.mix.loop(id, key, opt); },
     // до первого клика звука нет, но длина реплики нужна: по ней живут рот и пузырь
     say(text: string, hero: HeroId, at?: V3) { return live ? live.speech.say(text, hero, at) : planSyllables(text, hero).seconds; },
+    speak(_who, text) { return Math.max(1.5, text.length / 14); },
+    theme(_level) {},
     music(m) { mode = m; live?.music.set(m); },
     setVolume(v) {
       for (const k of ['master', 'music', 'voice'] as const) if (!(v[k] >= 0 && v[k] <= 1)) throw new Error(`AUDIO_BAD_VOLUME: громкость «${k}» должна быть от 0 до 1, пришло ${v[k]}`);

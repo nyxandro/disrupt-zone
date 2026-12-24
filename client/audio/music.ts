@@ -5,13 +5,17 @@ import { INSTRUMENTS, type InstrumentId, type Orchestra } from './instruments';
 import { renderShot } from './render';
 import { Fight, Lounge, Parade, stepSec, type Tune } from './tunes';
 
-export type MusicMode = 'menu' | 'fight' | 'end' | 'off';
+import type { MusicMode } from '../contracts';
+export type { MusicMode };
 type TuneMode = Exclude<MusicMode, 'off'>;
 
 export const TUNES: Record<TuneMode, { make: new (b: Band) => Tune; echo: number; level: number }> = {
   menu: { make: Lounge, echo: 0.33, level: 0.4 },
   fight: { make: Fight, echo: 0.366, level: 0.18 },
   end: { make: Parade, echo: 0.25, level: 0.4 },
+  explore: { make: Lounge, echo: 0.33, level: 0.3 },
+  boss: { make: Fight, echo: 0.366, level: 0.22 },
+  won: { make: Parade, echo: 0.25, level: 0.4 },
 };
 
 const FADE_OUT = 0.9;

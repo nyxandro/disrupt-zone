@@ -2,6 +2,7 @@
 import type { SoundId } from '../contracts';
 import type { Recipe } from './render';
 import { BODY_SOUNDS } from './sounds-body';
+import { STORY_SOUNDS } from './sounds-story';
 import { UI_SOUNDS } from './sounds-ui';
 import { WEAPON_SOUNDS } from './sounds-weapons';
 
@@ -18,5 +19,5 @@ export interface SoundDef extends Recipe {
   gap?: number;
 }
 
-export const SOUNDS: Record<SoundId, SoundDef> = { ...WEAPON_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS };
+export const SOUNDS: Record<SoundId, SoundDef> = { ...WEAPON_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS, ...STORY_SOUNDS };
 export const SOUND_IDS = Object.keys(SOUNDS) as SoundId[];

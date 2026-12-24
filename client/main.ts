@@ -293,6 +293,8 @@ class App {
       },
       createRoom: (o) => this.enter('create', o),
       joinRoom: (id) => this.enter({ join: id }),
+      createStory: async () => {},
+      advance: () => {},
       leaveRoom: () => { this.arena?.session.leave(); this.closeArena(); this.ui.loading(null); },
       setProfile: (p) => {
         this.saved.name = p.name.trim(); this.saved.hero = p.hero; save(this.saved);

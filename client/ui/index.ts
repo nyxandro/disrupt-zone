@@ -89,6 +89,7 @@ export const createUI: CreateUI = (root, actions) => {
       if (!f.alive) death.tick(f.respawnIn);
       results.tick(f.phase, f.secondsLeft);
     },
+    story() {}, dialog() {}, cinema() {}, finish() {}, setProgress() {},
     scoreboard(on) { board.open(on); game.classList.toggle('is-board', on); },
     tauntWheel: wheel.open,
     tauntMove: wheel.move,
