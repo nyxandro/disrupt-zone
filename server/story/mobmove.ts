@@ -9,6 +9,9 @@ import { DROP, JUMP, newPath, WALK, type Path } from '../bots/nav';
 import type { MobBody, MobBrain, MobRef } from './api';
 import type { StoryHost } from './host';
 
+/** Ближе этого по горизонтали цель считается стоящей ровно над мобом или под ним, м. */
+const ABOVE = 0.05;
+
 export const DT = TICK_MS / 1000;
 const SKIN = 0.001;
 /** На скольких узлах пути вперёд ищем, куда можно срезать по прямой. */
@@ -108,10 +111,11 @@ export class Motion {
     if (!u.grounded && !L.valid) { u.wx = L.dx; u.wz = L.dz; return false; }
     if (u.grounded && tick >= L.directAt) {
       L.directAt = tick + 9 + (u.n % 5);
-      L.direct = this.clear(u, to, d);
+      L.direct = d > ABOVE && this.clear(u, to, d);
       if (L.direct) L.valid = false;
     }
-    if (L.direct) { u.wx = dx / d; u.wz = dz / d; }
+    // Цель прямо над головой или под ногами (игрок улетел по трубе): направления нет, 0/0 навсегда заморозил бы моба.
+    if (L.direct && d > ABOVE) { u.wx = dx / d; u.wz = dz / d; }
     else this.follow(u, L, to, d);
     if (u.grounded) this.unstick(u, L, tick);
     L.dx = u.wx; L.dz = u.wz;
