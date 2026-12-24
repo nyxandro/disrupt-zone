@@ -85,8 +85,8 @@ plan.stairs('z', -18, -1, -33, -29, Y.cloudC, { to: Y.wall, mat: m('marble'), so
 {
   const { x0, x1, z0, z1 } = WALL, y = Y.wall, b = Y.balcony;
   isle('dark', y, [[x0, z1, x1, z0]], 0.8);
-  // Стены из горячего кирпича; в них бойницы в бездну.
-  const wall = (x: number, from: number, to: number, holes: readonly (readonly [number, number])[]) => { const s = x < -30 ? -0.5 : 0; let cur = from; for (const [a, c] of holes) { block('brick', x + s, y, a, x + s + 0.5, y + 7, cur); block('brick', x + s, y, c, x + s + 0.5, y + 1, a); block('brick', x + s, y + 4.4, c, x + s + 0.5, y + 7, a); cur = c; } block('brick', x + s, y, to, x + s + 0.5, y + 7, cur); };
+  // Стены из горячего кирпича; в них бойницы в бездну: смотреть и стрелять можно, пролезть — нет.
+  const wall = (x: number, from: number, to: number, holes: readonly (readonly [number, number])[]) => { const s = x < -30 ? -0.5 : 0; let cur = from; for (const [a, c] of holes) { block('brick', x + s, y, a, x + s + 0.5, y + 7, cur); block('brick', x + s, y, c, x + s + 0.5, y + 1, a); block('brick', x + s, y + 4.4, c, x + s + 0.5, y + 7, a); clip(x + s + 0.15, y + 1, c, x + s + 0.35, y + 4.4, a); cur = c; } block('brick', x + s, y, to, x + s + 0.5, y + 7, cur); };
   wall(x0, z0, z1, [[-25, -29.4], [-50, -56]]);
   wall(x1, z0, -54.6, [[-25, -29.4], [-47.6, -51]]);
   block('brick', x1, y + 3.4, -59.4, x1 + 0.5, y + 7, -54.6); block('brick', x1, y, z1, x1 + 0.5, y + 7, -59.4);
@@ -112,7 +112,10 @@ plan.stairs('z', -18, -1, -33, -29, Y.cloudC, { to: Y.wall, mat: m('marble'), so
 {
   const y = Y.meet, { x, z } = MEET;
   // Восьмиугольник полосами: углы срезаны ступеньками, как у плохо сжатой картинки.
-  isle('paper', y, [[x - 16.4, z - 7, x + 16.4, z + 7], [x - 14.6, z - 10, x + 14.6, z - 7], [x - 14.6, z + 7, x + 14.6, z + 10], [x - 12, z - 13, x + 12, z - 10], [x - 12, z + 10, x + 12, z + 13], [x - 8, z - 16, x + 8, z - 13], [x - 8, z + 13, x + 8, z + 16]], 0.8);
+  const inlay: Rect[] = [[-12.4, -58.6, -6, -55.4], [-6, z - 4.6, x + 10, z + 4.6], [-1.6, -70, 1.6, z - 4.6]], floor: Rect[] = [[x - 16.4, z - 7, x + 16.4, z + 7], [x - 14.6, z - 10, x + 14.6, z - 7], [x - 14.6, z + 7, x + 14.6, z + 10], [x - 12, z - 13, x + 12, z - 10], [x - 12, z + 10, x + 12, z + 13], [x - 8, z - 16, x + 8, z - 13], [x - 8, z + 13, x + 8, z + 16]];
+  ISLES.push({ y, mat: 'paper', deep: 0.8, parts: floor });
+  // Красная дорожка от двери к столу и от стола к лифту, под столом — чёрный лак.
+  for (const [x0, z0, x1, z1] of floor) plan.slab([m('paper'), x0, z0, x1, z1], y - 0.8, y, inlay.map(([a, b2, c, d], i) => [m(i === 1 ? 'dark' : 'carpet'), Math.max(a, x0), Math.max(b2, z0), Math.min(c, x1), Math.min(d, z1)] as const).filter((r) => r[3] - r[1] > 0.01 && r[4] - r[2] > 0.01).map((r) => [...r]));
   block('table', TABLE.x0, y + 0.62, TABLE.z0, TABLE.x1, y + TABLE.top, TABLE.z1); block('slab', TABLE.x0 + 1.2, y, z - 1, TABLE.x0 + 2.4, y + 0.62, z + 1); block('slab', TABLE.x1 - 2.4, y, z - 1, TABLE.x1 - 1.2, y + 0.62, z + 1); block('slab', x - 1.2, y, z - 1, x + 1.2, y + 0.62, z + 1);
   // Ступенька на стол с обеих сторон.
   block('slab', x - 1.6, y, TABLE.z1, x + 1.6, y + 0.46, TABLE.z1 + 0.9); block('slab', x - 1.6, y, TABLE.z0 - 0.9, x + 1.6, y + 0.46, TABLE.z0);
@@ -142,7 +145,11 @@ plan.stairs('z', -18, -1, -33, -29, Y.cloudC, { to: Y.wall, mat: m('marble'), so
   box('window', x0 - 0.5, y + 0.24, z0 - 0.5, x0 - 0.44, y + 2.4, z1 + 0.5); box('window', x1 + 0.44, y + 0.24, z0 - 0.5, x1 + 0.5, y + 2.4, z1 + 0.5); box('window', x0 - 0.5, y + 0.24, z1 + 0.44, x1 + 0.5, y + 2.4, z1 + 0.5); box('window', x0 - 0.5, y + 0.24, z0 - 0.5, x1 + 0.5, y + 2.4, z0 - 0.44);
 }
 // ───────────────────────── Невидимые границы для любителей джетпака ─────────────────────────
-clip(-17, -14, -31.4, 46, 32, -31); clip(-17.2, 11.1, -60, -16.6, 32, -21.4); clip(-43.9, 11.1, -60.5, -43.4, 32, -21.4); clip(-43.4, 11.1, -21.4, -16.6, 32, -20.9);
+// Толстые: боты проверяют дорогу по воздуху редкими точками и тонкую стенку не замечают.
+clip(-17, -14, -34, 46, 32, -30.6);
+clip(-16.5, 3, -54, -13.4, 32, -21.4); clip(-16.5, 9.2, -60, -13.4, 32, -54);
+clip(-43.9, 3, -20.9, -34, 32, -18.3); clip(-28, 3, -20.9, -13.4, 32, -18.3); clip(-34, 9.8, -21.4, -28, 32, -18.3); clip(-43.4, 11.1, -21.4, -16.6, 32, -20.9);
+clip(-43.9, 11.1, -60.5, -43.4, 32, -21.4); clip(-43.4, 11.1, -46.3, -16.6, 32, -45.7);
 plan.merge();
 
 export const CORE_BOXES: MapBox[] = boxes;

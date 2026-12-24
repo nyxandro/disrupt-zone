@@ -9,6 +9,8 @@ import { DESK } from '../../../../shared/story/levels/core/layout';
 import { FAT, MONO, SANS, text } from './pal';
 
 const line = (g: G, c: string, w: number, ...p: number[]) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+/** Верх блока показывает холст вверх ногами: рисуем зеркально, чтобы идущий на север читал надписи. */
+const floorArt = (w: number, h: number, draw: (g: G, w: number, h: number) => void) => canvasTexture(w, h, (g) => { g.translate(0, h); g.scale(1, -1); draw(g, w, h); });
 const GLYPHS = '01{}[]<>/=;:+*#%&$ЖЩЫЪЯФ';
 /** Строчки «кода»: серые чёрточки и знаки. */
 function code(g: G, w: number, h: number, step: number, colors: string[], seed: number, size = step * 0.62) {
@@ -17,10 +19,10 @@ function code(g: G, w: number, h: number, step: number, colors: string[], seed: 
 }
 
 /** Белая плита: метровая сетка, крестики в узлах, мелкие пометки. */
-const white = () => canvasTexture(1024, 1024, (g, w, h) => {
+const white = () => floorArt(1024, 1024, (g, w, h) => {
   const n = 4, c = w / n, r = rng(4);
-  fill(g, '#c3c7d2', 0, 0, w, h);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = r(); fill(g, v > 0.8 ? '#b3b8c5' : v > 0.5 ? '#c9cdd8' : '#c0c4d0', x * c, y * c, c, c); }
+  fill(g, '#adb2c0', 0, 0, w, h);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = r(); fill(g, v > 0.8 ? '#9da3b2' : v > 0.5 ? '#b5bac7' : '#a9aebc', x * c, y * c, c, c); }
   blotches(g, w, h, 20, ['rgba(255,255,255,.14)', 'rgba(20,24,44,.08)'], 90, 260, 5);
   for (let i = 0; i < n; i++) { fill(g, 'rgba(24,27,40,.55)', i * c - 1.5, 0, 3, h); fill(g, 'rgba(24,27,40,.55)', 0, i * c - 1.5, w, 3); fill(g, 'rgba(255,255,255,.55)', i * c + 2, 0, 2, h); fill(g, 'rgba(255,255,255,.55)', 0, i * c + 2, w, 2); }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const [ox, oy] of [[0, 0], [w, 0], [0, h], [w, h]]) { const X = x * c + ox, Y = y * c + oy; fill(g, '#15161e', X - 13, Y - 2.5, 26, 5); fill(g, '#15161e', X - 2.5, Y - 13, 5, 26); }
@@ -37,7 +39,7 @@ const slab = () => canvasTexture(1024, 1024, (g, w, h) => {
 });
 const slabGlow = () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#000', 0, 0, w, h); code(g, w, h, 40, ['rgba(150,160,190,.5)', 'rgba(90,96,120,.3)', 'rgba(0,0,0,0)', 'rgba(255,30,50,.9)'], 21); });
 /** Незагруженный мост: чёрное стекло с пунктиром будущих блоков. */
-const unlit = () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#10121a', 0, 0, w, h); g.setLineDash([14, 12]); for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) { g.strokeStyle = 'rgba(190,200,226,.42)'; g.lineWidth = 3; g.strokeRect(i * 256 + 14, k * 256 + 14, 228, 228); } g.setLineDash([]); text(g, 'ЗАГРУЗКА…', 128, 128, { size: 26, color: 'rgba(190,200,226,.4)', font: MONO, weight: 700 }); text(g, 'ЗАГРУЗКА…', 384, 384, { size: 26, color: 'rgba(190,200,226,.4)', font: MONO, weight: 700 }); grain(g, w, h, 6); });
+const unlit = () => floorArt(512, 512, (g, w, h) => { fill(g, '#10121a', 0, 0, w, h); g.setLineDash([14, 12]); for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) { g.strokeStyle = 'rgba(190,200,226,.42)'; g.lineWidth = 3; g.strokeRect(i * 256 + 14, k * 256 + 14, 228, 228); } g.setLineDash([]); text(g, 'ЗАГРУЗКА…', 128, 128, { size: 26, color: 'rgba(190,200,226,.4)', font: MONO, weight: 700 }); text(g, 'ЗАГРУЗКА…', 384, 384, { size: 26, color: 'rgba(190,200,226,.4)', font: MONO, weight: 700 }); grain(g, w, h, 6); });
 /** «Прозрачный фон»: шахматка из графического редактора. */
 const grid = () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#d5d8e1', 0, 0, w, h); fill(g, '#9aa0b0', 0, 0, w / 2, h / 2); fill(g, '#9aa0b0', w / 2, h / 2, w / 2, h / 2); for (const [x, y] of [[0, 0], [128, 128], [128, 0], [0, 128]]) { g.strokeStyle = 'rgba(20,22,34,.22)'; g.lineWidth = 3; g.strokeRect(x, y, 128, 128); } grain(g, w, h, 6); });
 
@@ -59,13 +61,15 @@ const brick = () => canvasTexture(1024, 1024, (g, w, h) => {
 const brickGlow = () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#d81a2c', 0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(0,0,0,.85)'); q.addColorStop(0.6, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); bricks(g, w, h, (x, y, bw, bh) => { for (const ox of [0, w]) { g.fillStyle = '#000'; g.beginPath(); g.roundRect(x + ox + 4, y + 4, bw - 8, bh - 8, 7); g.fill(); } }); });
 
 /** Лист протокола: пол переговорной. */
-const paper = () => canvasTexture(1024, 1024, (g, w, h) => {
-  fill(g, '#c9ccd6', 0, 0, w, h); blotches(g, w, h, 14, ['rgba(255,255,255,.2)', 'rgba(30,34,60,.06)'], 100, 280, 23);
+const paper = () => floorArt(1024, 1024, (g, w, h) => {
+  fill(g, '#b4b8c5', 0, 0, w, h); blotches(g, w, h, 14, ['rgba(255,255,255,.2)', 'rgba(30,34,60,.06)'], 100, 280, 23);
   for (let i = 0; i < 16; i++) fill(g, 'rgba(60,70,110,.24)', 0, i * 64 + 58, w, 3); fill(g, 'rgba(255,33,56,.5)', 92, 0, 4, h);
   const L = ['ПРОТОКОЛ № 000001', 'Присутствовали: директор.', 'Отсутствовали: остальные.', 'Слушали: директора.', 'Возражали: (стёрто)', 'Постановили: уволить.', 'Премию: отменить.', 'Отмену премии: оставить.', 'Чай: был. Больше нет.', 'Следующая встреча: вчера.', 'Ответственный: никто.', 'Срок: уже.'];
   L.forEach((s, i) => text(g, s, 120, i * 64 + 100, { size: i ? 38 : 48, color: i === 5 ? 'rgba(200,16,36,.85)' : 'rgba(24,27,40,.72)', align: 'left', font: i ? SANS : FAT, weight: i ? 700 : 900, max: w - 150 }));
   grain(g, w, h, 6);
 });
+/** Красная дорожка с узором из курсоров. */
+const carpet = () => floorArt(512, 512, (g, w, h) => { fill(g, '#b3152a', 0, 0, w, h); for (let i = 0; i < 64; i++) fill(g, i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(30,0,8,.08)', 0, i * 8, w, 8); for (const [x, y] of [[128, 128], [384, 384]]) { g.save(); g.translate(x, y); g.fillStyle = '#7a0a1a'; g.beginPath(); for (const [a, b] of [[-30, -60], [-30, 50], [-4, 26], [14, 66], [34, 58], [16, 18], [50, 18]]) g.lineTo(a, b); g.fill(); g.strokeStyle = 'rgba(255,220,225,.5)'; g.lineWidth = 5; g.closePath(); g.stroke(); g.restore(); } grain(g, w, h, 14); });
 /** Чёрный лак стола совещаний. */
 const table = () => canvasTexture(1024, 512, (g, w, h) => { fill(g, '#20222d', 0, 0, w, h); const r = rng(3); for (let i = 0; i < 60; i++) { const y = r() * h; line(g, r() > 0.5 ? 'rgba(160,170,200,.08)' : 'rgba(0,0,6,.3)', 2 + r() * 5, ...Array.from({ length: 17 }, (_, k) => [(k / 16) * w, y + Math.sin((k / 16) * 6.283 + i) * 7]).flat()); } g.strokeStyle = '#ff2138'; g.lineWidth = 6; g.strokeRect(0, 22, w, h - 44); grain(g, w, h, 5); });
 const tableGlow = () => canvasTexture(1024, 512, (g, w, h) => { fill(g, '#000', 0, 0, w, h); g.strokeStyle = '#c01426'; g.lineWidth = 5; g.strokeRect(0, 22, w, h - 44); });
@@ -73,10 +77,10 @@ const tableGlow = () => canvasTexture(1024, 512, (g, w, h) => { fill(g, '#000', 
 /** Рабочий стол исполина: чёрно-белые холмы с заставки, сетка значков, панель задач. Рисунок привязан к миру: повтор равен размеру стола. */
 export const DESK_W = DESK.x1 - DESK.x0, DESK_H = DESK.z1 - DESK.z0;
 const wallpaper = () => canvasTexture(2048, Math.round((2048 * DESK_H) / DESK_W), (g, w, h) => {
-  // Холст сдвинут: начало повтора — в мировом нуле, а не в углу стола.
-  const m = w / DESK_W, ox = (((DESK.x0 / DESK_W) % 1) + 1) % 1 * w, oy = (((DESK.z0 / DESK_H) % 1) + 1) % 1 * h;
+  // Начало повтора — в мировом нуле, а не в углу стола; север стола — верх картинки, поэтому сцена ещё и перевёрнута.
+  const m = w / DESK_W, ox = (((DESK.x0 / DESK_W) % 1) + 1) % 1 * w, oy = h - (((DESK.z0 / DESK_H) % 1) + 1) % 1 * h;
   const scene = (X: number, Y: number) => {
-    g.save(); g.translate(X, Y); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    g.save(); g.translate(X, Y); g.scale(1, -1); g.beginPath(); g.rect(0, 0, w, h); g.clip();
     const s = g.createLinearGradient(0, 0, 0, h * 0.6); s.addColorStop(0, '#8f96a8'); s.addColorStop(1, '#d3d7e1'); g.fillStyle = s; g.fillRect(0, 0, w, h);
     const r = rng(6);
     for (let i = 0; i < 11; i++) { const x = r() * w, y = h * (0.06 + r() * 0.34), k = 0.6 + r(); g.fillStyle = 'rgba(246,248,253,.62)'; for (let j = 0; j < 7; j++) { g.beginPath(); g.ellipse(x + (j - 3) * 44 * k, y + Math.sin(j * 2.1) * 12 * k, 62 * k, 24 * k, 0, 0, 7); g.fill(); } }
@@ -85,10 +89,9 @@ const wallpaper = () => canvasTexture(2048, Math.round((2048 * DESK_H) / DESK_W)
     // Сетка в метр: по ней видно, как быстро бежит красная черта.
     for (let i = 1; i < DESK_W; i++) fill(g, 'rgba(18,20,30,.16)', i * m, 0, 2, h); for (let i = 1; i < DESK_H; i++) fill(g, 'rgba(18,20,30,.16)', 0, i * m, w, 2);
     fill(g, '#171923', 0, 0, w, m * 1.1); fill(g, '#ff2138', 0, m * 1.1, w, 6); text(g, '23:59', w - m * 1.4, m * 0.56, { size: m * 0.6, color: '#fff', font: MONO, weight: 800 }); text(g, 'ГигаЧё ОС · лицензия принадлежит вам, вы принадлежите нам', w / 2, m * 0.56, { size: m * 0.36, color: '#a4a9b8', font: SANS, weight: 700 });
-    g.restore();
+    fill(g, 'rgba(18,20,34,.2)', 0, m * 1.2, w, h); g.restore();
   };
-  // Стол смотрит на директора: верх картинки — у его края, на севере.
-  for (const dx of [-w, 0]) for (const dy of [-h, 0]) scene(ox + dx, oy + dy);
+  for (const dx of [-w, 0]) for (const dy of [0, h]) scene(ox + dx, oy + dy);
   grain(g, w, h, 6);
 });
 const taskbar = () => canvasTexture(512, 256, (g, w, h) => { fill(g, '#232633', 0, 0, w, h); for (let i = 0; i < 4; i++) { g.fillStyle = i ? '#323747' : '#c8172c'; g.beginPath(); g.roundRect(i * 128 + 8, 60, 112, 130, 12); g.fill(); text(g, ['ПУСК', 'вы.exe', 'корзина', 'пасьянс'][i], i * 128 + 64, 126, { size: 30, color: '#fff', max: 98 }); } fill(g, 'rgba(255,255,255,.3)', 0, 0, w, 6); grain(g, w, h, 6); });
@@ -112,7 +115,7 @@ const marble = () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#f4e7d6',
 export const CORE_SKINS: Record<string, Skin> = {
   white: { u: 4, v: 4, rough: 0.34, map: white }, slab: { u: 4, v: 4, rough: 0.42, map: slab, glowMap: slabGlow, glow: 0.9 }, unlit: { u: 4, v: 4, rough: 0.14, map: unlit }, grid: { u: 1, v: 1, rough: 0.5, map: grid },
   dark: { u: 5, v: 5, rough: 0.16, map: dark, glowMap: darkGlow, glow: 1.5 }, brick: { u: 3, v: 3.5, rough: 0.6, map: brick, glowMap: brickGlow, glow: 1.25 },
-  paper: { u: 8, v: 8, rough: 0.55, map: paper }, table: { u: 6, v: 4, rough: 0.12, map: table, glowMap: tableGlow, glow: 1.2 },
+  carpet: { u: 1.6, v: 1.6, rough: 0.9, flat: true, map: carpet }, paper: { u: 8, v: 8, rough: 0.55, map: paper }, table: { u: 6, v: 4, rough: 0.12, map: table, glowMap: tableGlow, glow: 1.2 },
   desk: { u: DESK_W, v: DESK_H, rough: 0.3, map: wallpaper }, taskbar: { u: 5.4, v: 1.4, rough: 0.4, map: taskbar }, case: { u: 2, v: 2, rough: 0.34, metal: 0.4, map: chassis },
   mint: { u: 2, v: 2, rough: 0.22, map: gloss('#8fe8cf', '#b8f5e2', 'rgba(20,110,90,.35)') }, pink: { u: 4, v: 3.6, rough: 0.6, map: pink }, pinkTrim: { u: 1, v: 1, rough: 0.24, map: gloss('#ff5f9e', '#ff7db0', 'rgba(120,10,60,.4)', 1) },
   moss: { u: 3, v: 1.6, rough: 0.9, flat: true, map: soil }, mossTop: { u: 5, v: 5, rough: 1, flat: true, map: moss },

@@ -26,15 +26,15 @@ const lights: MapLight[] = [
   L(58, 7.4, 37, WHITE, 60, 16), L(56, 6, 24, CYAN, 40, 12), L(57, 10.2, 12, LIME, 30, 11), L(67, 8.4, 23, CYAN, 90, 20), L(78, 8, 36, PINK, 50, 14), L(78, 9.8, 13, AMBER, 34, 12),
   L(67, 15.4, 12.5, WHITE, 55, 15), L(67, 15.4, 31, PINK, 50, 14), L(68, 22.5, 11, WHITE, 80, 19), L(60, 21, 14, LIME, 28, 11), L(67, 21.4, -2, CYAN, 40, 12),
   // холод
-  L(65, 22, -16, ICE, 75, 16), L(50, 25.4, -14, ICE, 80, 19), L(50, 25.4, -27, ICE, 70, 18), L(36, 25, -30, CYAN, 60, 17), L(36, 25, -13, WHITE, 70, 18), L(22, 25.4, -27, ICE, 70, 18), L(24, 25.4, -14, ICE, 55, 16), L(18.5, 20.8, -11, CYAN, 14, 7), L(40, 21.6, -5, AMBER, 22, 9), L(10, 22, -22, PINK, 45, 14),
+  L(65, 22, -16, ICE, 39, 16), L(50, 25.4, -14, ICE, 42, 19), L(50, 25.4, -27, ICE, 36, 18), L(36, 25, -30, CYAN, 60, 17), L(36, 25, -13, WHITE, 36, 18), L(22, 25.4, -27, ICE, 36, 18), L(24, 25.4, -14, ICE, 29, 16), L(18.5, 20.8, -11, CYAN, 14, 7), L(40, 21.6, -5, AMBER, 22, 9), L(10, 22, -22, PINK, 45, 14),
   // арена
   L(-37, 18, -18, CYAN, 60, 17), L(-44.5, 18, -5, LIME, 55, 16), L(-59.5, 18, -5, PINK, 55, 16), L(-67, 18, -18, CYAN, 60, 17), L(-59.5, 18, -31, LIME, 55, 16), L(-44.5, 18, -31, PINK, 55, 16), L(-52, 21, -11, WHITE, 40, 16), L(-52, 21, -25, WHITE, 40, 16),
 ];
 const pickups: PickupSpot[] = [
   { kind: 'ammo', x: -87.4, y: Y.fork, z: 18.4 }, { kind: 'doshik', x: -96.4, y: 13.4, z: 26.6 }, { kind: 'coffee', x: -80, y: Y.fork, z: 40.4 },
-  { kind: 'ammo', x: -11.6, y: Y.desk, z: 38.2 }, { kind: 'shawarma', x: -6.2, y: 8, z: 28 }, { kind: 'energy', x: 2.6, y: Y.desk, z: 27.6 },
-  { kind: 'ammo', x: 63.6, y: Y.base, z: 40.4 }, { kind: 'doshik', x: 81.4, y: Y.south, z: 40.6 }, { kind: 'coffee', x: 74.6, y: Y.east, z: 9.4 }, { kind: 'ammo', x: 74.6, y: Y.ring, z: 23 }, { kind: 'doshik', x: 59.6, y: Y.ring, z: 9.4 },
-  { kind: 'ammo', x: 72.6, y: Y.cold, z: -22.4 }, { kind: 'shawarma', x: 58.6, y: Y.cold, z: -22.6 }, { kind: 'doshik', x: 22, y: Y.mezz, z: -34.6 }, { kind: 'ammo', x: 46.6, y: Y.cold, z: -10 }, { kind: 'energy', x: 13, y: Y.cold, z: -16.4 },
+  { kind: 'ammo', x: -11.6, y: Y.desk, z: 38.2 }, { kind: 'shawarma', x: -6.2, y: 8, z: 28 }, { kind: 'doshik', x: -9.2, y: Y.desk, z: 38.6 }, { kind: 'energy', x: 2.6, y: Y.desk, z: 27.6 },
+  { kind: 'ammo', x: 63.6, y: Y.base, z: 40.4 }, { kind: 'doshik', x: 81.4, y: Y.south, z: 40.6 }, { kind: 'coffee', x: 58, y: Y.top, z: 15.6 }, { kind: 'ammo', x: 74.6, y: Y.ring, z: 23 }, { kind: 'doshik', x: 59.6, y: Y.ring, z: 9.4 },
+  { kind: 'ammo', x: 72.6, y: Y.cold, z: -22.4 }, { kind: 'shawarma', x: 58.6, y: Y.cold, z: -22.6 }, { kind: 'doshik', x: 22, y: Y.mezz, z: -34.6 }, { kind: 'ammo', x: 46.6, y: Y.cold, z: -10 }, { kind: 'energy', x: 11.4, y: Y.cold, z: -16.8 },
   { kind: 'ammo', x: -41.6, y: Y.arena, z: -2.4 }, { kind: 'ammo', x: -62.4, y: Y.arena, z: -34 }, { kind: 'doshik', x: -69.8, y: Y.arena, z: -20.8 }, { kind: 'shawarma', x: -47.4, y: Y.arena, z: -34.2 }, { kind: 'coffee', x: -34, y: Y.arena, z: -15 },
 ];
 

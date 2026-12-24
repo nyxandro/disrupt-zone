@@ -20,7 +20,7 @@ export interface Shard {
   /** Середина куска в мире; вершины лежат относительно неё. */
   x: number; y: number; z: number;
   hx: number; hy: number; hz: number;
-  verts: number[];
+  verts: Float32Array;
   /** Треугольники по материалам: [0] — крашеное и срезы. */
   tris: number[][];
 }
@@ -31,8 +31,15 @@ const EPS = 1e-7;
 /** Части одной модели ближе этого держатся вместе. */
 const GLUE = 0.012;
 
-interface Buf { verts: number[]; tris: number[][]; box: number[] }
-const newBuf = (skins: number): Buf => ({ verts: [], tris: Array.from({ length: skins }, () => []), box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] });
+/** Растущий буфер вершин одной части куска; used — сколько чисел занято. */
+interface Buf { verts: Float32Array; used: number; tris: number[][]; box: number[] }
+const newBuf = (skins: number): Buf => ({ verts: new Float32Array(28 * STRIDE), used: 0, tris: Array.from({ length: skins }, () => []), box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] });
+/** Место ещё под n вершин: возвращает, с какого числа писать. */
+const room = (b: Buf, n: number): number => {
+  const at = b.used; b.used += n * STRIDE;
+  if (b.used > b.verts.length) { const more = new Float32Array(Math.max(b.used, b.verts.length * 2)); more.set(b.verts); b.verts = more; }
+  return at;
+};
 const grow = (b: number[], x: number, y: number, z: number) => {
   if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z;
   if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z;
@@ -68,10 +75,19 @@ export function fracture(s: Soup, seeds: readonly number[], w: readonly [number,
 
   /** Часть треугольника, доставшаяся ячейке k; whole — вершины треугольника в общем массиве. */
   const carve = (k: number, whole: readonly number[], p: number, skin: number) => {
-    let m = 3, touched = 0;
-    for (let v = 0; v < 3; v++) for (let i = 0; i < STRIDE; i++) cur[v * STRIDE + i] = V[whole[v] * STRIDE + i];
+    let m = 3, touched = 0, cut = 0;
+    const A0 = whole[0] * STRIDE, B0 = whole[1] * STRIDE, C0 = whole[2] * STRIDE;
+    // Чужих ячеек у треугольника почти всегда больше, чем своих: отсеиваем их раньше, чем копировать вершины.
     for (let j = 0; j < n; j++) {
       if (j === k) continue;
+      const o = (k * n + j) * 4, px = planes[o], py = planes[o + 1], pz = planes[o + 2], pd = planes[o + 3];
+      const f = px * V[A0] + py * V[A0 + 1] + pz * V[A0 + 2] + pd, g = px * V[B0] + py * V[B0 + 1] + pz * V[B0 + 2] + pd, h = px * V[C0] + py * V[C0 + 1] + pz * V[C0 + 2] + pd;
+      if (f <= EPS && g <= EPS && h <= EPS) return;
+      if (f < -EPS || g < -EPS || h < -EPS) cut |= 1 << j;
+    }
+    for (let i = 0; i < STRIDE; i++) { cur[i] = V[A0 + i]; cur[STRIDE + i] = V[B0 + i]; cur[2 * STRIDE + i] = V[C0 + i]; }
+    for (let j = 0; j < n; j++) {
+      if (!(cut & (1 << j))) continue;
       const o = (k * n + j) * 4, px = planes[o], py = planes[o + 1], pz = planes[o + 2], pd = planes[o + 3];
       let inside = 0, outside = 0;
       for (let v = 0; v < m; v++) { const f = (sides[v] = px * cur[v * STRIDE] + py * cur[v * STRIDE + 1] + pz * cur[v * STRIDE + 2] + pd); if (f > EPS) inside++; else if (f < -EPS) outside++; }
@@ -85,8 +101,9 @@ export function fracture(s: Soup, seeds: readonly number[], w: readonly [number,
       }
       const swap = cur; cur = alt; alt = swap; m = q; touched |= 1 << j;
     }
-    const b = bufOf(k, p), base = b.verts.length / STRIDE, list = b.tris[skin];
-    for (let v = 0; v < m; v++) { const o = v * STRIDE; for (let i = 0; i < STRIDE; i++) b.verts.push(cur[o + i]); grow(b.box, cur[o], cur[o + 1], cur[o + 2]); }
+    const b = bufOf(k, p), from = room(b, m), base = from / STRIDE, list = b.tris[skin], out = b.verts;
+    for (let i = 0; i < m * STRIDE; i++) out[from + i] = cur[i];
+    for (let o = 0; o < m * STRIDE; o += STRIDE) grow(b.box, cur[o], cur[o + 1], cur[o + 2]);
     for (let i = 1; i < m - 1; i++) list.push(base, base + i, base + i + 1);
     // Рёбра, лёгшие на границу, — контур будущей крышки.
     for (let j = 0; j < n; j++) {
@@ -108,7 +125,7 @@ export function fracture(s: Soup, seeds: readonly number[], w: readonly [number,
     const buf = bufOf(k, p), list = buf.tris[skin];
     for (let r = 0; r < 3; r++) {
       const i = tri[r];
-      if (local[i] < 0) { local[i] = buf.verts.length / STRIDE; const o = i * STRIDE; for (let q = 0; q < STRIDE; q++) buf.verts.push(V[o + q]); grow(buf.box, V[o], V[o + 1], V[o + 2]); }
+      if (local[i] < 0) { const o = i * STRIDE, to = room(buf, 1), out = buf.verts; local[i] = to / STRIDE; for (let q = 0; q < STRIDE; q++) out[to + q] = V[o + q]; grow(buf.box, V[o], V[o + 1], V[o + 2]); }
       list.push(local[i]);
     }
   }
@@ -121,20 +138,22 @@ export function fracture(s: Soup, seeds: readonly number[], w: readonly [number,
 
 /** Из частей, которые друг друга касаются, — один кусок; ножка отдельно от ножки — два. */
 function join(parts: Buf[], skins: number): Shard[] {
-  const out: Shard[] = [], left = parts.filter((b) => b.verts.length > 0);
+  const out: Shard[] = [], left = parts.filter((b) => b.used > 0);
   while (left.length) {
     const group = [left.pop()!];
     for (let g = 0; g < group.length; g++) for (let i = left.length - 1; i >= 0; i--) {
       const a = group[g].box, b = left[i].box;
       if (a[0] - GLUE < b[3] && b[0] - GLUE < a[3] && a[1] - GLUE < b[4] && b[1] - GLUE < a[4] && a[2] - GLUE < b[5] && b[2] - GLUE < a[5]) group.push(...left.splice(i, 1));
     }
-    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], verts: number[] = [], tris: number[][] = Array.from({ length: skins }, () => []);
+    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], verts = new Float32Array(group.reduce((n, b) => n + b.used, 0)), tris: number[][] = Array.from({ length: skins }, () => []);
     for (const b of group) { grow(box, b.box[0], b.box[1], b.box[2]); grow(box, b.box[3], b.box[4], b.box[5]); }
     const x = (box[0] + box[3]) / 2, y = (box[1] + box[4]) / 2, z = (box[2] + box[5]) / 2;
+    let at = 0;
     for (const b of group) {
-      const base = verts.length / STRIDE;
-      for (let i = 0; i < b.verts.length; i += STRIDE) { verts.push(b.verts[i] - x, b.verts[i + 1] - y, b.verts[i + 2] - z); for (let q = 3; q < STRIDE; q++) verts.push(b.verts[i + q]); }
-      for (let k = 0; k < skins; k++) for (const i of b.tris[k]) tris[k].push(base + i);
+      const base = at / STRIDE;
+      verts.set(b.used === b.verts.length ? b.verts : b.verts.subarray(0, b.used), at);
+      for (const end = at + b.used; at < end; at += STRIDE) { verts[at] -= x; verts[at + 1] -= y; verts[at + 2] -= z; }
+      for (let k = 0; k < skins; k++) { const to = tris[k]; for (const i of b.tris[k]) to.push(base + i); }
     }
     out.push({ x, y, z, hx: (box[3] - box[0]) / 2, hy: (box[4] - box[1]) / 2, hz: (box[5] - box[2]) / 2, verts, tris });
   }
@@ -175,10 +194,12 @@ function plug(b: Buf, seg: number[], nx: number, ny: number, nz: number, cap: Ca
   const loose: THREE.Vector2[] = [], seen = new Uint8Array(pts.length);
   const face = (loop: THREE.Vector2[], tris: number[][]) => {
     cap.light(N.x, N.y, N.z, tint, 0);
-    const base = b.verts.length / STRIDE;
+    let o = room(b, loop.length); const base = o / STRIDE, V = b.verts;
     for (const p of loop) {
       const x = ox + A.x * p.x + B.x * p.y, y = oy + A.y * p.x + B.y * p.y, z = oz + A.z * p.x + B.z * p.y;
-      b.verts.push(x, y, z, N.x, N.y, N.z, cap.r * tint[0], cap.g * tint[1], cap.b * tint[2], cap.rough, cap.metal, 0, 0); grow(b.box, x, y, z);
+      // Развёртка среза остаётся нулевой: рисунок на нём считается по месту.
+      V[o] = x; V[o + 1] = y; V[o + 2] = z; V[o + 3] = N.x; V[o + 4] = N.y; V[o + 5] = N.z; V[o + 6] = cap.r * tint[0]; V[o + 7] = cap.g * tint[1]; V[o + 8] = cap.b * tint[2]; V[o + 9] = cap.rough; V[o + 10] = cap.metal;
+      o += STRIDE; grow(b.box, x, y, z);
     }
     for (const [i, j, k] of tris) {
       // A × B = N: обход против часовой в этих осях смотрит наружу.

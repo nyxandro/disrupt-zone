@@ -66,7 +66,7 @@ const pickups: PickupSpot[] = [
   food('doshik', -7, H.houses, 21.6), food('ammo', -19, H.houses, 25.4), food('coffee', -30.4, H.houses, 27.4), food('shawarma', -28.6, H.houses, 14.6),
   food('ammo', -25, H.bank, -5), food('doshik', -29.6, H.bank, -3), food('ammo', 8.6, H.rockB, -17.8), food('ammo', 9.5, H.far, -33), food('doshik', 15.4, H.far, -31.6), food('coffee', 0.4, H.far, -35.4),
   food('ammo', 9, H.temple, -52), food('doshik', -3, H.temple + 0.42, -52.6), food('shawarma', 21.4, H.temple + 0.42, -52.6), food('ammo', 7.4, H.temple, -75.4), food('doshik', 10.8, H.temple, -75),
-  food('ammo', ARENA.x + 16, H.arena, ARENA.z), food('ammo', ARENA.x - 16, H.arena, ARENA.z), food('doshik', ARENA.x, H.arena, ARENA.z - 15.6), food('shawarma', ARENA.x + 11, H.arena, ARENA.z - 12), food('coffee', ARENA.x - 11, H.arena, ARENA.z + 12),
+  food('ammo', ARENA.x + 13.6, H.arena, ARENA.z), food('ammo', ARENA.x - 13.6, H.arena, ARENA.z), food('doshik', ARENA.x, H.arena, ARENA.z - 14.4), food('shawarma', ARENA.x + 13, H.arena, ARENA.z + 6), food('coffee', ARENA.x - 13, H.arena, ARENA.z + 6), food('energy', ARENA.x - 12.4, H.arena, ARENA.z - 7),
 ];
 // Грядки света под лампами-цветами и там, где важно: у грибов, на плитах, у колодца.
 const glowAt = (x: number, y: number, z: number, color: string, intensity = 16, distance = 9): MapLight => ({ x, y, z, color, intensity, distance });
@@ -91,7 +91,11 @@ const map: MapDef = {
   bounds: { min: [-46, -8, -128], max: [46, 62, 94] },
   boxes: plan.boxes, props: slopPlacements(), spawns: [[], []], pickups, lights,
   menuPath: [[-6, 17, 88], [6, 20, 66], [20, 26, 40], [-14, 27, 24], [-20, 30, -8], [6, 34, -30], [9, 38, -52], [-4, 36, -78]],
-  gates: [gate('cat', 'fatcat', -2.3, H.cat, 21.4, -0.7, H.cat + 5, 26.6), ...doors, gate('mouth', 'teeth', 7.2, H.temple, -73.2, 10.8, H.temple + 3.2, -72.4)],
+  gates: [
+    gate('cat', 'fatcat', -2.3, H.cat, 21.4, -0.7, H.cat + 5, 26.6), ...doors, gate('mouth', 'teeth', 7.2, H.temple, -73.2, 10.8, H.temple + 3.2, -72.4),
+    // Плети у гриб-лифта: внизу пускают, когда гриб полит, наверху закрываются за отрядом. На шляпке нельзя застрять до срока.
+    gate('vineLow', 'vines', 5.8, H.far, -43.5, 12.2, H.far + 3.4, -43.15), gate('vineTop', 'vines', 5.8, H.temple, -48.75, 12.2, H.temple + 3.4, -48.4),
+  ],
   pads,
   movers: [
     { id: 'stone', look: 'boulder', mode: 'swing', speed: 1.5, wait: 1.6, path: [[28.4, H.stoneA, 51.2], [31.5, H.stoneA, 52.4]], boxes: [[-1.4, -0.6, -1.4, 1.4, 0, 1.4]] },

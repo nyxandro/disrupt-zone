@@ -72,6 +72,8 @@ const popup: PropSpec = {
     return (_dt, t) => { const k = t + seed * 1.7, tick = Math.sin(k * 2.1) > 0.93 ? 1 : 0; node.position.set(tick * Math.sin(k * 60) * 0.05, Math.sin(k * 1.3) * 0.05, 0); node.rotation.z = Math.sin(k * 0.8) * 0.04; };
   },
 };
+/** Листок на кафеле: приклеен скотчем, края отстали. */
+const note: PropSpec = { variants: 3, base: 1, make(b, v) { b.in(0, 0.35, 0.012, [0, 0, [0.07, -0.05, 0.1][v]], () => { tag(b, (['note0', 'note1', 'note2'] as const)[v], 1, 0, 0, 0); for (const s of [-1, 1]) raw(b, 0.16, 0.06, 0.004, '#dfe8ff', s * 0.47, 0.3, 0.004, { r: [0, 0, s * -0.7] }); }); } };
 const kanban: PropSpec = { variants: 2, base: 1, make(b, v) { b.box(2.6, 1.3, 0.04, T.pipe, 0, 0.65, 0.02, { c: 0.01 }); b.pic(2.5, 1.25, tagArt(v ? 'kanban1' : 'kanban0'), 0, 0.65, 0.043); raw(b, 2.3, 0.04, 0.05, T.steel, 0, 0.03, 0.05); for (let i = 0; i < 3; i++) rod(b, 0.012, 0.012, 0.13, ['#ff2f55', '#2f6fe0', '#1b1a2b'][i], -0.4 + i * 0.2, 0.065, 0.06, { r: X90, seg: 6 }); } };
 
 const vipSofa: PropSpec = { variants: 2, base: 0.6, make(b, v) {
@@ -97,4 +99,4 @@ const vipTable: PropSpec = { variants: 1, base: 0.65, make(b) {
 } };
 const garland: PropSpec = { variants: 2, base: 1, make(b, v) { const pts: [number, number, number][] = []; for (let i = 0; i <= 30; i++) { const k = i / 30; pts.push([(k - 0.5) * 5.1, 0.45 - Math.abs(Math.sin(k * Math.PI * 3)) * 0.3, 0]); } b.tube(pts, 0.011, '#2f3560', { seg: 60, rad: 4 }); const c = v ? [T.cyan, T.pink] : ['#ff3b47', T.yellow, T.lime]; for (let i = 0; i < 20; i++) { const p = pts[Math.round((i + 0.5) * 1.5)]; b.lamp(F.puff(0.07, 0.1, 0.07, 2.2, 2), c[i % c.length], 3, p[0], p[1] - 0.06, 0); } } };
 
-export const INSIDE_PROPS = { booth, bar: barCounter, samovar, menuBoard, cabinLamp, qaDesk, bugTank, ceilDesk, popup, kanban, vipSofa, champagne, goldBoss, vipTable, garland } satisfies Record<string, PropSpec>;
+export const INSIDE_PROPS = { booth, bar: barCounter, samovar, menuBoard, cabinLamp, qaDesk, bugTank, ceilDesk, popup, note, kanban, vipSofa, champagne, goldBoss, vipTable, garland } satisfies Record<string, PropSpec>;

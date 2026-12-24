@@ -50,7 +50,7 @@ const TALK: Record<(typeof SLIDES)[number], Slide> = {
 export const pitch: Section = {
   title: 'Питч', spawn: SPAWNS[1], on: { a_case: true, a_gate: true },
   *run(s: Stage): Flow {
-    s.mood('explore');
+    s.mood('explore'); s.cue('dark', { n: 0 }); s.cue('pivot', { n: 0 });
     let slide = -1, k = 0;
     s.go(keep(s, 'slide', () => ({ n: slide, s: String(k) }), 0.5));
     yield* s.cinema({ from: [-46, 6, 1], to: [-46, 4.6, -11], look: [-46, 3.2, -43], seconds: 4.8, title: 'ПИТЧ', sub: 'Пять слайдов. Один бык в жюри' });

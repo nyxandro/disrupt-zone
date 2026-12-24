@@ -3,7 +3,7 @@ import { registerBreakables, type Breakable, type Stuff } from '../../../breakab
 import type { PropPlacement } from '../../../maps/types';
 import type { PropDef } from '../../../props';
 import { ghost, onWall, solid } from '../../../propsets/helpers';
-import { BELT, POSTS, TUBS } from './plan';
+import { BELT, LOBBY_TUB, POSTS, TUBS } from './plan';
 
 export const HR_PROPS = {
   // мебель и техника
@@ -74,7 +74,7 @@ put('poster', -34.4, 1.3, N(7), 0, 0); put('poster', -63.6, 1.3, N(7), 0, 1); pu
 put('poster', S(-32), 6.3, 19.4, 3, 2); put('poster', S(-32), 6.3, 21.4, 3, 3); base('desk', -34, 5, 17.8, 3); base('gamerChair', -32.9, 5, 17.8, 3); base('monitorDual', -34, 5.75, 17.9, 3); put('clock', S(-32), 7.6, 17.6, 3); put('cabinet', -39.2, 5, 27.6, 1, 1);
 put('garland', -49, 9, S(38), 2, 0); put('garland', -60, 9, S(38), 2, 1); put('garland', -38, 9, S(38), 2, 2); put('neon', S(-32), 7.4, 25, 3, 1);
 
-put('cutout', -62.6, 0, 20.2, 1, 0, -0.35); put('inbox', -55, 0, 37, 2, 0); put('boxes', -33.4, 0, 13.4, 3, 0); put('boxes', -65, 0, 24.6, 1, 2); put('telly', N(-66), 4.2, 34, 1, 0); put('telly', N(-66), 4.2, 11, 1, 3); put('telly', S(-32), 1.9, 33.4, 3, 2); put('poster', S(-32), 1.4, 9.6, 3, 5); put('banner', N(-66), 1.4, 29.4, 1, 1); put('planter', -33.2, 0, 36.6, 0, 1);
+put('tub', LOBBY_TUB[0], 0, LOBBY_TUB[1], 0, 2); put('cutout', -62.6, 0, 20.2, 1, 0, -0.35); put('inbox', -55, 0, 37, 2, 0); put('boxes', -33.4, 0, 13.4, 3, 0); put('boxes', -65, 0, 24.6, 1, 2); put('telly', N(-66), 4.2, 34, 1, 0); put('telly', N(-66), 4.2, 11, 1, 3); put('telly', S(-32), 1.9, 33.4, 3, 2); put('poster', S(-32), 1.4, 9.6, 3, 5); put('banner', N(-66), 1.4, 29.4, 1, 1); put('planter', -33.2, 0, 36.6, 0, 1);
 // ───────────────────────── Б. Приёмная ─────────────────────────
 for (const [x, z] of POSTS) put('post', x, 0, z, 0, 0);
 for (const [x, r, v] of [[-64.8, 1, 0], [-61.4, 3, 1], [-34.6, 1, 2], [-31.2, 3, 0]] as const) for (const [i, z] of [-9.6, -6.6, -3.6, -0.6, 2.2].entries()) put('chairs', x, 0, z, r, (v + i) % 4);
@@ -96,7 +96,7 @@ put('plinth', 14.6, 0, -24, 0, 0); put('trolley', 7.4, 0, -36.4, 0, 1); put('tro
 put('mannequin', 16.6, 0, -21, 0, 1); put('neon', S(18), 6, -24, 3, 5); put('banner', S(18), 1.2, -33.6, 3, 0); put('banner', S(18), 1.2, -14.4, 3, 1); put('sign', -24.3, 3.8, S(-10) - 0.02, 2, 3); put('poster', N(-30), 1.4, -12, 1, 3); put('neon', N(-30), 6, -24, 1, 3);
 for (const x of [-23.5, 11.5]) for (const z of [-31, -17]) put('lamp', x, 7.4, z, 0, 0); put('planter', -28.8, 0, -36.6, 0, 1); put('gift', 6.8, 0, -12, 0, 1); put('clock', -20, 6.4, S(-10) - 0.02, 2);
 
-put('telly', N(-30), 3.2, -29, 1, 3); put('telly', S(18), 3.2, -24, 3, 0); put('boxes', 9.6, 0, -37, 0, 1); put('boxes', 16.6, 0, -11, 2, 0); put('boxes', -27, 0, -10.9, 2, 2); put('inbox', -18.4, 0, -37.2, 0, 0); put('ladder', 10.2, 0, -28, 0, 0); put('ladder', -27.2, 0, -23, 1, 0); for (const x of [-26, 14]) put('telly', x, 5.6, N(-38), 0, 1); put('poster', 6.4, 1.4, S(-10) - 0.02, 2, 0); put('poster', 14.4, 1.4, S(-10) - 0.02, 2, 6); put('neon', -8, 6.4, S(-10) - 0.02, 2, 2); put('garland', 1, 8.6, S(-10) - 0.02, 2, 0); put('garland', -15, 8.6, S(-10) - 0.02, 2, 1);
+put('telly', N(-30), 3.2, -29, 1, 3); put('telly', S(18), 3.2, -24, 3, 0); put('boxes', 9.6, 0, -37, 0, 1); put('boxes', 16.6, 0, -11, 2, 0); put('boxes', -27, 0, -10.9, 2, 2); put('inbox', -18.4, 0, -37.2, 0, 0); put('ladder', 10.2, 0, -28, 0, 0); put('ladder', -27.2, 0, -23, 1, 0); for (const x of [-26, 8.4]) put('telly', x, 5.6, N(-38), 0, 1); put('poster', 6.4, 1.4, S(-10) - 0.02, 2, 0); put('poster', 14.4, 1.4, S(-10) - 0.02, 2, 6); put('neon', -8, 6.4, S(-10) - 0.02, 2, 2); put('garland', 1, 8.6, S(-10) - 0.02, 2, 0); put('garland', -15, 8.6, S(-10) - 0.02, 2, 1);
 // ───────────────────────── Г. Атриум ─────────────────────────
 put('statue', 1.4, 0, 3.4, 3, 0); put('tree', -20.6, 0, 25, 0, 1); put('gift', -17.4, 0, 27, 0, 2); put('gift', -18, 0, 22.4, 1, 0); put('gift', -23, 0, 21.8, 0, 1);
 for (const [x, z, r] of [[-17, 4.6, 0], [-17, 17.4, 2], [-1, 17.4, 2]] as const) put('cloudSofa', x, 0, z, r, 0);

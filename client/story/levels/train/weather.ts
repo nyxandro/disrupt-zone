@@ -13,8 +13,9 @@ function snow(q: Quality): THREE.Mesh {
   for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = n;
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, uniforms: { uT: SKY_TIME, uRoom: { value: ROOMS.map((r) => new THREE.Vector4(...r)) }, uGust: { value: 0 } },
-    vertexShader: /* glsl */`attribute vec4 seed; uniform float uT, uGust; uniform vec4 uRoom[3]; varying float vA; varying vec2 vQ;
+    // Лента строится вокруг полёта и взгляда, лицом она то к нам, то от нас: рисуем обе стороны.
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: { uT: SKY_TIME, uRoom: { value: ROOMS.map((r) => new THREE.Vector4(...r)) }, uGust: { value: 0 }, uShut: { value: 0 } },
+    vertexShader: /* glsl */`attribute vec4 seed; uniform float uT, uGust, uShut; uniform vec4 uRoom[3]; varying float vA; varying vec2 vQ;
       const vec3 B = vec3(34., 15., 62.);
       void main(){
         vec3 v = vec3(-1.2 + seed.w * 1.6, -2.6 - seed.w * 1.6, ${SPEED.toFixed(1)} + seed.x * 5.);
@@ -24,7 +25,7 @@ function snow(q: Quality): THREE.Mesh {
         float d = distance(p, cameraPosition), len = .34 + seed.w * .5, wide = .007 + seed.y * .011;
         vec3 along = normalize(v + vec3(uGust * .4, 0., 0.)), side = normalize(cross(along, p - cameraPosition));
         vec3 w = p + along * (position.y - .5) * len + side * position.x * wide * (1. + d * .06);
-        vA = (1. - in_) * smoothstep(1.2, 4., d) * smoothstep(32., 16., d) * (.35 + .65 * seed.y); vQ = position.xy;
+        vA = (1. - in_) * (1. - uShut) * smoothstep(1.2, 4., d) * smoothstep(32., 16., d) * (.35 + .65 * seed.y); vQ = position.xy;
         gl_Position = vA <= 0. ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(w, 1.);
       }`,
     fragmentShader: 'varying float vA; varying vec2 vQ; void main(){ float a = (1. - abs(vQ.x)) * smoothstep(0., .5, vQ.y) * smoothstep(1., .75, vQ.y); gl_FragColor = vec4(.82, .9, 1., a * vA * .75); }',
@@ -64,9 +65,9 @@ function smoke(): THREE.InstancedMesh {
   return o;
 }
 
-export interface Weather { group: THREE.Group; gust(k: number): void; dispose(): void }
+export interface Weather { group: THREE.Group; /** k — на сколько снесло ветром, shut — насколько мы в тоннеле: там не метёт. */ blow(k: number, shut: number): void; dispose(): void }
 export function createWeather(q: Quality): Weather {
   const group = new THREE.Group(), flakes = snow(q), list = [flakes, drift(), smoke()];
   group.add(...list); group.name = 'train-weather';
-  return { group, gust(k) { (flakes.material as THREE.ShaderMaterial).uniforms.uGust.value += k; }, dispose() { for (const o of list) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } } };
+  return { group, blow(k, shut) { const u = (flakes.material as THREE.ShaderMaterial).uniforms; u.uGust.value += k; u.uShut.value = shut; }, dispose() { for (const o of list) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } } };
 }

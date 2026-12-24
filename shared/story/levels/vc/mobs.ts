@@ -73,9 +73,9 @@ export const VC_MOBS: readonly MobDef[] = [
      * p4 — насколько сдулся в блин, p5 — какие гарпуны держат (биты), p6 — который раз надувается, p7 — ход приёма 0..1.
      */
     key: 'vc:bull', name: 'Бык-Пузырь', title: 'Капитализация — всё. Прибыли — нет', boss: true,
-    hp: 5200, half: 1.8, height: 10, move: 'script', speed: 4, traits: ['shy'], loot: 0, top: 13,
+    hp: 3500, half: 1.8, height: 10, move: 'script', speed: 4, traits: ['shy'], loot: 0, top: 13,
     parts: (m, out: HitPart[]) => {
-      const { rx, ry, rz, y, headY, headZ, heartY, heartZ } = bullShape(m.p0, m.p4, S), open = (m.flags & MOB.OPEN) !== 0, shield = m.p0 > 0.45 && !open, soft = shield ? 0 : open ? 0.8 : 0.42;
+      const { rx, ry, rz, y, headY, headZ, heartY, heartZ } = bullShape(m.p0, m.p4, S), open = (m.flags & MOB.OPEN) !== 0, shield = m.p0 > 0.45 && !open, soft = shield ? 0 : open ? 0.8 : 0.5;
       const r = Math.min(rx, ry * 1.06), z = Math.max(0.2, rz - r) * 0.9;
       out.push({ x: 0, y, z: -z, r, mult: soft, shield }, { x: 0, y, z, r, mult: soft, shield });
       const c = Math.cos(m.p1), s = Math.sin(m.p1);

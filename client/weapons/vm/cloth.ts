@@ -34,19 +34,25 @@ export class Folds {
       const z = near ? o.cuff + 0.012 + (k * 2) * 0.075 + r() * 0.012 : 0.13 + (k - 0.5) * 0.36 + r() * 0.03;
       this.list.push({ u: r(), z, turn: (r() - 0.5) * (near ? 0.55 : 1.3), len: (near ? 0.075 : 0.06) * (0.6 + r() * 0.7), w: o.soft * (0.75 + r() * 0.6), h: o.amp * (near ? 1 : 0.8) * (0.6 + r() * 0.6), arch: (r() - 0.5) * 9 });
     }
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const u = x / N, z = (y / (N - 1)) * 0.34; let h = 0;
-      for (const w of this.list) {
-        if (Math.abs(z - w.z) > w.len + 0.03) continue;
-        let du = u - w.u; du -= Math.round(du); const dx = du * R * 6.283, dz = z - w.z, c = Math.cos(w.turn), s = Math.sin(w.turn);
-        const along = dx * c + dz * s, across = -dx * s + dz * c - w.arch * along * along, e = 1 - (along / w.len) ** 2; if (e <= 0) continue;
-        const q = across / w.w; // гребень с крутым нижним скатом и ложбина под ним
-        h += w.h * e * e * (Math.exp(-q * q * (q < 0 ? 2.2 : 0.9)) - 0.55 * Math.exp(-((q + 1.7) ** 2)));
+    const f = this.f, SPAN = 0.34;
+    // Каждая складка обходит только своё место: гребень с крутым нижним скатом и ложбина под ним
+    for (const w of this.list) {
+      const c = Math.cos(w.turn), s = Math.sin(w.turn), m = w.len + 0.03;
+      for (let y = Math.max(0, Math.ceil(((w.z - m) / SPAN) * (N - 1))), y1 = Math.min(N - 1, ((w.z + m) / SPAN) * (N - 1)); y <= y1; y++) {
+        const dz = (y / (N - 1)) * SPAN - w.z;
+        for (let x = 0; x < N; x++) {
+          let du = x / N - w.u; du -= Math.round(du); const dx = du * R * 6.283, along = dx * c + dz * s, e = 1 - (along / w.len) ** 2; if (e <= 0) continue;
+          const q = (-dx * s + dz * c - w.arch * along * along) / w.w; if (q > 4 || q < -5.6) continue;
+          f[y * N + x] += w.h * e * e * (Math.exp(-q * q * (q < 0 ? 2.2 : 0.9)) - 0.55 * Math.exp(-((q + 1.7) ** 2)));
+        }
       }
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N, z = (y / (N - 1)) * SPAN; let h = f[y * N + x];
       if (o.gather) { const k = Math.exp(-(((z - o.cuff - 0.004) / 0.02) ** 2) * (z < o.cuff ? 9 : 1)); h += k * o.gather * (Math.sin(u * 6.283 * 17 + Math.sin(u * 25) * 1.4) + 0.5 * Math.sin(u * 6.283 * 29 + 1)); }
       h += o.amp * 0.35 * Math.sin(u * 6.283 * 2 + z * 40 + seed) * Math.sin(z * 55 + u * 6.283);
       if (o.calm) { const [cu, cz, ru, rz] = o.calm, q = Math.max(Math.abs(u - cu) / ru, Math.abs(z - cz) / rz); h *= Math.max(0.12, Math.min(1, (q - 0.8) / 0.5)); }
-      this.f[y * N + x] = h;
+      f[y * N + x] = h;
     }
   }
   at(u: number, z: number) {

@@ -29,7 +29,7 @@ export function wheel(p: Palace): void {
   p.hall('x', z1, x0, x1, 0, h, 0, [['vc:feltwall', 'vc:steel'], 'vc:decoup'], [door(18.4, 22.4, 0, 4)]);
   // Ступица: две ступени и золотая башня.
   for (const [r, top] of [[4.6, 0.35], [3.3, 0.7]] as const) for (const [a, b] of [[r, r * 0.42], [r * 0.76, r * 0.76], [r * 0.42, r]] as const) p.box('vc:walnut', CX - a, y, CZ - b, CX + a, y + top, CZ + b);
-  p.box('vc:gold', CX - 1.1, y, CZ - 1.1, CX + 1.1, 6, CZ + 1.1);
+  p.box('vc:gold', CX - 0.78, y, CZ - 0.78, CX + 0.78, 6, CZ + 0.78);
 }
 
 export function lasers(p: Palace): void {

@@ -17,7 +17,7 @@ const TONES: Record<string, readonly string[]> = {
 function clusters(b: Builder): void {
   const r = seeded(77);
   for (const isle of ISLES) {
-    const tones = TONES[isle.mat] ?? TONES.white, thin = isle.mat === 'grid' || isle.mat === 'unlit';
+    const tones = TONES[isle.mat] ?? TONES.white, thin = isle.mat === 'grid' || isle.mat === 'unlit' || isle.mat === 'desk';
     if (isle.mat === 'roof') continue;
     for (const [x0, z0, x1, z1] of isle.parts) {
       const w = x1 - x0, d = z1 - z0, n = Math.max(1, Math.round((w * d) / (thin ? 9 : 5.5)));
@@ -62,7 +62,7 @@ function wires(b: Builder): void { WIRES.forEach((pts, i) => { b.tube(pts, 0.85 
 export function coreDecor(): Decor {
   const statics = build(60, 1, (b) => {
     clusters(b); windows(b); wires(b);
-    cursor(b, 17, 9, 101, 5, -0.5, 0.2); cursor(b, -26, 4, 60, 7, 0.6, -0.3); cursor(b, -46, 14, -30, 8, 1.3, 0.2); cursor(b, 34, 12, -64, 7, -1.2, -0.2); cursor(b, 24, -8, 60, 6, -0.4, 0.5);
+    cursor(b, 19, 5, 88, 5, -0.7, 0.2); cursor(b, -26, 4, 60, 7, 0.6, -0.3); cursor(b, -46, 14, -30, 8, 1.3, 0.2); cursor(b, 34, 12, -64, 7, -1.2, -0.2); cursor(b, 24, -8, 60, 6, -0.4, 0.5);
     // Колонны мониторов по сторонам кабинета.
     for (const [x, z, y, h, s] of [[-31, -104, -13, 22, 3], [31, -104, -13, 24, 4], [-40, -122, -13, 34, 5], [40, -121, -13, 31, 6], [-24, -126, -13, 17, 7], [24, -126, -13, 19, 8], [-27, -84, -13, 12, 9], [29, -86, -13, 13, 10]] as const) pile(b, x, z, y, h, s);
     // Ноги рабочего стола и подставка клавиатуры.
@@ -77,5 +77,5 @@ export function coreDecor(): Decor {
     const names = ['ГЕНЕРАЛЬНАЯ ЭЙЧАРИЦА', 'ЧЕРВЬ ЛЕГАСИ', 'ШЕСТИПАЛЫЙ', 'ДЕДЛАЙН', 'БЫК-ПУЗЫРЬ', 'СЧЁТ ЗА ОБЛАКО'];
     for (const h of HOLOS) b.in(h.x, Y.meet - 0.75, h.z, [0, Math.atan2(4 - h.x, -54 - h.z), 0], () => b.pic(3, 0.42, paper(`name${h.n}`, 480, 68, (g, w, ht) => { fill(g, '#15161e', 0, 0, w, ht); fill(g, P.red, 0, 0, 10, ht); text(g, names[h.n], w / 2 + 6, ht * 0.54, { size: 40, color: '#fff', max: w - 40 }); }), 0, 0.1, 1.63));
   });
-  return { statics, extra: [] };
+  return { statics, extra: [new THREE.Object3D()] };
 }

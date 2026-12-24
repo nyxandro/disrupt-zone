@@ -1,14 +1,20 @@
 /** Арена перед локомотивом: бой с Дедлайном и стрелка в следующий квартал. */
 import type { V3 } from '../../../../shared/protocol';
-import { BX, RAILTOP } from '../../../../shared/story/levels/train/layout';
+import { BX, RAILTOP, SKY } from '../../../../shared/story/levels/train/layout';
 import { DL, YAW } from '../../../../shared/story/levels/train/deadline';
 import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 import { mindOf } from './deadline';
+import { fling, light } from './knock';
+import { rally } from './roofs';
 
 const ADDS: readonly V3[] = [[-3, 0, -72], [3, 0, -88], [-3, 0, -97], [1.2, 0, -75.4]];
 
+const SPAWN = [{ x: 1.2, y: 0, z: -88.4, yaw: 0.6 }, { x: 2.6, y: 0, z: -89.6, yaw: 0.6 }, { x: -0.4, y: 0, z: -90, yaw: 0.6 }] as const;
+
 function* deadline(s: Stage): Flow {
+  // Соседний состав сейчас уйдёт: кто остался в нём, того забираем.
+  rally(s, (x) => x > SKY.x[0], SPAWN);
   s.set('skyA', false); s.set('skyB', false);
   s.mood('explore');
   s.goal('Осмотритесь: впереди локомотив', { hint: 'Патроны справа у борта. Рядом стоит пушка' });
@@ -31,8 +37,11 @@ function* deadline(s: Stage): Flow {
   s.cue('switch');
   s.goal('', {});
   last.stop(); end();
-  yield* s.cinema({ from: [3.8, 3.4, -96], to: [3.9, 5.5, -88], look: [BX - 4, 4, -72], seconds: 7, title: 'СТРЕЛКА ПЕРЕВЕДЕНА', sub: 'Дедлайн уехал в следующий квартал' });
+  const z = Math.max(-100, body.s.z - 20);
+  yield* s.cinema({ from: [2.8, 2.6, z], to: [3.6, 4.8, z + 6], look: [BX - 3, 5.5, body.s.z + 5], seconds: 7, title: 'СТРЕЛКА ПЕРЕВЕДЕНА', sub: 'Дедлайн уехал в следующий квартал' });
   s.mood('win');
+  // Без Дедлайна попутчикам тут делать нечего: увольняются все разом.
+  for (const q of s.mobs) if (light(q)) fling(s, q, [q.s.x < 0 ? -7 : 7, 6, 3]);
   yield* s.talk('clip', 'Дедлайн перенесён на первый квартал. Так с ними и надо.');
   yield* s.talk('director', 'Релиз прибыл по расписанию. Зарплатная ведомость отправлена инвесторам. Для вдохновения.');
   yield* s.talk('clip', 'Бухгалтерия, оказывается, на следующем этаже. В банке. С рулеткой.');
@@ -84,6 +93,6 @@ function* adds(s: Stage, m: MobBody): Flow {
 }
 
 export const FINALE: Section = {
-  title: 'Дедлайн', spawn: [{ x: 1.2, y: 0, z: -88.4, yaw: 0.6 }, { x: 2.6, y: 0, z: -89.6, yaw: 0.6 }, { x: -0.4, y: 0, z: -90, yaw: 0.6 }],
+  title: 'Дедлайн', spawn: SPAWN,
   on: { vip: true, vipOut: true, eject: false, skyA: false, skyB: false }, run: deadline,
 };

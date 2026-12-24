@@ -76,7 +76,8 @@ export const atrium: Section = {
     s.set('d_tube2', true); s.cue('tube', { p: [-28, 5, 4] });
     yield* pressure(s);
     yield* ride(s);
-    s.mood('explore'); s.set('e_door', true);
+    // Кто свалился с лифта, догоняет трубой с верхнего балкона.
+    s.mood('explore'); s.set('e_door', true); s.set('d_tube4', true);
     s.goal('Кабинет Генеральной', { at: [13.6, 16, 11] });
     s.say('clip', 'Берите патроны. И не улыбайтесь ей в ответ: она это воспринимает как согласие.');
     yield* s.reach({ box: [12.4, 14.8, 7, 20.6, 19, 15] });
@@ -94,7 +95,7 @@ function* pressure(s: Stage): Flow {
   })());
   for (let both = 0; both < 45;) { both = s.used('d_left') && s.used('d_right') ? both + 1 : 0; yield; }
   s.arm('d_left', false); s.arm('d_right', false);
-  s.cue('pressure'); s.set('d_tube4', true);
+  s.cue('pressure');
   s.say('director', 'Зафиксировано давление. Обычно его создаю я.');
 }
 
@@ -106,11 +107,13 @@ function* ride(s: Stage): Flow {
   s.say('hr', 'Рост по карьерной лестнице? У нас это платная опция!');
   const deck = (y: number): V3[] => [[-10.8, y, 9.6], [-7.2, y, 12.4], [-10.8, y, 12.4], [-7.2, y, 9.6]];
   yield* s.move('d_lift', 1);
-  const one = s.wave([{ kind: 'intern', at: deck(5), n: 2, how: 'drop' }, { kind: 'spammer', at: [[-9, 5, -8], [-9, 5, 30]], n: 1.2, how: 'poof' }], { every: 1.8 });
-  yield* s.until(() => one.left <= 0, 32); one.stop();
+  // Одиночке укрыться не за кем: стрелки с балконов достаются только отряду.
+  const shooters = s.size > 1;
+  const one = s.wave([{ kind: 'intern', at: deck(5), n: 2, how: 'drop' }, ...(shooters ? [{ kind: 'spammer', at: [[-9, 5, -8], [-9, 5, 30]] as V3[], n: 1.2, how: 'poof' as const }] : [])], { every: 1.8 });
+  yield* s.until(() => one.left <= 0, 32); one.stop(); s.drop('doshik', [-9, 6.2, 11]);
   s.say('clip', 'Едем дальше! Бухгалтерия, говорят, на следующем этаже.');
   yield* s.move('d_lift', 2);
-  const two = s.wave([{ kind: 'hr:stamper', at: deck(10), n: 2, how: 'drop' }, { kind: 'hr', at: [[-28, 10, 11], [10, 10, 10]], n: 1.2, how: 'poof' }, { kind: 'intern', at: deck(10), n: 1, how: 'drop' }], { every: 1.8 });
+  const two = s.wave([{ kind: 'hr:stamper', at: deck(10), n: 2, how: 'drop' }, ...(shooters ? [{ kind: 'hr', at: [[-28, 10, 11], [10, 10, 10]] as V3[], n: 1.2, how: 'poof' as const }] : []), { kind: 'intern', at: deck(10), n: 1, how: 'drop' }], { every: 1.8 });
   yield* s.until(() => two.left <= 0, 36); two.stop();
   yield* s.move('d_lift', 3);
   s.say('director', 'Рекомендую сдаться. Штрафа за это почти нет.');

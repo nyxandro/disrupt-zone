@@ -1,4 +1,4 @@
-/** Свои механизмы леса: кот-пробка, двери домиков, зубы идола, гриб-переросток, гейзер, листья, плиты капчи. */
+/** Свои механизмы леса: кот-пробка, двери домиков, зубы идола, плети, гриб-переросток, гейзер, листья, плиты капчи. */
 import * as THREE from 'three';
 import type { LevelClient, LevelScene, MachineKind } from '../../contracts';
 import { Spring, clamp01, damp, glow, mat } from '../../../gfx/kit';
@@ -66,6 +66,17 @@ const teeth: Make = () => {
   const row = (up: boolean) => build(3, 1, (b) => { for (let i = 0; i < 4; i++) b.box(0.84, 1.62, 0.62, i % 2 ? '#fff6e0' : '#ffeccc', -1.33 + i * 0.89, 0, 0, { c: 0.2, f: 'gloss', r: [0, 0, (i - 1.5) * (up ? -0.02 : 0.02)] }); if (up) b.box(0.84, 1.64, 0.64, '#ffd23f', -0.44, 0, 0.004, { c: 0.2, f: 'metal' }); }), top = row(true), low = row(false);
   let q = 0;
   return { root: group(top, low), update(dt, t, k) { q = damp(q, k, 5, dt); const j = k < 0.02 ? Math.max(0, Math.sin(t * 2.4)) * 0.03 : 0; top.position.y = 2.42 + q * 2 + j; low.position.y = 0.8 - q * 1.9 - j; low.visible = q < 0.98; } };
+};
+
+/** Плети поперёк дороги: сплетены и колются; пустят — втянутся в землю. */
+const vines: Make = () => {
+  const g = build(3, 0.8, (b) => {
+    const r = seeded(77);
+    for (let i = 0; i < 9; i++) { const x = -3 + i * 0.75, h = 1.9 + r() * 1.3, s = i % 2 ? 1 : -1; b.tube([[x, -0.2, 0], [x + s * 0.5, h * 0.35, 0.12 * s], [x - s * 0.35, h * 0.7, -0.1 * s], [x + s * 0.45, h, 0.1], [x + s * 0.75, h - 0.25, 0.12], [x + s * 0.6, h - 0.42, 0.1]], 0.1 - (i % 3) * 0.015, ['#2f8f4a', '#5a2a8f', '#3fb86a'][i % 3], { seg: 18, rad: 6, f: 'soft' }); for (let k = 0; k < 4; k++) b.cyl(0.001, 0.05, 0.22, '#ff4fa8', x + s * (k % 2 ? 0.3 : -0.05), 0.35 + k * h * 0.2, 0.16, { r: [1.2, 0, s * 0.6], seg: 5 }); }
+    for (let i = 0; i < 5; i++) b.puff(0.34, 0.3, 0.2, [C.pink, C.sun, C.violet][i % 3], -2.4 + i * 1.2, 1.1 + (i % 2) * 0.8, 0.14, { p: 2.2, seg: 2, f: 'gloss' });
+  });
+  let q = -1;
+  return { root: g, update(dt, t, k) { q = q < 0 ? k : damp(q, k, 3.5, dt); g.visible = q < 0.98; g.scale.set(1, Math.max(0.01, 1 - q), 1); g.rotation.z = Math.sin(t * 1.4) * 0.012; } };
 };
 
 /** Гриб-переросток из сида №42: растёт пружиной. */
@@ -153,12 +164,12 @@ const can: Make = () => {
 /** Плита капчи: картинка меняется по событию, верная — зеленеет, ошибка — краснеет. */
 const captcha: Make = ({ id, scene }) => {
   const n = PLATES.findIndex((q) => q.id === id), st = stateOf(scene), w = PLATE_HALF * 2, frame = build(0.3, 1, (b) => { for (const [x, z, a] of [[0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, 1]] as const) b.box(w + 0.34, 0.09, 0.2, '#6d5aa8', x * (PLATE_HALF + 0.08), 0.035, z * (PLATE_HALF + 0.08), { r: [0, a * Math.PI / 2, 0], c: 0.04 }); for (const x of [-1, 1]) for (const z of [-1, 1]) b.puff(0.36, 0.2, 0.36, '#ffd23f', x * (PLATE_HALF + 0.08), 0.07, z * (PLATE_HALF + 0.08), { p: 2.4, seg: 3, f: 'gloss' }); });
-  const geo = new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2), pic = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: captchaSheet(), roughness: 0.35, emissiveMap: captchaSheet(), emissive: '#ffffff', emissiveIntensity: 0.35 })), uv = geo.getAttribute('uv') as THREE.BufferAttribute, rim = new THREE.Mesh(new THREE.RingGeometry(PLATE_HALF * 1.24, PLATE_HALF * 1.41, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), glow('#ffffff', 1.6).clone()), rm = rim.material as THREE.MeshStandardMaterial, pm = pic.material as THREE.MeshStandardMaterial, col = new THREE.Color(); pic.position.y = 0.022; rim.position.y = 0.03; pic.receiveShadow = true;
+  const geo = new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2), pic = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: captchaSheet(), color: '#b4acc6', roughness: 0.6, emissiveMap: captchaSheet(), emissive: '#ffffff', emissiveIntensity: 0.06 })), uv = geo.getAttribute('uv') as THREE.BufferAttribute, rim = new THREE.Mesh(new THREE.RingGeometry(PLATE_HALF * 1.24, PLATE_HALF * 1.41, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), glow('#ffffff', 1.6).clone()), rm = rim.material as THREE.MeshStandardMaterial, pm = pic.material as THREE.MeshStandardMaterial, col = new THREE.Color(); pic.position.y = 0.022; rim.position.y = 0.03; pic.receiveShadow = true;
   let shown = -1, flip = 1;
   return { root: group(frame, pic, rim), update(dt, t, k) {
     const on = st.round > 0 && st.pics.length === 9, want = on ? st.pics[n] : -1; if (want !== shown) { flip = Math.max(0, flip - dt * 6); if (flip === 0) { shown = want; if (shown >= 0) for (let i = 0; i < 4; i++) uv.setXY(i, ((shown % 4) + (i % 2 ? 0.985 : 0.015)) / 4, 1 - (Math.floor(shown / 4) + (i < 2 ? 0.015 : 0.985)) / 3); uv.needsUpdate = true; } } else flip = Math.min(1, flip + dt * 5);
     pic.scale.set(Math.max(0.02, flip), 1, 1); pic.visible = shown >= 0; const good = on && (st.good >> n & 1) === 1, bad = (st.bad.get(n) ?? 0) > st.t, hint = wants(k) || k >= 0.999;
-    col.set(bad ? '#ff2f45' : good ? '#4fff7a' : hint ? '#ffe25a' : '#7a6ad0'); rm.color.lerp(col, 1 - Math.exp(-dt * 12)); rm.emissive.copy(rm.color); rm.emissiveIntensity = bad || good || hint ? 2 + Math.sin(t * 9) * 0.7 : 0.4; pm.emissiveIntensity = good ? 0.6 : 0.32;
+    col.set(bad ? '#ff2f45' : good ? '#4fff7a' : hint ? '#ffe25a' : '#7a6ad0'); rm.color.lerp(col, 1 - Math.exp(-dt * 12)); rm.emissive.copy(rm.color); rm.emissiveIntensity = bad || good ? 1.8 + Math.sin(t * 9) * 0.6 : hint ? 1.1 + Math.sin(t * 5) * 0.4 : 0.35; pm.emissiveIntensity = good ? 0.3 : 0.06;
   } };
 };
 /** Перо над ладонью. */
@@ -170,4 +181,13 @@ const tickle: Make = () => {
 const rip: Make = ({ scene }) => { const st = stateOf(scene), ring = beacon(1.5, '#ff4f6a'), all = group(ring); return { root: all, update(_dt, t, k) { all.visible = wants(k); st.rip = k; ring.scale.setScalar(1 + 0.08 * Math.sin(t * 7)); } }; };
 const nothing: Make = () => ({ root: new THREE.Group() });
 
-export const SLOP_MACHINES: NonNullable<LevelClient['machines']> = { fatcat: nothing, pet, door, teeth, mega, geyser, boulder, leaf, cap, puffball, bell, seed, bed, tap, can, captcha, tickle, rip };
+/** Дальше range метров механизм не рисуем; flat — мелочь, от которой и тень не нужна. */
+const near = (make: Make, range: number, flat = false): Make => (o) => {
+  const m = make(o), st = stateOf(o.scene);
+  if (flat) m.root.traverse((q) => { q.castShadow = false; });
+  return { root: m.root, update(dt, t, k) { m.root.visible = true; m.update?.(dt, t, k); if (m.root.position.distanceTo(st.eye) > range) m.root.visible = false; } };
+};
+export const SLOP_MACHINES: NonNullable<LevelClient['machines']> = {
+  fatcat: nothing, pet: near(pet, 80), door: near(door, 46), teeth: near(teeth, 60), vines: near(vines, 60), mega: near(mega, 75), geyser: near(geyser, 60), boulder: near(boulder, 80), leaf: near(leaf, 70), cap: near(cap, 85), puffball: near(puffball, 45), bell: near(bell, 24, true),
+  seed: near(seed, 30, true), bed: near(bed, 40, true), tap: near(tap, 40, true), can: near(can, 36, true), captcha: near(captcha, 42, true), tickle: near(tickle, 60, true), rip: near(rip, 60, true),
+};

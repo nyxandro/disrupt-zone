@@ -48,7 +48,7 @@ function portal(b: Builder, z: number, face: 1 | -1): void {
   for (const x of [L + 2.5, R - 2.5]) bar(b, 1.1, 1.1, 0.3, '#ff3b47', 6, x, SPRING - 1.2, z + face * 1.8);
 }
 
-export interface Tunnel { group: THREE.Group; /** Двигает и отвечает, насколько глаз внутри, 0..1. */ update(sec: number, eye: THREE.Vector3): number; dispose(): void }
+export interface Tunnel { group: THREE.Group; /** Двигает и отвечает, насколько глаз внутри, 0..1. shut — новых тоннелей не надо: на прощание Дедлайн уходит вбок, стена там ни к чему. */ update(sec: number, eye: THREE.Vector3, shut: boolean): number; dispose(): void }
 export function createTunnel(): Tunnel {
   const group = new THREE.Group(), q = new THREE.Matrix4(); group.name = 'train-tunnel'; group.visible = false;
   for (const o of [...heap(ring).children] as THREE.Mesh[]) {
@@ -57,8 +57,11 @@ export function createTunnel(): Tunnel {
   group.add(heap((b) => { portal(b, 0, 1); portal(b, -LONG, -1); }));
   return {
     group,
-    update(sec, eye) {
-      const z = FROM + (sec % PERIOD) * SPEED; group.position.z = z; group.visible = z > eye.z - 270 && z - LONG < eye.z + 230;
+    update(sec, eye, shut) {
+      const z = FROM + (sec % PERIOD) * SPEED; group.position.z = z; const near = z > eye.z - 270 && z - LONG < eye.z + 230, inside = z > eye.z && z - LONG < eye.z + 230;
+      // Уже въехали — доезжаем, иначе гора исчезла бы на глазах.
+      group.visible = near && (!shut || (group.visible && inside));
+      if (!group.visible) return 0;
       return Math.min(1, Math.max(0, Math.min(z - eye.z, eye.z - z + LONG) / 14 + 0.3));
     },
     dispose() { group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); },

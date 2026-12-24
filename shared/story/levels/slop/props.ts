@@ -49,7 +49,7 @@ const FIXED: PropPlacement[] = [
   ]),
   ...on(H.stoneA, [['sign', 21.2, 47.8, { yaw: 0.6, v: 2 }], ['treeSmall', 37.8, 54.8, { v: 1 }], ['loaf', 38, 51.4, { rot: 3, v: 2 }]]),
   ...on(H.cat, [
-    ['treeBig', 25, 31.5, { v: 0 }], ['fruit', 11.5, 33, { v: 1 }], ['stairs', 24, 24.6, { rot: 3 }], ['sign', 4.4, 28.2, { yaw: 0.9, v: 3 }], ['stump', 14.6, 23.4], ['shroomBig', 9.4, 19.4, { v: 1 }], ['rock', 17.4, 31.6, { v: 1 }], ['rock', 8.6, 28.2, { v: 2 }], ['easel', 20.4, 33.4, { rot: 2, v: 1 }], ['lamp', 3, 21, { v: 2 }], ['bridge', -1.5, 24, { rot: 1 }],
+    ['treeBig', 25.6, 26.8, { v: 0 }], ['fruit', 11.5, 33, { v: 1 }], ['stairs', 24, 24.6, { rot: 3 }], ['sign', 4.4, 28.2, { yaw: 0.9, v: 3 }], ['stump', 14.6, 23.4], ['shroomBig', 9.4, 19.4, { v: 1 }], ['rock', 17.4, 31.6, { v: 1 }], ['rock', 8.6, 28.2, { v: 2 }], ['easel', 20.4, 33.6, { rot: 0, v: 1 }], ['lamp', 3, 21, { v: 2 }], ['bridge', -1.5, 24, { rot: 1 }],
   ]),
   ...HOUSES.map((h): PropPlacement => ({ kind: 'slop:house', x: h.x, y: H.houses, z: h.z, rot: h.rot })),
   ...on(H.houses, [
@@ -69,7 +69,7 @@ const FIXED: PropPlacement[] = [
 ];
 
 /** Что растёт само: вид, вес, сколько места занимает. */
-const WILD: readonly (readonly [SlopProp, number, number, number])[] = [['tree', 5, 1.5, 5], ['treeSmall', 3, 1.1, 4], ['shroomBig', 1.4, 1.5, 3], ['shrooms', 4, 0.8, 4], ['sprouts', 4, 0.7, 3], ['rock', 0.7, 1.3, 3]];
+const WILD: readonly (readonly [SlopProp, number, number, number])[] = [['tree', 5, 1.5, 5], ['treeSmall', 3, 1.1, 4], ['shroomBig', 1.6, 1.5, 3], ['shrooms', 3.4, 0.95, 4], ['sprouts', 2.8, 0.9, 3], ['rock', 0.7, 1.3, 3]];
 const rng = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
 /** Чаща: растения садятся вдоль края островов, подальше от тропинок, механизмов и друг от друга. */

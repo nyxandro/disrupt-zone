@@ -57,12 +57,12 @@ export class HandView implements MobView {
 
   /** far — та же рука вдалеке, до боя: молчит и не бросает теней. */
   constructor(readonly scene: LevelScene, readonly far = false) {
-    const body = handBody(), map = digits();
+    const body = handBody(far), map = digits();
     this.mats = this.bones.map((b) => { b.matrixAutoUpdate = false; return b.matrix; });
     this.skeleton = new THREE.Skeleton(this.bones, bindInverses());
     const skin = (g: THREE.BufferGeometry, mat: THREE.Material) => { const o = new THREE.SkinnedMesh(g, mat); o.bind(this.skeleton, new THREE.Matrix4()); o.frustumCulled = false; o.castShadow = !far; o.receiveShadow = true; this.inner.add(o); return o; };
-    skin(body.hand, this.skin); this.six = skin(body.six, this.sixSkin); skin(handGear(), this.gear);
-    const g = ringShape(); g.setAttribute('aGlow', this.glow);
+    skin(body.hand, this.skin); this.six = skin(body.six, this.sixSkin); skin(handGear(far), this.gear);
+    const g = ringShape(far); g.setAttribute('aGlow', this.glow);
     const rm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.45 });
     rm.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * (vGlow + .12);'); };
     rm.customProgramCacheKey = () => 'dz-slop-ring';
@@ -167,8 +167,8 @@ export class HandView implements MobView {
     }
     this.rings.instanceColor!.needsUpdate = true; this.glow.needsUpdate = true;
     const n = open ? SIXTH : lit - 1; this.tag.visible = n >= 0 && !this.far; if (!this.tag.visible) return;
-    v.set(0, FINGERS[n].len[0] * (open ? 1.6 : 0.5), 0).applyMatrix4(this.mats[joint(n, 0)]); u.copy(eye).sub(v); const d = u.length(); u.divideScalar(d); v.addScaledVector(u, 1.7);
-    const s = Math.min(2.6, 0.85 + d * 0.045) * (1 + Math.sin(t * 9) * 0.06); w.crossVectors(UP, u).normalize(); m.makeBasis(w, side.crossVectors(u, w), u).setPosition(v); this.tag.matrixAutoUpdate = false; this.tag.matrix.copy(m).scale(one.set(s, s, s)); one.set(1, 1, 1); this.tag.matrixWorldNeedsUpdate = true;
+    v.set(0, FINGERS[n].len[0] * (open ? 1.6 : 0.5), 0).applyMatrix4(this.mats[joint(n, 0)]); u.copy(eye).sub(v); const d = u.length(); u.divideScalar(d); v.addScaledVector(u, Math.min(1.7, d * 0.35));
+    const s = Math.min(2.6, 0.85 + d * 0.045, d * 0.13) * (1 + Math.sin(t * 9) * 0.06); w.crossVectors(UP, u).normalize(); m.makeBasis(w, side.crossVectors(u, w), u).setPosition(v); this.tag.matrixAutoUpdate = false; this.tag.matrix.copy(m).scale(one.set(s, s, s)); one.set(1, 1, 1); this.tag.matrixWorldNeedsUpdate = true;
     const uv = this.tag.geometry.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setX(i, (n + (i % 2)) / 6); uv.needsUpdate = true;
   }
   ring(i: number, k: number): void { const f = FINGERS[i], r = f.r[0] * 1.17 * k; this.rings.setMatrixAt(i, m.copy(this.mats[joint(i, 0)]).multiply(m2.makeTranslation(0, f.len[0] * 0.5, 0)).scale(one.set(r, r, r))); one.set(1, 1, 1); this.rings.instanceMatrix.needsUpdate = true; }

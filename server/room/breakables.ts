@@ -10,6 +10,8 @@ import type { CombatHost, PropDamage } from './host';
 
 /** Вода мебель почти не портит, зато коротит электронику. Узнаём её по урону капли: он такой один. */
 const DROP = WEAPONS[W.COOLER].damage, WET = 0.12, SHORT = 0.7;
+/** Взрыв в упор ломает мебель охотнее пуль: три снаряда в стол — и стола нет. Зато с расстоянием слабеет быстрее, чем для людей. */
+const BLAST = 2.2;
 /** Когда разбитое возвращается в дедматче, с, и как далеко от него должны быть люди, м. */
 const BACK_MIN = 75, BACK_MAX = 110, CLEAR = 3.5;
 const CHECK = 20;
@@ -108,7 +110,7 @@ export class PropBreaker implements PropDamage {
       if (dist >= r) continue;
       if (dist > 0.4 && !this.h.world.sees(x, y, z, px, py, pz)) continue;
       const k = 1 - dist / r, dx = t.x - x, dy = t.y - y, dz = t.z - z, l = Math.hypot(dx, dy, dz) || 1, f = 3 + k * 9;
-      this.hurt(t, dmg * k, px, py, pz, (dx / l) * f, (dy / l) * f + 1.5, (dz / l) * f, true);
+      this.hurt(t, dmg * k * k * BLAST, px, py, pz, (dx / l) * f, (dy / l) * f + 1.5, (dz / l) * f, true);
     }
   }
 

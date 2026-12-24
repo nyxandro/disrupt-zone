@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { V3 } from '../../../../shared/protocol';
 import { BOSS } from '../../../../shared/story/levels/hr/mobs';
 import { ATRIUM, OFFICE } from '../../../../shared/story/levels/hr/plan';
+import type { WorldView } from '../../../contracts';
 import { damp } from '../../../gfx/kit';
 import type { LevelLife, LevelScene, MobFrame } from '../../contracts';
 import { General } from './boss/view';
@@ -17,7 +18,7 @@ const LAST = 9_999_999;
 /** Ходит за окнами кабинета, пока отряд в атриуме: постоит у одного, посмотрит вниз, протопает к другому. */
 const WINDOWS = [-1.5, 23.5] as const, STAY = 6.5, WALK = 6;
 
-export function hrLife(s: LevelScene): LevelLife {
+export function hrLife(s: LevelScene, view: WorldView): LevelLife {
   resetState();
   const root = new THREE.Group(), throne = new Throne(s), bits = crowd(), salute = fireworks(), eye = new THREE.Vector3(), v = new THREE.Vector3(), { fx, audio } = s;
   // Она же, но без щита и печатей: та же лепка, вторая копия стоит только косточек.
@@ -25,24 +26,27 @@ export function hrLife(s: LevelScene): LevelLife {
   root.name = 'hr-life'; root.add(throne.root, salute, ghost.root, ...bits.flatMap((b) => b.mesh)); s.scene.add(root);
   const p: [number, number, number, number, number, number, number, number] = [-0.2, 0.3, 0, 2.7, 4.6, -2.6, -2.6, -2.6], f: MobFrame = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, hp: 1, act: 0, actTime: 0, flags: 0, p, eye };
   const pose = (lean: number, sway: number, r: V3, lx: number, lz: number) => { p[1] = lean; p[2] = sway; p[3] = r[0]; p[4] = r[1]; p[5] = r[2]; p[6] = lx; p[7] = lz; };
-  let peek = 0, peeking = false, office = false, counting = -1, boardAt = 0, now = 0, party = 0;
+  let peek = 0, peeking = false, office = false, counting = -1, boardAt = 0, ticks = 0, now = 0, party = 0;
   const act = (a: number, dt: number) => { if (f.act !== a) { f.act = a; f.actTime = 0; } else f.actTime += dt; };
   /** Из-за стекла приёмной: вырастает по грудь, водит глазами, уходит. */
-  const hall = (dt: number, t: number) => { f.x = -72.4; f.z = -4.5; f.y = -14.6 + peek * 9.2; f.yaw = -Math.PI / 2; f.speed = 0; pose(0.24, Math.sin(t * 0.9) * 0.6, [2.4, 8.6, -2.6], -2.7, -3.4); act(BOSS.TALK, dt); };
+  const hall = (dt: number, t: number) => { f.x = -73.4; f.z = -4.5; f.y = -18 + peek * 10; f.yaw = -Math.PI / 2; f.speed = 0; pose(0.24, Math.sin(t * 0.9) * 0.6, [2.4, 8.6, -2.6], -2.7, -3.4); act(BOSS.TALK, dt); };
   const balcony = (dt: number, t: number) => {
     const L = 2 * (STAY + WALK), u = t % L, back = u > L / 2, w = u % (L / 2), go = Math.max(0, w - STAY) / WALK, from = back ? WINDOWS[1] : WINDOWS[0], to = back ? WINDOWS[0] : WINDOWS[1], turn = Math.min(1, go * 9, (1 - go) * 9) * (go > 0 ? 1 : 0);
-    f.x = OFFICE.x0 + 2.4; f.y = OFFICE.y; f.z = from + (to - from) * go; f.speed = go > 0 ? Math.abs(to - from) / WALK : 0; f.yaw = Math.PI / 2 + turn * (back ? -1 : 1) * (Math.PI / 2);
+    f.x = OFFICE.x0 + 4.8; f.y = OFFICE.y; f.z = from + (to - from) * go; f.speed = go > 0 ? Math.abs(to - from) / WALK : 0; f.yaw = Math.PI / 2 + turn * (back ? -1 : 1) * (Math.PI / 2);
     // У окна грозит печатью.
-    const shake = go === 0 && w > 1.5 && w < 4.5; pose(go > 0 ? 0.08 : 0.34, 0, [2.4, shake ? 9.4 + Math.sin(t * 9) * 0.5 : 4.6, -1.3], -2.3, -1.2); act(shake ? BOSS.SUMMON : BOSS.TALK, dt);
+    const shake = go === 0 && w > 1.5 && w < 4.5; pose(go > 0 ? 0.08 : 0.5, 0, [2.4, shake ? 9.4 + Math.sin(t * 9) * 0.5 : 4.6, -1.3], -2.3, -1.2); act(shake ? BOSS.SUMMON : BOSS.TALK, dt);
   };
   const board = (n: number, hot: boolean) => drawBoard(n, hot);
+  /** Бесконечную приёмную видно только из приёмной и архива. */
+  const endless = view.group.children.filter((o) => o.name === 'hr-crowd' || o.name === 'hr-lamps' || o.name === 'hr-endless');
   const far = (p: V3) => Math.hypot(p[0] - eye.x, p[1] - eye.y, p[2] - eye.z);
   return {
     update(dt, t, camera) {
       now = t; eye.setFromMatrixPosition(camera.matrixWorld); SNOW.uTime.value = SALUTE.uTime.value = t;
+      { const near = eye.x < -29 && eye.z < 9 && eye.z > -39 && eye.y < 8; for (const o of endless) o.visible = near; }
       throne.update(dt); for (const b of bits) b.update(t, eye); salute.visible = eye.z < -20 ? eye.x > -31 : true;
       // Табло мотает очередь: сперва нехотя, потом миллионами.
-      if (counting >= 0) { counting += dt; if (t > boardAt) { boardAt = t + 0.09; const k = Math.min(1, counting / 25); board(Math.min(LAST - 18, Math.floor(17 + (LAST - 40) * k ** 4 + Math.random() * 9)), true); if (far([-49, 4, -15]) < 26) audio.play('useTick', { at: [-49, 4.5, -15.6], vol: 0.25, pitch: 1 + k }); } }
+      if (counting >= 0) { counting += dt; if (t > boardAt) { boardAt = t + 0.09; const k = Math.min(1, counting / 25); board(Math.min(LAST - 18, Math.floor(17 + (LAST - 40) * k ** 4 + Math.random() * 9)), true); if ((ticks = (ticks + 1) % 3) === 0 && far([-49, 4, -15]) < 26) audio.play('useTick', { at: [-49, 4.5, -15.6], vol: 0.25, pitch: 1 + k }); } }
       peek = damp(peek, peeking ? 1 : 0, peeking ? 3.2 : 4.5, dt);
       const inAtrium = !office && eye.x > ATRIUM.x0 && eye.x < ATRIUM.x1 - 0.5 && eye.z > ATRIUM.z0 && eye.y > -3, show = peek > 0.02 || inAtrium; ghost.root.visible = show;
       if (show) { if (peek > 0.02) hall(dt, t); else balcony(dt, t); ghost.root.position.set(f.x, f.y, f.z); ghost.update(dt, t, f); }

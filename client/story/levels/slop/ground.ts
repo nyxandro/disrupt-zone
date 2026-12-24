@@ -17,33 +17,35 @@ function tuft(): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('bend', new THREE.Float32BufferAttribute(bend, 1)); g.setIndex(idx); return g;
 }
-const MANY: Record<Quality, number> = { low: 1.2, medium: 3.4, high: 5 };
+/** Травинок на метр; трава сеется делянками, дальние не рисуются. */
+const PLOT = 15, GRASS_FAR = 44;
+const MANY: Record<Quality, number> = { low: 1, medium: 3, high: 4.6 };
 
-export function grass(world: World, quality: Quality): { mesh: THREE.InstancedMesh[]; dispose(): void } {
-  const r = seeded(99), geo = tuft(), spots: number[][][] = [[], [], [], []], cuts = [44, 6, -44];
+export function grass(world: World, quality: Quality): { mesh: THREE.InstancedMesh[]; update(eye: THREE.Vector3): void; dispose(): void } {
+  const r = seeded(99), geo = tuft(), spots = new Map<string, number[][]>();
   for (const b of world.map.boxes) {
     if (b.mat !== 'slop:moss') continue;
     const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], n = w * d * MANY[quality], y = b.max[1];
     for (let i = 0; i < n || (n < 1 && r() < n && i < 1); i++) {
       const x = b.min[0] + r() * w, z = b.min[2] + r() * d, h = world.ray(x, y + 1.4, z, 0, -1, 0, 2);
       if (!h || Math.abs(y + 1.4 - h.t - y) > 0.02) continue;
-      const k = cuts.findIndex((c) => z > c); spots[k < 0 ? 3 : k].push([x, y, z]);
+      const k = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`, list = spots.get(k) ?? []; spots.set(k, list); list.push([x, y, z]);
     }
   }
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { uT: SLOP_TIME },
     vertexShader: `attribute float bend; uniform float uT; varying float vB; varying vec3 vC; ${NOISE}
-      void main(){ vec4 o = instanceMatrix * vec4(0., 0., 0., 1.); float far = distance(o.xyz, cameraPosition), k = 1. - smoothstep(26., 44., far); vec3 p = position; p.y *= mix(.3, 1., k); vec4 w = instanceMatrix * vec4(p * step(.02, k), 1.);
+      void main(){ vec4 o = instanceMatrix * vec4(0., 0., 0., 1.); float far = distance(o.xyz, cameraPosition), k = 1. - smoothstep(26., ${GRASS_FAR}., far); vec3 p = position; p.y *= mix(.3, 1., k); vec4 w = instanceMatrix * vec4(p * step(.02, k), 1.);
         float g = vn(o.xz * .22 + uT * .7); w.x += bend * (sin(uT * 1.9 + o.x * .7 + o.z) * .05 + (g - .4) * .22); w.z += bend * (g - .5) * .14; vB = bend; vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: 'varying float vB; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * mix(.42, 1.15, vB), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), tones = ['#5fc83a', '#8fe03a', '#35b86a', '#c8f04a', '#22b09a'];
-  const mesh = spots.filter((l) => l.length).map((list) => {
+  const mesh = [...spots.values()].map((list) => {
     const m = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach(([x, y, z], i) => { const k = 0.8 + r() * 0.9; m.setMatrixAt(i, m4.compose(p.set(x, y, z), q.setFromAxisAngle(up, r() * 6.283), s.set(k, k * (0.8 + r() * 0.5), k))); m.setColorAt(i, r() > 0.965 ? c.set(['#ff5fb8', '#ffd23f', '#a45bff'][Math.floor(r() * 3)]) : c.set(tones[Math.floor(r() * tones.length)])); });
     m.computeBoundingSphere(); m.name = 'grass'; return m;
   });
-  return { mesh, dispose() { geo.dispose(); mat.dispose(); for (const m of mesh) m.dispose(); } };
+  return { mesh, update(eye) { for (const m of mesh) { const b = m.boundingSphere!; m.visible = b.center.distanceTo(eye) - b.radius < GRASS_FAR; } }, dispose() { geo.dispose(); mat.dispose(); for (const m of mesh) m.dispose(); } };
 }
 
 /** Кубики у обрывов: мир ещё дорисовывается, крошка всплывает, мигает и пропадает. */

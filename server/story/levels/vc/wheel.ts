@@ -15,6 +15,7 @@ export const wheel: Section = {
   *run(s: Stage): Flow {
     /** Угол колеса, сколько слоёв хода осталось, крутится ли сейчас. */
     const w = { angle: 0, layers: 3, on: true, bets: false };
+    s.cue('bet', { n: -1 }); for (const n of [0, 1, 2]) s.cue('crank', { n, s: '0' });
     s.go(turn(s, w)); s.go(bets(s, w));
     s.mood('explore');
     yield* s.cinema({ from: [-20, 5, -39], to: [-13, 9.5, -31], look: [1, -2, -16], seconds: 5, title: 'РУЛЕТКА', sub: 'Пол вращается. Казино — нет' });

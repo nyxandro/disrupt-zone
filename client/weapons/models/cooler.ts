@@ -29,7 +29,8 @@ export function coolerGun(team: TeamId, fp = false): WeaponModel {
   const bottle = new THREE.Group();
   bottle.position.set(BOT.x, BOT.y, BOT.z); bottle.rotation.set(BOT.tiltX, 0, BOT.tiltZ);
   const liquid = new Liquid(fp);
-  bottle.add(part(forged(`cooler/bottle${lod}`, (f) => bottleTrim(f, fp))), liquid.mesh);
+  // Из глаз бутыль чуть меньше настоящей: полная закрывала врага справа от прицела
+  const glassware = new THREE.Group(); glassware.scale.setScalar(fp ? 0.88 : 1); glassware.add(part(forged(`cooler/bottle${lod}`, (f) => bottleTrim(f, fp))), liquid.mesh); bottle.add(glassware);
 
   const muzzle = anchor(0, 0.1, -0.45), foregrip = anchor(0, 0.012, -0.32);
   root.add(body, tapHot, tapCold, needle, pump, bottle, muzzle, foregrip);

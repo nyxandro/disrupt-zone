@@ -37,7 +37,7 @@ export const PICKUPS: PickupSpot[] = [
   { kind: 'ammo', x: -53.2, y: 0, z: -13.2 }, { kind: 'doshik', x: -33.4, y: 0, z: 1.2 }, { kind: 'coffee', x: -64, y: 0, z: -26 },
   { kind: 'ammo', x: -23.6, y: 0, z: -29.4 }, { kind: 'shawarma', x: 10.2, y: 0, z: -32 },
   { kind: 'ammo', x: -20, y: 0, z: -5 }, { kind: 'shawarma', x: -28, y: 5, z: 24 }, { kind: 'energy', x: 10, y: 10, z: 5 },
-  { kind: 'ammo', x: 15, y: 15, z: 25 }, { kind: 'doshik', x: 15, y: 15, z: -3 },
+  { kind: 'ammo', x: 10.2, y: 15, z: 16.4 }, { kind: 'shawarma', x: 6, y: 15, z: 16.4 }, { kind: 'ammo', x: 15, y: 15, z: 25 }, { kind: 'doshik', x: 15, y: 15, z: -3 }, { kind: 'energy', x: 21, y: 15, z: 27.6 },
 ];
 
 const L = (x: number, y: number, z: number, color: string, intensity: number, distance: number): MapLight => ({ x, y, z, color, intensity, distance });

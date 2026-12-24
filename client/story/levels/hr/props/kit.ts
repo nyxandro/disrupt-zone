@@ -24,7 +24,7 @@ export function neonSmile(b: Builder, r: number, x: number, y: number, z: number
   tubeLight(b, arc(r * 0.62, Math.PI + 0.42, Math.PI * 2 - 0.42, 10, x, y + r * 0.08, z), r * 0.07, c, k);
   for (const s of [-1, 1]) b.lamp(F.puff(r * 0.2, r * 0.3, r * 0.14, 2.2, 2), c, k, x + s * r * 0.34, y + r * 0.32, z);
 }
-export const ringForm = (R: number, r: number, seg = 28, tubeSeg = 6) => F.form(`hr-ring${R},${r},${seg},${tubeSeg}`, () => new THREE.TorusGeometry(R, r, tubeSeg, seg));
+export const ringForm = (R: number, r: number, seg = 20, tubeSeg = 5) => F.form(`hr-ring${R},${r},${seg},${tubeSeg}`, () => new THREE.TorusGeometry(R, r, tubeSeg, seg));
 /** Бумаги веером, лежат на y. */
 export function papers(b: Builder, n: number, y: number, spread: number, seed: number, kinds: readonly string[] = ['resume', 'refused']) {
   for (let i = 0; i < n; i++) { const q = Math.sin(i * 12.9 + seed * 7.1) * 43758.5, a = q - Math.floor(q), w = Math.sin(i * 4.1 + seed) * 0.5 + 0.5; tag(b, kinds[i % kinds.length]!, 0.21, (a - 0.5) * spread, y + i * 0.004, (w - 0.5) * spread, [-Math.PI / 2, 0, a * 6.28]); }

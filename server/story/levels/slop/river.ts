@@ -1,7 +1,7 @@
 /** Отрезок 3. Река пикселей: листья ходят сами, гейзер — пока держат кран, а гриб-лифт сперва надо полить. */
 import { H, LAIRS } from '../../../../shared/story/levels/slop/spots';
 import type { Section, Stage } from '../../api';
-import { chatter, herd } from './kit';
+import { chatter, herd, stray } from './kit';
 
 const B = H.rockB, F = H.far, SHORE = LAIRS.far;
 const onB = (p: { x: number; y: number; z: number }) => p.y > B - 0.5 && p.z > -23;
@@ -42,9 +42,11 @@ export const river: Section = {
 
     s.go(chatter(s, 5, 16, [['clip', 'Вода из кулера подойдёт. Ну или… смотрите сами, чем богаты.'], ['director', 'Полив грибов в рабочее время вычитается из зарплаты, которой нет.']]));
     s.goal('Полейте гриб-лифт', { hint: 'Держите E. Жильцы леса против: прикрывайте', at: [5.6, F, -41], icon: 'use' });
+    s.go(stray(s, SHORE));
     const siege = s.wave([{ kind: 'slop:cat', at: SHORE, n: 4 }, { kind: 'slop:shrimp', at: SHORE, n: 1 }, { kind: 'virus', at: SHORE, n: 2 }, { kind: 'drone', at: [[2, F + 5, -31], [18, F + 5, -40]], n: 1 }, { kind: 'chatbot', at: SHORE, n: 1 }], { every: 2.2 });
     yield* s.use('water');
     s.cue('grown');
+    s.set('vineLow', true); s.set('vineTop', true);
     yield* siege.cleared();
     s.mood('explore');
     s.say('clip', 'Лифт готов! Грузоподъёмность — три человека или один кот.');

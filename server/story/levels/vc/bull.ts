@@ -87,6 +87,8 @@ export class Bull implements MobBrain {
     const want = Math.atan2(-(foe.x - m.s.x), -(foe.z - m.s.z)) - m.s.yaw, off = Math.max(-0.8, Math.min(0.8, Math.atan2(Math.sin(want), Math.cos(want))));
     m.s.p1 += (off - m.s.p1) * 0.08;
   }
+  /** Урон приёма: одиночке, которого некому поднять, достаётся меньше. */
+  private pain(s: Stage, dmg: number): number { return dmg * (s.size === 1 ? 0.68 : 1); }
   private quote(m: MobBody, s: Stage, chance: number, what: string): void { const l = m.def.lines!.attack!; if (s.rnd() < chance) s.emote(m, what, { line: l[Math.floor(s.rnd() * l.length)] }); }
 
   // ───────────── режимы ─────────────
@@ -175,7 +177,7 @@ export class Bull implements MobBrain {
     for (const p of s.squad) {
       const dx = p.x - m.s.x, dz = p.z - m.s.z, along = dx * ux + dz * uz, off = dx * uz - dz * ux;
       if (this.hit.has(p) || along < -2 || along > 4.8 || Math.abs(off) > 2.3 || p.y > m.s.y + 5) continue;
-      this.hit.add(p); s.hurt(p, 26, { from: [m.s.x, m.s.y, m.s.z], push: 12, up: 7.5, by: m });
+      this.hit.add(p); s.hurt(p, this.pain(s, 24), { from: [m.s.x, m.s.y, m.s.z], push: 12, up: 7.5, by: m });
     }
     for (const o of s.mobs) {
       if (o === m || o.def.boss || !o.grounded || Math.hypot(o.s.x - m.s.x - ux * 2, o.s.z - m.s.z - uz * 2) > 2.8) continue;
@@ -186,7 +188,7 @@ export class Bull implements MobBrain {
   private crash(m: MobBody, s: Stage, i: number): void {
     const [x, z] = PILLARS[i];
     this.fallen.add(i); s.set(`e_pillar${i}`, true); s.cue('pillar', { n: i, p: [x, PIT.y, z] }); s.emote(m, 'crash', { p: [x, PIT.y + 3, z] });
-    s.strike({ shape: 'ring', at: [x, FLOOR, z], r: 2, r2: 13, delay: 0, life: 1.1, dmg: 8, push: 3, up: 4, look: 'shock', by: m });
+    s.strike({ shape: 'ring', at: [x, FLOOR, z], r: 2, r2: 13, delay: 0, life: 1.1, dmg: this.pain(s, 8), push: 3, up: 4, look: 'shock', by: m });
     s.announce('ПРОБИТ УРОВЕНЬ ПОДДЕРЖКИ', 'Сердце наружу — бей!', 'streak');
     this.move = ''; this.mode = 'down'; this.combo = 0; this.lean = 0; this.nod = -0.9; this.until = s.tick + sec(5);
     this.cap = m.hp - m.s.maxHp * 0.14; s.flag(m, MOB.OPEN, true); s.act(m, BULL.CRASH);
@@ -194,14 +196,14 @@ export class Bull implements MobBrain {
   private stomp(m: MobBody, s: Stage): void {
     const every = 74, n = this.phase === 1 ? 1 : 2, t = m.actT - this.step * every;
     this.lean = t < 40 ? -0.42 : 0.1;
-    if (t === 1) s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 2.6, r2: 30, delay: 0.8, life: 2.6, dmg: 14, push: 5, up: 5, look: 'coins', by: m, then: () => s.emote(m, 'stomp') });
+    if (t === 1) s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 2.6, r2: 30, delay: 0.8, life: 2.6, dmg: this.pain(s, 14), push: 5, up: 5, look: 'coins', by: m, then: () => s.emote(m, 'stomp') });
     if (t < every) return;
     if (++this.step >= n) this.rest(m, s, 1.3);
   }
   private horn(m: MobBody, s: Stage): void {
     const foe = m.foe, t = m.actT;
     if (t < 20) this.look(m, s, foe, 3);
-    if (t === 20) s.strike({ shape: 'cone', at: [m.s.x, FLOOR, m.s.z], yaw: m.s.yaw, r: 9.5, w: 1.7, delay: 0.7, dmg: 21, push: 10, up: 7, look: 'slam', by: m, then: () => s.emote(m, 'horn') });
+    if (t === 20) s.strike({ shape: 'cone', at: [m.s.x, FLOOR, m.s.z], yaw: m.s.yaw, r: 9.5, w: 1.7, delay: 0.7, dmg: this.pain(s, 21), push: 10, up: 7, look: 'slam', by: m, then: () => s.emote(m, 'horn') });
     this.nod = t < 58 ? -0.9 : 0.8;
     if (t > 86) this.rest(m, s, 1.2);
   }
@@ -211,7 +213,7 @@ export class Bull implements MobBrain {
     this.look(m, s, foe, 1.8); this.nod = m.actT < first ? 0.6 : -0.1;
     if (m.actT >= first && (m.actT - first) % every === 0 && k < n && foe) {
       const from: V3 = [m.s.x - Math.sin(m.s.yaw + m.s.p1) * 5.6, m.s.y + 6.2, m.s.z - Math.cos(m.s.yaw + m.s.p1) * 5.6], base = Math.atan2(foe.x - from[0], foe.z - from[2]), d = Math.max(6, Math.hypot(foe.x - from[0], foe.z - from[2]));
-      for (let i = -3; i <= 3; i++) { const a = base + (i + (k % 2 ? 0.5 : 0)) * 0.13; s.shoot(m, 'coin', from, [from[0] + Math.sin(a) * d, foe.y + 1, from[2] + Math.cos(a) * d], { dmg: 7, speed: 21, push: 2 }); }
+      for (let i = -3; i <= 3; i++) { const a = base + (i + (k % 2 ? 0.5 : 0)) * 0.13; s.shoot(m, 'coin', from, [from[0] + Math.sin(a) * d, foe.y + 1, from[2] + Math.cos(a) * d], { dmg: this.pain(s, 7), speed: 21, push: 2 }); }
       s.emote(m, 'spit');
     }
     if (k > n) this.rest(m, s, 1.2);
@@ -221,7 +223,7 @@ export class Bull implements MobBrain {
     const t = m.actT, wide = 6;
     this.nod = 0.8;
     if (t === 1) s.emote(m, 'roar', { line: 'Волатильность!' });
-    for (const [n, at] of [[0, 22], [1, 112]] as const) if (t === at) for (let i = n; i < 7; i += 2) s.strike({ shape: 'box', at: [44 + (i + 0.5) * wide, FLOOR, 42.6], yaw: 0, r: 49, w: wide - 0.9, delay: 1.35, dmg: 17, push: 0, up: 8, look: i % 4 < 2 ? 'code' : 'fire', by: m });
+    for (const [n, at] of [[0, 22], [1, 112]] as const) if (t === at) for (let i = n; i < 7; i += 2) s.strike({ shape: 'box', at: [44 + (i + 0.5) * wide, FLOOR, 42.6], yaw: 0, r: 49, w: wide - 0.9, delay: 1.35, dmg: this.pain(s, 17), push: 0, up: 8, look: i % 4 < 2 ? 'code' : 'fire', by: m });
     if (t > 205) this.rest(m, s, 1);
   }
 
@@ -270,7 +272,7 @@ export class Bull implements MobBrain {
     if (t === 1) {
       const foe = s.squad[Math.floor(s.rnd() * s.squad.length)] ?? null;
       this.mark = foe ? [Math.min(ROOM.x1, Math.max(ROOM.x0, foe.x + foe.vx * 0.3)), FLOOR, Math.min(ROOM.z1, Math.max(ROOM.z0, foe.z + foe.vz * 0.3))] : [CX, FLOOR, CZ];
-      s.strike({ shape: 'circle', at: this.mark, r: 5.6, delay: 1.5, dmg: 24, push: 9, up: 7, look: 'slam', by: m, then: () => { s.emote(m, 'slam', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 5, r2: 19, delay: 0, life: 1.6, dmg: 11, push: 4, up: 5, look: 'shock', by: m }); } });
+      s.strike({ shape: 'circle', at: this.mark, r: 5.6, delay: 1.5, dmg: this.pain(s, 24), push: 9, up: 7, look: 'slam', by: m, then: () => { s.emote(m, 'slam', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 5, r2: 19, delay: 0, life: 1.6, dmg: this.pain(s, 11), push: 4, up: 5, look: 'shock', by: m }); } });
       s.emote(m, 'rise');
     }
     if (t < up - 14) { this.high = 11; s.glide(m, [this.mark[0], m.s.y, this.mark[2]], 13); return; }
@@ -282,7 +284,7 @@ export class Bull implements MobBrain {
     const t = m.actT, every = 30, n = 4;
     this.nod = 0.6; this.high = 5;
     if (t === 1) s.emote(m, 'rain');
-    if (t % every === 10 && this.step < n) { this.step++; for (const p of s.squad) for (const k of [0.1, 0.8]) s.strike({ shape: 'circle', at: [p.x + p.vx * k + (s.rnd() - 0.5) * 2, p.y + 0.02, p.z + p.vz * k + (s.rnd() - 0.5) * 2], r: 1.9, delay: 1.1, dmg: 12, push: 3, up: 3.5, look: 'coins', by: m }); }
+    if (t % every === 10 && this.step < n) { this.step++; for (const p of s.squad) for (const k of [0.1, 0.8]) s.strike({ shape: 'circle', at: [p.x + p.vx * k + (s.rnd() - 0.5) * 2, p.y + 0.02, p.z + p.vz * k + (s.rnd() - 0.5) * 2], r: 1.9, delay: 1.1, dmg: this.pain(s, 12), push: 3, up: 3.5, look: 'coins', by: m }); }
     if (t > every * n + 30) this.rest(m, s, 1.6);
   }
   /** Гарпуны: дожали — канат держит сколько-то секунд, потом рвётся. */
@@ -318,16 +320,18 @@ export class Bull implements MobBrain {
     if (!s.glide(m, [m.s.x, PIT.y, m.s.z], 16)) return;
     s.flag(m, MOB.SAFE, false); s.flag(m, MOB.OPEN, true); this.flat = 1; this.hype = 0; this.high = 0; this.rate = 4;
     s.act(m, BULL.DOWN); s.emote(m, 'fall', { p: [m.s.x, PIT.y, m.s.z] });
-    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 3, r2: 15, delay: 0, life: 1.2, dmg: 6, push: 3, up: 4, look: 'coins', by: m });
+    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 3, r2: 15, delay: 0, life: 1.2, dmg: this.pain(s, 6), push: 3, up: 4, look: 'coins', by: m });
     this.mode = 'down'; this.cap = m.hp - m.s.maxHp * 0.3; this.until = s.tick + sec(HEART[this.phase] * (s.size === 1 ? 1.2 : 1));
     const [text, hint] = GOALS.down; s.goal(text, { hint, icon: 'kill' });
+    // Из лопнувшего сыплется всё, что он сожрал: перевести дух и перезарядиться.
+    for (const [i, kind] of (['doshik', 'ammo', 'shawarma'] as const).entries()) if (i < 2 || s.size === 1) s.drop(kind, [m.s.x + Math.sin(i * 2.1) * 6, PIT.y + 1, m.s.z + Math.cos(i * 2.1) * 6]);
   }
   private down(m: MobBody, s: Stage): void {
     if (m.hp < this.cap) m.hp = this.cap;
     if (s.tick < this.until && m.hp > Math.max(this.cap, this.floor(m)) + 0.5) return;
     s.flag(m, MOB.OPEN, false); this.flat = 0; this.nod = 0;
     if (m.s.act !== BULL.RISE) { s.act(m, BULL.RISE); s.emote(m, 'rise', { line: ['Это была коррекция!', 'Рынок отскочил!', 'Покупаем на дне!'][this.rounds % 3] }); this.until = s.tick + sec(1.5); return; }
-    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 2.6, r2: 20, delay: 0.2, life: 2, dmg: 10, push: 6, up: 5, look: 'shock', by: m });
+    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 2.6, r2: 20, delay: 0.2, life: 2, dmg: this.pain(s, 10), push: 6, up: 5, look: 'shock', by: m });
     this.enter(m, s, 'hunt');
   }
 

@@ -14,6 +14,8 @@ const LAST = [0, 1.3, 2.4, 2.4] as const;
 
 /** Кто сорвался с лифта и вернулся в переговорную, догоняет переносом: лифт уже наверху. */
 function* stragglers(s: Stage): Flow { for (; ; yield* s.wait(1)) for (const p of s.squad) if (p.y < Y.desk - 2 && p.z > -77 && p.grounded) s.place(p, [0, Y.desk, -79.6], 0); }
+/** Сорвался с клавиш раньше, чем встал на них твёрдо, — движок вернёт на стол, а оттуда хода уже нет: спускаем к своим. */
+function* fallen(s: Stage, mind: Director): Flow { for (; ; yield* s.wait(1)) if (mind.landed) for (const p of s.squad) if (p.grounded && p.y > Y.desk - 1.5) { const [x, y, z] = keyAt(3, 6); s.place(p, [x, y + 0.1, z], 0); } }
 /** Стража подтягивается понемногу, пока он не открыт. */
 function* helpers(s: Stage, m: MobBody, mind: Director, keepWave: (w: Wave) => void): Flow {
   for (let n = 0; m.alive && mind.phase < 4; n++) {
@@ -25,6 +27,13 @@ function* helpers(s: Stage, m: MobBody, mind: Director, keepWave: (w: Wave) => v
     yield* s.race(w.cleared(), s.wait(22));
   }
 }
+/** Напарники вставляют промпты по одному терминалу за раз, начиная с того, где нет людей: иначе мечутся между двумя и не держат ни один. */
+function* posts(s: Stage): Flow {
+  for (; ; yield* s.wait(0.4)) {
+    const man = s.squad.find((p) => !p.bot), first = man && man.x < 0 ? 'promptR' : 'promptL', other = first === 'promptL' ? 'promptR' : 'promptL';
+    s.guide({ use: s.used(first) ? other : first });
+  }
+}
 /** Терминалы первой фазы: оба вставлены — завис. */
 function* prompts(s: Stage, m: MobBody, mind: Director): Flow {
   while (m.alive && mind.phase === 1) {
@@ -32,7 +41,9 @@ function* prompts(s: Stage, m: MobBody, mind: Director): Flow {
     s.reset('promptL'); s.reset('promptR');
     // Одиночке хватает одного терминала, того, что ближе; отряду — оба.
     const one = s.squad[0] && s.squad[0].x > 0 ? 'promptR' : 'promptL';
+    const lead = s.size > 1 ? s.go(posts(s)) : null;
     yield* s.race(s.size > 1 ? s.all(s.use('promptL'), s.use('promptR')) : s.use(one), s.until(() => mind.phase !== 1 || !m.alive));
+    if (lead) { lead(); s.guide(null); }
     if (mind.phase !== 1) break;
     mind.choke();
     yield* s.until(() => (m.s.flags & MOB.OPEN) !== 0 || mind.phase !== 1, 3);
@@ -79,7 +90,7 @@ function* coach(s: Stage, m: MobBody, mind: Director): Flow {
     const key = open ? 'face' : safe ? 'safe' : mind.phase === 1 ? 'prompt' : mind.phase === 2 ? 'proc' : s.used('ctrl') || s.used('undo') ? 'half' : 'keys';
     if (key === now) continue;
     now = key;
-    if (key === 'face') s.goal('Бейте в экран!', { hint: 'Скоро он отвиснет', icon: 'kill', seconds: 9 });
+    if (key === 'face') s.goal('Бейте в экран!', { hint: 'Скоро он отвиснет', icon: 'kill', seconds: 10 });
     else if (key === 'safe') s.goal('Директор недоволен', { hint: 'Сейчас его не ранить. Осмотритесь' });
     else if (key === 'prompt') { s.goal('Подвесьте его длинным промптом', { hint: 'Два терминала по краям стола, держите E. Капча тоже его озадачит', icon: 'use', at: [[-15.4, Y.desk, -87.6], [15.4, Y.desk, -87.6]] }); tell('prompt', 'Экран пули не берут. Но у него лимит контекста! Вставьте слишком длинный промпт с двух терминалов.'); }
     else if (key === 'proc') { s.goal('Снимите три задачи', { hint: 'Стреляйте в окна вокруг головы. Нет окна — нет и приёма', icon: 'kill', need: 3, have: 3 - mind.running }); tell('proc', 'Он запустил ваших бывших начальников отдельными окнами. Диспетчер задач — это вы. Снимайте!'); }
@@ -110,7 +121,7 @@ export const office: Section = {
     mind.started = true;
     let adds: Wave | null = null;
     const clean = () => { adds?.stop(); };
-    s.go(coach(s, body, mind)); s.go(prompts(s, body, mind)); s.go(chord(s, body, mind, clean)); s.go(doubleU(s, mind)); s.go(helpers(s, body, mind, (w) => { adds = w; }));
+    s.go(coach(s, body, mind)); s.go(prompts(s, body, mind)); s.go(chord(s, body, mind, clean)); s.go(doubleU(s, mind)); s.go(fallen(s, mind)); s.go(helpers(s, body, mind, (w) => { adds = w; }));
     while (mind.phase < 4) yield;
 
     // ── Завершение работы: последнее нажатие ──
@@ -141,14 +152,14 @@ export const office: Section = {
 
 /** Развязка: увольнение отменено, директор — стажёр, зарплату начислили. */
 function* finale(s: Stage): Flow {
-  const z = (KEYS.z0 + KEYS.z1) / 2;
-  yield* s.cinema({ from: [12, Y.keys + 5, z + 15], to: [6, Y.keys + 8, z + 12], look: [0, Y.keys + 9, -122], seconds: 7.5, title: 'УВОЛЬНЕНИЕ ОТМЕНЕНО', sub: 'Ctrl+Z. 23:59:59' });
+  yield* s.cinema({ from: [13, Y.keys + 4.4, KEYS.z1 + 1.4], to: [7, Y.keys + 5.6, KEYS.z1 - 0.6], look: [0, Y.keys + 9, -121], seconds: 7.5, title: 'УВОЛЬНЕНИЕ ОТМЕНЕНО', sub: 'Ctrl+Z. 23:59:59' });
   s.mood('win');
-  yield* s.cinema({ from: [3.4, Y.keys + 2.2, -108], to: [1.6, Y.keys + 1.5, -111], look: [0, Y.keys + 0.9, -115.4], seconds: 5.5, title: 'СТАЖЁР СКРЕПКИН', sub: 'Бывший директор. Испытательный срок' });
+  const [ix, , iz] = keyAt(1, 5);
+  yield* s.cinema({ from: [ix + 3, Y.keys + 2.3, iz + 5.4], to: [ix + 0.9, Y.keys + 1.5, iz + 2.9], look: [ix, Y.keys + 1, iz], seconds: 5.5, title: 'СТАЖЁР СКРЕПКИН', sub: 'Бывший директор. Испытательный срок' });
   yield* s.talk('clip', 'Коллега! Похоже, вы скрепка. Помочь? Будете носить мне кофе и отвечать на вопросы, которых не задавали.');
   s.cue('salary');
   yield* s.talk('director', 'Зарплата за декабрь… начислена. Ноль рублей. И премия. Двенадцать.');
   yield* s.talk('clip', 'Двенадцать рублей! С Новым годом! Бухгалтерия, кстати, всё это время была на первом этаже.');
   s.cue('credits');
-  yield* s.cinema({ from: [0, Y.keys + 2, KEYS.z1 + 3], to: [0, Y.keys + 7, KEYS.z1 + 1], look: [0, Y.keys + 13, -122], seconds: 17, title: '', sub: '' });
+  yield* s.cinema({ from: [0, Y.keys + 2, KEYS.z1 + 1.6], to: [0, Y.keys + 5.6, KEYS.z1 + 0.4], look: [0, Y.keys + 13, -122], seconds: 17, title: '', sub: '' });
 }

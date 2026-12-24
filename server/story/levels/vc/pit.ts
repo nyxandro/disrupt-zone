@@ -5,11 +5,12 @@ import { PIT } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, MobRef, Section, Stage } from '../../api';
 import { Bull, LAIR } from './bull';
+import { keep } from './kit';
 
 export const pit: Section = {
   title: 'Биржевая яма', spawn: SPAWNS[4], on: { a_case: true, a_gate: true, b_exit: true, c_exit: true, d_vault: true, e_pillar0: false, e_pillar1: false, e_pillar2: false, e_pillar3: false },
   *run(s: Stage): Flow {
-    s.mood('explore'); s.cue('boss');
+    s.mood('explore'); s.cue('popped'); s.go(keep(s, 'boss', () => ({}), 3));
     // Волной — чтобы сценарий мог поставить точку сам: быка убивает не пуля, а собственный размер.
     const w = s.wave([{ kind: 'vc:bull', at: LAIR, yaw: 0.6 }], { exact: true });
     yield* s.until(() => s.mobs.some((m) => m.def.boss));

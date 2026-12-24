@@ -1,8 +1,8 @@
 /** Внутри вагонов и по соседнему составу: ресторан, QA, расцепка, дрон-такси, стрелка, VIP. */
 import type { V3 } from '../../../../shared/protocol';
-import { PX } from '../../../../shared/story/levels/train/layout';
+import { CUT_Z, PX } from '../../../../shared/story/levels/train/layout';
 import type { Flow, Section, Stage, Zone } from '../../api';
-import { ferry, slice } from './roofs';
+import { mop, rally, shuttle, slice } from './roofs';
 
 const right = (z0: number, z1: number, y1 = 4): Zone => ({ box: [PX - 3.2, -0.5, z0, PX + 3.2, y1, z1] });
 
@@ -31,12 +31,18 @@ function* inside(s: Stage): Flow {
   s.goal('В вагон QA', { at: [0, 0, -7] });
   yield* s.reach(slice(-12.9, -5.9, -0.5, 3), 'any');
   s.say('clip', 'Вагон тестировщиков. Здесь всё сломано, зато на всё заведён тикет. Дверь открыта, пока кто-то держит рычаг.');
-  s.goal('Один держит рычаг, остальные проходят', { hint: 'За дверью второй такой же: подержите для последнего. Одному рычаг даёт 6 секунд', at: [-2.05, 1.2, -9.2], icon: 'use' });
+  s.goal('Один держит рычаг, другой проходит', { hint: 'Одному рычаг даёт 6 секунд форы: дёрнул — и бегом', at: [-2.05, 1.2, -9.2], icon: 'use' });
   const mites = s.wave([{ kind: 'bug', at: QA_IN, n: 4 }], { every: 1 });
-  s.arm('qaLever', true); s.arm('qaBack', true);
-  const door = s.go((function* (): Flow { for (;;) { s.set('qaMid', s.used('qaLever') || s.used('qaBack')); yield; } })());
-  yield* s.reach(slice(-20.9, -13.3, -0.5, 3));
-  door(); s.set('qaMid', true); s.arm('qaLever', false); s.arm('qaBack', false);
+  const beyond = slice(-20.9, -13.3, -0.5, 3);
+  s.arm('qaLever', true);
+  const door = s.go((function* (): Flow { for (;;) { s.set('qaMid', s.used('qaLever')); yield; } })());
+  yield* s.reach(beyond, 'any');
+  s.goal('Заклиньте дверь с этой стороны', { hint: 'Рычаг справа: держать E. Потом зовите остальных', at: [2.05, 1.2, -15.6], icon: 'use' });
+  if (s.size === 1) s.arm('qaLever', false);
+  yield* s.use('qaBack');
+  door(); s.set('qaMid', true); s.arm('qaLever', false);
+  s.goal('Все за дверь', { at: [0, 0, -15.6] });
+  yield* s.reach(beyond);
 
   s.mood('fight');
   s.say('director', 'Дефектов не обнаружено. Дефекты — это вы. Воспроизвожу.');
@@ -52,7 +58,10 @@ function* inside(s: Stage): Flow {
   s.goal('Отцепите хвост, пока он не догнал', { hint: 'Рычаг расцепки держать на E, остальные прикрывают', at: [1.9, 1.2, -23.6], icon: 'use' });
   const chase = s.wave([{ kind: 'intern', at: [QA_OUT[1], QA_OUT[2]], n: 3 }, { kind: 'drone', at: [[-6, 5, -26], [6.5, 5.5, -30]], n: 2 }, { kind: 'train:freeze', at: YARD, n: 1 }, { kind: 'virus', at: [QA_OUT[2]], n: 1 }], { max: 5 + s.size, every: 1.6 });
   yield* s.use('unhook');
-  yield* chase.cleared();
+  yield* mop(s, 'Сцепка держится на соплях. Добейте погоню', chase);
+  // Кто лежит на хвосте, уехал бы вместе с ним: ждём, пока поднимут, но не вечно.
+  if (s.squad.length < s.size) { s.goal('Поднимите своих: хвост вот-вот отвалится', { icon: 'use' }); yield* s.until(() => s.squad.length >= s.size, 22); }
+  s.goal('Все во двор, подальше от сцепки', { at: [0, 0, -26] });
   yield* s.reach(slice(-33, -22.8, -0.5, 3));
   s.set('tailShut', false);
   s.cue('unhook');
@@ -65,22 +74,33 @@ const SERVERS: readonly V3[] = [[PX - 1.8, 0, -47.6], [PX + 2, 0, -46.4], [PX - 
 const FORK_A: readonly V3[] = [[PX - 0.8, 0, -52.2], [PX + 0.8, 0, -52.4]], FORK_B: readonly V3[] = [[PX, 0, -64], [PX - 1.6, 0, -64.4], [PX + 1.6, 0, -64.4]];
 const SUITE: readonly V3[] = [[PX, 0, -79.4], [PX - 1, 0, -80.6]], SOFA: readonly V3[] = [[PX - 0.4, 0, -76], [PX + 0.6, 0, -75]];
 
+const YARD_SPAWN = [{ x: 0, y: 0, z: -25.4, yaw: 0 }, { x: 1.5, y: 0, z: -24.6, yaw: 0 }, { x: -1.5, y: 0, z: -24.6, yaw: 0 }] as const;
+
+/** Две батареи в стрелку: груз учимся носить здесь, а не под кулаком Дедлайна. Одна позади, другая впереди — есть повод разойтись. */
+function* power(s: Stage): Flow {
+  s.say('clip', 'Стрелка на батарейках, а батарейки вынули для пульта от телевизора. Одна у серверов, вторая у вагона начальства.');
+  s.goal('Вставьте в стрелку две батареи', { hint: 'Взять на E, донести до гнезда у рычага. С грузом не постреляешь — прикрывайте', need: 2, have: 0, icon: 'item' });
+  s.arm('cellA', true); s.arm('cellB', true);
+  for (let n = 1; n <= 2; n++) { yield* s.use('cells'); s.progress(n); if (n < 2) { yield* s.wait(0.6); s.reset('cells'); } }
+}
+
 function* neighbours(s: Stage): Flow {
+  // Раненый, которого так и не подняли, очнулся бы на уехавшем хвосте.
+  rally(s, (_x, z) => z > CUT_Z - 0.4, YARD_SPAWN);
   s.mood('explore'); s.set('skyA', true);
   s.goal('Все на дрон-такси', { hint: 'Полетим на соседний состав', at: [3.4, 0.2, -28] });
   yield* s.reach({ box: [2.6, -0.3, -29.6, 5.8, 2.4, -26.4] });
   s.say('clip', 'Такси «Вжух». Поездка бесплатная: вы за неё уже заплатили данными.');
   s.mood('fight');
-  const cargo = s.go(ferry(s, 'taxi', 3, { box: [2.6, -0.3, -29.6, 5.8, 2.4, -26.4] }, right(-49, -35)));
+  // Ходит до конца отрезка: сгинули все на том составе — вернётся за ними во двор.
+  s.go(shuttle(s, 'taxi', 3, { box: [-3, -0.5, -33, 3.2, 3, -22.4] }, false, 1.2));
   yield* s.wait(2);
   const fly = s.wave([{ kind: 'drone', at: [[4, 8, -50], [14, 7, -36], [12, 7, -52]], n: 2 }], { every: 1 });
   while (!s.inside(right(-49, -35)).length) yield;
   s.goal('Захватите прицеп с серверами', { icon: 'kill' });
   const racks = s.wave([{ kind: 'train:freeze', at: [SERVERS[0], SERVERS[3]], n: 1 }, { kind: 'intern', at: SERVERS, n: 3 }, { kind: 'spammer', at: [SERVERS[1]], n: 1 }], { max: 3 + s.size * 2 });
   const guns = s.wave([{ kind: 'turret', at: [[PX + 2.3, 0, -47.6], [PX - 2.2, 0, -47.8]], n: s.size > 2 ? 2 : 1 }], { exact: true });
-  // Кого сдуло с такси, того подтянет: сама площадка назад не полетит.
   yield* s.reach(right(-49, -35));
-  cargo();
   s.drop('ammo', [PX + 2, 0.3, -36.4]);
   yield* s.all(racks.cleared(), fly.cleared(), guns.cleared());
   s.drop('shawarma', [PX + 2.1, 0.3, -46.2]); s.drop('coffee', [PX - 1.9, 0.3, -47.6]);
@@ -88,11 +108,14 @@ function* neighbours(s: Stage): Flow {
   s.goal('Прыгайте на платформу со стрелкой', { at: [PX, 0, -52.6] });
   yield* s.reach(right(-65, -51.2), 'any');
   s.say('director', 'Развилка через километр. Соседний состав уйдёт в «Инициативы на следующий год». Прощайте.');
-  s.goal('Держите стрелку, чтобы составы не разошлись', { hint: 'Отпустил — откатывается. Держат двое, третий прикрывает', at: [PX, 1.2, -58], icon: 'defend' });
+  s.mood('fight');
   const one = s.wave([{ kind: 'intern', at: FORK_B, n: 3 }, { kind: 'train:conductor', at: [FORK_B[0]], n: 1 }, { kind: 'drone', at: [[PX - 7, 6, -58], [PX + 5, 6, -62]], n: 1 }], { max: 3 + s.size * 2, every: 2.2 });
-  const later = function* (): Flow { yield* s.wait(11); const w = s.wave([{ kind: 'virus', at: FORK_A, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: FORK_A, n: 3 }], { max: 3 + s.size * 2, every: 2 }); yield* w.cleared(); };
-  yield* s.all(s.use('fork'), later());
-  yield* one.cleared();
+  yield* power(s);
+  s.say('director', 'Кто дал им батарейки? Уволить того, кто дал батарейки.');
+  s.goal('Держите стрелку, чтобы составы не разошлись', { hint: 'Отпустил — откатывается. Держат двое, третий прикрывает', at: [PX, 1.2, -58], icon: 'defend' });
+  const late = s.wave([{ kind: 'virus', at: FORK_A, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: FORK_A, n: 3 }], { max: 3 + s.size * 2, every: 2 });
+  yield* s.use('fork');
+  yield* mop(s, 'Стрелка наша. Добейте остальных', one, late);
   s.cue('forked');
   s.announce('Стрелка переведена', 'Составы идут рядом', 'win');
 
@@ -114,5 +137,5 @@ function* neighbours(s: Stage): Flow {
 
 export const WAGONS: readonly Section[] = [
   { title: 'Вагон-ресторан', spawn: [{ x: 0, y: 0, z: 14.8, yaw: 0 }, { x: 1.9, y: 0, z: 15.4, yaw: 0 }, { x: -1.9, y: 0, z: 15.4, yaw: 0 }], on: { diner: true, relief: true }, run: inside },
-  { title: 'Соседний путь', spawn: [{ x: 0, y: 0, z: -25.4, yaw: 0 }, { x: 1.5, y: 0, z: -24.6, yaw: 0 }, { x: -1.5, y: 0, z: -24.6, yaw: 0 }], on: { qaIn: true, qaMid: true, qaOut: true, tailShut: false }, run: neighbours },
+  { title: 'Соседний путь', spawn: YARD_SPAWN, on: { qaIn: true, qaMid: true, qaOut: true, tailShut: false }, run: neighbours },
 ];

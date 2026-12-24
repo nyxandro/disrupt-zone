@@ -44,7 +44,7 @@ export function createDeath() {
         h('div', 'dz-death-c',
           portrait(e.hero, 'dz-death-f'),
           h('div', 'dz-death-m',
-            h('p', 'dz-death-by', self ? 'Виноват только ты' : 'Тебя убил', self ? null : h('b', '', ` ${e.killer}`)),
+            h('p', 'dz-death-by', self ? 'Виноват только ты' : e.weapon === CAUSE.MOB ? 'Жалобы сюда:' : 'Тебя убил', self ? null : h('b', '', ` ${e.killer}`)),
             h('p', 'dz-death-w', weaponIcon(e.weapon), v[1]),
             e.line ? h('q', 'dz-death-q', e.line) : null),
           h('div', 'dz-death-t', h('span', '', 'Обратно через'), left.el)));

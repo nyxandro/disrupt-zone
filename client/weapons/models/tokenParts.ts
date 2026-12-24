@@ -244,7 +244,7 @@ export function barrelBlock(f: Forge, fp: boolean) {
 
 /** Крышка воронки: петля спереди, язычок под палец сзади. Начало — ось петли. */
 export function lid(f: Forge, tc: string, fp: boolean) {
-  f.prism(roundRect(0.066, 0.083, 0.009, fp ? 2 : 1), 0.0095, tc, 0, 0.0038, 0.0445, { ...PAINT, rx: LEFT, bevel: fp ? 0.0024 : 0, seg: 2 });
+  f.prism(roundRect(0.066, 0.083, 0.009, fp ? 2 : 1), 0.0095, tc, 0, 0.0038, 0.0445, { ...PAINT, rx: LEFT, bevel: fp ? 0.0024 : 0, seg: 2, back: false });
   f.prism(roundRect(0.0675, 0.0845, 0.0095, fp ? 2 : 1), 0.0024, BRASS, 0, 0.0002, 0.0445, { ...BR, rx: LEFT });
   f.decal(ART, 0.045, 0.056, tc, 0, 0.0088, 0.0455, { sub: PIC.feed, ...PAINT, rx: LEFT });
   if (fp) for (const s of [-1, 1]) rivet(f, 0.0026, s * 0.0265, 0.0084, 0.0135, ALU, { rx: LEFT });

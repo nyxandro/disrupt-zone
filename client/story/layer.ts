@@ -1,5 +1,4 @@
 /** Прохождение поверх обычного боя: мобы, механизмы, камера, рассказчик и показания. Живёт одну комнату. */
-import { TICK_RATE } from '../../shared/config';
 import type { V3 } from '../../shared/protocol';
 import { GEAR, type SimEvent } from '../../shared/sim/step';
 import type { Arena } from '../game/arena';
@@ -17,8 +16,6 @@ import { MobsView } from './mobs-view';
 import { Hands } from './use';
 
 const A: V3 = [0, 0, 0], B: V3 = [0, 0, 0];
-/** Больше стольких шагов за кадр клиент не догоняет; дальше такого расхождения часы переставляются сразу, в тиках; время сближения, с. */
-const FRAME_STEPS = 5, CLOCK_SNAP = 3, CLOCK_EASE = 0.3;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class StoryLayer {
@@ -65,14 +62,10 @@ export class StoryLayer {
   }
 
   /**
-   * После отправки нажатий: на какой миг рисуем этот кадр. Сервер из-за дрожи сети то пропускает нажатие, то берёт два разом,
-   * и сверка на миг сбивает номер тика на единицу; положение игрока при этом не прыгает. Чтобы пол под ногами не дёргался,
-   * часы идут ровно, а расхождение выбирают плавно.
+   * После отправки нажатий: на какой миг рисуем этот кадр. Часы сглажены предсказанием вместе с положением игрока,
+   * поэтому пол под ногами и глаза всегда из одного и того же мгновения.
    */
-  begin(dt: number): void {
-    const now = this.a.session.ownTick, next = this.clock + Math.min(dt * TICK_RATE, FRAME_STEPS), off = now - next;
-    this.clock = Math.abs(off) > CLOCK_SNAP ? now : next + off * (1 - Math.exp(-dt / CLOCK_EASE));
-  }
+  begin(): void { this.clock = this.a.session.ownTick; }
 
   /**
    * Чужой игрок нарисован чуть в прошлом, а площадка под ним — в нашем настоящем. Сдвигаем его вместе с ней,

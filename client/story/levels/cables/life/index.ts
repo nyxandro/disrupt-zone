@@ -34,10 +34,10 @@ export function createLife(s: LevelScene, _view: WorldView): LevelLife {
     cue(what, o) {
       const n = o.n ?? 0;
       if (what === 'worm') ghost.show(n);
-      else if (what === 'phase') { board.set(phase = n, 0); audio.play('sparks', { at: [82, 14.6, 23], vol: 0.9 }); }
+      else if (what === 'phase') { board.set(phase = n, spin = 0); if (n) audio.play('sparks', { at: [82, 14.6, 23], vol: 0.9 }); }
       else if (what === 'spin') board.set(3, spin = n);
       else if (what === 'fan') { const at = turbine.at; audio.play('charge', { at, pitch: n > 1 ? 1.1 : 0.8 }); s.shake([at[0], 8, at[2]], 0.6); }
-      else if (what === 'cell') { cells = Math.max(cells, n); core.kick(); audio.play('useDone', { at: [36, 21, -22], pitch: 0.7 }); s.shake([36, 18, -22], 0.4); }
+      else if (what === 'cell') { cells = n; if (!n) return; core.kick(); audio.play('useDone', { at: [36, 21, -22], pitch: 0.7 }); s.shake([36, 18, -22], 0.4); }
       else if (what === 'core') { cells = 3; core.kick(); audio.play('charge', { at: [36, 21, -22], pitch: 0.7 }); fx.explosion('orb', [36, 25.5, -19.2], [0, 1, 0]); s.shake([36, 18, -22], 0.7); }
       else if (what === 'frost') audio.play('glass', { at: [36, 19, -22], vol: 0.5, pitch: 1.5 });
       else if (what === 'gift') { audio.play('alarm', { at: [40, 20, -8], vol: 0.6 }); fx.burst('confetti', p.set(40, 21, -9)); }

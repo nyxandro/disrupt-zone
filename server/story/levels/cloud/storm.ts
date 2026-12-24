@@ -2,7 +2,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 import { ARC_Z } from '../../../../shared/story/levels/cloud/spots';
-import { air, box, isle, mid } from './kit';
+import { air, box, isle, mid, unstick } from './kit';
 
 const T1: readonly V3[] = [[6.8, 15, -15.4], [1.4, 15, -13.4], [7.4, 15, -10.6]];
 const T3: readonly V3[] = [[-7.8, 20, -36.8], [-1.2, 20, -38.8], [-6.4, 20, -42], [1.2, 20, -42]];
@@ -48,10 +48,10 @@ function* storm(s: Stage): Flow {
   s.say('clip', 'Занавес из молний. Пока кто-то держит громоотвод, вся гроза бьёт в него и проход открыт. Не бойтесь, это почти не больно. Вам. Остальным.');
   s.goal('Один держит громоотвод, остальные проходят', { hint: 'За занавесом второй рычаг: подержите для последнего. Одному рычаг даёт 6 секунд', at: [-8.8, 21, -34.2], icon: 'use' });
   s.arm('rodA', true); s.arm('rodB', true);
-  const arc = s.go((function* (): Flow { for (;;) { s.set('arc', s.used('rodA') || s.used('rodB')); yield; } })());
+  const arc = s.go((function* (): Flow { for (;;) { s.set('arc', s.used('rodA') || s.used('rodB')); yield; } })()), watch = s.go(unstick(s, () => ['rodA', 'rodB']));
   const guard = s.wave([{ kind: 'chatbot', at: T3, n: 2 }, { kind: 'chief', at: [T3[2]], n: 1 }], { every: 1 });
   yield* s.reach(box(-11, 19.4, -44, 3, 26, ARC_Z - 0.6));
-  arc(); s.set('arc', true); s.arm('rodA', false); s.arm('rodB', false);
+  arc(); watch(); s.set('arc', true); s.arm('rodA', false); s.arm('rodB', false);
   s.goal('Добейте дежурную смену', { icon: 'kill' });
   const last = s.wave([{ kind: 'drone', at: air('t3', 3, 6, 1.6), n: 2 }, { kind: 'cloud:invoice', at: air('t3', 4), n: 2 }], { every: 1.2 });
   yield* s.all(guard.cleared(), last.cleared());

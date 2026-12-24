@@ -1,4 +1,5 @@
 /** Что сейчас происходит на уровне: события сценария пишут сюда, а домики, плиты, рука и декорации отсюда читают. Своё на каждую сцену. */
+import * as THREE from 'three';
 import type { V3 } from '../../../../shared/protocol';
 import type { LevelScene } from '../../contracts';
 
@@ -18,10 +19,12 @@ export interface SlopState {
   /** Насколько дотянули лишний палец, 0..1. */
   rip: number;
   t: number;
+  /** Где глаз игрока: дальние механизмы не рисуем. */
+  eye: THREE.Vector3;
 }
 const all = new WeakMap<LevelScene, SlopState>();
 export function stateOf(s: LevelScene): SlopState {
   let q = all.get(s);
-  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), seedAt: null, far: true, rip: 0, t: 0 }));
+  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), seedAt: null, far: true, rip: 0, t: 0, eye: new THREE.Vector3(NaN, NaN, NaN) }));
   return q;
 }

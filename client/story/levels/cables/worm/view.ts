@@ -5,7 +5,7 @@ import { ARENA } from '../../../../../shared/story/levels/cables/spots';
 import { PATH, PLUGS, WORM, wormBelly, wormPoint, type WormPose } from '../../../../../shared/story/levels/cables/worm';
 import { MOB } from '../../../../../shared/story/mobs';
 import type { LevelScene, MobFrame, MobView } from '../../../contracts';
-import { Spring, clamp01, damp } from '../../../../gfx/kit';
+import { Spring, canvasTexture, clamp01, damp } from '../../../../gfx/kit';
 import { EYES, JAWS, WormBody, type WormPath } from './body';
 import { SPINE } from './forge';
 import { lookWith } from './skin';
@@ -14,6 +14,8 @@ import type { WormCell } from './art';
 /** Сколько длится гибель и когда рвётся первое звено. */
 const DEATH = 7.6, SNAP = 1.5, EACH = 0.17;
 const V = new THREE.Vector3(), L = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1);
+let halo: THREE.CanvasTexture | undefined;
+const haloMap = () => (halo ??= canvasTexture(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,220,150,.75)'); r.addColorStop(0.5, 'rgba(255,150,40,.22)'); r.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
 interface Loose { at: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3 }
 
 export class WormView implements MobView, WormPath {
@@ -26,7 +28,10 @@ export class WormView implements MobView, WormPath {
   private readonly look = { x: 0, y: 0 };
   private readonly loose: (Loose | null)[] = SPINE.map(() => null); private torn = SPINE.length;
 
-  constructor(private readonly scene: LevelScene) { this.root.add(this.body.root); }
+  /** Сияние над открытыми разъёмами: видно с любой площадки, куда стрелять. */
+  private readonly halos = PLUGS.map(() => { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap(), color: '#ffb02a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); h.visible = false; h.renderOrder = 9; return h; });
+
+  constructor(private readonly scene: LevelScene) { this.root.add(this.body.root, ...this.halos); }
 
   // ───────────── дорога ─────────────
   point(d: number, out: V3): V3 {
@@ -52,6 +57,7 @@ export class WormView implements MobView, WormPath {
     const gulp = this.act === WORM.SPIT || this.act === WORM.ROAR ? 0.07 : 0.028; body.lay(this, (i, d) => 1 + Math.sin(t * 3.4 - d * 0.7) * gulp * (1 - this.chill) + (i === 0 ? this.hurt * 0.03 : 0));
     this.face(dt, t, f, p[4], hot);
     this.lids.forEach((s, i) => { const bit = (Math.round(p[6]) >> i) & 1; s.update(bit && this.open > 0.05 ? 1 : 0, dt); body.turn(`lid${i}`, -Math.max(-0.05, s.x) * 2.35, 0, 0); });
+    this.halos.forEach((h, i) => { const k = this.open * Math.max(0, Math.min(1, this.lids[i]!.x)); h.visible = k > 0.03; if (!h.visible) return; const q = body.where(body.spine[1 + PLUGS[i]!], 0, -1.95, 0); this.root.worldToLocal(q); h.position.copy(q); h.scale.setScalar(3.4 + Math.sin(t * 7) * 0.5); (h.material as THREE.SpriteMaterial).opacity = k * 0.9; });
     this.drip(dt, f, hot);
   }
 
@@ -98,14 +104,14 @@ export class WormView implements MobView, WormPath {
 
   // ───────────── гибель ─────────────
   die(_impulse: V3): number {
-    this.dead = 0; this.mood = 'bsod'; lookWith(this.body.u, 'bsod'); this.body.u.uOpen.value = 0;
+    this.dead = 0; this.mood = 'bsod'; for (const h of this.halos) h.visible = false; lookWith(this.body.u, 'bsod'); this.body.u.uOpen.value = 0;
     this.scene.shake([ARENA.x, ARENA.y + 4, ARENA.z], 1); this.scene.audio.play('sad', { at: [ARENA.x, ARENA.y + 6, ARENA.z], pitch: 0.6 });
     return DEATH;
   }
   /** Синие экраны, корчи, хвост рвётся звено за звеном, последней падает голова — и машет на прощание экраном «пока». */
   private perish(dt: number, t: number, f: MobFrame): void {
     const { body, scene } = this, { u } = body, was = this.dead; this.dead += dt; const a = this.dead, { fx } = scene, n = SPINE.length;
-    u.uFlash.value = damp(u.uFlash.value, 0, 6, dt); u.uBlue.value = damp(u.uBlue.value, 1, 5, dt); u.uHeat.value = damp(u.uHeat.value, a < 5 ? 0.35 : 0, 1.5, dt); u.uIce.value = damp(u.uIce.value, 0, 3, dt); this.chill = damp(this.chill, 0, 3, dt);
+    u.uFlash.value = damp(u.uFlash.value, 0, 12, dt); u.uBlue.value = damp(u.uBlue.value, 1, 5, dt); u.uHeat.value = damp(u.uHeat.value, a < 5 ? 0.35 : 0, 1.5, dt); u.uIce.value = damp(u.uIce.value, 0, 3, dt); this.chill = damp(this.chill, 0, 3, dt);
     if (a > 0.15 && was <= 0.15) scene.audio.play('bossRoar', { at: [f.x, f.y + 6, f.z], pitch: 0.62 });
     // Хвост отрывается первым.
     const want = a < SNAP ? n : Math.max(1, n - Math.floor((a - SNAP) / EACH)); while (this.torn > want) this.snap(--this.torn, fx);
@@ -120,7 +126,7 @@ export class WormView implements MobView, WormPath {
   private snap(i: number, fx: LevelScene['fx']): void {
     const b = this.body.spine[i], at = new THREE.Vector3(), q = new THREE.Quaternion(), k = Math.sin(i * 12.9) * 0.5 + 0.5; b.matrix.decompose(at, q, V); V.set(at.x, 0, at.z).normalize();
     this.loose[i] = { at, q, v: new THREE.Vector3(V.x * (3 + k * 4), 4.5 + k * 5, V.z * (3 + k * 4)), w: new THREE.Vector3(k * 5 - 2.5, (1 - k) * 4 - 2, Math.sin(i * 7.7) * 4) };
-    const p = this.body.where(b); fx.explosion(i % 3 === 0 ? 'bomb' : 'orb', [p.x, p.y, p.z], [0, 1, 0]); this.scene.shake([p.x, p.y, p.z], 0.7); this.scene.audio.play(i % 2 ? 'explosion' : 'propBreak', { at: [p.x, p.y, p.z], vol: 0.8, pitch: 0.7 + k * 0.4 }); this.scene.physics.debris(i % 2 ? 'key' : 'bolt', [p.x, p.y, p.z], [V.x * 3, 4, V.z * 3], 7); this.body.u.uFlash.value = 0.25;
+    const p = this.body.where(b); fx.explosion(i % 3 === 0 ? 'bomb' : 'orb', [p.x, p.y, p.z], [0, 1, 0]); this.scene.shake([p.x, p.y, p.z], 0.7); this.scene.audio.play(i % 2 ? 'explosion' : 'propBreak', { at: [p.x, p.y, p.z], vol: 0.8, pitch: 0.7 + k * 0.4 }); this.scene.physics.debris(i % 2 ? 'key' : 'bolt', [p.x, p.y, p.z], [V.x * 3, 4, V.z * 3], 7); this.body.u.uFlash.value = 0.12;
   }
   private fly(i: number, o: Loose, dt: number): void {
     o.v.y -= 13 * dt; o.at.addScaledVector(o.v, dt); o.q.multiply(Q.setFromEuler(E.set(o.w.x * dt, o.w.y * dt, o.w.z * dt)));
@@ -133,5 +139,5 @@ export class WormView implements MobView, WormPath {
     if (s < 1.15) { o.v.y = Math.sin(s * 9) * 1.4; o.at.addScaledVector(o.v, dt); b.matrix.compose(o.at, o.q, S); b.matrixWorldNeedsUpdate = true; if (Math.random() < 0.4) fx.trail('chunk', this.body.where(b, 0, 0, 1.6), 0.1); }
     else { if (o.v.y > -0.5 && s - dt < 1.15) { const p = this.body.where(b); fx.explosion('bomb', [p.x, p.y, p.z], [0, 1, 0]); this.scene.audio.play('bossDie', { at: [p.x, p.y, p.z], pitch: 0.8 }); this.scene.shake([p.x, p.y, p.z], 1); o.v.set(0, 3, 0); } this.fly(0, o, dt); }
   }
-  dispose(): void { this.body.dispose(); }
+  dispose(): void { this.body.dispose(); for (const h of this.halos) h.material.dispose(); }
 }

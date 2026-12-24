@@ -15,7 +15,7 @@ import { CAUSE } from '../../../../shared/weapons';
 import type { Flow, MobBody, MobBrain, Stage, StrikeOpt } from '../../api';
 import { sec } from '../../mobs/kit';
 import { SIGNAL } from '../../mobs/signals';
-import { pick } from './kit';
+import { pick, save, saved } from './kit';
 
 type Phase = 1 | 2 | 3 | 4;
 type Move = (m: MobBody, s: Stage) => Flow;
@@ -27,6 +27,10 @@ const HANG = 10, NAP = 5, CRASH = 11, UNDONE = 11;
 const PROC = 0.026;
 const PAUSE = [2, 1.5, 1.05] as const;
 const CAPTCHA_REST = 24;
+/** Здоровье директора в долях описанного под отряд в 1, 2 и 3 человека: кто-то вышел посреди боя — он худеет вместе с отрядом. */
+const BULK = [0, 0.7, 1.75, 2.45] as const;
+/** Доля урона для одиночки. */
+const SOFT = 0.72;
 /** Секунд на завершение работы. */
 export const SHUT_SEC = 30;
 /** Кого он пародирует: по окну на бит p7. Наборы сменяются после каждого сбоя. */
@@ -53,9 +57,11 @@ export class Director implements MobBrain {
   private readonly gone = new Map<string, number>();
   private marks: { cancel(): void }[] = [];
   private napAt = -9999; private last: Move | null = null;
+  private crowd = 0; private openTill = 0;
 
   tick(m: MobBody, s: Stage): void {
     if (!this.flow) { minds.set(m, this); s.flag(m, MOB.SAFE, true); s.flag(m, MOB.SHIELD, true); m.s.p0 = 0; m.s.p1 = 6; m.s.p2 = 1; this.flow = this.life(m, s); }
+    this.weigh(m, s);
     this.flow.next();
     // Голова плывёт за жертвой, рука — за делом.
     const a = this.arena, f = m.foe, sway = this.follow && f ? clamp(f.x * 0.45, -7, 7) : 0, t = m.age / 60;
@@ -64,6 +70,16 @@ export class Director implements MobBrain {
     m.s.p6 = this.grip ? this.side : 0;
     for (const [id, at] of this.gone) if (s.tick > at) this.restore(m, s, id, a);
   }
+  /** Подогнать здоровье под отряд, не меняя того, сколько уже сбито. */
+  private weigh(m: MobBody, s: Stage): void {
+    const n = clamp(s.size, 1, 3);
+    if (n === this.crowd) return;
+    const full = m.def.hp * HARDNESS_HP[s.hard] * BULK[n], k = full / m.s.maxHp;
+    m.s.maxHp = Math.round(full); m.hp = Math.max(1, m.hp * k); this.crowd = n;
+    for (let i = 0; i < 3; i++) this.procs[i] *= k;
+  }
+  /** Сколько секунд он ещё провисит. */
+  openFor(s: Stage): number { return Math.max(1, Math.round((this.openTill - s.tick) / 60)); }
   private get arena(): Arena { return this.phase >= 3 ? LOW : TOP; }
   private local(m: MobBody, w: V3): V3 { return [m.s.x - w[0], w[1] - m.s.y, w[2] - m.s.z]; }
   /** Вести руку к точке мира; side — какая: 1 правая, -1 левая. */
@@ -141,7 +157,7 @@ export class Director implements MobBrain {
   }
   /** Пауза; soft — её обрывает любое событие. */
   private *hold(seconds: number, soft = false): Flow { for (let n = sec(seconds); n > 0 && !(soft && this.cut); n--) yield; }
-  private hit(s: Stage, m: MobBody, o: StrikeOpt): void { this.marks.push(s.strike({ by: m, ...o })); }
+  private hit(s: Stage, m: MobBody, o: StrikeOpt): void { this.marks.push(s.strike({ by: m, ...o, dmg: o.dmg * (s.size > 1 ? 1 : SOFT) })); }
   private aim(s: Stage, m: MobBody, lead: number): V3 | null {
     const p = m.foe ?? (s.squad.length ? pick(s, s.squad) : null), a = this.arena;
     return p ? [clamp(p.x + p.vx * lead, a.x0 + 1, a.x1 - 1), a.y, clamp(p.z + p.vz * lead, a.z0 + 1, a.z1 - 1)] : null;
@@ -214,7 +230,7 @@ export class Director implements MobBrain {
     s.say('director', pick(s, ['В слове «сотрудник» ошибка. Подчёркиваю.', 'Исправьте себя. Красным.', 'Орфография. Пунктуация. Увольнение.']));
     for (let r = 0; r < runs; r++) {
       const from = back !== (r === 1) ? a.z0 + 0.4 : a.z1 - 0.4, to = back !== (r === 1) ? a.z1 - 0.4 : a.z0 + 0.4, v = 8.4 + s.hard, n = sec(Math.abs(to - from) / v);
-      const beam = (z: number, warn: boolean) => s.beam(`${m.id}:line`, [a.x0 - 0.5, a.y + 0.3, z], [a.x1 + 0.5, a.y + 0.3, z], { r: 0.13, dps: 150, look: 'laser', warn });
+      const beam = (z: number, warn: boolean) => s.beam(`${m.id}:line`, [a.x0 - 0.5, a.y + 0.3, z], [a.x1 + 0.5, a.y + 0.3, z], { r: 0.13, dps: 150 * (s.size > 1 ? 1 : SOFT), look: 'laser', warn });
       this.reach(m, [a.x1, a.y + 1.6, from], -1, 0.2);
       for (let i = 0; i < sec(r ? 0.6 : 1); i++) { beam(from, true); yield; }
       for (let i = 0; i <= n; i++) { const z = from + (to - from) * (i / n); this.grip = [a.x1, a.y + 1.2, z]; beam(z, false); yield; }
@@ -247,7 +263,7 @@ export class Director implements MobBrain {
     s.act(m, DIR.CLOCK); this.joke(s, DIR.CLOCK);
     for (let i = -sec(1.1); i < n; i++) {
       const k = Math.max(0, i) / n, q = from * 1 + dir * k * Math.PI * 1.35;
-      for (const [id, da, h, len] of [['long', 0, 0.3, 19], ['short', Math.PI, 1.52, 15]] as const) s.beam(`${m.id}:${id}`, [cx, a.y + h, cz], [cx + Math.sin(q + da) * len, a.y + h, cz + Math.cos(q + da) * len], { r: 0.13, dps: 120, look: 'laser', warn: i < 0 });
+      for (const [id, da, h, len] of [['long', 0, 0.3, 19], ['short', Math.PI, 1.52, 15]] as const) s.beam(`${m.id}:${id}`, [cx, a.y + h, cz], [cx + Math.sin(q + da) * len, a.y + h, cz + Math.cos(q + da) * len], { r: 0.13, dps: 120 * (s.size > 1 ? 1 : SOFT), look: 'laser', warn: i < 0 });
       yield;
     }
     yield* this.hold(0.6);
@@ -373,7 +389,7 @@ export class Director implements MobBrain {
   /** Завершение работы: ранить его уже нечем, спасает только последнее Ctrl+Z. */
   private *shutdown(m: MobBody, s: Stage): Flow {
     this.restoreAll(m, s);
-    this.head = [0, 14.5, 5]; this.pace = 0.06; this.follow = false;
+    this.head = [0, 16.5, 8.4]; this.pace = 0.06; this.follow = false;
     s.act(m, DIR.SHUT); s.emote(m, 'shut'); s.cue('shut', { n: SHUT_SEC });
     s.say('director', 'Завершаю работу. Все несохранённые сотрудники будут потеряны.');
     for (;;) {

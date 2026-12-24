@@ -46,7 +46,7 @@ export function halluGun(team: TeamId, fp = false): WeaponModel {
     const wall: number[][] = [[0.0118, 0.044], [0.011, 0.036]]; for (let i = 0; i <= 8; i++) { const a = 0.38 + (i / 8) * (Math.PI - 0.38); wall.push([Math.sin(a) * r, Math.cos(a) * r]); }
     put(turned(wall, n, 70), x, y, z, up);
     for (const t of TUBES(fp)) put(hose(t, fp ? 0.0078 : 0.009, { seg: fp ? 13 : 7, rad: fp ? 5 : 3 }));
-    put(hose(COIL, 0.0048, { seg: fp ? 11 : 6, rad: fp ? 5 : 3 }));
+    put(hose(COIL, 0.0048, { seg: fp ? 18 : 8, rad: fp ? 6 : 3 }));
     for (const v of list.slice(1)) put(turned([[v.r + 0.0015, v.half], [v.r + 0.0015, -v.half]], fp ? 10 : 5), v.x, v.y, v.z, up);
     // Линза в раструбе
     put(turned([[LENS.r, LENS.z], [0.066, LENS.z - 0.0095], [0.046, LENS.z - 0.0165], [0.023, LENS.z - 0.0205], [0, LENS.z - 0.022]], fp ? 20 : 12), 0, HY, 0);

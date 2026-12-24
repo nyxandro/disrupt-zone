@@ -91,6 +91,17 @@ const grate = () => canvasTexture(256, 256, (g, w, h) => {
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const c = w / 4; fill(g, 'rgba(6,8,40,.5)', x * c + 6, y * c + 6, c - 10, c - 10); fill(g, '#151a38', x * c + 9, y * c + 9, c - 18, c - 18); fill(g, 'rgba(235,243,255,.6)', x * c + 9, y * c + c - 9, c - 18, 3); }
   grain(g, w, h, 8);
 });
+/** Ступень: сверху решётка поспокойнее, спереди — тёмный подступенок и светлая кромка, по которой видно, куда ставить ногу. Повтор по высоте — одна ступень. */
+const STEP = 0.325;
+const tread = () => canvasTexture(256, 256, (g, w, h) => {
+  fill(g, '#8b9ac8', 0, 0, w, h); blotches(g, w, h, 8, ['rgba(225,238,255,.3)', 'rgba(10,10,50,.18)'], 30, 90, 17);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 2; x++) { const c = w / 2, q = h / 8; g.fillStyle = 'rgba(16,20,62,.8)'; g.beginPath(); g.roundRect(x * c + 12, y * q + 9, c - 24, q - 18, 7); g.fill(); fill(g, 'rgba(235,243,255,.55)', x * c + 14, y * q + q - 9, c - 28, 3); }
+  grain(g, w, h, 8);
+});
+const riser = () => canvasTexture(256, 128, (g, w, h) => {
+  fade(g, '#46518c', '#2a3064', 0, 0, w, h); fill(g, '#ffc020', 0, 0, w, h * 0.2); fill(g, 'rgba(255,250,220,.7)', 0, 0, w, 4); fill(g, 'rgba(4,6,36,.6)', 0, h * 0.2, w, 7);
+  for (let i = 0; i < 2; i++) rivet(g, (i + 0.5) * w / 2, h * 0.62, 7); fill(g, 'rgba(214,230,255,.5)', 0, h - 9, w, 9); grain(g, w, h, 8);
+});
 const frame = () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#39406f', 0, 0, w, h); blotches(g, w, h, 12, ['rgba(160,180,255,.14)', 'rgba(4,4,30,.24)', 'rgba(170,70,40,.16)'], 24, 70, 7); for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) rivet(g, x * w, y * h, 6); grain(g, w, h, 10); });
 /** Жёлто-чёрная кромка; светится, чтобы край читался и в темноте. */
 const warn = () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#ffc020', 0, 0, w, h); g.fillStyle = '#26244a'; for (let i = -2; i < 4; i++) { const p = w / 2; g.beginPath(); g.moveTo(i * p, h); g.lineTo(i * p + p / 2, h); g.lineTo(i * p + p / 2 + h, 0); g.lineTo(i * p + h, 0); g.fill(); } blotches(g, w, h, 6, ['rgba(255,250,220,.2)', 'rgba(20,10,50,.2)'], 20, 60, 4); grain(g, w, h, 8); });
@@ -110,14 +121,13 @@ const dinerWall = () => canvasTexture(1024, 1024, (g, w, h) => {
   fade(g, '#ffe9a8', '#c98a2c', 0, y(1.04), w, y(0.97)); fill(g, 'rgba(50,10,10,.5)', 0, y(0.965), w, 4); fill(g, '#5a2420', 0, y(0.12), w, 0.12 * m);
   fade(g, '#ffe9a8', '#c98a2c', 0, y(2.5), w, y(2.46)); blotches(g, w, h, 14, ['rgba(255,250,220,.12)', 'rgba(90,30,20,.1)'], 90, 240, 21); grain(g, w, h, 7);
 });
-/** Вагон QA: кафель, на котором кто-то вёл учёт дефектов маркером. */
+/** Вагон QA: кафель, на котором кто-то вёл учёт дефектов маркером. Букв здесь быть не должно: на стенах, что смотрят в другую сторону, рисунок зеркальный. */
 const qaWall = () => canvasTexture(1024, 1024, (g, w, h) => {
   const n = 16, c = w / n, r = rng(33); fill(g, '#8fb6ae', 0, 0, w, h);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const bad = r() > 0.94; fill(g, bad ? '#5f8a86' : ['#e6f7ee', '#d9efe6', '#eefaf4'][Math.floor(r() * 3)], x * c + 2.5, y * c + 2.5, c - 5, c - 5); fill(g, 'rgba(255,255,255,.6)', x * c + 2.5, y * c + 2.5, c - 5, 3); fill(g, 'rgba(20,60,70,.2)', x * c + 2.5, y * c + c - 6, c - 5, 3); }
   g.lineCap = 'round';
   // Палочки по пять: каждая — «не воспроизводится».
   for (let k = 0; k < 9; k++) { const x = 60 + r() * (w - 260), y = 90 + r() * (h * 0.62); g.strokeStyle = r() > 0.4 ? '#ff2f55' : '#2b2f6e'; g.lineWidth = 8; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x + i * 22, y + r() * 6); g.lineTo(x + i * 22 + 5, y + 58 + r() * 8); g.stroke(); } g.beginPath(); g.moveTo(x - 12, y + 46); g.lineTo(x + 84, y + 10); g.stroke(); }
-  g.font = '900 54px "Comic Sans MS", Ubuntu, cursive'; g.fillStyle = '#ff2f55'; g.save(); g.translate(560, 700); g.rotate(-0.08); g.fillText('НЕ БАГ', 0, 0); g.fillText('А ФИЧА', 6, 56); g.restore();
   grain(g, w, h, 7);
 });
 const qaFloor = () => canvasTexture(512, 512, (g, w, h) => {
@@ -127,8 +137,8 @@ const qaFloor = () => canvasTexture(512, 512, (g, w, h) => {
 });
 const vipFloor = () => canvasTexture(1024, 1024, (g, w, h) => {
   fill(g, '#7c1238', 0, 0, w, h); const n = 6, c = w / n;
-  // Ковёр с долларовыми розетками.
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const cx = (x + 0.5) * c, cy = (y + 0.5) * c, odd = (x + y) % 2; g.save(); g.translate(cx, cy); g.strokeStyle = '#efb84a'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -c * 0.46); g.quadraticCurveTo(c * 0.12, -c * 0.12, c * 0.46, 0); g.quadraticCurveTo(c * 0.12, c * 0.12, 0, c * 0.46); g.quadraticCurveTo(-c * 0.12, c * 0.12, -c * 0.46, 0); g.quadraticCurveTo(-c * 0.12, -c * 0.12, 0, -c * 0.46); g.stroke(); g.fillStyle = odd ? '#efb84a' : '#c22c58'; g.font = `900 ${c * 0.36}px "Arial Black", Ubuntu, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(odd ? '$' : '₽', 0, 4); g.restore(); }
+  // Ковёр с долларовыми розетками. Пол кладёт рисунок вверх ногами, поэтому знаки перевёрнуты.
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const cx = (x + 0.5) * c, cy = (y + 0.5) * c, odd = (x + y) % 2; g.save(); g.translate(cx, cy); g.strokeStyle = '#efb84a'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, -c * 0.46); g.quadraticCurveTo(c * 0.12, -c * 0.12, c * 0.46, 0); g.quadraticCurveTo(c * 0.12, c * 0.12, 0, c * 0.46); g.quadraticCurveTo(-c * 0.12, c * 0.12, -c * 0.46, 0); g.quadraticCurveTo(-c * 0.12, -c * 0.12, 0, -c * 0.46); g.stroke(); g.fillStyle = odd ? '#efb84a' : '#c22c58'; g.font = `900 ${c * 0.36}px "Arial Black", Ubuntu, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.scale(1, -1); g.fillText(odd ? '$' : '₽', 0, 4); g.restore(); }
   for (let i = 0; i < 128; i++) fill(g, i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,20,.05)', 0, i * h / 128, w, h / 128); grain(g, w, h, 26);
 });
 const vipWall = () => canvasTexture(1024, 1024, (g, w, h) => {
@@ -141,11 +151,11 @@ const vipWall = () => canvasTexture(1024, 1024, (g, w, h) => {
 const hullGold = () => { const t = hull({ base: '#6b1030', low: '#3b0c26', band: '#8a1a40', line: '#ffcf5c', seed: 61 }); return t; };
 const ceil = () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#efe2cf', 0, 0, w, h); for (let i = 0; i < 4; i++) { fill(g, 'rgba(60,40,70,.35)', 0, i * h / 4, w, 4); fill(g, 'rgba(255,255,255,.6)', 0, i * h / 4 + 4, w, 3); for (let k = 0; k < 8; k++) rivet(g, (k + 0.5) * w / 8, i * h / 4 + 16, 4); } blotches(g, w, h, 8, ['rgba(255,255,255,.12)', 'rgba(90,60,60,.1)'], 60, 160, 5); grain(g, w, h, 6); });
 const bellows = () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#2f3560', 0, 0, w, h); for (let i = 0; i < 8; i++) { const y = i * h / 8; fade(g, 'rgba(180,196,255,.4)', 'rgba(4,4,30,.6)', 0, y, w, y + h / 8); } grain(g, w, h, 10); });
-/** Настил арены: броня с шевронами в сторону локомотива. */
+/** Настил арены: броня с шевронами в сторону локомотива. Пол кладёт рисунок вверх ногами, поэтому остриё на холсте внизу. */
 const armor = () => canvasTexture(1024, 1024, (g, w, h) => {
   fill(g, '#5a6596', 0, 0, w, h); blotches(g, w, h, 30, ['rgba(215,230,255,.16)', 'rgba(8,8,46,.24)', 'rgba(255,130,60,.07)'], 70, 240, 15);
   for (const p of [0, 0.5]) { fill(g, 'rgba(4,6,34,.75)', 0, p * h, w, 9); fill(g, 'rgba(225,238,255,.4)', 0, p * h + 9, w, 4); fill(g, 'rgba(4,6,34,.75)', p * w, 0, 9, h); fill(g, 'rgba(225,238,255,.4)', p * w + 9, 0, 4, h); }
-  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const cx = (x + 0.5) * w / 2, cy = (y + 0.5) * h / 2; for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) rivet(g, cx + dx * 216, cy + dy * 216, 13); if ((x + y) % 2) { g.strokeStyle = 'rgba(255,178,40,.75)'; g.lineWidth = 34; g.lineJoin = 'miter'; for (const o of [-40, 50]) { g.beginPath(); g.moveTo(cx - 92, cy + o + 52); g.lineTo(cx, cy + o - 40); g.lineTo(cx + 92, cy + o + 52); g.stroke(); } } }
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const cx = (x + 0.5) * w / 2, cy = (y + 0.5) * h / 2; for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) rivet(g, cx + dx * 216, cy + dy * 216, 13); if ((x + y) % 2) { g.strokeStyle = 'rgba(255,178,40,.75)'; g.lineWidth = 34; g.lineJoin = 'miter'; for (const o of [-40, 50]) { g.beginPath(); g.moveTo(cx - 92, cy - o - 52); g.lineTo(cx, cy - o + 40); g.lineTo(cx + 92, cy - o - 52); g.stroke(); } } }
   const r = rng(40); for (let i = 0; i < 22; i++) { const x = r() * w, y = r() * h, R = 40 + r() * 90, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, 'rgba(228,241,255,.42)'); q.addColorStop(1, 'rgba(228,241,255,0)'); g.fillStyle = q; g.fillRect(x - R, y - R, R * 2, R * 2); }
   scratch(g, w, h, 90, ['rgba(230,240,255,.3)', 'rgba(4,6,36,.35)'], 190, 41); grain(g, w, h, 10);
 });
@@ -154,6 +164,7 @@ export const SKINS: Record<string, Skin> = {
   deck: { u: 3, v: 3, rough: 0.5, metal: 0.2, map: () => deck('#5b6796', 'rgba(196,212,255,.6)') },
   planks: { u: 3, v: 3, rough: 0.85, map: planks },
   grate: { u: 0.6, v: 0.6, rough: 0.5, metal: 0.3, map: grate },
+  tread: { u: 1, v: 1, rough: 0.6, metal: 0.2, map: tread }, step: { u: 1, v: STEP, rough: 0.7, map: riser },
   frame: { u: 1, v: 1, rough: 0.7, flat: true, map: frame },
   warn: { u: 0.6, v: 0.6, rough: 0.6, map: warn, glowMap: warnGlow, glow: 0.8 },
   hullIce: { u: TALL, v: TALL, rough: 0.7, flat: true, map: () => hull({ base: '#dfe9ff', low: '#7d95d8', band: '#c9dafc', line: '#ff5a46', ribs: true, seed: 11 }) },
@@ -171,4 +182,4 @@ export const SKINS: Record<string, Skin> = {
 };
 const cap = (top: string, bottom?: string): { top?: SurfaceMat | ExtraSkin; bottom?: SurfaceMat | ExtraSkin } => ({ top: `train:${top}` as SurfaceMat, ...(bottom ? { bottom: `train:${bottom}` as SurfaceMat } : {}) });
 /** Верх бортов и потолков — заснеженная крыша. */
-export const SIDES = { hullIce: cap('roof'), hullRed: cap('roof', 'frame'), hullBlue: cap('roof', 'frame'), hullGold: cap('roof', 'frame'), boxTeal: cap('roof'), boxRust: cap('roof'), ceil: cap('roof') };
+export const SIDES = { step: cap('tread'), hullIce: cap('roof'), hullRed: cap('roof', 'frame'), hullBlue: cap('roof', 'frame'), hullGold: cap('roof', 'frame'), boxTeal: cap('roof'), boxRust: cap('roof'), ceil: cap('roof') };

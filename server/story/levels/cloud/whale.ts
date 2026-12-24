@@ -7,7 +7,7 @@ import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { isleOf } from '../../../../shared/story/levels/cloud/isles';
 import { ARENA, DECK, DOCK, HARPOONS, VALVES } from '../../../../shared/story/levels/cloud/spots';
-import { BLOWHOLE, MOUTH, WH, posed } from '../../../../shared/story/levels/cloud/whale';
+import { BLOWHOLE, ENGINES, MOUTH, WH, posed } from '../../../../shared/story/levels/cloud/whale';
 import { MOB, mobPoint } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, MobBrain, Stage } from '../../api';
 import { sec } from '../../mobs/kit';
@@ -19,7 +19,11 @@ const CRUISE = 22.4, UNDER = -34, EDGE = 1.72;
 const PASS_V = [7.4, 8.2, 9] as const;
 const EYE_TIME = 9.5;
 /** Где хромает перед гарпунами: поперёк, подальше от северных островов. */
-const LIMP: V3 = [0, 17.5, -146];
+const LIMP: V3 = [0, 18.4, -141];
+/** Морда между северными островами: отсюда он смотрит в глаза и втягивает воздух. */
+const FACE: V3 = [0, 25.6, -132.5];
+/** Насколько задирает нос, чтобы видна была вся пасть, рад. */
+const SNOUT = 0.2;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -57,7 +61,7 @@ export class Whale implements MobBrain {
       this.engine[n] -= hit.dmg / (max / 9);
       if (this.engine[n] <= 0) {
         m.s.p2 = Math.round(m.s.p2) | (1 << n);
-        s.emote(m, 'engine', { line: n === 2 ? 'Мой хвостовой! Он был в рассрочку!' : 'Двигатель?! Это отдельной строкой в счёте!' });
+        s.emote(m, 'engine', { p: this.local(m, ...ENGINES[n]), line: n === 2 ? 'Мой хвостовой! Он был в рассрочку!' : 'Двигатель?! Это отдельной строкой в счёте!' });
         const dead = this.engine.filter((v) => v <= 0).length;
         m.hp = Math.min(m.hp, max * (1 - dead / 9));
         s.announce(dead < 3 ? `Двигатель сбит: ${dead} из 3` : 'Все двигатели сбиты', dead < 3 ? 'Кит кренится' : 'Кит теряет высоту', 'streak');
@@ -114,7 +118,7 @@ export class Whale implements MobBrain {
     const n = 5 + s.size * 2 + this.phase;
     for (let i = 0; i < n; i++) {
       const p = s.squad.length ? s.squad[i % s.squad.length] : null;
-      if (p) { const from = this.local(m, side * 4.4, 6.2, -5 + (i % 4) * 2.4); s.shoot(m, 'coin', from, p, { dmg: 9, speed: 21, lead: 0.55, spread: 0.055, push: 2 }); s.emote(m, 'spit', { p: from }); }
+      if (p) { const from = this.local(m, side * 4.4, 6.2, -5 + (i % 4) * 2.4); s.shoot(m, 'coin', from, p, { dmg: 10, speed: 21, lead: 0.55, spread: 0.055, push: 2 }); s.emote(m, 'spit', { p: from }); }
       yield* this.hold(0.16);
     }
     yield* this.hold(0.3);
@@ -141,7 +145,7 @@ export class Whale implements MobBrain {
   private *gulp(m: MobBody, s: Stage, seconds: number): Flow {
     s.act(m, WH.GULP); s.emote(m, 'gulp', { line: 'Включаю автосписание!' });
     this.ask = 'gulp';
-    for (let i = 0, n = sec(1.3); i < n; i++) { m.s.p0 = i / n; yield; }
+    for (let i = 0, n = sec(1.3); i < n; i++) { m.s.p0 = i / n; m.s.pitch = SNOUT * smooth(i / n); yield; }
     m.s.p0 = 1; s.set('gulp', true);
     const bitten = new Map<Player, number>();
     for (let i = 0, n = sec(seconds); i < n && !this.cut; i++) {
@@ -155,17 +159,17 @@ export class Whale implements MobBrain {
       yield;
     }
     s.set('gulp', false);
-    for (let i = 24; i >= 0; i--) { m.s.p0 = i / 24; yield; }
+    for (let i = 24; i >= 0; i--) { m.s.p0 = i / 24; m.s.pitch = SNOUT * (i / 24); yield; }
   }
 
   // ───────────── жизнь ─────────────
 
   private *life(m: MobBody, s: Stage): Flow {
     this.put(m, 0, UNDER, -146, Math.PI);
-    yield* this.rise(m, s, [0, 21, -143], Math.PI, 3.2);
-    s.act(m, WH.ROAR); m.s.p0 = 0.8; this.here = true;
+    yield* this.rise(m, s, FACE, Math.PI, 3.2);
+    s.act(m, WH.ROAR); m.s.p0 = 0.9; m.s.pitch = SNOUT; this.here = true;
     while (!this.started) yield;
-    m.s.p0 = 0;
+    m.s.p0 = m.s.pitch = 0;
     s.flag(m, MOB.SAFE, false);
     yield* this.guarded(m, s, this.first(m, s));
     yield* this.second(m, s);
@@ -183,7 +187,7 @@ export class Whale implements MobBrain {
     for (;; this.pass++) {
       if (this.pass % 3 === 2) {
         yield* this.hold(0.6);
-        yield* this.rise(m, s, [0, 21.4, -143], Math.PI, 2);
+        yield* this.rise(m, s, FACE, Math.PI, 2);
         yield* this.gulp(m, s, 4.6);
         this.ask = 'engines';
         yield* this.hold(0.4);
@@ -305,7 +309,8 @@ export class Whale implements MobBrain {
     s.guide(null);
     yield* this.hold(0.2);
     s.set('deck', false); s.cue('undock');
-    m.s.p6 = 0; m.s.p7 = 1;
+    for (const v of VALVES) s.reset(v.id);
+    m.s.p3 = 0; m.s.p6 = 0; m.s.p7 = 1;
     yield* this.dive(m, s);
   }
 
@@ -319,7 +324,7 @@ export class Whale implements MobBrain {
       this.ask = 'dodge';
       yield* this.swoop(m, s, n % 2 ? -1 : 1);
       if (s.hard > 1 || n > 0) yield* this.swoop(m, s, n % 2 ? 1 : -1);
-      if (n % 2) { yield* this.rise(m, s, [0, 21.4, -143], Math.PI, 2); yield* this.gulp(m, s, 4); yield* this.dive(m, s); }
+      if (n % 2) { yield* this.rise(m, s, FACE, Math.PI, 2); yield* this.gulp(m, s, 4); yield* this.dive(m, s); }
       yield* this.hook(m, s, 1);
       yield* this.moor(m, s, 22.2, 2);
       yield* this.eye(m, s);

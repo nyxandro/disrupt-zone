@@ -48,7 +48,7 @@ const curb = (x: number, z0: number, z1: number, y = DECK) => box(m('warn'), x -
   deck('deck', 0, HALF, CARS.tail);
   fence('x', z1 - 0.1, -HALF, HALF); fence('z', -HALF + 0.08, 100, z1 - 0.15); fence('z', HALF - 0.08, 100, z1 - 0.15);
   box(m('boxTeal'), -2.45, DECK, z0 + 0.4, 2.45, LAND, 100);
-  plan.stairs('z', 100, 1, 0.35, 2.25, LAND, { rise: 0.325, mat: m('grate'), solid: true });
+  plan.stairs('z', 100, 1, 0.35, 2.25, LAND, { rise: 0.325, mat: m('step'), solid: true });
 }
 // ───────────────────────── Рефрижератор: первая крыша с балками ─────────────────────────
 {
@@ -73,9 +73,11 @@ frame(0, HALF, CARS.tankA); frame(0, HALF, CARS.tankB);
   const [z0, z1] = CARS.step;
   deck('deck', 0, HALF, CARS.step);
   box(m('hullRed'), -HALF, DECK, 18.2, HALF, LAND, z1);
-  plan.stairs('z', 18.2, -1, -1.3, 1.3, LAND, { rise: 0.325, mat: m('grate'), solid: true });
+  plan.stairs('z', 18.2, -1, -1.3, 1.3, LAND, { rise: 0.325, mat: m('step'), solid: true });
   fence('z', -HALF + 0.08, z0, 18.1); fence('z', HALF - 0.08, z0, 18.1);
   fence('x', z0 + 0.06, -HALF, -1.2); fence('x', z0 + 0.06, 1.2, HALF);
+  // Наверху — перила по бокам от лестницы: вниз ведут ступени, а не прыжок через борт.
+  fence('x', 18.3, -HALF, -1.42, LAND); fence('x', 18.3, 1.42, HALF, LAND);
 }
 
 // ───────────────────────── Вагоны, внутри которых дерутся ─────────────────────────

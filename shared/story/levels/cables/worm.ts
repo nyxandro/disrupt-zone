@@ -58,7 +58,7 @@ const lerpAt = (a: Float32Array, d: number): number => { const f = d / STEP, i =
 const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
 /** Виток вокруг колонны: радиус, подъём на метр длины, высота верхнего витка. */
-const COIL = { r: 6.5, climb: 0.15, top: 17.2 } as const;
+const COIL = { r: 6.5, climb: 0.12, top: 17.2 } as const;
 /** Сколько метров ползти, чтобы голова встала на место. */
 export const COIL_LENGTH = 40;
 export type WormPose = Pick<MobPose, 'p0' | 'p1' | 'p2' | 'p3'>;
@@ -122,7 +122,7 @@ function wormParts(m: MobPose, out: HitPart[]): void {
 export const CABLES_MOBS: readonly MobDef[] = [
   {
     key: 'cables:worm', name: 'Червь Легаси', title: 'Написан в 1987-м. Документации нет', boss: true,
-    hp: 5200, half: 2, height: 8, move: 'script', speed: 14, traits: ['electric'], parts: wormParts, top: 9,
+    hp: 6200, half: 2, height: 8, move: 'script', speed: 14, traits: ['electric'], parts: wormParts, top: 9,
     lines: { attack: ['НЕ ТРОГАЙ — РАБОТАЕТ', 'ЭТО НЕ БАГ, ЭТО Я', 'ПЕРЕПИШИ МЕНЯ НА RUST. ПОПРОБУЙ'], death: ['Я… УСТАРЕЛ…'] },
   },
   {

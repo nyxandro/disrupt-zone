@@ -164,13 +164,13 @@ export function cartridge(f: Forge, fp: boolean, empty: boolean) {
     f.box(0.0342, 0.0445, 0.079, fp ? 0.0075 : 0.004, ink, x, 0.0255, 0, { seg: fp ? 2 : 1, rough: 0.07, tex: 'none', wear: 0, ao: 0.05, glow: empty ? 0 : 0.1, tint: (p, c) => { const k = clamp01((p.y - 0.004) / 0.036); c.copy(deep).lerp(full, 0.35 + 0.65 * k); if (p.y > line) c.lerp(dry, 0.75); } });
     if (fp) {
       // Мениск, пробка с накаткой, этикетка лицом к стрелку
-      if (!empty) f.box(0.0346, 0.0011, 0.0796, 0, ink, x, 0.0398, 0, { rough: 0.1, glow: 0.5, tex: 'none', ao: 0 });
+      if (!empty) f.prism(roundRect(0.0345, 0.0793, 0.0077, 2), 0.0011, ink, x, 0.0398, 0, { rx: LEFT, bevel: 0, back: false, rough: 0.1, glow: 0.5, tex: 'none', ao: 0 });
       f.at(x, 0.0475, -0.017, { rx: LEFT }, () => { f.turned([[0, 0.0088], [0.0064, 0.0088], [0.0074, 0.0078]], ink, 0, 0, 0, { rough: 0.35, tex: 'none' }, 11); f.turned([[0.0074, 0.0078], [0.0074, 0.0004]], ink, 0, 0, 0, { rough: 0.4, tex: 'knurl' }, 11); });
       f.box(0.0245, 0.0292, 0.0008, 0, '#c2beb2', x, 0.0235, 0.0397, { rough: 0.5, tex: 'none', ao: 0 }); sticker(f, TONER, 0.0245, 0.0292, '#c2beb2', x, 0.0235, 0.0404, { sub: [i, 0, 3, 1], rough: 0.45, tex: 'none', ao: 0 });
     } else sticker(f, TONER, 0.022, 0.026, '#c2beb2', x, 0.0235, 0.0398, { clear: false, sub: [i, 0, 3, 1], rough: 0.5, tex: 'none', ao: 0 });
   });
   // Ручка-скоба под ладонь
-  f.hose([[-0.0575, 0.047, 0.006], [-0.054, 0.063, 0.006], [-0.036, 0.0665, 0.006], [0.036, 0.0665, 0.006], [0.054, 0.063, 0.006], [0.0575, 0.047, 0.006]], 0.0046, INK, { ...SOFT, tex: fp ? 'ribs' : 'none', texS: 0.5, rad: fp ? 7 : 4 }, fp ? 11 : 6);
+  f.hose([[-0.0575, 0.046, 0.006], [-0.0572, 0.055, 0.006], [-0.0525, 0.0635, 0.006], [-0.043, 0.0668, 0.006], [0, 0.0672, 0.006], [0.043, 0.0668, 0.006], [0.0525, 0.0635, 0.006], [0.0572, 0.055, 0.006], [0.0575, 0.046, 0.006]], 0.0046, INK, { ...SOFT, tex: fp ? 'ribs' : 'none', texS: 0.5, rad: fp ? 7 : 4 }, fp ? 21 : 8);
   if (fp) screw(f, 0.0038, -0.0598, 0.047, 0.006, { ry: LEFT, kind: 'hex', seg: 8 });
 }
 

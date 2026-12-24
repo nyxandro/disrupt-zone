@@ -32,6 +32,8 @@ const view = (a: number, b: number, y0: number, y1: number, panes?: number): Hol
 
 // ───────────────────────── А. Вестибюль: x −66…−32, z 7…38, потолок 10 ─────────────────────────
 export const LOBBY = { x0: -66, x1: -32, z0: 7, z1: 38, h: 10 } as const;
+/** Невидимая стенка над поручнем: перелезть или пройтись по нему нельзя, а пули летают. */
+const rail = (along: 'x' | 'z', at: number, y: number, from: number, to: number) => { if (along === 'x') box('clip', from, y + 1.02, at - 0.06, to, y + 3, at + 0.06); else box('clip', at - 0.06, y + 1.02, from, at + 0.06, y + 3, to); };
 /** Стеклянная перегородка с турникетами и пост охраны на втором ярусе. */
 const TURN = 15, MEZZ = -40;
 deck(['hr:check', -66, 7, -32, 38], F, 0, [['hr:runner', -51, 17, -47, 38], ['hr:runner', -56, 15.4, -42, 17], ['hr:runner', -51, 7, -47, 14.6], ['hr:gold', -51.2, 17, -51, 38], ['hr:gold', -47, 17, -46.8, 38]]);
@@ -47,7 +49,11 @@ box('clip', -66 + T, 3.4, TURN - 0.55, MEZZ - 0.05, 10, TURN + 0.55);
 // Пост охраны: помост вдоль восточной стены, лестница с юга.
 deck(['hr:mint', MEZZ, TURN + T, -32 - T, 29], 4.6, 5, [['hr:runner', -37, 17, -34.6, 29]]);
 plan.flight('z', 29, 1, -35.4, -32.2, 5, 0, ['lo']);
-guard('z', MEZZ, 5, TURN + T, 29); guard('x', 29, 5, MEZZ, -35.5);
+guard('z', MEZZ, 5, TURN + T, 29, [[20.1, 22.9]]); guard('x', 29, 5, MEZZ, -35.5);
+// Спуск с поста — через разрыв, на кадку; по поручням не ходят.
+rail('z', MEZZ, 5, TURN + T, 20.1); rail('z', MEZZ, 5, 22.9, 29); rail('x', 29, 5, MEZZ, -35.5);
+export const LOBBY_TUB = [MEZZ - 1.2, 21.5, 1.8] as const;
+box('hr:white', LOBBY_TUB[0] - 1.1, 0, LOBBY_TUB[1] - LOBBY_TUB[2], LOBBY_TUB[0] + 1.1, 2.5, LOBBY_TUB[1] + LOBBY_TUB[2]); box('hr:moss', LOBBY_TUB[0] - 0.95, 2.5, LOBBY_TUB[1] - LOBBY_TUB[2] + 0.15, LOBBY_TUB[0] + 0.95, 2.62, LOBBY_TUB[1] + LOBBY_TUB[2] - 0.15);
 for (const z of [18, 23.4, 28.6]) pillar(MEZZ + 0.6, z, 0, 4.6, 0.3);
 room('x', 7, -66, -30, 0, 10, ['hr:mintwall', 'hr:wall'], [door(-51, -47)]);
 
@@ -132,6 +138,8 @@ for (const x of [-15, -3]) for (const z of [-6.4, 28.4]) pillar(x, z, 0, 10, 0.3
 // Верхняя площадка и мостик к лифту.
 deck(['hr:royal', 4, 4, 12, 18], 14.6, 15, [['hr:royalrun', 4, 9.4, 12, 12.6]]); deck(['hr:royal', -6 + 0.05, 9, 4, 13], 14.6, 15, [['hr:royalrun', -5.95, 9.4, 4, 12.6]]);
 guard('x', 9, 15, -5.95, 4); guard('x', 13, 15, -5.95, 4); guard('z', 4, 15, 4, 9); guard('z', 4, 15, 13, 18); guard('x', 4, 15, 4, 12 - T); guard('x', 18, 15, 4, 12 - T);
+// Через северный поручень (z = 4) влетает четвёртая труба — она проходит на 17 м, поэтому там стенка низкая.
+box('clip', 4, 16.02, 3.94, 12 - T, 16.55, 4.06); rail('x', 18, 15, 4, 12 - T); rail('z', 4, 15, 4, 9); rail('z', 4, 15, 13, 18); for (const z of [9, 13]) rail('x', z, 15, -5.95, 4);
 
 // ───────────────────────── Д. Кабинет: x 12…62, z −11…33, пол 15, потолок 37 ─────────────────────────
 export const OFFICE = { x0: 12, x1: 62, z0: -11, z1: 33, y: 15, h: 37, cx: 37, cz: 11 } as const;

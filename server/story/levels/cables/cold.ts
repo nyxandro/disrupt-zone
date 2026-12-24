@@ -1,6 +1,7 @@
 /** Отрезок 4. Холодный зал: батареи в ядро, замерзающий пол и подарок на колёсах. */
 import { DECKS, SPAWNS, Y, spot } from '../../../../shared/story/levels/cables/spots';
 import type { Flow, Section, Stage } from '../../api';
+import { herd } from './herd';
 
 const FREEZER = { box: [15, 17.5, -14.4, 22, 21, -8] } as const;
 /** Полосы пола вдоль зала: мороз идёт через одну. */
@@ -8,10 +9,11 @@ const LANES = [-32.4, -26.2, -20, -13.8] as const, LANE = 5.6;
 
 /** Волны холода, пока ядро не запущено: разметка на полосах, потом лёд. */
 function* frost(s: Stage, done: () => boolean): Flow {
-  yield* s.wait(9);
+  // Одиночке сначала дают осмотреться и отбиться.
+  yield* s.wait(s.size === 1 ? 17 : 9);
   for (let n = 0; !done(); n++) {
     if (n === 0) s.say('clip', 'Система охлаждения не отличает вас от сервера. Сойдите с белых полос!');
-    for (const i of [n % 2, (n % 2) + 2]) s.strike({ shape: 'box', at: [15.4, Y.cold, LANES[i]], yaw: -Math.PI / 2, r: 41, w: LANE, delay: 2.6, dmg: 11, look: 'ice', then: () => { for (const p of s.squad) if (p.y < 20 && p.x > 15 && p.x < 57 && Math.abs(p.z - LANES[i]) < LANE / 2) p.slowT = Math.max(p.slowT, 110); } });
+    for (const i of [n % 2, (n % 2) + 2]) s.strike({ shape: 'box', at: [15.4, Y.cold, LANES[i]], yaw: -Math.PI / 2, r: 41, w: LANE, delay: 2.6, dmg: s.size === 1 ? 8 : 11, look: 'ice', then: () => { for (const p of s.squad) if (p.y < 20 && p.x > 15 && p.x < 57 && Math.abs(p.z - LANES[i]) < LANE / 2) p.slowT = Math.max(p.slowT, 110); } });
     yield* s.wait(2.6);
     s.cue('frost', { n });
     yield* s.wait(6.5 - s.hard);
@@ -22,15 +24,15 @@ export const cold: Section = {
   title: 'Холодный зал', spawn: SPAWNS.cold, on: { fanLow: true, fanHigh: true },
   *run(s) {
     const need = s.size > 1 ? 3 : 2, cells = [['bat1', 'slot1'], ['bat2', 'slot2'], ['bat3', 'slot3']].slice(0, need);
-    s.mood('explore');
+    s.mood('explore'); s.cue('cell', { n: 0 });
     s.goal('Согреться', { hint: 'Припасы в шлюзе. Дальше будет холодно', at: spot(60, Y.cold, -16) });
     yield* s.talk('clip', 'Минус сорок и сквозняк. Хладагент отсюда — единственное, что берёт червя: старый код от холода тупит.');
     s.set('hall', true);
     let have = 0;
     s.go(frost(s, () => have >= need));
     s.goal('Запустить ядро холода', { need, hint: `Батареи: одна у стены, одна на антресоли${need > 2 ? ', одна в морозилке' : ''}. С батареей не стреляют — прикрывайте`, icon: 'item' });
-    const guard = s.wave([{ kind: 'chatbot', n: 2, at: [[24, Y.cold, -22], [44, Y.cold, -30], [40, Y.mezz, -34]] }, { kind: 'virus', n: 2, at: [[45, Y.cold, -22], [29, Y.cold, -12]], how: 'drop' }], { every: 1.4 });
-    s.mood('fight');
+    const guard = s.wave([{ kind: 'chatbot', n: 2, at: [[24, Y.cold, -22], [44, Y.cold, -30], [40, Y.mezz, -34]] }, { kind: 'virus', n: 2, at: [[45, Y.cold, -22], [29, Y.cold, -12]], how: 'drop' }], { every: s.size === 1 ? 2.6 : 1.4 });
+    s.mood('fight'); s.go(herd(s, [43, Y.cold + 4, -21]));
 
     // Дверь морозилки открыта, только пока кто-то стоит на плите; батарею вынесли — примерзает открытой.
     if (need > 2) s.go((function* (): Flow {
@@ -75,7 +77,7 @@ export const cold: Section = {
     s.mood('explore');
     s.set('exit', true); s.set('cold', true);
     s.goal('На кабель — к тому берегу', { hint: 'Последний. Обратного билета нет', at: spot(7, Y.cold + 1, -22) });
-    s.go((function* () { yield* s.until(() => s.squad.some((p) => p.ride > 0 && p.x < 0)); s.cue('worm', { n: 3 }); })());
+    s.go((function* () { yield* s.until(() => s.squad.some((p) => p.ride > 0 && p.x < 5.6)); s.cue('worm', { n: 3 }); })());
     const deck = { box: [DECKS[0].x - 4, Y.arena - 0.5, DECKS[0].z - 4, DECKS[0].x + 4, Y.arena + 4, DECKS[0].z + 4] } as const;
     yield* s.reach(deck, 'any');
     s.goal('Тихо. Он спит', { hint: 'Дождись своих', at: spot(DECKS[0].x, Y.arena, DECKS[0].z) });

@@ -9,7 +9,7 @@ import { screenArt, tagArt } from '../art';
 import { C, CORDS, NEON, X90, candle, cord, led, raw, ring, tag } from './kit';
 
 /** Штекер RJ-45: прозрачный с золотыми ножками, висит ёлочной игрушкой. */
-function rj(b: Builder, x: number, y: number, z: number, s: number, c: string, ry = 0): void { b.in(x, y, z, [0, ry, 0], () => { b.box(0.05 * s, 0.075 * s, 0.04 * s, c, 0, 0, 0, { c: 0.006, f: 'gloss' }); raw(b, 0.04 * s, 0.03 * s, 0.006, C.gold, 0, -0.018 * s, 0.021 * s); b.box(0.022 * s, 0.05 * s, 0.012, C.white, 0, 0.005, 0.026 * s, { r: [0.25, 0, 0], c: 0.003 }); }); }
+function rj(b: Builder, x: number, y: number, z: number, s: number, c: string, ry = 0): void { b.in(x, y, z, [0, ry, 0], () => { b.box(0.05 * s, 0.075 * s, 0.04 * s, c, 0, 0, 0, { c: 0.006, f: 'gloss' }); raw(b, 0.04 * s, 0.03 * s, 0.006, C.gold, 0, -0.018 * s, 0.021 * s); b.box(0.022 * s, 0.05 * s, 0.012, C.white, 0, 0.005, 0.026 * s, { r: [0.25, 0, 0], c: 0 }); }); }
 
 /** Новогодняя ёлка из витой пары. Гирлянда — индикаторы, звезда — обжатый коннектор. */
 const TIERS = [[0.5, 0.92, 0.62], [0.95, 0.74, 0.56], [1.36, 0.58, 0.5], [1.74, 0.42, 0.44], [2.08, 0.27, 0.36]] as const;
@@ -19,12 +19,12 @@ const elka: PropSpec = { variants: 2, base: 0.78, make(b, v) {
   // Ярусы: петли кабеля свисают лапами, внутри — плотный конус, чтобы не просвечивало.
   for (const [n, [y, R, h]] of TIERS.entries()) {
     b.cyl(0.08, R * 0.72, h * 0.94, green[2]!, 0, y + h * 0.5, 0, { seg: 14, f: 'soft' });
-    const k = Math.round(9 + R * 11); for (let i = 0; i < k; i++) { const a = (i / k) * 6.283 + n * 0.4, c = Math.cos(a), s = Math.sin(a), q = R * (0.92 + r() * 0.12), d = 0.09 / Math.max(0.3, R); b.tube([[c * 0.08, y + h, s * 0.08], [Math.cos(a - d) * q * 0.62, y + h * 0.62, Math.sin(a - d) * q * 0.62], [c * q, y + r() * 0.06, s * q], [Math.cos(a + d) * q * 0.7, y + h * 0.4, Math.sin(a + d) * q * 0.7]], 0.026, green[i % 3]!, { seg: 9, rad: 5 }); }
+    const k = Math.round(9 + R * 11); for (let i = 0; i < k; i++) { const a = (i / k) * 6.283 + n * 0.4, c = Math.cos(a), s = Math.sin(a), q = R * (0.92 + r() * 0.12), d = 0.09 / Math.max(0.3, R); b.tube([[c * 0.08, y + h, s * 0.08], [Math.cos(a - d) * q * 0.62, y + h * 0.62, Math.sin(a - d) * q * 0.62], [c * q, y + r() * 0.06, s * q], [Math.cos(a + d) * q * 0.7, y + h * 0.4, Math.sin(a + d) * q * 0.7]], 0.027, green[i % 3]!, { seg: 6, rad: 4 }); }
     for (let i = 0; i < 3 + Math.round(R * 7); i++) { const a = i * 2.4 + n, q = R * 0.99; rj(b, Math.cos(a) * q, y - 0.02, Math.sin(a) * q, 1.5, ['#dff4ff', '#ffd9ec', '#e4ffd6'][i % 3]!, -a + 1.57); }
     for (let i = 0; i < 2; i++) { const a = i * 3.3 + n * 1.3; b.puff(0.12, 0.12, 0.12, [C.red, C.gold, C.cyan][(i + n) % 3]!, Math.cos(a) * R * 0.9, y + 0.05, Math.sin(a) * R * 0.9, { p: 2.1, seg: 3, f: 'gloss' }); }
   }
   // Мишура из шлейфа.
-  const sweep: [number, number, number][] = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = k * 22; sweep.push([Math.cos(a) * (0.98 - k * 0.8), 0.5 + k * 1.75, Math.sin(a) * (0.98 - k * 0.8)]); } b.tube(sweep, 0.022, '#c9cfe6', { seg: 110, rad: 4, f: 'metal' });
+  const sweep: [number, number, number][] = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = k * 22; sweep.push([Math.cos(a) * (0.98 - k * 0.8), 0.5 + k * 1.75, Math.sin(a) * (0.98 - k * 0.8)]); } b.tube(sweep, 0.022, '#c9cfe6', { seg: 72, rad: 3, f: 'metal' });
   // Подарки: премия — муляж.
   for (const [x, z, w, h, c, l] of [[0.66, 0.42, 0.4, 0.3, C.red, 'gift'], [-0.58, 0.56, 0.36, 0.36, '#2a7fd0', 'hero'], [0.2, 0.8, 0.28, 0.2, C.gold, '']] as const) { b.box(w, h, w * 0.86, c, x, h / 2, z, { c: 0.012 }); raw(b, 0.045, h + 0.006, w * 0.866, C.cream, x, h / 2, z); raw(b, w * 1.006, h + 0.006, 0.045, C.cream, x, h / 2, z); for (const s of [-1, 1]) b.puff(0.12, 0.07, 0.05, C.cream, x + s * 0.06, h + 0.03, z, { p: 2.3, seg: 2, r: [0, 0, s * 0.4] }); if (l) tag(b, l, w * 0.62, x + w * 0.02, h * 0.42, z + w * 0.434, [0, 0, 0.08]); }
 }, live(group, v) {
@@ -42,7 +42,7 @@ export function sleepingCat(b: Builder, fur: string, dark: string): void {
 const spool: PropSpec = { variants: 3, base: 0.64, make(b, v) {
   const c = [CORDS[0], CORDS[1], CORDS[3]][v]!, d = ['#127f96', '#a82662', '#b8601a'][v]!;
   for (const s of [-1, 1]) { b.cyl(0.74, 0.74, 0.07, C.wood, 0, 0.74, s * 0.38, { r: X90, seg: 22, c: 0.012 }); b.cyl(0.22, 0.22, 0.075, C.cardDark, 0, 0.74, s * 0.382, { r: X90, seg: 14 }); b.cyl(0.07, 0.07, 0.08, C.ink, 0, 0.74, s * 0.384, { r: X90, seg: 10 }); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.cyl(0.022, 0.022, 0.02, C.steel, Math.cos(a) * 0.5, 0.74 + Math.sin(a) * 0.5, s * 0.42, { r: X90, seg: 6, f: 'metal' }); } }
-  b.cyl(0.56, 0.56, 0.7, d, 0, 0.74, 0, { r: X90, seg: 22, c: 0 }); for (let i = 0; i < 9; i++) b.add(ring(0.585, 0.044, 22, 5), i % 2 ? c : d, 0, 0.74, -0.32 + i * 0.08);
+  b.cyl(0.56, 0.56, 0.7, d, 0, 0.74, 0, { r: X90, seg: 22, c: 0 }); for (let i = 0; i < 7; i++) b.add(ring(0.58, 0.055, 18, 4), i % 2 ? c : d, 0, 0.74, -0.31 + i * 0.103);
   cord(b, [[0.5, 1.0, 0.1], [0.72, 0.7, 0.22], [0.78, 0.2, 0.32], [0.66, 0.045, 0.52], [0.3, 0.045, 0.58]], c, 0.042, C.white); tag(b, 'spool', 0.34, -0.3, 0.98, 0.418, [0, 0, 0.1]); for (const s of [-1, 1]) b.box(0.12, 0.09, 0.9, C.cardDark, s * 0.5, 0.045, 0, { c: 0.02, r: [0, 0, s * 0.2] });
 }, live(group, v) {
   if (v === 2) return () => undefined;
@@ -78,7 +78,7 @@ const totem: PropSpec = { variants: 1, base: 0.74, shared: true, make(b) {
 const patch: PropSpec = { variants: 3, base: 1, shared: true, make(b, v) {
   const r = seeded(31 + v * 7); b.box(1.9, 1.3, 0.1, C.frame, 0, 0.65, 0.05, { c: 0.02 }); b.box(1.76, 1.16, 0.02, C.ink, 0, 0.65, 0.105, { c: 0.008 });
   for (let y = 0; y < 5; y++) { b.box(1.68, 0.13, 0.03, C.deep, 0, 0.2 + y * 0.225, 0.118, { c: 0.006 }); for (let x = 0; x < 16; x++) { raw(b, 0.052, 0.05, 0.006, '#04061a', -0.77 + x * 0.102, 0.19 + y * 0.225, 0.134); if (r() > 0.3) led(b, r() > 0.25 ? C.lime : C.amber, -0.77 + x * 0.102, 0.235 + y * 0.225, 0.134, 0.016, 4); } }
-  for (let i = 0; i < 26; i++) { const x0 = -0.77 + Math.floor(r() * 16) * 0.102, y0 = 0.19 + Math.floor(r() * 5) * 0.225, x1 = Math.max(-0.86, Math.min(0.86, x0 + (r() - 0.5) * 1.5)), y1 = 0.19 + Math.floor(r() * 5) * 0.225, low = Math.max(0.05, Math.min(y0, y1) - 0.1 - r() * 0.3), z = 0.17 + r() * 0.1, c = CORDS[i % 6]!; raw(b, 0.04, 0.045, 0.05, C.white, x0, y0, 0.155); b.tube([[x0, y0, 0.17], [x0 + (r() - 0.5) * 0.1, (y0 + low) / 2, z + 0.03], [(x0 + x1) / 2, low, z], [x1, (y1 + low) / 2, z + 0.02], [x1, y1, 0.17]], 0.013, c, { seg: 12, rad: 4 }); }
+  for (let i = 0; i < 20; i++) { const x0 = -0.77 + Math.floor(r() * 16) * 0.102, y0 = 0.19 + Math.floor(r() * 5) * 0.225, x1 = Math.max(-0.86, Math.min(0.86, x0 + (r() - 0.5) * 1.5)), y1 = 0.19 + Math.floor(r() * 5) * 0.225, low = Math.max(0.05, Math.min(y0, y1) - 0.1 - r() * 0.3), z = 0.17 + r() * 0.1, c = CORDS[i % 6]!; raw(b, 0.04, 0.045, 0.05, C.white, x0, y0, 0.155); b.tube([[x0, y0, 0.17], [x0 + (r() - 0.5) * 0.1, (y0 + low) / 2, z + 0.03], [(x0 + x1) / 2, low, z], [x1, (y1 + low) / 2, z + 0.02], [x1, y1, 0.17]], 0.014, c, { seg: 9, rad: 4 }); }
   tag(b, (['noteTouch', 'noteRoot', 'noteBack'] as const)[v]!, 0.2, 0.6, 0.98, 0.15, [0, 0, -0.1]); if (v === 2) { b.box(0.5, 0.4, 0.06, C.ink, -0.5, 0.72, 0.3, { c: 0.02 }); b.pic(0.44, 0.33, screenArt('bugs'), -0.5, 0.72, 0.332); }
 } };
 

@@ -55,7 +55,7 @@ export const PORT: V3 = [-30, Y.wall, -58.2];
 export const MEET = { x: 4, z: -54, r: 16.4 } as const;
 export const TABLE = { x0: -3.5, x1: 11.5, z0: -56, z1: -52, top: 0.92 } as const;
 export const VOTES = [
-  { id: 'vote0', x: -7.6, z: -45.6 }, { id: 'vote1', x: 16.4, z: -47.2 }, { id: 'vote2', x: 8.4, z: -66.2 },
+  { id: 'vote0', x: -6.4, z: -44.8 }, { id: 'vote1', x: 13.6, z: -45.4 }, { id: 'vote2', x: 8.4, z: -66.2 },
 ] as const;
 /** Голограммы прошлых боссов: на своих постаментах за перилами. */
 export const HOLOS = [

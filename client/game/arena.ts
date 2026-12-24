@@ -26,6 +26,8 @@ export const voicePitch = (hero: number | undefined) => (hero === undefined ? 1 
 /** Быстрее этого — уже бег, а не ходьба: оружие опускается, обзор чуть расширяется. */
 const SPRINTING = MOVE.run * 1.12;
 const ORBIT_DIST = 3.1;
+/** Сколько после захвата троса ловим рывок тела, с. */
+const GRAB_SEC = 0.06;
 const PLATE_RANGE = 32;
 const orbitDir = (o: number, lift: number, out: THREE.Vector3) => out.set(Math.sin(o), lift, Math.cos(o)).normalize();
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
@@ -45,8 +47,12 @@ export class Arena {
   private readonly cmd: Cmd = { buttons: 0, yaw: 0, pitch: 0, slot: 0, taunt: 0 };
   private tauntQueued = 0;
   private swingLeft = false;
-  private lastY = 0;
+  private readonly feet = new THREE.Vector3();
   private stepOffset = 0;
+  /** На каком тросе ехали в прошлом кадре и сколько глазам ещё догонять тело: трос притягивает рывком. */
+  private rode = 0;
+  private readonly grab = new THREE.Vector3();
+  private grabFor = 0;
   private eyeY = 1.62;
   private bob = 0;
   private roll = 0;
@@ -90,7 +96,7 @@ export class Arena {
     parts.worldView.resetGlass(parts.world.broken);
     parts.input.slot = session.self.weapon;
     parts.input.look(session.self.yaw, 0);
-    this.lastY = session.self.y;
+    this.feet.copy(session.self);
     this.story = session.state.mode === 'story' ? new StoryLayer(this) : null;
     if (!this.story) parts.audio.music('fight');
   }
@@ -255,7 +261,7 @@ export class Arena {
 
     const sim = this.session.sim, pr = this.session.predict;
     const x = pr.value(self, 'x'), y = pr.value(self, 'y'), z = pr.value(self, 'z');
-    story?.begin(dt);
+    story?.begin();
     this.moveCamera(dt, x, y, z);
     const outside = this.third > 0.12 || !!story?.film.outside;
 
@@ -323,9 +329,13 @@ export class Arena {
     const { input, renderer, settings } = this.parts;
     const s = this.session.sim, cam = renderer.camera;
     // Ступеньки: тело поднимается рывком, глаза — плавно.
-    const dy = y - this.lastY;
+    const dy = y - this.feet.y;
     if (s.grounded && Math.abs(dy) > 0.06 && Math.abs(dy) < 0.6) this.stepOffset -= dy;
-    this.lastY = y;
+    if (s.ride !== this.rode) { this.rode = s.ride; this.grabFor = s.ride > 0 ? GRAB_SEC : 0; }
+    // Рывок — всё, что сверх обычной скорости; положение между шагами сглажено, поэтому ловим его несколько кадров подряд.
+    if ((this.grabFor -= dt) > -dt) this.grab.add(this.feet).sub(v1.set(x - s.vx * dt, y - s.vy * dt, z - s.vz * dt)).clampLength(0, 1.6);
+    this.grab.multiplyScalar(Math.exp(-11 * dt));
+    this.feet.set(x, y, z);
     this.stepOffset = damp(this.stepOffset, 0, 14, dt);
     this.eyeY = damp(this.eyeY, eyeHeight(s), 16, dt);
     const speed = Math.hypot(s.vx, s.vz), feel = this.story?.film.feel(dt, s, this.t);
@@ -334,7 +344,7 @@ export class Arena {
     this.dip.update(0, dt); this.kickView.update(0, dt);
     this.shakeK = damp(this.shakeK, 0, 5, dt);
 
-    this.eye.set(x, y + this.eyeY + this.stepOffset - (feel?.drop ?? 0), z);
+    this.eye.set(x + this.grab.x, y + this.eyeY + this.stepOffset + this.grab.y - (feel?.drop ?? 0), z + this.grab.z);
     const strafe = (s.vx * Math.cos(input.yaw) - s.vz * Math.sin(input.yaw)) / 7;
     this.roll = damp(this.roll, -strafe * 0.018, 9, dt);
     const tilt = s.tiltT > 0 && s.alive ? 1 : 0;
@@ -351,11 +361,11 @@ export class Arena {
       if (!s.alive) { this.avatars.get(this.session.id)?.view.rig.joints.hips.getWorldPosition(focus); focus.y += 0.35; }
       this.orbitAround(focus, s.alive, dt);
       const target = v3.copy(focus).addScaledVector(orbitDir(this.orbit, this.lift, v2), this.reach);
-      cam.position.set(x, camY, z).lerp(target, this.third);
+      cam.position.set(this.eye.x, camY, this.eye.z).lerp(target, this.third);
       if (this.third > 0.5) cam.lookAt(focus);
       else cam.rotation.set(input.pitch, input.yaw, 0);
     } else {
-      cam.position.set(x, camY, z);
+      cam.position.set(this.eye.x, camY, this.eye.z);
       cam.rotation.set(
         input.pitch + this.kickView.x * 0.09 + Math.sin(t * 47) * sh,
         input.yaw + Math.sin(t * 41 + 1.3) * sh,

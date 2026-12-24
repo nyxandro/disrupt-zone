@@ -3,7 +3,7 @@ import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import { ARENA, H, PICS, PLATES, PLATE_HALF, type Pic } from '../../../../shared/story/levels/slop/spots';
 import type { Flow, Section, Stage, Wave } from '../../api';
-import { botsOnly, chatter, keep, shuffled } from './kit';
+import { botsOnly, chatter, keep, shuffled, stray } from './kit';
 
 const T = H.temple, G = T + 1.26;
 /** Мобы лезут с галерей и из-за рухнувших колонн у входа. */
@@ -18,8 +18,10 @@ const TASKS: readonly Task[] = [
 export const temple: Section = {
   title: 'Капча-храм',
   spawn: [{ x: 9, y: T, z: -51, yaw: 0 }, { x: 10.6, y: T, z: -50.4, yaw: 0 }, { x: 7.4, y: T, z: -50.4, yaw: 0 }],
-  on: { cat: true, mega: true, geyser: true }, movers: { lift: 1 },
+  on: { cat: true, mega: true, geyser: true, vineLow: true }, movers: { lift: 1 },
   *run(s: Stage) {
+    s.go(stray(s, SIDES));
+    s.set('vineTop', false);
     const board = { pics: PLATES.map(() => 5), round: 0, good: 0 };
     s.go(keep(s, 'captcha', () => ({ s: board.pics.join(','), n: board.round * 512 + board.good })));
     s.mood('explore');
@@ -60,13 +62,16 @@ function* solve(s: Stage, task: Task, board: { pics: number[]; round: number; go
   s.goal(task.text, { need, have: 0, hint: need > 1 ? 'Встаньте на верные плиты все разом и подождите' : 'Встаньте на верную плиту и подождите', icon: 'use' });
   // Сначала думают люди; потом верные плиты начинают светиться сами.
   const hintAt = s.tick + sec(botsOnly(s) ? 4 : 16), bad = new Map<number, number>();
-  let hinted = false, hold = 0, last = 0;
+  const kept = new Set<number>();
+  let hinted = false, sticky = false, hold = 0, last = 0;
   for (;;) {
     if (!hinted && s.tick > hintAt) { hinted = true; for (const i of good) s.arm(PLATES[i].id, true); if (!botsOnly(s)) s.say('clip', 'Подсвечу верные. Я тоже не робот, честное скрепочное.'); }
+    // Не могут собраться — плиты начинают залипать: встал, отметился, пошёл отстреливаться.
+    if (!sticky && need > 1 && s.tick - hintAt > sec(35)) { sticky = true; s.say('clip', 'Ладно, не собраться. Плиты теперь залипают: отметились — и свободны.'); }
     let on = 0, mask = 0;
     PLATES.forEach((q, i) => {
       const here = s.squad.find((p) => p.grounded && Math.abs(p.x - q.x) < PLATE_HALF && Math.abs(p.z - q.z) < PLATE_HALF && Math.abs(p.y - T) < 0.6);
-      if (good.includes(i)) { if (here || (hinted && s.used(q.id))) { on++; mask |= 1 << i; } bad.delete(i); return; }
+      if (good.includes(i)) { if (here || (hinted && s.used(q.id))) { if (sticky) kept.add(i); } else if (!kept.has(i)) { bad.delete(i); return; } on++; mask |= 1 << i; bad.delete(i); return; }
       if (!here) { bad.set(i, Math.min(0, bad.get(i) ?? 0) + (bad.get(i)! < 0 ? 1 : 0)); return; }
       // Просто пробежать можно; а вот постоял — значит, выбрал.
       const n = (bad.get(i) ?? 0) + 1;

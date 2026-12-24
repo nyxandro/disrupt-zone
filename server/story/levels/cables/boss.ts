@@ -5,6 +5,8 @@ import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 
 const met = new WeakSet<Stage>();
+/** Одиночке червь достаётся похудевшим: стрелять в разъёмы и держать рубильник некому, кроме него самого. */
+const SOLO_HP = 4700;
 
 /** Выход: пока летит камера, мозги стоят, поэтому червя ведёт сама сцена. */
 function* enter(s: Stage, m: MobBody): Flow {
@@ -30,7 +32,7 @@ export const boss: Section = {
   title: 'Червь Легаси', spawn: SPAWNS.boss, on: { hall: true, gift: true, freezer: true, exit: true, cold: true },
   *run(s) {
     s.mood('boss'); s.cue('worm', { n: -1 });
-    const ref = s.spawn('cables:worm', [ARENA.x, ARENA.y, ARENA.z], { how: 'none', yaw: 0 });
+    const ref = s.spawn('cables:worm', [ARENA.x, ARENA.y, ARENA.z], { how: 'none', yaw: 0, ...(s.size === 1 ? { hp: SOLO_HP } : {}) });
     s.flag(ref.m, MOB.SAFE, true);
     yield* enter(s, ref.m);
     s.flag(ref.m, MOB.SAFE, false);

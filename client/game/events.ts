@@ -4,7 +4,7 @@ import type { HeroId } from '../../shared/heroes';
 import type { FxEvent, V3 } from '../../shared/protocol';
 import { deathTip, streakText } from '../../shared/phrases';
 import { eyeHeight } from '../../shared/sim/step';
-import { CAUSE, W } from '../../shared/weapons';
+import { CAUSE, W, weaponName } from '../../shared/weapons';
 import type { SoundId } from '../contracts';
 import { fxCause, handleStory } from '../story/events';
 import { isMobShot, landSound, launchSound } from '../story/mob-sounds';
@@ -178,8 +178,8 @@ function kill(a: Arena, e: Extract<FxEvent, { k: 'kill' }>) {
   const me = a.session.id;
   const victim = a.session.state.players.get(e.id), killer = a.session.state.players.get(e.by);
   if (!victim) return;
-  // Убил моб или сама корпорация: имени игрока у убийцы нет, а реплика — от рассказчика, вслух её никто не говорит.
-  const foe = killer?.name ?? (a.story && e.by ? a.name(e.by) : ''), foeTeam = killer?.team ?? (a.story ? 1 : 2);
+  // Убил моб или сама корпорация (не дождался помощи): имени игрока у убийцы нет, а реплика — от рассказчика, вслух её никто не говорит.
+  const foe = killer?.name ?? (!a.story ? '' : e.by ? a.name(e.by) : e.w === CAUSE.MOB ? weaponName(e.w) : ''), foeTeam = killer?.team ?? (a.story ? 1 : 2);
   const av = a.avatars.get(e.id);
   if (av) av.impulse = e.impulse;
   const at = a.where(e.id) ?? [victim.x, victim.y, victim.z];

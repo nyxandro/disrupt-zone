@@ -21,6 +21,8 @@ const Y = H.arena, UP = 3.4, ALL = 31;
 const STEPS = [2 / 3, 1 / 3, 0] as const;
 /** Сколько урона держит одно кольцо и сколько секунд открыт шестой палец. */
 const RING_HP = 62, OPEN_SEC = 8.5;
+/** Поправка к здоровью по размеру отряда: одиночке отвлечь руку некому, а трое снимают быстрее, чем прибавляет движок. */
+const CREW = [0.8, 0.95, 1.05] as const;
 const COUNT = ['Раз!', 'Два!', 'Три!', 'Четыре!', 'Пять!'] as const;
 const OOPS = ['Шесть?! Кто шесть? Где шесть?!', 'Пять! То есть… погодите-ка…', 'Один палец лишний. Это ракурс. ЭТО РАКУРС!'] as const;
 const REST_SEC = [1.7, 1.25, 0.95] as const;
@@ -44,7 +46,10 @@ export class HandBrain implements MobBrain {
   // ───────────── кадр ─────────────
 
   tick(m: MobBody, s: Stage): void {
-    if (this.phase === 0) { this.phase = 1; s.flag(m, MOB.SAFE, true); m.s.p1 = UP; m.s.p4 = 0; s.act(m, HAND.RISE); return; }
+    if (this.phase === 0) {
+      this.phase = 1; m.hp = m.s.hp = m.s.maxHp = Math.round(m.s.maxHp * CREW[clamp(s.size, 1, 3) - 1]);
+      s.flag(m, MOB.SAFE, true); m.s.p1 = UP; m.s.p4 = 0; s.act(m, HAND.RISE); return;
+    }
     const { act } = m.s;
     if (act !== HAND.PALM && s.tick % 10 === 0) this.fling(s);
     switch (act) {
@@ -193,7 +198,7 @@ export class HandBrain implements MobBrain {
   /** Тычет указательным под ноги каждому по очереди. */
   private poke(m: MobBody, s: Stage): void {
     const t = m.actT, gap = sec(0.62), n = 3 + (this.phase > 1 ? 1 : 0), first = sec(0.45);
-    if (t === 1) { m.s.p3 |= 0; s.emote(m, 'windup'); }
+    if (t === 1) s.emote(m, 'windup');
     const i = Math.floor((t - first) / gap);
     if (t >= first && i < n && (t - first) % gap === 0 && s.squad.length) {
       const p = s.squad[(i + this.moves) % s.squad.length], [x, z] = onRing(p.x + p.vx * 0.35, p.z + p.vz * 0.35, clamp(Math.hypot(p.x - ARENA.x, p.z - ARENA.z), 7.5, 18));

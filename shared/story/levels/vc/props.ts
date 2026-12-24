@@ -78,14 +78,14 @@ function gallerySide(): number { return HALL.gallery + 0.05; }
   for (const x of [-54, -49.4, -42.6, -38]) put('spot', x, 7.2, -27.6, 0, 0); for (const x of [-52, -46, -40]) put('spot', x, 7, -36, 0, 1);
   for (const [x, r] of [[W(x0), 1], [E(x1), 3]] as const) { for (const z of [-6.6, -23]) put('sconce', x, 4.6, z, r); put('portrait', x, 0.6, -2, r, r === 1 ? 1 : 4); }
   put('crowd', x0 + 1.5, BOXSEAT.y, -18.2, 1, 0); put('crowd', x1 - 1.5, BOXSEAT.y, -11.6, 3, 1); put('chandelier', -46, 7.6, -10, 0, 1); put('chandelier', -46, 9.2, 0.4, 0, 0);
-  put('ticker', -46, 9.5, -24.98, 0, 0); put('curtain', PITCH.sx0 + 0.13, stage, -26.3, 1); put('curtain', PITCH.sx1 - 0.13, stage, -26.3, 3); void z0; void SCREEN;
+  put('ticker', -46, 9.5, -24.98, 0, 0); put('curtain', PITCH.sx0 + 0.13, stage, -26.3, 1); put('curtain', PITCH.sx1 - 0.13, stage, -26.3, 3); put('sign', PITCH.sx1 - 0.13, stage + 4.15, -37.5, 3, 2); put('sign', E(x1), 4.3, -34, 3, 2); void z0; void SCREEN;
 }
 
 // ───────────────────────── Рулетка ─────────────────────────
 {
   const { x: cx, z: cz, x0, x1, z0, z1, rim, y } = WHEEL;
   put('sofa', -21, 0, -42.8, 0, 0); put('chips', -12.4, 0, -41.6, 0, 0); put('chips', -11, 0, -42.6, 0, 1); put('chips', -24.4, 0, -26, 0, 2); put('palm', -24.4, 0, -42.4, 0, 0); put('wheeltable', -22.6, 0, -23.8, 1, 0); put('slot', -17, 0, -43.2, 0, 1); put('slot', -15.8, 0, -43.2, 0, 2); put('gambler', -17, 0, -41.9, 2, 3);
-  for (const z of [-37, -31]) put('rope', -23.6, 0, z, 0, 0); put('sign', W(x0), 4.4, -34, 1, 2); put('poster', W(x0), 1.4, -29.6, 1, 5);
+  for (const z of [-37, -31]) put('rope', -23.6, 0, z, 0, 0); put('poster', W(x0), 1.4, -29.6, 1, 5);
   put('sofa', 24.8, 0, -4.4, 3, 1); put('palm', 24.6, 0, 6.4, 0, 1); put('chips', 11.2, 0, 5.6, 0, 1); put('chips', 24, 0, -9.4, 0, 0); put('champagne', 13.4, 0, 6.4, 0, 0); for (const x of [17, 23.8]) put('rope', x, 0, 5.6, 1, 1); put('sign', 20.4, 4.4, S(z1), 2, 3); put('poster', 16.2, 1.4, S(z1), 2, 6);
   // Ложи: зеваки, автоматы, неон.
   for (const [x, z, r, v] of [[20.6, -36, 3, 0], [12, -41, 0, 1], [6.4, -42.4, 0, 2], [23, -28, 3, 1], [-20.6, 0, 1, 2], [-12, 5, 2, 0], [-6.4, 6.4, 2, 1], [-23, -8, 1, 0]] as const) put('crowd', x, rim, z, r, v);

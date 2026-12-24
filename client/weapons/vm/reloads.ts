@@ -65,7 +65,7 @@ const diffuser = clip({
 });
 
 /** 4 Кулер: вывинтить бутыль, швырнуть, водрузить новую, довернуть и дважды качнуть помпу. */
-export const BOTTLE: Grab = { p: [-0.058, 0.125, 0.002], r: [2, -22, -6], f: 'ball' };
+export const BOTTLE: Grab = { p: [-0.051, 0.11, 0.002], r: [2, -22, -6], f: 'ball' };
 /** Помпа справа за бутылью: указательный жмёт на шляпку; h — её высота над основанием. */
 const PRIME: Grab = { r: [-58, -46, 14], f: 'point', tip: true };
 const press = (t: number, h: number): HandKey => ({ t, on: 'rest:pump', p: [0, h, 0], grab: PRIME });

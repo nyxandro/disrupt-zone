@@ -1,7 +1,7 @@
 /** Отрезок 1. Опушка: учимся прыгать по грибам, знакомимся с котами и чешем того, который заткнул дорогу. */
 import { H, LAIRS } from '../../../../shared/story/levels/slop/spots';
 import type { Section, Stage } from '../../api';
-import { chatter } from './kit';
+import { chatter, stray } from './kit';
 
 const S = H.shelf, C = H.cat, SHELF = LAIRS.shelf, CAT_ISLE = LAIRS.cat;
 
@@ -10,6 +10,7 @@ export const edge: Section = {
   spawn: [{ x: 0, y: H.edge, z: 84, yaw: 0 }, { x: 1.8, y: H.edge, z: 85.2, yaw: 0 }, { x: -1.8, y: H.edge, z: 85.2, yaw: 0 }],
   *run(s: Stage) {
     s.mood('explore');
+    s.go(stray(s, [...SHELF, ...CAT_ISLE]));
     s.goal('Идите к арке', { hint: 'Её писала нейросеть. Не вчитывайтесь', at: [0, H.edge, 75] });
     s.say('clip', 'Похоже, вы попали в лес, которого нет. Помочь? Зарплатный отдел прячется где-то за ним.');
     yield* s.reach({ at: [0, H.edge, 76], r: 5.5 }, 'any');

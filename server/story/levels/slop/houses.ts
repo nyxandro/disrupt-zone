@@ -3,7 +3,7 @@ import type { V3 } from '../../../../shared/protocol';
 import { BED, H, HOUSES, LAIRS as ALL, ODD, atHouse } from '../../../../shared/story/levels/slop/spots';
 import { GEAR } from '../../../../shared/sim/step';
 import type { Section, Stage } from '../../api';
-import { botsOnly, keep, shuffled } from './kit';
+import { botsOnly, keep, shuffled, stray } from './kit';
 
 const Y = H.houses, LAIRS = ALL.houses;
 /** Чем подделка себя выдала: говорит директор, когда ошиблись. */
@@ -22,6 +22,7 @@ export const houses: Section = {
   spawn: [{ x: -6, y: Y, z: 24, yaw: Math.PI / 2 }, { x: -5, y: Y, z: 25.6, yaw: Math.PI / 2 }, { x: -5, y: Y, z: 22.4, yaw: Math.PI / 2 }],
   on: { cat: true },
   *run(s: Stage) {
+    s.go(stray(s, LAIRS));
     const right = Math.floor(s.rnd() * HOUSES.length), kinds = shuffled(s, ODD.map((_, i) => i)), odd = HOUSES.map((_, i) => (i === right ? -1 : kinds.pop()!)), out = new Set<number>();
     s.go(keep(s, 'houses', () => ({ s: odd.join(','), n: [...out].reduce((b, i) => b | (1 << i), 0) })));
     s.cue('seed'); s.mood('explore');

@@ -1,7 +1,7 @@
 /** Генеральная Эйчарица вживую: позы по числам сервера, мимика, телефон, печать. Гибель — в death.ts. */
 import * as THREE from 'three';
 import type { V3 } from '../../../../../shared/protocol';
-import { BOSS, BOSS_FRAME, BOSS_K } from '../../../../../shared/story/levels/hr/mobs';
+import { BOSS, BOSS_FRAME, BOSS_K, BOSS_U as U, BOSS_Z as Z } from '../../../../../shared/story/levels/hr/mobs';
 import { DESK, OFFICE } from '../../../../../shared/story/levels/hr/plan';
 import { MOB, mobPoint } from '../../../../../shared/story/mobs';
 import { Jiggle } from '../../../../characters/model/jiggle';
@@ -27,7 +27,7 @@ function model(): Clay {
   const p = plan(), { s, atlas } = p.body;
   return (clay = { plan: p, geometry: s.build(), map: atlas.texture(), inverses: s.bones.map((d) => new THREE.Matrix4().makeTranslation(-d.world.x, -d.world.y, -d.world.z)) });
 }
-const RIM = '#ff4fa3', RIM_RAGE = '#ff1e2d', K = BOSS_K, TOP = DESK.y - OFFICE.y + 0.16;
+const RIM = '#ff4fa3', RIM_RAGE = '#ff1e2d', TOP = (DESK.y - OFFICE.y + 0.2) / Z;
 const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
@@ -41,6 +41,8 @@ export class General implements MobView {
   readonly right = new THREE.Vector3(2.3, 4.5, -3.3); readonly left = new THREE.Vector3(-2.4, TOP, -3.6);
   /** Секунд с гибели; −1 — жива. */
   dead = -1; t = 0;
+  /** Куда сползла улыбка, когда тела уже нет; мимика каждый кадр ставит рот на место, поэтому сдвигаем после неё. */
+  mouthY = 0;
   frame: MobFrame | null = null;
   private act: number = -1; private actT = 0; private talkT = 0; private hurtT = 0; private phoneK = 0; private maskK = 0; private fanK = 0; private shotT = 9; private yell = 0;
   private lookX = 0; private lookY = 0; private steps = 0; private stepWas = 0; private flat = 1; private curlL = 0.15; private laneAt: { p: V3; t: number }[] = []; private rang = 0;
@@ -51,17 +53,18 @@ export class General implements MobView {
   /** ghost — вторая копия для живости уровня: без щита, метели и печатей. */
   constructor(readonly scene: LevelScene, private readonly ghost = false) {
     const m = model(), { bones } = m.plan.body.s, list = bones.map((d) => { const b = new THREE.Bone(); b.name = d.name; b.position.copy(d.at); this.nodes.set(d.name, b); (d.parent === null ? this.rig : this.bone(d.parent)).add(b); return b; });
-    this.root.name = 'hr-boss'; this.root.add(this.rig, this.shield.mesh); this.rig.scale.setScalar(K); this.shield.mesh.position.set(0, 6.4, -0.6);
+    this.root.name = 'hr-boss'; this.root.add(this.rig, this.shield.mesh); this.rig.scale.setScalar(BOSS_K); this.shield.mesh.position.set(0, 6.4 * Z, -0.6 * Z); this.shield.mesh.scale.setScalar(Z);
     const skin = mobMaterial(m.map, this.u), mouth = mobMaterial(m.map, this.mouthU); this.mats = [skin, mouth];
-    this.body = new THREE.SkinnedMesh(m.geometry, skin); this.body.castShadow = this.body.receiveShadow = true; this.body.bind(new THREE.Skeleton(list, m.inverses), new THREE.Matrix4()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.1, 0), 2.6); this.rig.add(this.body);
+    this.body = new THREE.SkinnedMesh(m.geometry, skin); this.body.receiveShadow = true; this.body.bind(new THREE.Skeleton(list, m.inverses), new THREE.Matrix4()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 1.45); this.rig.add(this.body);
     this.pose = new Pose((n) => this.bone(n), BOSS_FRAME); this.face = new Face(m.plan.face, m.plan.rest, (n) => this.bone(n), mouth);
     this.jiggles = ([['earL', [0, -0.05, 0], 120, 5, 0.9], ['earR', [0, -0.05, 0], 120, 5, 0.9], ['curlL', [0, -0.2, 0], 60, 4, 0.7], ['curlR', [0, -0.2, 0], 60, 4, 0.7], ['bun', [0, 0.3, 0], 150, 7, 0.16]] as const).map(([bone, tip, stiffness, damping, limit]) => new Jiggle(this.bone(bone), { bone, tip, stiffness, damping, limit }));
     this.stamps = new Stamps((p, size) => { scene.fx.burst('land', v.set(p[0], p[1] + 0.1, p[2]), '#ffd6e2'); this.papers.burst(p, 9, 7 * size, 7); });
-    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * 8.5; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uT, uK; varying vec2 vU; void main(){ float d = length(vU), a = 0.; for (int i = 0; i < 3; i++) { float t = fract(uT * .9 + float(i) / 3.); a += smoothstep(.07, 0., abs(d - .2 - t * .78)) * (1. - t) * 1.6; } a += smoothstep(.4, .0, d) * .5; gl_FragColor = vec4(vec3(1., .82, .25) * a * uK * 1.5, a * uK); }' }));
-    this.halo.renderOrder = 14; this.halo.frustumCulled = false; this.halo.visible = false; this.bone('phone').add(this.halo);
-    // Солнца в кабинете нет: без пятна под туфлями великанша парила бы над паркетом.
+    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * 10.5; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uT, uK; varying vec2 vU; void main(){ float d = length(vU), a = 0.; for (int i = 0; i < 3; i++) { float t = fract(uT * .9 + float(i) / 3.); a += smoothstep(.07, 0., abs(d - .2 - t * .78)) * (1. - t) * 1.6; } a += smoothstep(.4, .0, d) * .5; gl_FragColor = vec4(vec3(1., .82, .25) * a * uK * 1.5, a * uK); }' }));
+    this.halo.renderOrder = 14; this.halo.frustumCulled = false; this.bone('phone').add(this.halo);
+    // Солнца в кабинете нет, поэтому и тень от него не считаем: без пятна под туфлями великанша парила бы над паркетом.
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 vU; void main(){ float d = length(vU); gl_FragColor = vec4(.09, .01, .07, .62 * smoothstep(1., .15, d)); }' }), 3); this.blob.frustumCulled = false; this.blob.renderOrder = 2; this.blob.name = 'hr-blob';
     for (const n of ['mask', 'mark', 'fan', 'phone']) this.bone(n).scale.setScalar(1e-4);
+    // Пока не было первого кадра, всё видимо: под экраном загрузки видеокарта успеет собрать шейдеры щита, метели и печатей.
     if (!ghost) scene.scene.add(this.papers.mesh, this.blob, ...this.stamps.meshes);
   }
 
@@ -69,7 +72,7 @@ export class General implements MobView {
   private get spin(): number { return this.ghost ? 0 : STATE.spin; }
   bone(name: string): THREE.Object3D { const b = this.nodes.get(name); if (!b) throw new Error(`HR_BOSS_BONE_UNKNOWN: у Генеральной нет косточки «${name}»`); return b; }
   /** Точка системы босса — в мире. */
-  spot(x: number, y: number, z: number): V3 { const f = this.frame!; return mobPoint({ x: f.x, y: f.y, z: f.z, yaw: f.yaw }, x, y, z); }
+  spot(x: number, y: number, z: number): V3 { const f = this.frame!; return mobPoint({ x: f.x, y: f.y, z: f.z, yaw: f.yaw }, x * Z, y * Z, z * Z); }
   headAt(): V3 { this.bone('head').getWorldPosition(w); return [w.x, w.y + 1, w.z]; }
   mood(m: Expression): void { this.face.set(this.hurtT > 0 && this.dead < 0 ? 'pain' : m); }
   talk(s: number): void { this.talkT = Math.max(this.talkT, s); }
@@ -83,10 +86,10 @@ export class General implements MobView {
     this.talkT -= dt; this.hurtT -= dt; this.shotT += dt; this.yell = Math.max(0, this.yell - dt);
     pose.begin(); for (const g of pose.grab) g.w = 1;
     if (this.dead >= 0) { this.dead += dt; dying(this, dt, this.dead); } else this.living(dt, t, f);
-    const { grab } = pose; grab[1].at.copy(this.right).divideScalar(K); grab[0].at.copy(this.left).divideScalar(K);
+    const { grab } = pose; grab[1].at.copy(this.right).divideScalar(U); grab[0].at.copy(this.left).divideScalar(U);
     const n = this.nod.update(0, dt), s = this.shudder.update(0, dt); pose.add(J.head, n * 0.5, s * 0.25, s * 0.12).add(J.chest, n * 0.1, s * 0.14, 0);
     pose.apply(dt, 12); this.wrists();
-    this.face.setMouth(this.talkT > 0 ? 0.35 + 0.65 * Math.abs(Math.sin(t * 11)) : 0); this.face.update(dt, t); this.pupils();
+    this.face.setMouth(this.talkT > 0 ? 0.35 + 0.65 * Math.abs(Math.sin(t * 11)) : 0); this.face.update(dt, t); this.face.mouth.mesh.position.y += this.mouthY; this.pupils();
     for (const j of this.jiggles) j.update(dt);
     this.stamps.update(dt); this.papers.update(dt); this.u.uTeam.value.lerp(col.set(f.flags & MOB.RAGE ? RIM_RAGE : RIM), 1 - Math.exp(-5 * dt));
     this.shield.update(dt, t, this.dead < 0 && (f.flags & MOB.SHIELD) !== 0 && this.spin < 0.5, this.act === BOSS.RING ? 0.55 : 0);
@@ -98,7 +101,7 @@ export class General implements MobView {
   private shade(floor: number): void {
     const yaw = this.root.rotation.y, gone = this.dead > 5.6 ? 0 : 1;
     for (const [i, n] of ['footL', 'footR', 'hips'].entries()) {
-      this.bone(n).getWorldPosition(w); const up = i < 2 ? clamp01(1.25 - (w.y - floor) / 3) : 0.75, l = i < 2 ? 2.7 * up : 6.5, wide = i < 2 ? 1.5 * up : 5.4, ahead = i < 2 ? 0.45 : 0;
+      this.bone(n).getWorldPosition(w); const up = i < 2 ? clamp01(1.25 - (w.y - floor) / 3.8) : 0.75, l = i < 2 ? 3.4 * up : 8, wide = i < 2 ? 1.9 * up : 6.8, ahead = i < 2 ? 0.55 : 0;
       this.blob.setMatrixAt(i, MB.makeRotationY(yaw).scale(v.set(wide * gone, 1, l * gone)).setPosition(w.x - Math.sin(yaw) * ahead, floor + 0.022 + i * 0.002, w.z - Math.cos(yaw) * ahead));
     }
     this.blob.instanceMatrix.needsUpdate = true;
@@ -107,8 +110,9 @@ export class General implements MobView {
   private living(dt: number, t: number, f: MobFrame): void {
     const { pose: p, act, actT: T, right: R, left: L } = this, [hips, lean, sway, rx, ry, rz, lx, lz] = f.p, rage = (f.flags & MOB.RAGE) !== 0, sit = clamp01(-hips / 1.75), away = (1 - Math.cos(this.spin)) / 2;
     this.root.rotation.y = f.yaw + this.spin;
+    if (!this.ghost && act !== BOSS.TALK) STATE.seat = hips < -0.9 && STATE.seat < 2 ? 1 : 2;
     const br = Math.sin(t * (rage ? 2.9 : 1.7)), heave = rage ? 0.05 : 0.022;
-    p.hipsAdd((0.4 * sway) / K, hips / K, 0).add(J.hips, -lean * 0.6, 0, -sway * 0.03).add(J.spine, -lean * 0.35, 0, -sway * 0.2).add(J.chest, -lean * 0.2 + br * heave, 0, -sway * 0.06);
+    p.hipsAdd((0.4 * sway) / U, hips / U, 0).add(J.hips, -lean * 0.6, 0, -sway * 0.03).add(J.spine, -lean * 0.35, 0, -sway * 0.2).add(J.chest, -lean * 0.2 + br * heave, 0, -sway * 0.06);
     // Голова держит взгляд на ближайшем госте, как бы ни гнулась спина.
     this.bone('head').getWorldPosition(w); const dx = f.eye.x - w.x, dz = f.eye.z - w.z, yaw = wrap(Math.atan2(-dx, -dz) - this.root.rotation.y), up = Math.atan2(f.eye.y - w.y - 1, Math.max(2, Math.hypot(dx, dz))), sees = Math.abs(yaw) < 1.9;
     const talkSway = act === BOSS.PHONE ? 0.35 : 0; this.lookY = damp(this.lookY, sees ? THREE.MathUtils.clamp(yaw, -0.95, 0.95) * (1 - talkSway) : 0, 4, dt); this.lookX = damp(this.lookX, sees ? THREE.MathUtils.clamp(up, -0.75, 0.3) : 0, 4, dt);
@@ -136,7 +140,7 @@ export class General implements MobView {
     if (away > 0.02) { R.lerp(v.set(1.4, 4 + hips * 0.2, -2.2), away); L.lerp(v.set(-1.2, 3.6, -2.1), away); }
     // Трубка растёт из воздуха у левого уха, ладонь держит её за середину.
     this.phoneK = damp(this.phoneK, act === BOSS.PHONE ? 1 : 0, 11, dt); this.bone('phone').scale.setScalar(Math.max(1e-4, this.phoneK * (1 + 0.04 * Math.sin(t * 9))));
-    if (this.phoneK > 0.02) { this.bone('head').localToWorld(v.set(...EAR)); this.rig.worldToLocal(v).multiplyScalar(K); L.lerp(v, seg(0, 0.7, this.phoneK)); flat *= 1 - this.phoneK; curl = curl * (1 - this.phoneK) + 0.95 * this.phoneK; p.grab[0].pole.set(1, -0.8, 0.1); p.add(J.head, 0, 0, 0.16 * this.phoneK); }
+    if (this.phoneK > 0.02) { this.bone('head').localToWorld(v.set(...EAR)); this.rig.worldToLocal(v).multiplyScalar(U); L.lerp(v, seg(0, 0.7, this.phoneK)); flat *= 1 - this.phoneK; curl = curl * (1 - this.phoneK) + 0.95 * this.phoneK; p.grab[0].pole.set(1, -0.8, 0.1); p.add(J.head, 0, 0, 0.16 * this.phoneK); }
     if (jig) p.add(J.chest, Math.sin(t * 47) * jig, Math.sin(t * 53) * jig, 0).add(J.head, Math.sin(t * 51) * jig, 0, Math.cos(t * 43) * jig * 1.5);
     this.flat = damp(this.flat, flat, 12, dt); this.curlL = curl; this.mood(mood); this.fingers(dt, t);
     this.maskK = damp(this.maskK, rage ? 1 : 0, 5, dt); this.bone('mask').scale.setScalar(this.maskK > 0.01 ? 1 : 1e-4);
@@ -173,7 +177,7 @@ export class General implements MobView {
   private pupils(): void { const wide = this.hurtT > 0 ? 0.7 : 1; for (const k of ['pupL', 'pupR']) { const o = this.bone(k); o.rotation.y += this.lookY * 0.25; o.rotation.x += this.lookX * 0.2; o.scale.x *= wide; o.scale.y *= wide; } }
   /** Лавина бумаг, сметённых со стола: катится полосой на запад. */
   private avalanche(dt: number): void {
-    for (const l of this.laneAt) { const was = l.t; l.t += dt; if (was < 1.32 && l.t >= 1.32) { this.scene.fx.burst('land', v.set(l.p[0] - 2, l.p[1] + 0.4, l.p[2]), '#ffd6e2'); this.sound('throw', 0.9, 0.55, l.p); for (let i = 0; i < 46; i++) this.papers.throw(l.p[0] - Math.random() * 3, l.p[1] + 0.3 + Math.random() * 2, l.p[2] + (Math.random() - 0.5) * 6.4, -14 - Math.random() * 34, 2 + Math.random() * 4, (Math.random() - 0.5) * 3, 1.6 + Math.random() * 1.6, 0.8 + Math.random() * 0.8); } }
+    for (const l of this.laneAt) { const was = l.t; l.t += dt; if (was < 1.36 && l.t >= 1.36) { this.scene.fx.burst('land', v.set(l.p[0] - 2, l.p[1] + 0.4, l.p[2]), '#ffd6e2'); this.sound('throw', 0.9, 0.55, l.p); for (let i = 0; i < 46; i++) this.papers.throw(l.p[0] - Math.random() * 3, l.p[1] + 0.3 + Math.random() * 2, l.p[2] + (Math.random() - 0.5) * 6.4, -14 - Math.random() * 34, 2 + Math.random() * 4, (Math.random() - 0.5) * 3, 1.6 + Math.random() * 1.6, 0.8 + Math.random() * 0.8); } }
     if (this.laneAt.length && this.laneAt[0]!.t > 2) this.laneAt.shift();
   }
 
@@ -183,9 +187,9 @@ export class General implements MobView {
     if (this.dead >= 0 || !this.frame) return;
     const { scene, frame: f } = this;
     switch (what) {
-      case 'shield': if (p) { this.root.updateWorldMatrix(true, false); this.shield.hit(this.root.worldToLocal(v.set(...p))); } return;
+      case 'shield': if (p) { this.shield.mesh.updateWorldMatrix(true, false); this.shield.hit(this.shield.mesh.worldToLocal(v.set(...p))); } return;
       case 'hurt': case 'crit': this.nod.kick(what === 'crit' ? 1.5 : 0.35); this.nod.v = Math.min(this.nod.v, 4); this.shudder.kick((Math.random() - 0.5) * (what === 'crit' ? 5 : 1.5)); if (what === 'crit' && this.hurtT <= 0 && Math.random() < 0.3) this.hurtT = 0.45; return;
-      case 'echo': if (p) { const storm = this.act === BOSS.STORM; this.stamps.drop(p, storm ? 0.92 : 1.06, storm ? 0.95 : 1); } return;
+      case 'echo': if (p) { const storm = this.act === BOSS.STORM; this.stamps.drop(p, storm ? 0.92 : 1.06, storm ? 1 : 1.05); } return;
       case 'thump': { const at = p ?? this.spot(this.right.x, this.right.y - 0.9, this.right.z); scene.shake(at, p ? 1 : 0.65); this.sound('stamp', 1, 0.6, at); this.papers.burst(at, p ? 26 : 14, p ? 11 : 8, p ? 9 : 6); scene.fx.burst('land', v.set(...at), '#ffd6e2'); return; }
       case 'lane': if (p) this.laneAt.push({ p, t: 0 }); return;
       case 'stomp': { const at: V3 = [f.x - 2, f.y, f.z]; scene.shake(at, 0.9); this.sound('slam', 1, 0.75, at); return; }

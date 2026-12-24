@@ -50,7 +50,7 @@ const CELLS = {
     text(g, 'RTX 9090', c, 99, 15, '#fff', 74); text(g, 'не совать пальцы', c, 24, 7.5, '#aeb6c8', 60);
   } },
   /** Подписи к портам, пять строк сверху вниз; ряд выбирают через sub. */
-  portTags: { w: 110, h: 100, draw: (g, w) => { ['DP 1', 'DP 2', 'DP В АД', 'HDMI 2.1b', '12V-2x6'].forEach((t, i) => text(g, t, w / 2, 10 + i * 20, 15, '#fff', w - 6)); } },
+  portTags: { w: 110, h: 100, draw: (g, w) => { ['DP 1', 'DP 2', 'DP В АД', 'HDMI 2.1b', '12V-2x6'].forEach((t, i) => text(g, t, w / 2, 10 + i * 20, 15, '#14161e', w - 6)); } },
   /** Полоска значков, без которых электроника не бывает настоящей. */
   cert: { w: 230, h: 40, draw: (g, w, h) => {
     const y = 15; text(g, 'CE', 20, y, 22, '#fff'); text(g, 'EAC', 62, y, 18, '#fff'); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(42, 4, 40, 22); g.beginPath(); g.arc(104, y, 11, 0, 7); g.stroke(); text(g, 'FC', 104, y + 0.5, 12, '#fff');

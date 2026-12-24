@@ -6,7 +6,7 @@ import { hazardAt, type HazardState, type Mover } from '../../shared/sim/machine
 import type { StoryHost } from './host';
 
 /** Площадка трогается чуть позже приказа: за это время о нём узнают все клиенты, и у них она не прыгнет вдогонку. */
-const START_LAG = 8;
+const START_LAG = 14;
 /** Ловушка бьёт одного и того же не чаще. */
 const TRAP_GAP = sec(0.6);
 

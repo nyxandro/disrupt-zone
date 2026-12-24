@@ -18,6 +18,8 @@ const NEXT = [0.68, 0.36, 0] as const;
 const ALL_PLUGS = (1 << PLUGS.length) - 1;
 const angle = (x: number, z: number) => Math.atan2(z - ARENA.z, x - ARENA.x);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** Одиночку никто не поднимет и не прикроет, поэтому бьют его слабее. */
+const pain = (s: Stage, v: number): number => Math.round(v * (s.size === 1 ? 0.6 : 1));
 /** Азимуты площадок и мостиков между ними. */
 const SIDE = DECKS.map((d) => angle(d.x, d.z));
 /** На какой площадке стоит точка; -1 — в воздухе или на мостике. */
@@ -73,7 +75,7 @@ export class Worm implements MobBrain {
     s.cue('rumble', { p: [d.x, ARENA.y, d.z] });
     const top = ARCH_TOP - speed * lead;
     while (p.p1 < top) { p.p1 += speed * DT; yield; }
-    s.strike({ shape: 'circle', at: [d.x, ARENA.y, d.z], r: 3.3, delay: lead, dmg: 22, push: 3, up: 3.8, look: 'slam', by: m, then: () => s.emote(m, 'bite', { p: [d.x, ARENA.y, d.z] }) });
+    s.strike({ shape: 'circle', at: [d.x, ARENA.y, d.z], r: 3.3, delay: lead, dmg: pain(s, 22), push: 2.2, up: 3.4, look: 'slam', by: m, then: () => s.emote(m, 'bite', { p: [d.x, ARENA.y, d.z] }) });
     while (p.p1 < ARCH_TOP) { p.p1 += speed * DT; p.p4 = Math.min(1, p.p4 + DT * 1.4); yield; }
     if (s.mobs.length < 5 + s.size) for (let k = 0; k < 1 + Math.floor(s.size / 2); k++) s.spawn('bug', [d.x + (k ? 2 : -2), ARENA.y + 4, d.z + 1.5], { how: 'drop' });
     while (p.p1 < ARCH_TOP + LENGTH * 0.92) { p.p1 += speed * DT; p.p4 = Math.max(0, p.p4 - DT * 2); yield; }
@@ -114,9 +116,9 @@ export class Worm implements MobBrain {
     s.act(m, WORM.SPIT); s.emote(m, 'inhale');
     for (let t = 0; t < sec(0.7); t++) { p.p4 = Math.min(1, t / sec(0.5)); this.follow(m, s, 0.7); yield; }
     const mode = (n + this.phase) % 3, from = () => wormMouth(p);
-    if (mode === 0) for (let k = 0; k < 6 + this.phase * 2; k++) { const f = this.foe(s); if (f) s.shoot(m, 'token', from(), f, { dmg: 6, speed: 17, spread: 0.075, lead: 0.35 }); yield* s.wait(0.11); }
-    else if (mode === 1) for (const f of s.squad.slice(0, 3)) { s.shoot(m, 'chunk', from(), [f.x, f.y, f.z], { dmg: 14, blast: 2.4, push: 2.4, speed: 13 }); yield* s.wait(0.3); }
-    else for (let k = 0; k < Math.min(2, s.size); k++) { const f = s.squad[k % Math.max(1, s.squad.length)]; if (f) s.shoot(m, 'orb', from(), f, { dmg: 14, speed: 6.4, home: 1.3, also: 'slow' }); yield* s.wait(0.4); }
+    if (mode === 0) for (let k = 0; k < 6 + this.phase * 2; k++) { const f = this.foe(s); if (f) s.shoot(m, 'token', from(), f, { dmg: pain(s, 6), speed: 17, spread: 0.075, lead: 0.35 }); yield* s.wait(0.11); }
+    else if (mode === 1) for (const f of s.squad.slice(0, 3)) { s.shoot(m, 'chunk', from(), [f.x, f.y, f.z], { dmg: pain(s, 14), blast: 2.4, push: 2.4, speed: 13 }); yield* s.wait(0.3); }
+    else for (let k = 0; k < Math.min(2, s.size); k++) { const f = s.squad[k % Math.max(1, s.squad.length)]; if (f) s.shoot(m, 'orb', from(), f, { dmg: pain(s, 14), speed: 6.4, home: 1.3, also: 'slow' }); yield* s.wait(0.4); }
     for (let t = 0; t < sec(0.35); t++) { p.p4 = Math.max(0, p.p4 - 0.06); yield; }
     p.p4 = 0; s.act(m, WORM.COIL);
   }
@@ -141,7 +143,7 @@ export class Worm implements MobBrain {
   private *roar(m: MobBody, s: Stage): Flow {
     s.act(m, WORM.ROAR); s.emote(m, 'roar');
     s.goal('Перепрыгни волну', { icon: 'defend' });
-    s.strike({ shape: 'ring', at: [ARENA.x, ARENA.y, ARENA.z], r: 6, r2: 22, delay: 0.95, life: 1.7, dmg: 14, push: 2, up: 3, look: 'shock', by: m });
+    s.strike({ shape: 'ring', at: [ARENA.x, ARENA.y, ARENA.z], r: 6, r2: 22, delay: 0.95, life: 1.7, dmg: pain(s, 14), push: 1.4, up: 3, look: 'shock', by: m });
     for (let t = 0; t < sec(2.3); t++) { m.s.p4 = t < sec(0.9) ? Math.min(1, t / 20) : Math.max(0, m.s.p4 - DT); yield; }
     m.s.p4 = 0;
   }
@@ -168,7 +170,7 @@ export class Worm implements MobBrain {
         if (told.has(i) || p.p1 < q - speed * lead) return;
         told.add(i);
         const [x0, z0, x1, z1] = DECKS[i].mat, side = x1 - x0 > z1 - z0, out = 0.7;
-        s.strike({ shape: 'box', at: side ? [x0, ARENA.y, (z0 + z1) / 2 + (DECKS[i].z > ARENA.z ? -out : out)] : [(x0 + x1) / 2 + (DECKS[i].x > ARENA.x ? -out : out), ARENA.y, z1], yaw: side ? -Math.PI / 2 : 0, r: 8, w: 3.8, delay: lead, dmg: 17, push: 4, up: 3, look: 'slam', by: m });
+        s.strike({ shape: 'box', at: side ? [x0, ARENA.y, (z0 + z1) / 2 + (DECKS[i].z > ARENA.z ? -out : out)] : [(x0 + x1) / 2 + (DECKS[i].x > ARENA.x ? -out : out), ARENA.y, z1], yaw: side ? -Math.PI / 2 : 0, r: 8, w: 3.8, delay: lead, dmg: pain(s, 17), push: 2.2, up: 3, look: 'slam', by: m });
       });
       yield;
     }
@@ -199,6 +201,8 @@ export class Worm implements MobBrain {
     s.act(m, WORM.RAGE); s.emote(m, 'rage'); s.cue('phase2', { n: this.phase });
     if (this.phase === 2) { s.announce('ОТКАТ НЕВОЗМОЖЕН', 'Червь перекусил силовой кабель', 'warn'); s.say('legacy', 'ВЫ. УДАЛИЛИ. КОММЕНТАРИЙ. КОТОРЫЙ. ВСЁ. ДЕРЖАЛ.'); }
     else { s.announce('ПЕРЕГРЕВ', 'Пасть больше не закрывается', 'warn'); s.say('legacy', 'ПАМЯТЬ. НЕ МОЖЕТ. БЫТЬ. READ.'); }
+    // Из него сыплются запасы, проглоченные за тридцать лет.
+    for (const [i, kind] of ([[1, 'ammo'], [4, 'ammo'], [s.size > 1 ? 2 : 1, 'doshik'], [5, 'energy']] as const)) { const d = DECKS[i]; s.drop(kind, [d.x + (s.rnd() - 0.5) * 3, ARENA.y, d.z + (s.rnd() - 0.5) * 3]); }
     for (let t = 0; t < sec(2.6); t++) { m.s.p4 = 0.5 + 0.5 * Math.sin(t * 0.5); if (this.phase === 3) m.s.p7 = Math.min(1, m.s.p7 + DT * 0.6); yield; }
     s.flag(m, MOB.SAFE, false);
     if (this.phase === 2) { m.s.p4 = 0; yield* this.dive(m, s); return; }
@@ -222,12 +226,12 @@ export class Worm implements MobBrain {
       const f = this.stander(s) ?? foe;
       if (f && f.ride === 0) { const dx = f.x - at[0], dz = f.z - at[2], l = Math.hypot(dx, dz), v = Math.min(l, 3.1 * DT); if (l > 0.01) { at[0] += (dx / l) * v; at[2] += (dz / l) * v; } }
       this.turn(m, angle(at[0], at[2]), 1.6);
-      s.beam(`${m.id}:burn`, wormMouth(p), [at[0], ARENA.y + 0.05, at[2]], { r: 0.5, dps: 17, look: 'fire', warn: t < sec(1.1) });
+      s.beam(`${m.id}:burn`, wormMouth(p), [at[0], ARENA.y + 0.05, at[2]], { r: 0.5, dps: pain(s, 17), look: 'fire', warn: t < sec(1.1) });
       yield;
     }
     s.act(m, WORM.COIL);
     s.goal('Он кашляет! Огонь в пасть!', { icon: 'kill' });
-    for (let t = 0; t < sec(3.4); t++) { this.follow(m, s, 0.8); if (t === sec(1.2)) for (const f of s.squad.slice(0, 2)) s.shoot(m, 'chunk', wormMouth(p), [f.x, f.y, f.z], { dmg: 13, blast: 2.2, push: 2.4, speed: 13 }); yield; }
+    for (let t = 0; t < sec(3.4); t++) { this.follow(m, s, 0.8); if (t === sec(1.2)) for (const f of s.squad.slice(0, 2)) s.shoot(m, 'chunk', wormMouth(p), [f.x, f.y, f.z], { dmg: pain(s, 13), blast: 2.2, push: 2.4, speed: 13 }); yield; }
     if (s.mobs.length < 3 + s.size) { const i = this.pick(s), d = DECKS[(i + 2) % 6]; s.spawn(s.rnd() < 0.5 ? 'virus' : 'cables:cord', [d.x, ARENA.y, d.z], { how: 'drop' }); }
     yield* this.roar(m, s);
     p.p4 = 1;

@@ -14,7 +14,7 @@ export function coreSky(): THREE.Object3D {
       vec3 curtain(float az, float up, float t){
         // Два слоя столбцов: ближний крупнее и быстрее.
         vec3 c = vec3(0.); float fade = smoothstep(.95, .1, up) * smoothstep(-.02, .06, up);
-        for (int i = 0; i < 2; i++) { float n = i == 0 ? 46. : 84., s = i == 0 ? 1. : .55; vec2 p = vec2(az * n, up * n * 1.05 / (1. + up * .6)); float band = smoothstep(.35, .8, h11(floor(az * n / 5.) + float(i) * 77.)); vec2 r = rain(vec2(p.x, -p.y), t * s, 1.6); c += (vec3(.50, .55, .66) * r.x + vec3(.95, .98, 1.) * r.y * .8) * band * s * .62; }
+        for (int i = 0; i < 2; i++) { float n = i == 0 ? 240. : 420., s = i == 0 ? 1. : .7; vec2 p = vec2(az * n, up * n * .135); float band = smoothstep(.42, .8, h11(floor(az * n / (i == 0 ? 7. : 11.)) + float(i) * 77.)); vec2 r = rain(vec2(p.x, -p.y), t * s, 1.6); c += (vec3(.50, .55, .66) * r.x + vec3(.95, .98, 1.) * r.y * .8) * band * s * .62; }
         return c * fade;
       }
       void main(){

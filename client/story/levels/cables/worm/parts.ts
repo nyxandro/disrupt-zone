@@ -14,7 +14,7 @@ const ring = (R: number, r: number, seg = 20, rad = 5) => F.form(`worm-ring${R},
 /** Кинескоп на теле лицом наружу (вверх): w — ширина, экран показывает бегущий код. */
 function tv(f: WormForge, w: number, x: number, y: number, z: number, glow: number, c: string = C.beige): void {
   f.box(w, 0.34, w * 0.84, c, x, y, z, { c: 0.05 }); f.box(w * 0.86, 0.03, w * 0.7, C.ink, x, y + 0.17, z, { c: 0.01 }); f.add(bulge, '#ffffff', x, y + 0.18, z, { live: true, glow, s: [w * 0.78, 1, w * 0.62], rough: 0.25 });
-  for (let i = 0; i < 3; i++) f.cyl(0.03, 0.03, 0.03, C.brown, x + w * (0.2 + i * 0.09), y + 0.18, z + w * 0.38, { seg: 6, c: 0 });
+  for (let i = 0; i < 3; i++) f.cyl(0.03, 0.03, 0.03, C.brown, x + w * (0.2 + i * 0.09), y + 0.18, z + w * 0.38, { seg: 4, c: 0 });
 }
 const TAGS: readonly WormCell[] = ['s1987', 'sTouch', 'sTemp', 'sTodo', 'sVasya', 'sRoot'], DISKS: readonly WormCell[] = ['floppyA', 'floppyB', 'floppyC', 'floppyD'];
 
@@ -22,7 +22,7 @@ const TAGS: readonly WormCell[] = ['s1987', 'sTouch', 'sTemp', 'sTodo', 'sVasya'
 function segment(f: WormForge, i: number): void {
   const k = girth(segAt(i)) / 1.75, plug = PLUGS.indexOf(i), kind = i % 4, R = 1.46;
   f.on(i + 1, () => f.in(0, 0, 0, [0, 0, 0], () => {
-    f.cyl(1.34, 1.34, 1.02, C.deep, 0, 0, 0, { r: ALONG, seg: 14, c: 0.05, rough: 0.5, metal: 0.4 }); f.add(ring(1.44, 0.075, 22, 5), C.amber, 0, 0, -0.56, { rough: 0.4, metal: 0.3 }); f.add(ring(1.44, 0.075, 22, 5), C.steel, 0, 0, 0.56, METAL);
+    f.cyl(1.34, 1.34, 1.02, C.deep, 0, 0, 0, { r: ALONG, seg: 14, c: 0.05, rough: 0.5, metal: 0.4 }); f.add(ring(1.44, 0.08, 18, 4), C.amber, 0, 0, -0.56, { rough: 0.4, metal: 0.3 }); f.add(ring(1.44, 0.08, 18, 4), C.steel, 0, 0, 0.56, METAL);
     for (let n = 0; n < 8; n++) f.round((n / 8) * PI * 2, () => {
       const belly = n === 4, back = n === 0, low = n === 3 || n === 5, q = (i * 5 + n * 3) % 7;
       if (belly && plug >= 0) return;
@@ -36,7 +36,7 @@ function segment(f: WormForge, i: number): void {
       if (low) {
         f.box(0.98, 0.24, 1.0, q > 3 ? C.tan : C.grey, 0, R, 0, { c: 0.05 }); f.pic('vent', 0.8, 0, R + 0.125, 0, UP);
         // Ролики от офисного кресла: ползёт он на них.
-        if (plug < 0 && k > 0.6) f.in((n === 3 ? 1 : -1) * 0.18, R + 0.1, 0, [0, 0, 0], () => { f.cyl(0.07, 0.09, 0.22, C.steel, 0, 0.1, 0, { seg: 7, c: 0, ...METAL }); f.box(0.2, 0.1, 0.3, C.ink, 0, 0.24, 0, { c: 0.03 }); for (const s of [-1, 1]) f.cyl(0.2, 0.2, 0.1, C.ink, s * 0.12, 0.36, 0.04, { r: [0, 0, HALF], seg: 12, c: 0.03, rough: 0.3 }); });
+        if (plug < 0 && k > 0.6) f.in((n === 3 ? 1 : -1) * 0.18, R + 0.1, 0, [0, 0, 0], () => { f.cyl(0.07, 0.09, 0.22, C.steel, 0, 0.1, 0, { seg: 7, c: 0, ...METAL }); f.box(0.2, 0.1, 0.3, C.ink, 0, 0.24, 0, { c: 0.03 }); for (const s of [-1, 1]) f.cyl(0.2, 0.2, 0.1, C.ink, s * 0.12, 0.36, 0.04, { r: [0, 0, HALF], seg: 9, c: 0.03, rough: 0.3 }); });
         return;
       }
       // Бока: системники, платы, экраны и решётки вперемешку; кое-где панель потеряна — видно кабели.
@@ -54,7 +54,7 @@ function segment(f: WormForge, i: number): void {
       const lid = f.bone(`lid${plug}`, 0, R + 0.2, -0.62); f.on(lid, () => { f.box(1.42, 0.13, 1.28, '#ffc928', 0, 0.06, 0.62, { c: 0.05 }); f.pic('lid', 1.16, 0, 0.13, 0.62); f.box(1.5, 0.12, 0.12, C.ink, 0, 0.02, 0, { c: 0.03 }); for (const s of [-1, 1]) f.box(0.16, 0.2, 0.22, C.ink, s * 0.5, 0.06, 1.24, { c: 0.03 }); });
     });
     // Лёд нарастает на рёбрах.
-    for (let n = 0; n < 9; n++) { const a = n * 0.72 + i * 1.9; f.round(a, () => f.crystal(0, 1.5, ((n * 7) % 5) * 0.2 - 0.4, [Math.sin(n * 2.1) * 0.3, 0.55 + ((n * 3 + i) % 5) * 0.16, Math.cos(n * 1.7) * 0.32], 0.11 + (n % 3) * 0.035)); }
+    for (let n = 0; n < 7; n++) { const a = n * 0.92 + i * 1.9; f.round(a, () => f.crystal(0, 1.5, ((n * 7) % 5) * 0.2 - 0.4, [Math.sin(n * 2.1) * 0.3, 0.55 + ((n * 3 + i) % 5) * 0.16, Math.cos(n * 1.7) * 0.32], 0.11 + (n % 3) * 0.035)); }
   }, k));
 }
 
@@ -87,7 +87,7 @@ function jaw(f: WormForge, n: number): void {
 /** Монитор-глаз лицом в -Z. */
 function eye(f: WormForge, w: number, hat: boolean): void {
   const h = w * 0.8; f.box(w, h, w * 0.3, C.beige, 0, 0, 0, { c: 0.07 }); f.box(w * 0.82, h * 0.8, w * 0.36, C.tan, 0, 0, w * 0.28, { c: 0.09 }); f.box(w * 0.5, h * 0.5, w * 0.22, C.beige, 0, 0, w * 0.52, { c: 0.06 }); f.box(w * 0.88, h * 0.82, 0.04, C.ink, 0, h * 0.03, -w * 0.15, { c: 0.01 });
-  f.add(bulge, '#ffffff', 0, h * 0.03, -w * 0.17, { live: true, glow: LIT.eye + 1.9, r: [-HALF, 0, PI], s: [w * 0.8, 1, h * 0.74], rough: 0.2 }); for (let i = 0; i < 3; i++) f.box(0.07, 0.045, 0.03, C.amber, w * (0.14 + i * 0.1), -h * 0.44, -w * 0.16, { c: 0, glow: LIT.accent + 3 });
+  f.add(bulge, '#ffffff', 0, h * 0.03, -w * 0.17, { live: true, glow: LIT.eye + 1.9, r: [-HALF, PI, 0], s: [w * 0.8, 1, h * 0.74], rough: 0.2 }); for (let i = 0; i < 3; i++) f.box(0.07, 0.045, 0.03, C.amber, w * (0.14 + i * 0.1), -h * 0.44, -w * 0.16, { c: 0, glow: LIT.accent + 3 });
   // Козырёк-бровь.
   f.box(w * 1.06, 0.1, w * 0.3, C.brown, 0, h * 0.54, -w * 0.12, { c: 0.03, r: [0.2, 0, 0] });
   if (!hat) return;

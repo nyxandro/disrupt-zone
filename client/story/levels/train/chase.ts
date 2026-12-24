@@ -9,7 +9,7 @@ import { DeadlineView } from './deadline/view';
 type Key = readonly [t: number, z: number, lean: number, act: number];
 const RUNS: Record<number, readonly Key[]> = {
   // Начало уровня: догоняет издали и отстаёт — пока.
-  1: [[0, 235, 0, DL.ARRIVE], [5.5, 168, 0, DL.ARRIVE], [9, 160, 0, DL.ROAR], [16, 250, 0, DL.IDLE]],
+  1: [[0, 250, 0, DL.ARRIVE], [6, 190, 0, DL.ARRIVE], [13, 142, 0, DL.ARRIVE], [18, 136, 0, DL.ROAR], [26, 250, 0, DL.IDLE]],
   // Ресторан: подъезжает к левым окнам, прижимается циферблатом, орёт и уходит назад.
   2: [[0, 60, 0.4, DL.ARRIVE], [2.6, 9, 0.9, DL.IDLE], [4, 5, 0.9, DL.ROAR], [6.8, 1, 0.9, DL.ROAR], [9, 20, 0.6, DL.IDLE], [13, 130, 0, DL.IDLE]],
   // Расцепка: висит над хвостом, жуёт его и рвётся вслед.

@@ -68,16 +68,19 @@ function* code(s: Stage): Flow {
   const wait = () => s.guide({ go: [31.6, Y, 31] });
   const arm = (on: boolean) => { for (const [i, id] of KEYS.entries()) s.arm(id, on && !want.slice(0, got).includes(i)); };
   wait(); arm(true);
-  let since = s.tick, hints = 0;
+  let since = s.tick, helped = false, stuck = false;
   while (got < CODE) {
     const idle = (s.tick - since) / 60, dumb = botsOnly(s);
-    // Одни боты код «читают» сами; людям через время подсказывает Скрепыч, а потом помогает бот.
-    if (shown && idle > (dumb ? 3 : 34)) { if (!dumb && !hints) { hints++; s.say('clip', `Подглядел! Следующий знак — ${SIGN_NAMES[want[got]]}.`); } s.guide({ use: KEYS[want[got]] }); }
+    // Одни боты код «читают» сами. Людям через время подсказывает Скрепыч: гасит лишние знаки и шлёт бота; застряли раз — дальше ждём меньше.
+    if (shown && !helped && idle > (dumb ? 3 : stuck ? 9 : 30)) {
+      helped = true; const next = want[got]; arm(false); s.arm(KEYS[next], true); s.guide({ use: KEYS[next] });
+      if (!dumb) { s.say('clip', stuck ? `Дальше — ${SIGN_NAMES[next]}.` : `Подглядел! Нужный знак — ${SIGN_NAMES[next]}. Остальные я выключил, не благодарите.`); stuck = true; }
+    }
     const i = KEYS.findIndex((id, n) => !want.slice(0, got).includes(n) && s.used(id));
     if (i < 0) { yield; continue; }
-    since = s.tick; hints = 0; wait();
-    if (i === want[got]) { got++; s.progress(got); s.arm(KEYS[i], false); s.cue('key', { n: got }); s.cue('code', { s: want.join(','), n: got }); yield* s.wait(0.4); continue; }
-    arm(false); got = 0; s.progress(0); s.cue('nope', { n: i }); s.cue('code', { s: want.join(','), n: 0 });
+    since = s.tick; wait();
+    if (i === want[got]) { got++; s.progress(got); s.arm(KEYS[i], false); s.cue('key', { n: got }); s.cue('code', { s: want.join(','), n: got }); yield* s.wait(0.4); if (helped) { helped = false; arm(got < CODE); } continue; }
+    arm(false); got = 0; helped = false; s.progress(0); s.cue('nope', { n: i }); s.cue('code', { s: want.join(','), n: 0 });
     s.announce('НЕВЕРНО', `«${SIGN_NAMES[i]}» — это пароль от вай-фая. Сначала!`, 'warn');
     s.strike({ shape: 'box', at: [33.4, Y + 0.02, 33.4], yaw: 0, r: 11, w: 2.6, delay: 0.8, dmg: 10, push: 3, up: 4, look: 'shock' });
     s.wave([{ kind: 'intern', at: GUARD, n: 1, how: 'poof' }]);

@@ -12,11 +12,14 @@ import { CAUSE, W } from '../../../../shared/weapons';
 import type { Flow, MobBody, MobBrain, Stage } from '../../api';
 import { sec } from '../../mobs/kit';
 import { SIGNAL } from '../../mobs/signals';
+import { fling, light } from './knock';
 
 const MID = (CARS.aft[1] + CARS.fore[0]) / 2, Z0 = CARS.fore[0], Z1 = CARS.aft[1];
 /** Прочность клапана в долях здоровья и сколько секунд на все. */
 const VALVE_HP = 0.021, VALVE_TIME = 11;
 const OPEN_TIME = 9, FINAL_TIME = 26;
+/** Сколько секунд держать обе стрелки разом и где на пути они бьют Дедлайну под колёса. */
+const RAILS_TIME = 2, SWITCH_Z = Z1 - 4;
 /** Честный срок на циферблате: истёк — бьёт по всем и переносит. */
 const TERM = 170, MORE = 60;
 const EASE = [1.2, 1, 0.85] as const;
@@ -34,6 +37,8 @@ export class Deadline implements MobBrain {
   private cut: '' | 'broken' | 'phase' = '';
   private readonly valve = [0, 0, 0];
   private term = 0; private look = true;
+  /** Когда снова можно пошутить про своих. */
+  private friendlyAt = 0;
   /** Доехал до арены; started — сценарий дал знак начинать. */
   here = false; started = false;
 
@@ -124,6 +129,8 @@ export class Deadline implements MobBrain {
       for (const [n, on, y] of [[0, high, HAND_HIGH], [1, low, HAND_LOW]] as const) if (on) {
         const z = m.s.z + HAND_AT[n];
         s.beam(`${m.id}:hand${n}`, [BX + 5, y, z], [BX + HAND_REACH, y, z], { r: HAND_R, dps: 230, look: n ? 'laser' : 'shock', warn });
+        // Стажёров никто не предупреждал: стрелка сносит и своих.
+        if (!warn) for (const q of s.mobs) if (light(q) && q.grounded && Math.abs(q.s.z - z) < q.def.half + 0.2 && q.s.y < y && q.s.y + q.def.height > y) this.friendly(s, q, [6.5, 5, -dir * v]);
       }
     };
     for (let k = 0; k < sec(0.95); k++) { const e = Math.min(1, k / 36); m.s.p2 = e * high; m.s.p3 = e * low; blade(true); yield; }
@@ -133,6 +140,14 @@ export class Deadline implements MobBrain {
     s.act(m, DL.IDLE);
     yield* this.hold(0.5 * this.pause(s));
   }.bind(this);
+
+  /** Досталось своему. Извиняться не будет. */
+  private friendly(s: Stage, q: MobBody, v: V3): void {
+    fling(s, q, v);
+    if (s.tick < this.friendlyAt) return;
+    this.friendlyAt = s.tick + sec(45);
+    s.say('deadline', ['Стажёр не считается! Он не в штате!', 'Своих не бросаем! Своих — сбрасываем!', 'Минус одна ставка. Экономия!'][Math.floor(s.rnd() * 3)]);
+  }
 
   /** Кулак-шестерня поперёк настила; со второй фазы от удара бежит волна. */
   private *slam(m: MobBody, s: Stage): Flow {
@@ -144,7 +159,10 @@ export class Deadline implements MobBrain {
     s.act(m, DL.SLAM);
     const wave = this.phase > 1;
     s.strike({ shape: 'box', at: [-HALF_A - 0.4, 0.02, z], yaw: -Math.PI / 2, r: 9.8, w: 3.3, delay: 1.15, dmg: 27, push: 6, up: 5, look: 'slam', by: m,
-      then: () => { if (wave) s.strike({ shape: 'ring', at: [-1, 0.02, z], r: 1.8, r2: 14, delay: 0, life: 1.4, dmg: 13, up: 4, look: 'shock', by: m }); } });
+      then: () => {
+        for (const q of s.mobs) if (light(q) && Math.abs(q.s.z - z) < 1.8) this.friendly(s, q, [7.5, 6, 0]);
+        if (wave) s.strike({ shape: 'ring', at: [-1, 0.02, z], r: 1.8, r2: 14, delay: 0, life: 1.4, dmg: 13, up: 4, look: 'shock', by: m });
+      } });
     yield* this.hold(2.3);
     s.act(m, DL.IDLE);
     yield* this.hold(0.45 * this.pause(s));
@@ -252,20 +270,37 @@ export class Deadline implements MobBrain {
     s.flag(m, MOB.SAFE, false);
   }
 
+  /** На разгоне из трубы летят угли: держать рычаг спокойно не дадут. */
+  private spark(m: MobBody, s: Stage): void {
+    const p = s.squad.length ? s.squad[Math.floor(s.rnd() * s.squad.length)] : null;
+    if (!p) return;
+    const at: V3 = [Math.max(-HALF_A + 0.8, Math.min(HALF_A - 0.8, p.x + (s.rnd() - 0.5) * 2.4)), 0.02, Math.max(Z0 + 0.8, Math.min(Z1 - 0.8, p.z + (s.rnd() - 0.5) * 2.4))];
+    s.strike({ shape: 'circle', at, r: 1.5, delay: 1.4, dmg: 12, push: 2, up: 3, look: 'code', by: m }); s.emote(m, 'digit', { p: at });
+  }
+
   /** Последний разгон: неуязвим, пока не переведут стрелку. */
   private *final(m: MobBody, s: Stage): Flow {
     s.act(m, DL.FINAL); this.look = false;
     s.say('deadline', 'Раз так — ТАРАН! До конца года успею!');
     s.arm('railL', true); s.arm('railR', true);
-    for (;;) {
-      yield* this.go(m, s, Z1 + 26, 14);
-      s.goal('Переведите стрелку, пока не протаранил', { hint: 'Два рычага на носу, держать одновременно', seconds: FINAL_TIME, icon: 'use' });
+    for (let both = 0; ;) {
+      yield* this.go(m, s, Z1 + 22, 16);
+      s.goal('Переведите стрелку, пока не протаранил', { hint: 'Два рычага на носу поезда. Держать оба сразу, пока не щёлкнет', seconds: FINAL_TIME, icon: 'use' });
       s.emote(m, 'charge');
       for (let k = 0, n = sec(FINAL_TIME); k < n; k++) {
         m.s.p6 = k / n; m.s.p5 = Math.ceil((n - k) / 60);
-        // К концу срока подъезжает всё ближе.
-        s.glide(m, [BX, RAILTOP, Z1 + 26 - (k / n) * 30], 3);
-        if (s.used('railL') && s.used('railR')) { this.done = true; s.arm('railL', false); s.arm('railR', false); return; }
+        // Чем ближе срок, тем быстрее догоняет: растёт на глазах.
+        s.glide(m, [BX, RAILTOP, Z1 + 22 - (k / n) ** 1.6 * 38], 7);
+        if (k % 170 === 60) this.spark(m, s);
+        both = s.used('railL') && s.used('railR') ? both + 1 : Math.max(0, both - 2);
+        if (both >= sec(RAILS_TIME)) {
+          s.arm('railL', false); s.arm('railR', false); s.goal('', {});
+          s.say('deadline', 'Я уже подъезжа… стоп. Почему Я ПОВОРАЧИВАЮ?!');
+          // Влетает на стрелку с разгона: прощание снимают у нас под носом, а не за полкилометра.
+          yield* this.go(m, s, Math.min(SWITCH_Z, m.s.z - 4), 26);
+          this.done = true;
+          return;
+        }
         yield;
       }
       s.strike({ shape: 'box', at: [-HALF_A - 0.3, 0.02, MID], yaw: -Math.PI / 2, r: 5.4, w: 39, delay: 1, dmg: 32, push: 8, up: 5, look: 'fire', by: m });

@@ -14,6 +14,8 @@ const TANK: readonly Box[] = [
   [-2.6, -0.3, -4.2, 2.6, 1.75, 4.2], [-2.1, 1.75, -4.2, 2.1, LAND, 4.2], [-1.5, LAND, -3.6, 1.5, ROOF, 3.6], [-0.6, ROOF, -0.6, 0.6, 4.05, 0.6],
   [-1.5, LAND, -4, 1.5, LAND + 0.3, -3.6], [-1.5, LAND, 3.6, 1.5, LAND + 0.3, 4],
   [-2.5, -0.3, -6.4, 2.5, LAND, -4.2], [-2.5, -0.3, 4.2, 2.5, LAND, 6.4],
+  // Поручни по углам площадок: без них с угла шагали мимо плеча прямо в сугроб.
+  ...([[-1, -1], [-1, 1], [1, -1], [1, 1]] as const).map(([x, z]): Box => [Math.min(x * 2.08, x * 2.5), LAND, z * 4.26 - 0.05, Math.max(x * 2.08, x * 2.5), LAND + 1, z * 4.26 + 0.05]),
 ];
 const BOOTH: readonly Box[] = [[-0.75, 0, -1.15, 0.75, 0.5, -0.6], [-0.75, 0.5, -1.15, 0.75, 1.2, -0.97], [-0.75, 0, 0.6, 0.75, 0.5, 1.15], [-0.75, 0.5, 0.97, 0.75, 1.2, 1.15], [-0.75, 0, -0.33, 0.75, 0.77, 0.33]];
 
@@ -27,7 +29,7 @@ export const TRAIN_PROPS = {
   cannon: p(2.4, 2.4, 2.2, true, [[-1.1, 0, -1, 1.1, 1.5, 1]]),
   // вагоны изнутри
   booth: p(1.5, 1.25, 2.3, true, BOOTH), bar: p(0.75, 1.1, 5.2), samovar: air(0.7, 0.95, 0.6), menuBoard: wall(2.2, 1.1, 0.06), cabinLamp: air(0.6, 0.4, 0.6),
-  qaDesk: p(1.6, 1.35, 0.8), bugTank: p(0.8, 1.7, 0.8), ceilDesk: air(1.7, 1.3, 0.9), popup: air(1.3, 0.9, 0.12), kanban: wall(2.6, 1.3, 0.06),
+  qaDesk: p(1.6, 1.35, 0.8), bugTank: p(0.8, 1.7, 0.8), ceilDesk: air(1.7, 1.3, 0.9), popup: air(1.3, 0.9, 0.12), kanban: wall(2.6, 1.3, 0.06), note: wall(1.1, 0.7, 0.03),
   vipSofa: p(2.3, 0.95, 1), champagne: p(0.9, 1.9, 0.9), goldBoss: p(0.95, 2.3, 0.95), vipTable: p(1.5, 0.8, 1.5),
   // снаружи
   roofVent: p(0.9, 0.55, 0.9), roofFan: p(1.3, 0.5, 1.3), snowdrift: air(2.4, 0.4, 1.8), icicles: air(2.4, 0.6, 0.1), tree: p(1.6, 2.9, 1.6, true, [[-0.3, 0, -0.3, 0.3, 2, 0.3]]),
@@ -38,7 +40,7 @@ export type TrainProp = keyof typeof TRAIN_PROPS;
 registerBreakables('train', {
   logPile: { hp: 520, stuff: 'wood' }, rackBlock: { hp: 480, stuff: 'electronics', stays: true }, cargo: { hp: 300, stuff: 'wood' }, luggage: { hp: 170, stuff: 'cloth' }, coalBin: { hp: 700, stuff: 'metal', stays: true },
   booth: { hp: 320, stuff: 'soft' }, bar: { hp: 620, stuff: 'wood' }, samovar: { hp: 40, stuff: 'metal' }, menuBoard: { hp: 60, stuff: 'wood' }, cabinLamp: { hp: 26, stuff: 'glass' },
-  qaDesk: { hp: 210, stuff: 'electronics' }, bugTank: { hp: 70, stuff: 'glass' }, ceilDesk: { hp: 90, stuff: 'electronics' }, popup: { hp: 20, stuff: 'electronics' }, kanban: { hp: 80, stuff: 'paper' },
+  qaDesk: { hp: 210, stuff: 'electronics' }, bugTank: { hp: 70, stuff: 'glass' }, ceilDesk: { hp: 90, stuff: 'electronics' }, popup: { hp: 20, stuff: 'electronics' }, kanban: { hp: 80, stuff: 'paper' }, note: { hp: 20, stuff: 'paper' },
   vipSofa: { hp: 420, stuff: 'soft' }, champagne: { hp: 60, stuff: 'glass' }, goldBoss: { hp: 900, stuff: 'metal', stays: true }, vipTable: { hp: 260, stuff: 'wood' },
   roofVent: { hp: 120, stuff: 'metal' }, tree: { hp: 150, stuff: 'plant' }, arrow: { hp: 80, stuff: 'electronics' }, lantern: { hp: 26, stuff: 'glass' }, poster: { hp: 26, stuff: 'paper' }, banner: { hp: 39, stuff: 'cloth' },
 });
@@ -88,6 +90,7 @@ put('qaDesk', 1.75, 0, -7.9, 3, 0); put('qaDesk', 1.75, 0, -11.7, 3, 1); put('ce
 put('bugTank', -2.0, 0, -14.6, 0, 0); put('qaDesk', -1.8, 0, -17.4, 1, 2); put('bugTank', 2.0, 0, -18.4, 0, 1); put('kanban', -2.54, 1.0, -7.6 - 1, 1, 0); put('kanban', 2.54, 1.0, -13.9 - 0.6, 3, 1);
 for (const z of [-9.4, -17]) put('cabinLamp', 0, 2.6, z, 0, 1);
 put('poster', -1.75, 0.75, -12.9, 0, 3); put('poster', 1.75, 0.75, -12.9, 0, 4);
+put('note', -2.54, 1.35, -13.85, 1, 0); put('note', 2.54, 1.3, -6.95, 3, 1); put('note', -2.54, 1.3, -6.95, 1, 2);
 // ───────────── двор ─────────────
 put('cargo', -1.8, 0, -26.6, 0, 1); put('lantern', -2.4, 0, -22.9); put('lantern', 2.4, 0, -32.6); put('arrow', 1.4, 0, -31.4, 0, 5); put('tree', -1.5, 1.15, -31.9, 0, 2);
 // ───────────── прицеп с серверами ─────────────

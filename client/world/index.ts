@@ -72,6 +72,15 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
 
   const lights = createLights(map, look, quality), glass = createGlass(world), pickups = createPickups(), air = createAir(map, look), sky = look.sky();
   group.add(lights.group, glass.group, pickups.group, air.group, sky);
+  /**
+   * Лампы, выключенные настройкой качества, держим вне сцены. Прогрев шейдеров (client/game/warmup.ts) показывает всё скрытое,
+   * а программа зависит от числа ламп: собрались бы не те, и первый же выстрел или разлёт мебели в бою вставал бы на полсекунды.
+   */
+  const dark = new Set<THREE.Object3D>(), stow = () => {
+    for (const o of [...lights.group.children]) if (!o.visible) { dark.add(o); o.removeFromParent(); }
+    for (const o of dark) if (o.visible) { dark.delete(o); lights.group.add(o); }
+  };
+  stow();
   const breakage = new Breakage({ map, merger, contact, casters, live: parts, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
   breakage.detail = WRECKS[quality];
   group.add(breakage.group, sample);
@@ -120,7 +129,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     breakage,
     setProp: (i, stage) => breakage.set(i, stage),
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
-    setQuality(q) { lights.setQuality(q); air.group.visible = q !== 'low'; breakage.detail = WRECKS[q]; },
+    setQuality(q) { lights.setQuality(q); stow(); air.group.visible = q !== 'low'; breakage.detail = WRECKS[q]; },
     dispose() {
       scene.remove(group);
       if (scene.environment === env) { scene.environment = before.env; scene.environmentIntensity = before.k; scene.background = before.bg; }

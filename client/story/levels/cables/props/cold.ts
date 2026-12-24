@@ -52,7 +52,7 @@ const iceberg: PropSpec = { variants: 3, base: 0.8, shared: true, make(b, v) {
   }
   // Лёд: гранёная глыба с белыми рёбрами и снежной шапкой.
   const block = F.form(`iceberg${v}`, () => { const g = F.cyl(0.5, 0.6, 1.62, 7, 0.1).clone(), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const a = Math.round(Math.atan2(p.getZ(i), p.getX(i)) * 1.114) + (p.getY(i) > 0 ? 9 : 0), k = 0.93 + (Math.sin(a * 12.9 + v) * 0.5 + 0.5) * 0.12; p.setXYZ(i, p.getX(i) * k, p.getY(i), p.getZ(i) * k * 0.9); } const f = g.toNonIndexed(); f.computeVertexNormals(); f.setIndex(Array.from({ length: f.getAttribute('position').count }, (_, i) => i)); return f; });
-  b.raw(block, glass('#aee6ff', 0.4, 0.04), 0, 0.84, 0); b.puff(0.74, 0.1, 0.66, C.white, 0.03, 1.64, 0, { p: 2.6, seg: 3, f: 'soft' }); for (let i = 0; i < 6; i++) { const a = i * 1.05 + v; b.box(0.03, 0.5 + (i % 3) * 0.3, 0.03, C.white, Math.cos(a) * 0.52, 0.5 + (i % 3) * 0.1, Math.sin(a) * 0.47, { r: [Math.sin(a) * 0.05, 0, -Math.cos(a) * 0.05], c: 0.008, f: 'soft' }); }
+  b.raw(block, glass('#aee6ff', 0.4, 0.04), 0, 0.84, 0); b.puff(0.74, 0.1, 0.66, C.white, 0.03, 1.64, 0, { p: 2.6, seg: 3, f: 'soft' }); icicles(b, 7, -0.36, 0.36, 1.62, 0.36, 0.3, 60 + v); icicles(b, 7, -0.36, 0.36, 1.62, -0.36, 0.3, 70 + v);
   tag(b, 'frozen', 0.56, 0, 0.34, 0.56, [-0.06, 0, 0.04]);
 } };
 

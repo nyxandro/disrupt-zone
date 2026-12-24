@@ -26,19 +26,20 @@ export class Homes {
   private readonly smoke = new THREE.InstancedMesh(F.puff(1, 1, 1, 2.2, 3), new THREE.MeshStandardMaterial({ color: '#fff4fa', roughness: 1, emissive: '#ffb0d8', emissiveIntensity: 0.18 }), HOUSES.length * PUFFS);
   private readonly m = new THREE.Matrix4(); private readonly spot = new THREE.Vector3();
   constructor(private readonly s: LevelScene) {
-    HOUSES.forEach((h, i) => {
+    HOUSES.forEach((h) => {
       const g = new THREE.Group(), z = HOUSE.half; g.position.set(h.x, H.houses, h.z); g.rotation.y = h.rot * Math.PI / 2;
       const at = (o: THREE.Object3D, x: number, y: number, d: number, tilt = 0) => { o.position.set(x, y, z + d); o.rotation.z = tilt; g.add(o); return o; };
       // Порядок — как в ODD: дым, ладонь, часы, дверь, окно, табличка.
-      const none = () => new THREE.Group(), ok = [none(), at(hand(5), -1.55, 3.75, 0.72), at(clock(false), 0, 2.78, 0.16), none(), at(pane(), -1.55, 1.55, 0.05), at(plate(false), 1.42, 2.05, 0.04)];
-      const bad = [none(), at(hand(6), -1.55, 3.75, 0.72), at(clock(true), 0, 2.8, 0.16), none(), at(pane(), -2.75, 1.95, 0.55, 0.5), at(plate(true), 1.42, 2.05, 0.04)];
+      const none = () => new THREE.Group(), ok = [none(), at(hand(5), -1.55, 3.75, 0.72), at(clock(false), -1.5, 2.42, 0.14), none(), at(pane(), -1.5, 1.32, 0.05), at(plate(false), 1.42, 2.05, 0.04)];
+      const bad = [none(), at(hand(6), -1.55, 3.75, 0.72), at(clock(true), -1.5, 2.5, 0.14), none(), at(pane(), -2.85, 1.8, 0.6, 0.5), at(plate(true), 1.42, 2.05, 0.04)];
+      for (const o of [ok[2], bad[2], ok[4]]) o.scale.setScalar(0.88);
       const f = at(fake(), 0, 1.35, 0.3); this.sets.push({ ok, bad, fake: f }); this.root.add(g);
       g.traverse((o) => { o.castShadow = false; });
     });
     this.smoke.frustumCulled = false; this.root.add(this.smoke);
   }
   update(t: number, eye: THREE.Vector3): void {
-    const st = stateOf(this.s); this.root.visible = Math.hypot(eye.x - (-22), eye.z - 22) < 75;
+    const st = stateOf(this.s); this.root.visible = Math.hypot(eye.x - (-22), eye.z - 22) < 52;
     if (!this.root.visible) return;
     this.sets.forEach((q, i) => {
       const odd = st.odd ? st.odd[i] : -1; for (let k = 0; k < ODD.length; k++) { q.ok[k].visible = k !== odd; q.bad[k].visible = k === odd; } q.fake.visible = (st.out >> i & 1) === 1;

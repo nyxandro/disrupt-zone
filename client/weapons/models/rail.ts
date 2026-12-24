@@ -20,6 +20,18 @@ function lensGeo() {
   lensShape = mergeGeometries([dome, back]); return lensShape;
 }
 
+/** Клякса термопасты лицом в −X: рваный край и завитки, как после размазывания пальцем. */
+function dollop(): THREE.BufferGeometry {
+  const rows = 8, n = 30, pos = [-0.0062, 0, 0], idx: number[] = [], g = new THREE.BufferGeometry();
+  for (let i = 1; i <= rows; i++) for (let j = 0; j < n; j++) {
+    const q = i / rows, a = (j / n) * Math.PI * 2, edge = q * (1 + 0.1 * Math.sin(a * 3 + 0.7) + 0.07 * Math.sin(a * 5 + 2) + 0.05 * Math.sin(a * 8));
+    pos.push(-0.0048 * (1 - q ** 3) ** 0.6 - 0.0021 * Math.sin(q * 13 - a * 2) * (1 - q ** 6) * Math.min(1, q * 3), Math.cos(a) * edge * 0.02, Math.sin(a) * edge * 0.026);
+    const at = 1 + (i - 1) * n, k = (j + 1) % n;
+    if (i === 1) idx.push(0, at + k, at + j); else idx.push(at - n + j, at + k, at + j, at - n + j, at - n + k, at + k);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 export function railGun(team: TeamId, fp = false): WeaponModel {
   const tc = TEAMS[team].color, lod = fp ? '/fp' : '';
   const root = new THREE.Group();
@@ -43,7 +55,7 @@ export function railGun(team: TeamId, fp = false): WeaponModel {
   const lens = new THREE.Mesh(lensGeo(), lensGlass());
   lens.position.set(0, SCOPE.y, SCOPE.z);
   // Тюбик термопасты живёт в модели: при перезарядке он «выезжает» на кристалл
-  const paste = part(forged('rail/paste', (f) => { f.add(new THREE.SphereGeometry(1, 10, 6), '#dfe6f2', 0, 0, 0, { sx: 0.006, sy: 0.02, sz: 0.026, rough: 0.2, metal: 0.4, tex: 'none' }); }), -0.0395, CY, FAN_Z[1]);
+  const paste = part(forged('rail/paste', (f) => { f.add(dollop(), '#98a2b0', 0, 0, 0, { rough: 0.34, metal: 0.25, tex: 'none', wear: 0, ao: 0 }); }), -0.0395, CY, FAN_Z[1]);
   paste.visible = false;
   const chain = new Dangle('monocle', fp ? 4 : 3, 0.0225, (f) => { for (const i of [0, 1]) f.torus(0.0046, 0.0012, '#d9a02e', 0, 0, -0.0055 - i * 0.0112, { ry: Math.PI / 2, rz: i * Math.PI / 2, sx: 1.5, ...GOLD, tex: 'none' }, fp ? 7 : 5, 3); }, null, { stiff: 55, follow: 60, damp: 3.5 });
   chain.group.position.set(0.0452, SCOPE.y - 0.0075, SCOPE.z);

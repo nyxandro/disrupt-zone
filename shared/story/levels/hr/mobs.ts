@@ -32,23 +32,26 @@ export const BOSS = {
   OFFENDED: 13,
 } as const;
 
-/** Во сколько раз она больше человека: 12 метров с причёской. */
-export const BOSS_K = 6;
+/** Во сколько раз она больше человека: 15 метров с причёской. */
+export const BOSS_K = 7.5;
+/** Поза p0..p7 записана для роста вшестеро больше человека; столько метров мира в одном метре позы. */
+export const BOSS_U = 6, BOSS_Z = BOSS_K / BOSS_U;
 /** Рост суставов на модели обычного размера, м; с ними же лепится тело (client/story/levels/hr/boss). */
 export const BOSS_FRAME = { hips: 0.93, spine: 1.03, chest: 1.19, neck: 1.42, head: 1.475, shoulderX: 0.232, shoulderY: 1.345, elbowY: 0.965, handY: 0.6, hipX: 0.085, hipY: 0.89, kneeY: 0.5, footY: 0.135 } as const;
 /** Где плечо и голова над тазом вдоль наклонённой спины, м. */
-const NECK = (BOSS_FRAME.neck - BOSS_FRAME.hips) * BOSS_K, HIPS = BOSS_FRAME.hips * BOSS_K;
+const NECK = (BOSS_FRAME.neck - BOSS_FRAME.hips) * BOSS_U, HIPS = BOSS_FRAME.hips * BOSS_U;
 
 /**
  * Поза: p0 — насколько опущен таз (сидит около −1.75), p1 — наклон вперёд, рад, p2 — сдвиг вбок, м,
- * p3, p4, p5 — правая кисть с печатью (x, y, z в системе босса), p6, p7 — левая ладонь (x, z).
+ * p3, p4, p5 — правая кисть с печатью (x, y, z в системе босса), p6, p7 — левая ладонь (x, z). Всё — в метрах позы (BOSS_U).
  * В третьей фазе (бит RAGE) улыбка треснула: щита больше нет, но между звонками пули берут вполсилы.
  */
 export const HR_MOBS: readonly MobDef[] = [
   {
     key: 'hr:boss', name: 'Генеральная Эйчарица', title: 'Улыбается, пока увольняет', boss: true,
-    hp: 3800, half: 1.6, height: 12, move: 'script', speed: 3, traits: ['shy'], loot: 0, top: 12.8,
+    hp: 4400, half: 1.9, height: 15, move: 'script', speed: 3, traits: ['shy'], loot: 0, top: 16,
     parts: (m, out: HitPart[]) => {
+      const from = out.length;
       const c = Math.cos(m.p1), s = Math.sin(m.p1), hy = HIPS + m.p0, at = (up: number): readonly [number, number, number] => [m.p2 * (0.4 + (0.6 * up) / NECK), hy + up * c, -up * s];
       const [bx, by, bz] = at(0.6), [cx, cy, cz] = at(1.95), [nx, ny, nz] = at(NECK), open = (m.flags & MOB.OPEN) !== 0, shield = (m.flags & MOB.SHIELD) !== 0, k = m.flags & MOB.RAGE && !open ? 0.5 : 1, hx = nx, head = ny + 1.35, hz = nz - 0.3;
       out.push({ x: bx, y: by, z: bz, r: 1.1, mult: 0.8 * k, shield }, { x: cx, y: cy, z: cz, r: 1.35, mult: 0.9 * k, shield }, { x: hx, y: head, z: hz, r: 1.45, mult: 1.35 * k, crit: true, shield, name: 'head' });
@@ -57,6 +60,7 @@ export const HR_MOBS: readonly MobDef[] = [
       if (open) out.push({ x: hx - 1.55, y: head - 0.1, z: hz - 0.35, r: 0.95, mult: 1.8, crit: true, name: 'phone' });
       if (m.p0 > -1.4) out.push({ x: 0, y: hy / 2, z: 0.1, hx: 1.15, hy: hy / 2, hz: 0.75, mult: 0.6 * k, shield });
       out.push({ x: m.p3, y: m.p4, z: m.p5, r: 1, mult: 0.5 * k, shield, name: 'hand' });
+      for (let i = from; i < out.length; i++) { const h = out[i]!; h.x *= BOSS_Z; h.y *= BOSS_Z; h.z *= BOSS_Z; if (h.r !== undefined) h.r *= BOSS_Z; else { h.hx! *= BOSS_Z; h.hy! *= BOSS_Z; h.hz! *= BOSS_Z; } }
     },
     lines: { attack: ['Вы нам не подходите!', 'Отказ!', 'Мы вам перезвоним!', 'Это был последний этап!'] },
   },

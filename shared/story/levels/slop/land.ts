@@ -1,6 +1,6 @@
 /** Земля леса: острова, тропинки, стены храма и всё, на чём стоят. */
 import type { SurfaceMat } from '../../../maps/types';
-import { Plan, toPath, type Blob, type IsleOpt } from './plan';
+import { Plan, ragged, toPath, type Blob, type IsleOpt } from './plan';
 import { ARENA, BED, H, HOUSE, HOUSES, PALM, PLATES, PLATE_HALF, atHouse } from './spots';
 
 type Way = readonly (readonly [number, number])[];
@@ -64,7 +64,8 @@ function temple(p: Plan): void {
   const y = H.temple, { x0, x1, z0, z1, mouth, mouthHigh } = TEMPLE, tile: SurfaceMat = 'slop:tile', stone: SurfaceMat = 'slop:stone';
   // Пол: дорожки между плитами светлее самих плит, под плитами — ямки не нужны, плита лежит сверху.
   p.raster([[(x0 + x1) / 2, (z0 + z1) / 2, 16, 11.5]], 1, y - 1, y, (x, z) => (x < x0 || x > x1 || z < z0 || z > z1 ? null : PLATES.some((q) => Math.abs(x - q.x) < PLATE_HALF + 0.6 && Math.abs(z - q.z) < PLATE_HALF + 0.6) || Math.abs(x - 9) < 1.6 ? tile : stone));
-  p.isle({ y: y - 1, seed: 13, rough: 0.7, blobs: [[9, -60.5, 15.5, 11.5]], paint: () => 'slop:soil', layers: [[2, 0], [3, 2.4], [3, 5.4], [2.4, 8.4]] });
+  // Земля под полом уже самого пола: на уступе снаружи застревали бы мобы.
+  p.isle({ y: y - 1, seed: 13, rough: 0.4, blobs: [[9, -60.5, 14.6, 10.4]], paint: () => 'slop:soil', layers: [[2, 0], [3, 2.4], [3, 5.4], [2.4, 8.4]] });
   // Галереи в две ступени.
   for (const [a, b] of [[x0, x0 + 4.6], [x1 - 4.6, x1]] as const) {
     p.box(stone, a, y, z0 + 1.5, b, y + 0.42, z1 - 2);
@@ -83,11 +84,15 @@ function temple(p: Plan): void {
   for (const x of [x0 - 1.2, x1]) { p.box(stone, x, y, z0 - 1.6, x + 1.2, y + 6, z0 + 5); p.box(stone, x, y, z0 + 5, x + 1.2, y + 2.6, z0 + 10); p.box(stone, x, y, z0 + 10, x + 1.2, y + 4.4, z0 + 15); p.box(stone, x, y, z0 + 15, x + 1.2, y + 1.4, z1); }
 }
 
+/** Где у арены забор: метров от середины в сторону a. Рука расшвыривает так, что без забора полбоя уходило бы на падения. */
+export const fenceAt = (a: number): number => ARENA.out * ragged(a, ARENA_SEED, 1) - 1.1;
+const ARENA_SEED = 14;
 /** Кольцо вокруг колодца, из которого лезет рука. */
 function arena(p: Plan): void {
   const { x, z, y, out, hole } = ARENA, ring: readonly Blob[] = [[x, z, out, out]], well: readonly Blob[] = [[x, z, hole, hole]];
   // Бортик колодца: об него тормозят, а не падают внутрь.
   p.raster(ring, 1, y, y + 0.55, (px, pz) => { const d = Math.hypot(px - x, pz - z); return d > hole - 0.2 && d < hole + 1 ? 'slop:stone' : null; });
   p.clip(x - PALM.half, y + PALM.y - 0.6, z - PALM.half, x + PALM.half, y + PALM.y, z + PALM.half);
-  p.isle({ y, seed: 14, blobs: ring, cut: well, paint: (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < hole + 1.5 ? 'slop:stone' : d > 12.6 && d < 14.6 ? DIRT : Math.abs(px - x) < 1.6 && pz > z ? DIRT : 'slop:moss'; }, layers: [[1, 0], [2.4, 1.2], [3, 3.6], [3, 6.2]] });
+  p.raster([[x, z, out * 1.15, out * 1.15]], 1, y, y + 3.4, (px, pz) => { const d = Math.hypot(px - x, pz - z), r = fenceAt(Math.atan2(pz - z, px - x)); return d > r - 0.35 && d < r + 1.1 ? 'clip' : null; });
+  p.isle({ y, seed: ARENA_SEED, blobs: ring, cut: well, paint: (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < hole + 1.5 ? 'slop:stone' : d > 12.6 && d < 14.6 ? DIRT : Math.abs(px - x) < 1.6 && pz > z ? DIRT : 'slop:moss'; }, layers: [[1, 0], [2.4, 1.2], [3, 3.6], [3, 6.2]] });
 }

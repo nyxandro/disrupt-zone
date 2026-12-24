@@ -22,20 +22,20 @@ export function armTree(b: Builder, key: string, a: Arm, tone: number, seed: num
     const dir: [number, number, number] = [Math.sin(q), Math.cos(q), Math.sin(yaw) * 0.55], f = fingerBulbs([top[0] + k * a.r * 1.5, top[1] + a.r * (1.5 - Math.abs(k) * 0.5), top[2] + Math.sin(yaw) * 0.2], dir, l, a.r * 0.44, { bend: [k * 0.5 || 0.2, 0.1, Math.sin(yaw * 2) > 0 ? 1 : -1], curl: 0.16 + r() * 0.22 });
     bulbs.push(...f.list); tips.push(f.tip.clone()); nails.push(nailAt(f.tip, f.dir, f.back, a.r * 0.36));
   }
-  b.art(sculpt(key, () => flesh(bulbs, { cell: a.cell, k: a.r * 0.55 })), bark(tone));
+  b.art(sculpt(key, () => flesh(bulbs, { cell: a.cell, k: a.r * 0.55, keep: 0.23 })), bark(tone));
   const t = TONES[tone % TONES.length], shape = nailShape(a.r * 0.38);
   for (const m of nails) { m.decompose(P, Q, S); E.setFromQuaternion(Q); b.add(shape, t.nail, P.x, P.y, P.z, { r: [E.x, E.y, E.z], f: 'gloss' }); }
   return tips;
 }
-/** Клуб листвы: кудрявое облако, три формы на весь лес. */
-const puffy = (n: number) => sculpt(`slop-crown${n}`, () => {
+/** Клуб листвы: кудрявое облако, три формы на весь лес; far — для дальних островков, вдвое легче. */
+const puffy = (n: number, far: boolean) => sculpt(`slop-crown${n}${far ? 'far' : ''}`, () => {
   const r = seeded(n * 71 + 5), l: Bulb[] = [{ a: [0, 0, 0], ra: 0.62 }];
   for (let i = 0; i < 9; i++) { const a = i * 2.4 + r(), y = (i / 8 - 0.45) * 0.8, d = 0.62 * Math.sqrt(Math.max(0.2, 1 - y * y)); l.push({ a: [Math.cos(a) * d, y, Math.sin(a) * d], ra: 0.3 + r() * 0.17 }); }
-  return flesh(l, { cell: 0.215, k: 0.18 });
+  return flesh(l, { cell: 0.215, k: 0.18, keep: far ? 0.18 : 0.36 });
 });
-export function crown(b: Builder, at: THREE.Vector3, size: number, n: number, tone: number, r: () => number): void {
+export function crown(b: Builder, at: THREE.Vector3, size: number, n: number, tone: number, r: () => number, far = false): void {
   const { leaf } = TONES[tone % TONES.length], art = blend(`leaf${tone % TONES.length}`, leaf[1], leaf[0], leaf[2]), many = n > 5 ? 3 : n > 3 ? 2 : 1;
-  for (let i = 0; i < many; i++) { const a = r() * 6.283, d = i ? size * 0.85 : 0, s = size * (i ? 0.72 : 1.05) * (0.9 + r() * 0.25); b.art(puffy(Math.floor(r() * 2.99)), art, at.x + Math.cos(a) * d, at.y + (i ? (r() - 0.6) * size * 0.5 : 0), at.z + Math.sin(a) * d, { r: [0, r() * 6.283, 0], s: [s * 1.12, s * 0.86, s * 1.12] }); }
+  for (let i = 0; i < many; i++) { const a = r() * 6.283, d = i ? size * 0.85 : 0, s = size * (i ? 0.72 : 1.05) * (0.9 + r() * 0.25); b.art(puffy(Math.floor(r() * 2.99), far), art, at.x + Math.cos(a) * d, at.y + (i ? (r() - 0.6) * size * 0.5 : 0), at.z + Math.sin(a) * d, { r: [0, r() * 6.283, 0], s: [s * 1.12, s * 0.86, s * 1.12] }); }
 }
 
 export const TREES: Record<string, PropSpec> = {
@@ -59,7 +59,7 @@ export const TREES: Record<string, PropSpec> = {
     // Ростки: пальцы из-под земли, у каждого свежий маникюр.
     const r = seeded(v * 7 + 3), tone = [2, 0, 1][v], t = TONES[tone], bulbs: Bulb[] = [], nails: THREE.Matrix4[] = [];
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + r() * 0.5, d = 0.18 + r() * 0.42, f = fingerBulbs([Math.cos(a) * d, -0.05, Math.sin(a) * d], [Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35], 0.5 + r() * 0.55, 0.085 + r() * 0.03, { bend: [Math.cos(a), 0, Math.sin(a)], curl: 0.15 + r() * 0.3 }); bulbs.push(...f.list); nails.push(nailAt(f.tip, f.dir, f.back, 0.075)); }
-    b.art(sculpt(`slop-sprouts${v}`, () => flesh(bulbs, { cell: 0.072, k: 0.07 })), bark(tone));
+    b.art(sculpt(`slop-sprouts${v}`, () => flesh(bulbs, { cell: 0.08, k: 0.07, keep: 0.2 })), bark(tone));
     for (const m of nails) { m.decompose(P, Q, S); E.setFromQuaternion(Q); b.add(nailShape(0.085), t.nail, P.x, P.y, P.z, { r: [E.x, E.y, E.z], f: 'gloss' }); }
     for (let i = 0; i < 5; i++) { const a = r() * 6.28; b.add(F.leaf(0.42, 0.13, 0.6), t.leaf[i % 3], Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, { r: [-0.75, -a + Math.PI / 2, 0], f: 'leaf' }); }
   } },

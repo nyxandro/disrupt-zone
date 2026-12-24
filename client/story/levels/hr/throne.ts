@@ -1,5 +1,6 @@
 /** Кресло Генеральной: стёганый трон на колёсиках. Отвёрнуто к окну, разворачивается к гостям, отлетает, когда она встаёт. */
 import * as THREE from 'three';
+import { BOSS_Z } from '../../../../shared/story/levels/hr/mobs';
 import { OFFICE } from '../../../../shared/story/levels/hr/plan';
 import { Spring } from '../../../gfx/kit';
 import { Builder, instantiate } from '../../../world/props/build';
@@ -8,6 +9,7 @@ import type { LevelScene } from '../../contracts';
 import { C, X90, Z90, neonSmile, ringForm, tag } from './props/kit';
 import { STATE } from './state';
 
+/** Кресло лепится под рост позы, поэтому растёт вместе с хозяйкой. */
 const X = 53.6, SEAT_Y = 2.95;
 function build(): THREE.Group {
   const b = new Builder(12, 0.75), velvet = '#a81c56', deep = '#7c0f3c';
@@ -32,13 +34,14 @@ function build(): THREE.Group {
 export class Throne {
   readonly root = build();
   private mode = -1; private t = 0; private readonly turn = new Spring(Math.PI, 26, 5.2);
-  constructor(private readonly s: LevelScene) { this.root.name = 'hr-throne'; this.cue(-1); }
+  constructor(private readonly s: LevelScene) { this.root.name = 'hr-throne'; this.root.scale.setScalar(BOSS_Z); this.cue(-1); }
   cue(n: number): void {
     this.mode = n; this.t = 0; const at: [number, number, number] = [X, OFFICE.y + 4, OFFICE.cz];
-    if (n < 0) { this.turn.x = Math.PI; this.turn.v = 0; STATE.spin = Math.PI; } else this.s.audio.play(n ? 'swingHeavy' : 'gate', { at, vol: 1, pitch: n ? 0.6 : 0.8 });
+    if (n < 0) { this.turn.x = Math.PI; this.turn.v = 0; STATE.spin = Math.PI; STATE.seat = 0; } else this.s.audio.play(n ? 'swingHeavy' : 'gate', { at, vol: 1, pitch: n ? 0.6 : 0.8 });
   }
   update(dt: number): void {
     const { root } = this; this.t += dt;
+    if (STATE.seat > 0 && this.mode < 0) { this.turn.x = this.turn.v = 0; this.cue(STATE.seat - 1); } else if (STATE.seat === 2 && this.mode < 1) this.cue(1);
     if (this.mode === 0) STATE.spin = this.turn.update(0, Math.min(dt, 0.05)); else if (this.mode > 0) STATE.spin = this.turn.x *= Math.exp(-dt * 6);
     let x = X, tip = 0, y = 0;
     if (this.mode > 0) { const k = Math.min(1, this.t / 0.75), e = 1 - (1 - k) ** 2; x += e * 5.4; const f = Math.min(1, Math.max(0, (this.t - 0.55) / 0.6)); tip = f * f * 1.28; y = Math.sin(f * Math.PI) * 0.5; if (f >= 1 && this.t - dt < 1.15) { const p: [number, number, number] = [x, OFFICE.y, OFFICE.cz + 3]; this.s.audio.play('slam', { at: p, vol: 0.9, pitch: 0.8 }); this.s.shake(p, 0.6); this.s.fx.burst('land', new THREE.Vector3(...p), '#ffd6e2'); } }

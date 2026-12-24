@@ -3,6 +3,9 @@
  * Поле расстояний считается по сетке, поверхность натягивается методом surface nets: ровная сетка, мало лишних треугольников.
  */
 import * as THREE from 'three';
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
+
+await MeshoptSimplifier.ready;
 
 type V = readonly [number, number, number];
 /** Капля от a до b с радиусами на концах. cut — выемка вместо выпуклости; k — своё слияние с соседями; s — сплющивание по осям. */
@@ -14,6 +17,8 @@ export interface FleshOpt {
   k: number;
   /** Мелкий рельеф: прибавка к поверхности в точке, м. */
   bump?(x: number, y: number, z: number): number;
+  /** Какую долю треугольников оставить: где ровно, они лишние. */
+  keep?: number;
 }
 
 class Field {
@@ -89,7 +94,15 @@ export function flesh(list: readonly Bulb[], o: FleshOpt): THREE.BufferGeometry 
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
-  return g;
+  return (o.keep ?? 0.34) < 1 ? slim(g, o.keep ?? 0.34) : g;
+}
+/** Прореживание: убирает грани там, где поверхность ровная, и выбрасывает осиротевшие вершины. */
+function slim(g: THREE.BufferGeometry, keep: number): THREE.BufferGeometry {
+  const P = g.getAttribute('position').array as Float32Array, N = g.getAttribute('normal').array as Float32Array, U = g.getAttribute('uv').array as Float32Array, ix = Uint32Array.from(g.index!.array);
+  const [out] = MeshoptSimplifier.simplifyWithAttributes(ix, P, 3, N, 3, [0.35, 0.35, 0.35], null, Math.ceil((ix.length * keep) / 3) * 3, 0.06), at = new Map<number, number>(), pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  const idx = Array.from(out, (i) => { let k = at.get(i); if (k === undefined) { k = at.size; at.set(i, k); pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); uv.push(U[i * 2], U[i * 2 + 1]); } return k; });
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); r.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); r.setIndex(idx);
+  return r;
 }
 
 const ready = new Map<string, THREE.BufferGeometry>();
@@ -118,4 +131,4 @@ export function nailAt(tip: THREE.Vector3, dir: THREE.Vector3, back: THREE.Vecto
   const x = new THREE.Vector3().crossVectors(dir, back).normalize(), m = new THREE.Matrix4().makeBasis(x, dir, back.clone().normalize());
   return m.setPosition(tip.clone().addScaledVector(back, r * 0.62).addScaledVector(dir, r * 0.12));
 }
-export const nailShape = (r: number) => sculpt(`nail${r.toFixed(3)}`, () => { const g = new THREE.SphereGeometry(1, 12, 8); g.scale(r * 0.66, r * 0.95, r * 0.42); return g; });
+export const nailShape = (r: number) => sculpt(`nail${r.toFixed(3)}`, () => { const g = new THREE.SphereGeometry(1, 8, 5); g.scale(r * 0.66, r * 0.95, r * 0.42); return g; });

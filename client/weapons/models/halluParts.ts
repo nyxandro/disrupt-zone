@@ -126,7 +126,9 @@ export function horn(f: Forge, tc: string, fp: boolean) {
   f.add(petals(fp ? 8 : 4, 4, 0, 1, 0, false), '#fff', 0, 0, 0, { rough: 0.2, metal: 0.35, tex: 'none', cell: ART, sub: PIC.petal, ao: 0 });
   // Изнутри: лаковые отвороты, а за линзой — радужный тоннель, уходящий в горло
   f.add(petals(2, fp ? 3 : 2, 0.72, 1, 0.0022, true), '#fff', 0, 0, 0, { rough: 0.2, metal: 0.35, tex: 'none', cell: ART, sub: PIC.petal, ao: 0 });
-  f.add(petals(fp ? 4 : 2, fp ? 3 : 2, 0.08, 0.735, 0.003, true), '#fff', 0, 0, 0, { glow: FX.rainbow + 0.7, phase: (p) => p.z * 15 + (Math.atan2(p.y - HY, p.x) * 2) / TAU, ao: 0 });
+  // Угол разматываем от вершины к вершине: иначе на стыке ±180° вся радуга сжималась бы в одну полоску
+  let turn = RIGHT; const spin = (p: THREE.Vector3) => { let a = Math.atan2(p.y - HY, p.x); a += Math.round((turn - a) / TAU) * TAU; turn = a; return p.z * 15 + (a * 2) / TAU; };
+  f.add(petals(fp ? 4 : 2, fp ? 3 : 2, 0.08, 0.735, 0.003, true), '#fff', 0, 0, 0, { glow: FX.rainbow + 0.7, phase: spin, ao: 0 });
   f.add(new THREE.CircleGeometry(0.036, 10), '#07030d', 0, HY, -0.424, { ry: Math.PI, ...VOID });
   // Латунный кант по краю и усики-швы
   const rim: number[][] = [], e = fp ? 4 : 2; for (let i = 0; i < PETALS; i++) for (let c = 0; c < e; c++) rim.push(flare(1, i, c / e + 0.001, 0.0008));
@@ -151,12 +153,12 @@ export function vessels(fp: boolean): Vessel[] {
 /** Стеклянные трубки: из корпуса вокруг ствола в горло раструба. */
 export const TUBES = (fp: boolean): number[][][] => (fp ? [0, 1, 2] : [0, 1]).map((k) => { const a0 = [2.45, 0.9, 3.75][k]; return Array.from({ length: 8 }, (_, i) => { const u = i / 7, a = a0 - u * 2.3, r = 0.035 + Math.sin(clamp01(u) * Math.PI) ** 0.6 * 0.0165; return [Math.cos(a) * r, HY + Math.sin(a) * r, -0.15 - u * 0.262]; }); });
 /** Змеевик от пробки колбы: петля вверх и вниз, в корпус перед глазом. */
-export const COIL = [[FLASK.x - 0.002, FLASK.y + 0.062, FLASK.z - 0.006], [FLASK.x - 0.001, FLASK.y + 0.078, FLASK.z - 0.014], [FLASK.x + 0.018, FLASK.y + 0.082, FLASK.z - 0.026], [0.012, FLASK.y + 0.05, FLASK.z - 0.045], [0.02, 0.17, FLASK.z - 0.058], [0.019, 0.142, FLASK.z - 0.074]];
+export const COIL = [[FLASK.x, FLASK.y + 0.0615, FLASK.z], [FLASK.x + 0.0005, FLASK.y + 0.0735, FLASK.z - 0.0015], [FLASK.x + 0.0058, FLASK.y + 0.0828, FLASK.z - 0.0075], [FLASK.x + 0.0165, FLASK.y + 0.0855, FLASK.z - 0.0175], [FLASK.x + 0.0295, FLASK.y + 0.077, FLASK.z - 0.0295], [FLASK.x + 0.042, FLASK.y + 0.054, FLASK.z - 0.0435], [0.0185, 0.2, FLASK.z - 0.0555], [0.02, 0.17, FLASK.z - 0.064], [0.019, 0.142, FLASK.z - 0.074]];
 
 /** Радужная жижа внутри трубок. */
 export function goo(f: Forge, fp: boolean) {
   TUBES(fp).forEach((p, k) => f.hose(p, fp ? 0.0052 : 0.0068, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.z * 3.4 + k * 0.33, rad: fp ? 5 : 4 }, fp ? 15 : 9));
-  f.hose(COIL, 0.0032, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.y * 5, rad: fp ? 5 : 3 }, fp ? 12 : 7);
+  f.hose(COIL, 0.0032, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.y * 5, rad: fp ? 6 : 3 }, fp ? 18 : 8);
 }
 /** Арматура стекла: кронштейн с кольцом, пробка, хомуты трубок, оправы ампул. */
 export function fittings(f: Forge, tc: string, fp: boolean) {
@@ -165,13 +167,13 @@ export function fittings(f: Forge, tc: string, fp: boolean) {
     f.torus(r + 0.0006, 0.0022, BRASS, 0, 0, -0.004, { ...BR, tex: 'none' }, n, fp ? 5 : 3);
     f.turned([[0.0132, 0.0425], [0.0143, 0.0415], [0.0143, 0.0385], [0.0132, 0.0375]], BRASS, 0, 0, 0, { ...BR, tex: 'none' }, fp ? 12 : 7);
     f.turned([[0.0024, 0.0585], [0.0094, 0.0585], [0.0088, 0.045]], '#a5713c', 0, 0, 0, { rough: 0.85, tex: 'cast', texK: 2 }, fp ? 11 : 6);
-    if (fp) f.turned([[0.0042, 0.0645], [0.0052, 0.0625], [0.0052, 0.0585]], BRASS, 0, 0, 0, { ...BR, tex: 'none' }, 8);
+    if (fp) f.turned([[0.005, 0.0645], [0.0062, 0.0625], [0.0062, 0.0585]], BRASS, 0, 0, 0, { ...BR, tex: 'none' }, 8);
   });
   // Кронштейн: стойка от корпуса и три лапки
   f.hose([[-0.012, 0.158, z - 0.004], [-0.018, 0.166, z - 0.002], [x + 0.004, y - r - 0.004, z], [x, y - r * 0.93, z]], 0.0042, BRASS, { ...BR, tex: 'none', rad: fp ? 6 : 4 }, 5);
   for (let i = 0; i < 3; i++) { const a = i * (TAU / 3) + 0.5, q = (e: number) => [x + Math.cos(a) * Math.cos(e) * (r + 0.0014), y - Math.sin(e) * (r + 0.0014), z + Math.sin(a) * Math.cos(e) * (r + 0.0014)]; f.hose([q(RIGHT), q(1.05), q(0.55), q(0.13)], 0.0017, BRASS, { ...BR, tex: 'none', rad: fp ? 4 : 3 }, fp ? 5 : 3); }
   // Хомуты: трубки прижаты к стволу
-  for (const t of TUBES(fp)) for (const i of fp ? [0, 7] : [0]) { const p = t[i], q = t[i ? i - 1 : 1], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as [number, number, number]; f.at(p[0], p[1], p[2], { dir: d }, () => f.turned([[0.006, 0.0085], [0.0098, 0.007], [0.0098, -0.007]], BRASS, 0, 0, 0, { ...BR, tex: 'none' }, fp ? 9 : 6)); }
+  for (const t of TUBES(fp)) for (const i of [0, 7]) { const p = t[i], q = t[i ? i - 1 : 1], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as [number, number, number]; f.at(p[0], p[1], p[2], { dir: d }, () => f.turned([[0.006, 0.0085], [0.0098, 0.007], [0.0098, -0.007]], BRASS, 0, 0, 0, { ...BR, tex: 'none' }, fp ? 9 : 6)); }
   for (const v of vessels(fp).slice(1)) f.at(v.x, v.y, v.z, { rx: LEFT }, () => {
     const h = v.half, q = fp ? 8 : 5;
     if (!fp) { f.turned([[0, h + 0.007], [v.r + 0.002, h + 0.003], [v.r + 0.002, h - 0.001]], BRASS, 0, 0, 0, { ...BR, tex: 'none', ao: 0 }, q); f.turned([[v.r + 0.002, -h + 0.001], [v.r + 0.002, -h - 0.003], [0, -h - 0.007]], BRASS, 0, 0, 0, { ...BR, tex: 'none', ao: 0 }, q); return; }

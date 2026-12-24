@@ -8,7 +8,7 @@ const plan = new Plan();
 const box = plan.box.bind(plan), wall = plan.wall.bind(plan);
 const m = (name: string): SurfaceMat => `cloud:${name}`;
 /** Дальше этого по X не долететь ни на каком баке, ниже и выше — тоже. */
-const WIDE = 62, LOW = -30, SKY = 75;
+const WIDE = 150, LOW = -30, SKY = 75;
 /** Толщина стен неба: тоньше боты проглядели бы их, прокладывая перелёт. */
 const THICK = 3;
 
@@ -64,8 +64,8 @@ sky(ARC_Z - THICK / 2, ARC.x0, ARC.x1, 18.9, ARC.y1);
 // ───────────────────────── Кит у стоянки ─────────────────────────
 // Невидимые полы и бока: сам кит — моб, столкновений у него нет. Палуба закрыта заслоном «deck», пока он не причален.
 box('clip', DECK.x0, DECK.y - 0.6, DOCK.z - DECK.half, DECK.x1, DECK.y, DOCK.z + DECK.half);
-box('clip', -14, 17, DOCK.z - 4, 12, DECK.y - 0.6, DOCK.z + 4);
-box('clip', DECK.x0 - 2, DECK.y + 3.6, DOCK.z - 3.4, DECK.x1 + 2, SKY, DOCK.z + 3.4);
+box('clip', -9.8, 17, DOCK.z - 3.2, 9, DECK.y - 0.4, DOCK.z + 3.2);
+box('clip', DECK.x0 - 2, DECK.y + 4.6, DOCK.z - 3.4, DECK.x1 + 2, SKY, DOCK.z + 3.4);
 
 plan.merge();
 export const CLOUD_BOXES: MapBox[] = plan.boxes;

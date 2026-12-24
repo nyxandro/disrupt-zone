@@ -82,10 +82,10 @@ function dress(g: THREE.BufferGeometry, fingers: readonly number[], kind: number
 }
 
 /** Рукав: труба со складками, привязанная к цепочке костей. */
-function sleeve(): THREE.BufferGeometry {
-  const seg = 26, rows = 46, pos: number[] = [], col: number[] = [], k3: number[] = [], bone: number[] = [], weight: number[] = [], idx: number[] = [], long = SLEEVE_STEP * (SLEEVES - 1);
+function sleeve(lite: boolean): THREE.BufferGeometry {
+  const seg = lite ? 12 : 26, rows = lite ? 14 : 46, pos: number[] = [], col: number[] = [], k3: number[] = [], bone: number[] = [], weight: number[] = [], idx: number[] = [], long = SLEEVE_STEP * (SLEEVES - 1);
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) {
-    const v = j / rows, a = (i / seg) * 6.283, y = SLEEVE_TOP - v * long, fold = Math.sin(v * 46 + Math.sin(a * 2) * 1.6) * 0.09 * smooth(0, 0.12, v) + Math.sin(v * 19 + a * 3) * 0.06, r = 1.72 + smooth(0, 0.5, v) * 0.35 + fold, flat = 1 - smooth(0, 0.3, v);
+    const v = j / rows, a = (i / seg) * 6.283, y = SLEEVE_TOP - v * long, fold = Math.sin(v * 46 + Math.sin(a * 2) * 1.6) * 0.09 * smooth(0, 0.12, v) + Math.sin(v * 19 + a * 3) * 0.06, r = (lite ? 1.95 : 1.81) + smooth(0, 0.5, v) * 0.3 + fold, flat = 1 - smooth(0, 0.3, v);
     pos.push(Math.sin(a) * r * (1 + 0.1 * flat), y, Math.cos(a) * r * (1 - 0.16 * flat));
     const dark = 0.62 + fold * 3.2; C.set('#4a34c8').multiplyScalar(Math.max(0.3, dark)); col.push(C.r, C.g, C.b); k3.push(1, a, v * 9);
     const b = Math.min(SLEEVES - 1.001, Math.max(0, (y - SLEEVE_TOP) / SLEEVE_STEP + SLEEVES - 1)), lo = Math.floor(b); bone.push(SLEEVE + lo, SLEEVE + lo + 1, 0, 0); weight.push(1 - (b - lo), b - lo, 0, 0);
@@ -103,19 +103,21 @@ function join(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeo
 }
 
 const SKIN = { back: new THREE.Color('#ff9a6e'), front: new THREE.Color('#ffc4a0'), tip: new THREE.Color('#ff6f7f'), wrist: new THREE.Color('#e8674f') };
-let made: { hand: THREE.BufferGeometry; six: THREE.BufferGeometry } | null = null;
-export function handBody(): { hand: THREE.BufferGeometry; six: THREE.BufferGeometry } {
-  if (made) return made;
-  const o: FleshOpt = { cell: 0.18, k: 0.42 }, l = handBulbs(), all = [0, 1, 2, 3, 4];
+interface Body { hand: THREE.BufferGeometry; six: THREE.BufferGeometry }
+const made = new Map<boolean, Body>();
+/** lite — та же рука для горизонта: втрое легче. */
+export function handBody(lite: boolean): Body {
+  const ready = made.get(lite); if (ready) return ready;
+  const o: FleshOpt = { cell: lite ? 0.32 : 0.18, k: 0.42, keep: 1 }, l = handBulbs(), all = [0, 1, 2, 3, 4];
   const hand = dress(flesh(l, o), all, 0, distance(l, o), (p, n, c) => {
     c.copy(SKIN.back).lerp(SKIN.front, smooth(0.3, -0.5, n.z));
     for (const i of all) { Q.copy(p).applyMatrix4(inv(joint(i, 2))); if (Q.y > -0.2 && Math.hypot(Q.x, Q.z) < FINGERS[i].r[2] * 1.5) c.lerp(SKIN.tip, 0.75 * smooth(0, FINGERS[i].len[2], Q.y)); }
     c.lerp(SKIN.wrist, 0.6 * smooth(0.6, -1.4, p.y));
   });
-  const so: FleshOpt = { cell: 0.13, k: 0.24 }, sl = [...finger(SIXTH, true), { a: from(SIXTH, 0, 0, -0.5, 0), ra: FINGERS[SIXTH].r[0] * 1.02 }];
+  const so: FleshOpt = { cell: lite ? 0.24 : 0.13, k: 0.24, keep: 1 }, sl = [...finger(SIXTH, true), { a: from(SIXTH, 0, 0, -0.5, 0), ra: FINGERS[SIXTH].r[0] * 1.02 }];
   // Лишний палец кривоват: на нём шишки, которых у пальцев не бывает.
   for (let i = 0; i < 5; i++) sl.push({ a: from(SIXTH, i % 3, Math.sin(i * 2.3) * 0.48, 0.5 + (i % 2) * 0.6, Math.cos(i * 2.3) * 0.48), ra: 0.2 });
   const six = dress(flesh(sl, so), [SIXTH], 2, distance(sl, so), (_p, _n, c) => { c.set('#ffffff'); });
-  made = { hand: join(hand, sleeve()), six };
-  return made;
+  const body = { hand: join(hand, sleeve(lite)), six }; made.set(lite, body);
+  return body;
 }

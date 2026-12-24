@@ -67,16 +67,17 @@ export class Paint {
 
   bake(): { tint: THREE.Texture; relief: THREE.Texture; dispose(): void } {
     const tint = new THREE.CanvasTexture(this.canvas); tint.colorSpace = THREE.SRGBColorSpace;
-    const out = new Uint8Array(W * H * 4), h = this.h, k = (TEX.ppm / 2 / SLOPE) * 127;
-    for (let y = 0; y < H; y++) {
+    // Один проход по двум миллионам точек: крайние четыре точки берут соседей с зажатым шагом, середина — без проверок
+    const out = new Uint8Array(W * H * 4), h = this.h, rough = this.r, k = (TEX.ppm / 2 / SLOPE) * 127;
+    const run = (y: number, x0: number, x1: number, l: number, r: number, l4: number, r4: number) => {
       const up = y ? -W : 0, dn = y < H - 1 ? W : 0, up4 = y > 3 ? -W * 4 : 0, dn4 = y < H - 4 ? W * 4 : 0;
-      for (let x = 0, i = y * W, o = i * 4; x < W; x++, i++, o += 4) {
-        const l = x ? -1 : 0, r = x < W - 1 ? 1 : 0, l4 = x > 3 ? -4 : 0, r4 = x < W - 4 ? 4 : 0;
-        const dx = (h[i + r] - h[i + l]) * k, dy = (h[i + dn] - h[i + up]) * k;
-        out[o] = dx > 127 ? 255 : dx < -127 ? 1 : 128 + dx; out[o + 1] = dy > 127 ? 255 : dy < -127 ? 1 : 128 + dy;
-        out[o + 2] = this.r[i];
-        const dip = (h[i + r4] + h[i + l4] + h[i + dn4] + h[i + up4]) / 4 - h[i], a = 255 - dip * 9e5; out[o + 3] = a > 255 ? 255 : a < 104 ? 104 : a;
+      for (let i = y * W + x0, end = y * W + x1, o = i * 4; i < end; i++, o += 4) {
+        const dx = (h[i + r] - h[i + l]) * k, dy = (h[i + dn] - h[i + up]) * k, a = 255 - ((h[i + r4] + h[i + l4] + h[i + dn4] + h[i + up4]) * 0.25 - h[i]) * 9e5;
+        out[o] = dx > 127 ? 255 : dx < -127 ? 1 : 128 + dx; out[o + 1] = dy > 127 ? 255 : dy < -127 ? 1 : 128 + dy; out[o + 2] = rough[i]; out[o + 3] = a > 255 ? 255 : a < 104 ? 104 : a;
       }
+    };
+    for (let y = 0; y < H; y++) {
+      run(y, 0, 1, 0, 1, 0, 4); run(y, 1, 4, -1, 1, 0, 4); run(y, 4, W - 4, -1, 1, -4, 4); run(y, W - 4, W - 1, -1, 1, -4, 0); run(y, W - 1, W, -1, 0, -4, 0);
     }
     const relief = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
     for (const t of [tint, relief] as THREE.Texture[]) { t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; }

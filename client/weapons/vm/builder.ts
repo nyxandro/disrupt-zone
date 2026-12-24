@@ -71,8 +71,9 @@ export class ArmBuilder {
    * поэтому стыка не видно.
    */
   smooth(from: number, tri: number) {
-    const key = (i: number) => `${Math.round(this.pos[i * 3] * 2e5)},${Math.round(this.pos[i * 3 + 1] * 2e5)},${Math.round(this.pos[i * 3 + 2] * 2e5)}`;
-    const acc = new Map<string, THREE.Vector3>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), n = new THREE.Vector3();
+    // Место вершины одним числом: 17 + 17 + 18 бит, шаг 5 микрон; рука целиком влезает в ±0.32 м поперёк и ±0.65 м вдоль
+    const key = (i: number) => ((Math.round(this.pos[i * 3] * 2e5) + 65536) * 131072 + Math.round(this.pos[i * 3 + 1] * 2e5) + 65536) * 262144 + Math.round(this.pos[i * 3 + 2] * 2e5) + 131072;
+    const acc = new Map<number, THREE.Vector3>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e = new THREE.Vector3(), f = new THREE.Vector3(), n = new THREE.Vector3();
     const get = (o: THREE.Vector3, i: number) => o.set(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]);
     for (let i = tri * 3; i < this.idx.length; i += 3) {
       const t = [this.idx[i], this.idx[i + 1], this.idx[i + 2]];

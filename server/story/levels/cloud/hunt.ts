@@ -5,7 +5,7 @@ import type { Flow, MobBody, Section, Stage } from '../../api';
 import { air, round } from './kit';
 import { mindOf } from './whale';
 
-const DECK_AIR: readonly V3[] = [[-10, 33, -122], [9, 33, -123], [0, 34, -120]];
+const DECK_AIR: readonly V3[] = [[-7, 31, -124.6], [6, 31, -124.6], [0, 31.4, -123.6]];
 
 function* hunt(s: Stage): Flow {
   s.jetpacks(true);
@@ -14,19 +14,16 @@ function* hunt(s: Stage): Flow {
   s.say('clip', 'Небо. Острова. Гарпуны. Похоже, кто-то уже пытался оплатить этот счёт. Помочь не повторить его судьбу?');
   yield* s.wait(4);
   s.mood('boss');
-  const last = s.wave([{ kind: 'cloud:bill', at: [0, -34, -146], yaw: Math.PI, how: 'none' }], { exact: true });
-  let m: MobBody | undefined;
-  while (!(m = s.mobs.find((o) => o.def.key === 'cloud:bill'))) yield;
-  const body = m, end = s.go(s.boss({ m: body, get alive() { return body.alive; } }));
+  const ref = s.spawn('cloud:bill', [0, -34, -146], { yaw: Math.PI, how: 'none' }), body = ref.m, end = s.go(s.boss(ref));
   s.say('bill', 'Здравствуйте. У вас… задолженность.');
   while (!mindOf(body)?.here) yield;
-  yield* s.cinema({ from: [9, 30.5, -92], to: [4.6, 28.6, -104], look: [0, 28, -138], seconds: 5.6, title: 'СЧЁТ ЗА ОБЛАКО', sub: 'Тридцать метров мелкого шрифта' });
+  yield* s.cinema({ from: [10, 31, -90], to: [5, 28.4, -101], look: [0, 29.5, -130], seconds: 5.6, title: 'СЧЁТ ЗА ОБЛАКО', sub: 'Тридцать метров мелкого шрифта' });
   const mind = mindOf(body)!;
   mind.started = true;
   const stop = [s.go(coach(s, body)), s.go(adds(s, body))];
   while (body.alive) yield;
   for (const f of stop) f();
-  end(); last.stop();
+  end();
   s.clearMobs();
   s.set('gulp', false); s.set('vent0', false); s.set('vent1', false);
   s.goal('', {});

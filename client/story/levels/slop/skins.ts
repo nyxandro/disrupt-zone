@@ -51,7 +51,7 @@ export const SLOP_SKINS: Record<string, Skin> = {
   bed: { u: 3, v: 3, rough: 1, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#5a2a4a', 0, 0, w, h); const r = rng(9); for (let i = 0; i < 700; i++) { g.fillStyle = ['#7a3a5a', '#46203a', '#a05a6a', '#ffb45a'][Math.floor(r() * (i % 20 ? 3 : 4))]; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 9, 0, 7); g.fill(); } grain(g, w, h, 16); }) },
   bark: { u: 1.6, v: 1.6, rough: 0.8, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { const n = 5, c = w / n; for (let i = 0; i < n; i++) { fill(g, ['#d8744a', '#e88a5a', '#c9643f', '#f09a68', '#d07048'][i], i * c, 0, c, h); for (let k = 0; k < 7; k++) { g.strokeStyle = k % 2 ? 'rgba(90,20,40,.3)' : 'rgba(255,220,170,.35)'; g.lineWidth = 3; g.beginPath(); for (let y = 0; y <= h; y += 32) g.lineTo(i * c + 10 + k * c * 0.12 + Math.sin((y / h) * 6.283 + k + i) * 5, y); g.stroke(); } fill(g, 'rgba(80,15,40,.6)', i * c, 0, 5, h); } grain(g, w, h, 12); }) },
   stone: { u: 5, v: 5, rough: 1, flat: true, map: () => stone('#a796dc', '#9484cf', '#5a4a94', true) },
-  tile: { u: 4.4, v: 4.4, rough: 0.5, map: () => stone('#d9ccff', '#c6b6f6', '#6d5aa8', false) },
+  tile: { u: 4.4, v: 4.4, rough: 0.5, map: () => stone('#bfaef0', '#ad9be4', '#5f4c9c', false) },
   tongue: { u: 2, v: 2, rough: 0.35, map: () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#ff5a8a', 0, 0, w, h); const r = rng(3); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(255,190,205,.6)' : 'rgba(190,20,70,.35)'; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 5, 0, 7); g.fill(); } }) },
 };
 export const SLOP_SIDES = {

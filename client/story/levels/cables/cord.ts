@@ -55,7 +55,7 @@ class CordView extends TechMob<Bones> {
     else if (a === ACT.RECOVER) { up = 0.08; hood = 0.1; gape = 0.5; }
     if (this.laugh > 0.05) { up = 0.62; gape = 0.4 + Math.abs(Math.sin(t * 15)) * 0.5; }
     up *= 1 - limp; this.up = damp(this.up, up, 13, dt); this.gape = damp(this.gape, limp > 0.5 ? 0.7 : gape, 18, dt); this.hood = damp(this.hood, hood * (1 - limp), 12, dt); this.stretch = damp(this.stretch, stretch, 16, dt);
-    const s = this.rise * (1 + this.rage * 0.12), k = 1 + this.stretch * 0.32, l = this.look(f, 0.5, 0.7); b.all.scale.setScalar(s); b.all.position.y = limp * Math.max(0, Math.sin(t * 27)) * 0.02;
+    const s = this.rise * 1.16 * (1 + this.rage * 0.12), k = 1 + this.stretch * 0.32, l = this.look(f, 0.5, 0.7); b.all.scale.setScalar(s); b.all.position.y = limp * Math.max(0, Math.sin(t * 27)) * 0.02;
     // Тело стелется волной, передняя треть поднята шеей; голова держится ровно.
     let py = 0, pz = 0, px = 0; const rear = 4;
     for (let i = 0; i < LINKS; i++) {

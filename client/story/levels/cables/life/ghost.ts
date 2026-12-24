@@ -8,11 +8,11 @@ import { lookWith } from '../worm/skin';
 
 type P = readonly [number, number, number];
 /** Где и как быстро проползает: 0 — вступление, 1 — под тросами каньона, 2 — под мостом к холоду, 3 — над последним тросом. */
-const RUNS: readonly { pts: readonly P[]; speed: number; roar: number }[] = [
-  { pts: [[-22, -44, -40], [-27, -16, -34], [-32, 6, -27], [-42, 19, -20], [-56, 22, -9], [-70, 14, -5], [-82, -6, -10], [-92, -34, -20], [-96, -66, -26]], speed: 17, roar: 0.44 },
-  { pts: [[-37, -56, -10], [-36.5, -30, 8], [-36.4, -10, 21], [-35, -0.6, 30], [-27, 0.4, 34], [-17, -7, 34.4], [-8, -24, 34], [-2, -50, 34], [2, -84, 34]], speed: 19, roar: 0.5 },
-  { pts: [[4, -50, 6], [18, -24, 4], [33, 2, 1.6], [47, 15.5, 1.2], [58, 13, 1.2], [68, 7, 0.8], [80, -8, 0], [90, -36, -2], [94, -70, -4]], speed: 15, roar: 0.4 },
-  { pts: [[-8, -56, -50], [-9.4, -20, -45], [-11.4, 9, -38], [-14, 24.6, -24], [-16, 23, -12], [-18, 4, -3], [-20, -28, 2], [-21, -66, 4]], speed: 20, roar: 0.42 },
+const RUNS: readonly { pts: readonly P[]; speed: number; roar: number; /** С какого метра начинать, чтобы успеть к отряду. */ from: number }[] = [
+  { pts: [[-22, -44, -40], [-27, -16, -34], [-32, 6, -27], [-42, 19, -20], [-56, 22, -9], [-70, 14, -5], [-82, -6, -10], [-92, -34, -20], [-96, -66, -26]], speed: 17, roar: 0.44, from: 8 },
+  { pts: [[-37, -56, -10], [-36.5, -30, 8], [-36.4, -10, 21], [-35, -0.6, 30], [-27, 0.4, 34], [-17, -7, 34.4], [-8, -24, 34], [-2, -50, 34], [2, -84, 34]], speed: 19, roar: 0.5, from: 12 },
+  { pts: [[4, -50, 6], [18, -24, 4], [33, 2, 1.6], [47, 15.5, 1.2], [58, 13, 1.2], [68, 7, 0.8], [80, -8, 0], [90, -36, -2], [94, -70, -4]], speed: 15, roar: 0.4, from: 34 },
+  { pts: [[-8, -56, -50], [-9.4, -20, -45], [-11.4, 9, -38], [-14, 24.6, -24], [-16, 23, -12], [-18, 4, -3], [-20, -28, 2], [-21, -66, 4]], speed: 20, roar: 0.42, from: 48 },
 ];
 class Crawl implements WormPath {
   readonly length: number; way = 0;
@@ -39,8 +39,8 @@ export class Ghost {
   show(n: number): void {
     if (n < 0) { this.hide(); return; }
     const r = RUNS[n]; if (!r) throw new Error(`CABLES_GHOST_UNKNOWN: дороги червя №${n} нет`);
-    if (!this.body) { this.body = new WormBody(); lookWith(this.body.u, 'mad'); } this.s.scene.add(this.body.root);
-    this.run = new Crawl(r.pts); this.run.way = 6; this.speed = r.speed; this.roarAt = r.roar * this.run.length; this.roared = false;
+    if (!this.body) { this.body = new WormBody(); this.body.mesh.castShadow = false; lookWith(this.body.u, 'mad'); } this.s.scene.add(this.body.root);
+    this.run = new Crawl(r.pts); this.run.way = r.from; this.speed = r.speed; this.roarAt = r.roar * this.run.length; this.roared = false;
     this.s.audio.play('charge', { at: this.run.point(-20, [0, 0, 0]), pitch: 0.5 });
   }
   private hide(): void { if (this.body) this.body.root.removeFromParent(); this.run = null; }

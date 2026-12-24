@@ -78,6 +78,18 @@ export const easelArt = (n: number): Region => whole(paperMat(picture(`slop-ease
   g.strokeStyle = '#7a3a1a'; g.lineWidth = 18; g.strokeRect(9, 9, w - 18, h - 18);
 }), 0.7));
 
+/** Фрески на задней стене храма: их видно с арены. */
+export const muralArt = (n: number): Region => whole(paperMat(picture(`slop-mural${n}`, 640, 512, (g, w, h) => {
+  const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, n ? '#ffb45a' : '#3a1f80'); q.addColorStop(1, n ? '#ff4fa8' : '#12b5b0'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283; line(g, [[w / 2, h * 0.46], [w / 2 + Math.cos(a - 0.05) * 620, h * 0.46 + Math.sin(a - 0.05) * 620], [w / 2 + Math.cos(a + 0.05) * 620, h * 0.46 + Math.sin(a + 0.05) * 620]], 'rgba(0,0,0,0)', 1, true, 'rgba(255,240,170,.22)'); }
+  g.save(); g.translate(w / 2, h * 0.44); g.scale(1.85, 1.85);
+  if (n) { hand6(g, 6, '#ffcf9a'); dot(g, -16, 34, 12, '#fff', INK, 5); dot(g, 16, 34, 12, '#fff', INK, 5); dot(g, -14, 36, 5, INK); dot(g, 18, 36, 5, INK); g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.arc(0, 52, 14, 0.2, 2.94); g.stroke(); }
+  else { g.save(); g.scale(0.72, 0.72); g.translate(-66, 0); cat('#f2a65a')(g); g.restore(); g.save(); g.translate(62, 6); g.scale(0.62, 0.62); robot()(g); g.restore(); text(g, '=', 6, 8, { size: 60, color: '#fff' }); }
+  g.restore();
+  text(g, n ? 'И СОТВОРИЛА СЕТЬ РУКУ' : 'НЕ РОБОТ. ЧЕСТНО', w / 2, h - 74, { size: 50, max: w - 80, color: '#fff' }); text(g, n ? 'и увидела, что многовато' : '(заверено котом)', w / 2, h - 34, { size: 30, max: w - 80, color: '#fff0c0', font: HAND });
+  g.strokeStyle = '#ffd23f'; g.lineWidth = 20; g.strokeRect(10, 10, w - 20, h - 20); g.strokeStyle = '#a05a1a'; g.lineWidth = 5; g.strokeRect(24, 24, w - 48, h - 48);
+}), 0.8));
+
 // ───────────── капча ─────────────
 
 /** Ладонь с n пальцами в кадре ±100. */

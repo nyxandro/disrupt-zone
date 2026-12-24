@@ -41,7 +41,7 @@ export const CORE_GEAR: Machines = {
   hazards: [
     ...STAMPS.map((s, i): HazardDef => ({ id: `stamp${i}`, look: 'stamp:УДАЛИТЬ', box: stampBox, at: [s.x, Y.boot, s.z], dmg: 22, push: [-4, 3, 0], warn: 0.9, on: 0.35, rest: 1.45, phase: s.phase })),
     beam('beamA', 'beam:ПРИГНИСЬ, СНОВА', 1.32, 1.86, 0), beam('beamB', 'beam:ПОТОЛОК ПАМЯТИ', 1.32, 1.86, BEAMS.gap * 1.6), beam('beamC', 'beam:ПРЫГАЙ', 0, 0.42, BEAMS.gap * 3.2),
-    ...FIRES.map((f): HazardDef => ({ id: f.id, look: 'fire', at: [(WALL.x0 + WALL.x1) / 2, Y.wall, f.z], box: f.id.startsWith('fireA') ? [-9.4, 0, -FIRE.deep, 9.4, 2.2, FIRE.deep] : [-12.9, 0, -FIRE.deep, 12.9, 2.2, FIRE.deep], dmg: 16, push: [0, 3, 5], warn: FIRE.warn, on: FIRE.on, rest: FIRE.rest, phase: f.phase })),
+    ...FIRES.map((f): HazardDef => ({ id: f.id, look: 'fire', at: [(WALL.x0 + WALL.x1) / 2, Y.wall, f.z], box: f.id.startsWith('fireA') ? [-9.4, 0, -FIRE.deep, 9.4, 2.2, FIRE.deep] : [-12.9, 0, -FIRE.deep, 12.9, 2.2, FIRE.deep], dmg: 12, push: [0, 3, 4], warn: FIRE.warn, on: FIRE.on, rest: FIRE.rest, phase: f.phase })),
     // Балконы стережёт сигнализация из казино.
     { id: 'beamW', look: 'laser', at: [-41.3, Y.balcony, -31.6], box: [-1.7, 0, -0.14, 1.7, 1, 0.14], dmg: 12, push: [0, 3, 4], warn: 0.8, on: 1.1, rest: 1.3 },
     { id: 'beamE', look: 'laser', at: [-18.7, Y.balcony, -31.6], box: [-1.7, 0, -0.14, 1.7, 1, 0.14], dmg: 12, push: [0, 3, 4], warn: 0.8, on: 1.1, rest: 1.3, phase: 1.2 },

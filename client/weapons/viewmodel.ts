@@ -416,7 +416,7 @@ export const createViewModel: CreateViewModel = () => {
       steam -= dt;
       if (emit <= 0) {
         emit = 0.045;
-        if (cur === W.RAIL) p.puff(at(rnd(0.05), 0.2, -0.3 - Math.random() * 0.5), rnd(0.09), 0.17 + Math.random() * 0.14, 0.05, 0.1 + Math.random() * 0.07, 0.85, '#f4f7fb');
+        if (cur === W.RAIL) { if (mode === 'none') p.puff(at(0.05 + rnd(0.04), 0.2, -0.26 - Math.random() * 0.34), 0.12 + rnd(0.08), 0.12 + Math.random() * 0.1, 0.05, 0.05 + Math.random() * 0.045, 0.7, '#f4f7fb'); } // уносит вправо: облачко на конце ствола висело бы прямо на прицеле
         else { p.puff(at(rnd(0.05), 0.13, 0.25), rnd(0.3), 0.15, 0.4, 0.1, 0.5, '#d8d2e6'); p.bit(at(rnd(0.05), 0.13 + rnd(0.05), -0.56), rnd(0.5), rnd(0.5), -0.3, 0.012, 0.35, RAINBOW[(t * 60 | 0) % 6], 0.5); }
       }
     }

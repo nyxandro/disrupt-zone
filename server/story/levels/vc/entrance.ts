@@ -1,5 +1,6 @@
 /** Парадный зал: фейсконтроль, галстук основателя, акулы из аквариума. */
 import type { V3 } from '../../../../shared/protocol';
+import { GEAR } from '../../../../shared/sim/step';
 import { FOUNTAIN } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, Section, Stage } from '../../api';
@@ -9,7 +10,7 @@ const MATS: V3[] = [[-55, 0.8, 18.6], [-37, 0.8, 18.6]];
 export const entrance: Section = {
   title: 'Парадный зал', spawn: SPAWNS[0],
   *run(s: Stage): Flow {
-    s.mood('explore'); s.cue('scan', { n: 0 });
+    s.mood('explore'); s.cue('scan', { n: 0 }); s.cue('tie');
     yield* s.cinema({ from: [-46, 12.4, 42], to: [-46, 7.6, 34], look: [-46, 5.4, 6], seconds: 5.4, title: 'ВДОВИЙ КЭПИТАЛ', sub: 'Подземный фонд. Вход по одёжке, выход по решению совета' });
     s.say('director', 'Добро пожаловать в фонд «Вдовий кэпитал». Мы инвестируем в мечты. Чужие. За ваш счёт.');
     s.goal('Пройди фейсконтроль', { hint: 'Рамка — в конце зала, под золотой головой', at: [-46, 1.4, 8] });
@@ -30,6 +31,9 @@ export const entrance: Section = {
     s.goal('Возьми галстук основателя', { hint: 'E — взять. Одного галстука хватит на всех: дресс-код у них один на компанию', at: [-46, 1.8, 26.2], icon: 'item' });
     yield* s.use('a_tie');
 
+    // Галстук могут уронить: своя модель груза узнаёт, где он лежит, только от нас.
+    let lies: V3 | undefined;
+    s.go((function* () { for (let n = 0; ; n++) { const c = s.squad.find((p) => p.gear & GEAR.CARRY); if (c) lies = [c.x, c.y, c.z]; if (lies && n % 30 === 0) s.cue('tie', { p: lies }); yield; } })());
     // Сигнализация: из аквариума выходят владельцы долей.
     s.cue('tank'); s.mood('fight');
     s.say('bull', 'КТО ТРОГАЕТ МОЙ ГАЛСТУК?! Акулы! Фас! Доля — по факту!');

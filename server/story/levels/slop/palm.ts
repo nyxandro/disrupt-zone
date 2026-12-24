@@ -8,7 +8,7 @@ const Y = H.arena;
 export const palm: Section = {
   title: 'Ладонь',
   spawn: [{ x: -4, y: Y, z: -87.4, yaw: 0 }, { x: -2.2, y: Y, z: -87, yaw: 0 }, { x: -5.8, y: Y, z: -87, yaw: 0 }],
-  on: { cat: true, mega: true, geyser: true, mouth: true }, movers: { lift: 1 },
+  on: { cat: true, mega: true, geyser: true, mouth: true, vineLow: true }, movers: { lift: 1 },
   *run(s: Stage) {
     s.go(keep(s, 'hand', () => ({ n: 0 })));
     s.mood('explore');

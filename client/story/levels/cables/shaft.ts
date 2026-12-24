@@ -40,7 +40,7 @@ function towers(): THREE.Mesh {
     fragmentShader: `uniform float uT; uniform vec3 uMist; varying vec2 vM; varying float vS, vD, vY; varying vec3 vN; ${HASH}
       void main() {
         vec2 bay = vec2(fract(vM.x / 1.6), fract(vM.y / 2.6)), id = floor(vec2(vM.x / 1.6, vM.y / 2.6));
-        vec3 c = mix(vec3(.05, .065, .19), vec3(.1, .12, .33), step(.07, bay.x) * step(bay.x, .93) * step(.04, bay.y)); c *= .75 + .5 * max(0., vN.z * .6 + vN.x * .4 + .3);
+        vec3 c = mix(vec3(.018, .026, .085), vec3(.036, .047, .15), step(.07, bay.x) * step(bay.x, .93) * step(.04, bay.y)); c *= .75 + .5 * max(0., vN.z * .6 + vN.x * .4 + .3);
         // Огоньки: клетка 32×26 см, у каждой свой ритм; вдали расплываются в ровное свечение, чтобы не рябить.
         vec2 cell = vM / vec2(.32, .26), q = floor(cell), f = fract(cell) - .5; float h = h21(q + vS * 91.), on = step(.56, h) * step(.12, bay.x) * step(bay.x, .88);
         float beat = step(.3, fract(uT * (.2 + h21(q + 3.) * 1.6) + h * 9.)), dotk = smoothstep(.3, .16, length(f * vec2(1., .8))), px = fwidth(vM.x) / .32, near = smoothstep(.95, .25, px);

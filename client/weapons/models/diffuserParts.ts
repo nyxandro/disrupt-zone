@@ -95,7 +95,7 @@ export function desk(f: Forge, tc: string, fp: boolean) {
   f.at(0, 0.2045, -0.0112, { rx: -0.31 }, () => {
     if (fp) f.prism(roundRect(0.148, 0.043, 0.005, 2), 0.0026, INK, 0, 0, 0.0006, { rough: 0.22, tex: 'none', bevel: 0.0008, back: false, holes: [roundRect(0.0845, 0.0325, 0.002, 1, -0.0265, 0)] });
     f.box(0.0845, 0.0325, 0.001, 0, '#a9c43a', -0.0265, 0, 0.0003, { glow: 0.42, rough: 0.25, ao: 0 });
-    sticker(f, LCD, 0.0815, 0.0326, '#1b260a', -0.0265, 0, 0.001, { glow: 0, rough: 0.3, tex: 'none', ao: 0, tint: (_p, c) => c.set('#1b260a') });
+    sticker(f, LCD, 0.0815, 0.0326, '#a9c43a', -0.0265, 0, 0.001, { glow: 0.42, rough: 0.25, tex: 'none', ao: 0 }); // подложка в цвет экрана: иначе края букв темнеют и надпись слипается
     if (!fp) { f.drum(0.0085, 0.006, '#23d05a', 0.056, 0, 0.002, { glow: 0.7 }, 8); f.drum(0.0062, 0.006, '#ff3b47', 0.0325, 0, 0.002, { glow: 0.6 }, 6); return; }
     const button = (x: number, y: number, r: number, c: string, k: number) => { f.turned([[r * 0.98, 0.0022], [r * 1.12, 0.0034], [r * 1.24, 0.0032], [r * 1.3, 0.0016]], ALU, x, y, 0, STEEL, 12); f.turned([[0, 0.0052], [r * 0.6, 0.0049], [r * 0.88, 0.0038], [r * 0.97, 0.002]], c, x, y, 0, { glow: k, rough: 0.18, tex: 'none' }, 12); };
     button(0.0585, 0, 0.0082, '#1fd45c', 0.75); button(0.0345, 0.0062, 0.0056, '#ff3540', 0.6);

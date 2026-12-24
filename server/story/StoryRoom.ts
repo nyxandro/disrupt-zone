@@ -52,6 +52,8 @@ export class StoryRoom extends BattleRoom implements StageHost {
   /** Отрезок, о котором уже знает витрина комнат. */
   private shown = 0;
   private chatterAt = sec(60);
+  /** Напарники с прошлого уровня: едут дальше под теми же именами и лицами. */
+  private vets: { name: string; hero: number }[] = [];
 
   async onCreate(o: StoryOptions) {
     const level = LEVELS.find((l) => l.key === o.level);
@@ -64,6 +66,7 @@ export class StoryRoom extends BattleRoom implements StageHost {
     await this.prepare(level.map, MODES.story, clean(o.title, 28) || `Отряд №${100 + Math.floor(Math.random() * 900)}`, from?.roomId);
     // Пока отряд пересаживается, комнаты нет на витрине: иначе чужой успел бы занять место.
     if (from) { void this.setPrivate(true); this.clock.setTimeout(() => void this.setPrivate(false), HIDE_MS); }
+    if (from) this.vets = [...from.state.players.values()].filter((p) => p.bot).map(({ name, hero }) => ({ name, hero }));
     this.nav = levelNav(level);
     this.rewind.attachAll(this.state.story.mobs, { fields: ['x', 'y', 'z'] });
     this.mobs = new MobSystem(this, (kind) => {
@@ -103,7 +106,7 @@ export class StoryRoom extends BattleRoom implements StageHost {
   // ───────────── люди ─────────────
 
   onJoin(client: Client, o: JoinOptions) {
-    if (this.state.players.size >= SQUAD_SIZE) { const bot = [...this.state.players.values()].find((p) => p.bot); if (bot) this.remove(bot); }
+    if (this.state.players.size >= SQUAD_SIZE) { const bot = [...this.state.players.values()].findLast((p) => p.bot); if (bot) this.remove(bot); }
     const p = this.newPlayer(client.sessionId, clean(o.name, MAX_NAME_LEN), o.hero, 0, false);
     if (!this.state.hostId) this.state.hostId = p.id;
     if (!this.waitFrom) this.waitFrom = this.tick + 1;
@@ -136,6 +139,11 @@ export class StoryRoom extends BattleRoom implements StageHost {
     if (p.bot) this.buddies.forget(p.id);
     this.state.players.delete(p.id);
     this.bodies.delete(p.id);
+  }
+  protected newBot(team: number): Player {
+    const p = super.newBot(team), old = this.vets.shift();
+    if (old && ![...this.state.players.values()].some((x) => x.name === old.name)) { p.name = old.name; p.hero = old.hero; }
+    return p;
   }
   /** Боты добирают отряд до трёх, если их просили. */
   private balance() {

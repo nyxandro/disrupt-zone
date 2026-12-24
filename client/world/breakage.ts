@@ -99,12 +99,13 @@ export class Breakage {
     return m;
   }
 
-  /** Первый раскол браузер выполняет ещё не разогнанным кодом, вдесятеро медленнее: разминаемся на паре предметов под экраном загрузки. */
+  /** Первые расколы браузер выполняет ещё не разогнанным кодом, вшестеро медленнее: разминаемся под экраном загрузки, на предметах разных видов. */
   private warm(): void {
     if (warmed) return;
-    let left = 6;
+    let left = 16; const seen = new Set<string>();
     for (const [i, p] of this.o.map.props.entries()) {
-      if (!left || !breakable(p.kind)) continue;
+      if (!left || seen.has(p.kind) || !breakable(p.kind)) continue;
+      seen.add(p.kind);
       const b = this.split(i, [p.x, p.y + 0.3, p.z], false);
       if (b?.shards.length) { this.bundle(b).geometry.dispose(); left--; }
     }
@@ -203,7 +204,8 @@ export class Breakage {
     for (const { k, s } of order) { if (lost.size >= (def.stays ? 1 : 2) || lost.size >= b.shards.length - 1) break; if (took + mass(s) > all * (def.stays ? 0.03 : 0.08)) continue; took += mass(s); lost.add(k); }
     it2.lost = [...lost].map((k) => [b.shards[k].x, b.shards[k].y, b.shards[k].z]);
     this.soot(b.shards, p, b.box);
-    const verts: number[][] = b.skins.map(() => []), tris: number[][] = b.skins.map(() => []);
+    const total = order.reduce((n, { s }) => n + s.verts.length, 0), used = b.skins.map(() => 0), tris: number[][] = b.skins.map(() => []);
+    const verts = b.skins.map((_, m) => new Float32Array(b.shards.some((s) => s.tris[m].length) ? total : 0)), seat = new Int32Array(total / STRIDE);
     for (const { k, s, d } of order) {
       if (lost.has(k)) continue;
       // Куски чуть разошлись и перекосились: щели между ними и есть трещины.
@@ -212,20 +214,21 @@ export class Breakage {
       const sx = s.x + (rnd() - 0.5) * t * 2, sy = s.y + (rnd() - 0.6) * t, sz = s.z + (rnd() - 0.5) * t * 2;
       b.skins.forEach((_, m) => {
         if (!s.tris[m].length) return;
-        const out = verts[m], base = out.length / STRIDE, map = new Map<number, number>();
+        const out = verts[m], V = s.verts, list = tris[m];
+        // seat — куда вершина куска попала в общем буфере, плюс один; ноль — ещё не переносили.
+        seat.fill(0, 0, V.length / STRIDE);
         for (const j of s.tris[m]) {
-          let w = map.get(j);
-          if (w === undefined) {
-            w = base + map.size; map.set(j, w);
-            const o = j * STRIDE, V = s.verts;
+          if (!seat[j]) {
+            const o = j * STRIDE, to = used[m]; used[m] += STRIDE; seat[j] = used[m] / STRIDE;
             v.set(V[o], V[o + 1], V[o + 2]).applyQuaternion(q); n.set(V[o + 3], V[o + 4], V[o + 5]).applyQuaternion(q);
-            out.push(v.x + sx, v.y + sy, v.z + sz, n.x, n.y, n.z); for (let r = 6; r < STRIDE; r++) out.push(V[o + r]);
+            out[to] = v.x + sx; out[to + 1] = v.y + sy; out[to + 2] = v.z + sz; out[to + 3] = n.x; out[to + 4] = n.y; out[to + 5] = n.z;
+            for (let r = 6; r < STRIDE; r++) out[to + r] = V[o + r];
           }
-          tris[m].push(w);
+          list.push(seat[j] - 1);
         }
       });
     }
-    b.skins.forEach((id, m) => { if (tris[m].length) this.skins[id].patch.put(i, Float32Array.from(verts[m]), tris[m]); });
+    b.skins.forEach((id, m) => { if (tris[m].length) this.skins[id].patch.put(i, verts[m].subarray(0, used[m]), tris[m]); });
     if (b.shards.length) this.show(i, false, true);
     this.hurt.add(i);
     b.shards = b.shards.filter((_, k) => lost.has(k));

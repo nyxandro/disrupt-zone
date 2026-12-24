@@ -69,29 +69,31 @@ function moss(f: TechForge, i: number): void {
 }
 
 /** Всё жёсткое одним куском: место в позе покоя и по одной кости на вершину. */
-let baked: THREE.BufferGeometry | null = null;
-export function handGear(): THREE.BufferGeometry {
-  if (baked) return baked;
+const baked = new Map<boolean, THREE.BufferGeometry>();
+/** lite — без мелочи, которой издали не видно. */
+export function handGear(lite: boolean): THREE.BufferGeometry {
+  const ready = baked.get(lite); if (ready) return ready;
   const rest = restPose(), list: [number, THREE.BufferGeometry][] = [], put = (bone: number, make: (f: TechForge) => void) => { const f = new TechForge(); make(f); list.push([bone, f.bake().applyMatrix4(rest[bone])]); };
   put(PALM, palm);
-  for (const k in PARTS) put(extra(k as Extra), PARTS[k as Extra]!);
+  for (const k in PARTS) if (!lite || /^(eye|lid|brow|mouth)/.test(k)) put(extra(k as Extra), PARTS[k as Extra]!);
   // Ногти: игровая подсветка, у лишнего — чёрный обломанный.
   FINGERS.forEach((q, n) => put(joint(n, 2), (f) => { const r = q.r[2], l = q.len[2]; f.add(new THREE.SphereGeometry(1, 12, 7), n === 5 ? '#24103a' : '#ffffff', 0, l * 0.86, r * 0.66, { sx: r * 0.7, sy: r * 1.05, sz: r * 0.42, rx: -0.1, rough: n === 5 ? 0.3 : 0.12, glow: n === 5 ? 0 : GLOW.rainbow + 0.22, phase: n === 5 ? undefined : (p) => p.x * 0.35 + n * 0.17 }); f.add(new THREE.TorusGeometry(r * 0.72, r * 0.09, 4, 16), n === 5 ? '#6a2fd0' : '#f0705f', 0, l * 0.8, r * 0.7, { sy: 1.3, rough: 0.6 }); if (n === 5) f.add(new THREE.ConeGeometry(r * 0.3, r * 0.7, 4), '#24103a', r * 0.2, l + r * 0.75, r * 0.6, { rz: -0.4 }); }));
-  for (let i = 1; i < 6; i++) put(SLEEVE + i, (f) => moss(f, i));
+  if (!lite) for (let i = 1; i < 6; i++) put(SLEEVE + i, (f) => moss(f, i));
   // Заплата на локте.
-  put(SLEEVE + 4, (f) => { f.ball(1, '#c97a3a', 0, 0.5, 1.72, { sx: 0.95, sy: 1.1, sz: 0.36, rough: 0.9 }, 16); for (let i = 0; i < 14; i++) { const a = i * 0.449; f.box(0.2, 0.05, 0.05, 0, '#ffe6b0', Math.cos(a) * 0.8, 0.5 + Math.sin(a) * 0.93, 1.93 - Math.abs(Math.sin(a)) * 0.03, { rz: a }); } });
+  if (!lite) put(SLEEVE + 4, (f) => { f.ball(1, '#c97a3a', 0, 0.5, 1.72, { sx: 0.95, sy: 1.1, sz: 0.36, rough: 0.9 }, 16); for (let i = 0; i < 14; i++) { const a = i * 0.449; f.box(0.2, 0.05, 0.05, 0, '#ffe6b0', Math.cos(a) * 0.8, 0.5 + Math.sin(a) * 0.93, 1.93 - Math.abs(Math.sin(a)) * 0.03, { rz: a }); } });
   const n = list.reduce((s, [, g]) => s + g.getAttribute('position').count, 0), g = new THREE.BufferGeometry(), bone = new Uint8Array(n * 4), weight = new Uint8Array(n * 4), idx: number[] = [];
   for (const [k, w] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3], ['aMat', 3]] as const) { const a = new Float32Array(n * w); let o = 0; for (const [, p] of list) { a.set(p.getAttribute(k).array as Float32Array, o); o += p.getAttribute(k).array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); }
   let v = 0; for (const [b, p] of list) { const c = p.getAttribute('position').count; for (let i = v; i < v + c; i++) { bone[i * 4] = b; weight[i * 4] = 255; } for (let i = 0; i < p.index!.count; i++) idx.push(p.index!.getX(i) + v); v += c; }
   g.setAttribute('skinIndex', new THREE.BufferAttribute(bone, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4, true)); g.setIndex(idx);
-  return (baked = g);
+  baked.set(lite, g); return g;
 }
 
 /** Кольцо-мишень: золотой обод и по медальону-мишени спереди и сзади. Радиус пальца — единица, ось — Y. */
-export function ringShape(): THREE.BufferGeometry {
-  const f = new TechForge(); f.add(new THREE.TorusGeometry(1.12, 0.17, 8, 26).rotateX(Math.PI / 2), '#ffffff', 0, 0, 0); f.add(new THREE.TorusGeometry(1.1, 0.07, 4, 26).rotateX(Math.PI / 2), '#ffffff', 0, 0.2, 0).add(new THREE.TorusGeometry(1.1, 0.07, 4, 26).rotateX(Math.PI / 2), '#ffffff', 0, -0.2, 0);
-  for (const s of [-1, 1]) { f.drum(0.58, 0.18, '#ffffff', 0, 0, s * 1.2, {}, 24); f.drum(0.44, 0.2, '#7a1020', 0, 0, s * 1.23, {}, 22); f.drum(0.28, 0.22, '#ffffff', 0, 0, s * 1.26, {}, 18); f.drum(0.13, 0.24, '#7a1020', 0, 0, s * 1.29, {}, 12); }
-  for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39; f.ball(0.1, '#ffffff', Math.sin(a) * 1.28, 0, Math.cos(a) * 1.28, {}, 6); }
+export function ringShape(lite: boolean): THREE.BufferGeometry {
+  const f = new TechForge(); f.add(new THREE.TorusGeometry(1.12, 0.2, lite ? 5 : 8, lite ? 14 : 26).rotateX(Math.PI / 2), '#ffffff', 0, 0, 0);
+  if (!lite) f.add(new THREE.TorusGeometry(1.1, 0.07, 4, 26).rotateX(Math.PI / 2), '#ffffff', 0, 0.2, 0).add(new THREE.TorusGeometry(1.1, 0.07, 4, 26).rotateX(Math.PI / 2), '#ffffff', 0, -0.2, 0);
+  for (const s of [-1, 1]) { f.drum(0.58, 0.18, '#ffffff', 0, 0, s * 1.2, {}, lite ? 12 : 24); f.drum(0.44, 0.2, '#7a1020', 0, 0, s * 1.23, {}, lite ? 12 : 22); f.drum(0.28, 0.22, '#ffffff', 0, 0, s * 1.26, {}, lite ? 10 : 18); f.drum(0.13, 0.24, '#7a1020', 0, 0, s * 1.29, {}, lite ? 8 : 12); }
+  if (!lite) for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39; f.ball(0.1, '#ffffff', Math.sin(a) * 1.28, 0, Math.cos(a) * 1.28, {}, 6); }
   const g = f.bake(); g.deleteAttribute('uv'); g.deleteAttribute('aMat'); return g;
 }
 /** Цифры над горящим кольцом и «!» над лишним пальцем: шесть клеток в ряд. */

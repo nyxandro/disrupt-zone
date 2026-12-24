@@ -1,7 +1,7 @@
 /** Обжитость: архивные коробки, стремянка, тантамареска, ящик предложений с шредером, экраны с отчётами о счастье, кадки «зона роста». */
 import type { PropSpec } from '../../../../world/props/spec';
 import * as F from '../../../../world/props/forms';
-import { BACK, C, X90, Z90, lit, neonSmile, papers, raw, ringForm, tag, tubeLight } from './kit';
+import { BACK, C, X90, Z90, lit, neonSmile, papers, raw, ringForm, tag } from './kit';
 
 const CARD = ['#e8b98a', '#d9a06c', '#f0c9a0'] as const;
 /** Гора коробок с делами уволенных: крышки не сходятся. */
@@ -19,7 +19,7 @@ const ladder: PropSpec = { variants: 1, base: 0.6, make(b) {
 /** Тантамареска: вставь лицо — и уволен. */
 const cutout: PropSpec = { variants: 1, base: 0.7, make(b) {
   b.box(2.5, 2.3, 0.07, C.plum, 0, 1.3, 0, { c: 0.03 }); tag(b, 'cutout', 2.36, 0, 1.31, 0.038); for (const s of [-1, 1]) { b.add(F.sideProfile([[0.02, 0], [-0.75, 0], [-0.7, 0.08], [-0.04, 1.5], [0.02, 1.5]], 0.08), C.gold, s * 0.95, 0, -0.03, { f: 'metal' }); b.cyl(0.06, 0.08, 0.1, C.ink, s * 1.05, 0.05, 0.08, { seg: 12 }); }
-  tubeLight(b, [[-1.2, 0.2, 0.05], [-1.2, 2.4, 0.05], [1.2, 2.4, 0.05], [1.2, 0.2, 0.05]], 0.022, C.neon, 2.2);
+  for (const s of [-1, 1]) { b.lamp(F.box(0.04, 2.28, 0.04, 0), C.neon, 2.2, s * 1.21, 1.3, 0.05); b.lamp(F.box(2.46, 0.04, 0.04, 0), C.neon, 2.2, 0, 1.3 + s * 1.12, 0.05); }
   b.in(1.75, 0, 0.55, [0, -0.6, 0], () => { for (let i = 0; i < 3; i++) b.tube([[0, 1.1, 0], [Math.cos(i * 2.09) * 0.32, 0.02, Math.sin(i * 2.09) * 0.32]], 0.018, C.ink, { seg: 2, rad: 5 }); b.box(0.24, 0.17, 0.14, C.ink, 0, 1.2, 0, { c: 0.02 }); b.cyl(0.06, 0.06, 0.1, C.steel, 0, 1.2, 0.1, { r: X90, seg: 14, f: 'metal' }); b.lamp(F.puff(0.05, 0.05, 0.04, 2.2, 1), C.neon, 2.6, 0.08, 1.26, 0.075); });
 } };
 /** Жалобы принимают мгновенно: щель ведёт в шредер. */

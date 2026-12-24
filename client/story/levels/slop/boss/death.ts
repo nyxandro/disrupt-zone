@@ -1,5 +1,5 @@
 /**
- * Прощание Шестипалого, восемь с половиной секунд: лишний палец отлетает и уползает, рука встаёт, пересчитывает пальцы —
+ * Прощание Шестипалого, девять с половиной секунд: лишний палец отлетает и уползает, рука встаёт, пересчитывает пальцы —
  * ровно пять! — прыгает от счастья в колодец и тонет в нём, показывая большой палец, как положено терминатору.
  */
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import type { HandView } from './view';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m = new THREE.Matrix4(), id = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
 /** Секунды сцен: отлетел, посчитал, обрадовался, прыгнул, тонет. */
-const RISE = 0.9, COUNT = 1.1, STEP = 0.32, JOY = 2.9, HOP = 3.5, LAND = 4.35, END = 8.6;
+const RISE = 0.9, COUNT = 1.1, STEP = 0.32, JOY = 2.9, HOP = 3.5, LAND = 4.35, END = 9.6;
 const wave = (k: number) => k * k * (3 - 2 * k);
 
 export class Farewell {
@@ -34,11 +34,12 @@ export class Farewell {
   update(dt: number, t: number, f: MobFrame): void {
     this.t += dt; const { h } = this, T = this.t;
     if (!this.placed) { this.placed = true; this.well.set(ARENA.x - f.x, 0, ARENA.z - f.z).applyAxisAngle(v.set(0, 1, 0), -f.yaw); }
-    const up = ease.back(clamp01((T - 0.25) / (RISE - 0.25))), hop = clamp01((T - HOP) / (LAND - HOP)), sink = clamp01((T - LAND - 0.35) / (END - LAND - 1.1));
+    const up = ease.back(clamp01((T - 0.25) / (RISE - 0.25))), hop = clamp01((T - HOP) / (LAND - HOP)), sink = clamp01((T - LAND - 0.7) / (END - LAND - 1.1));
     const joy = T > JOY && T < HOP ? Math.abs(Math.sin((T - JOY) * 10.5)) * 1.3 : 0, shake = T < 0.5 ? Math.sin(T * 60) * 0.16 * (1 - T * 2) : 0;
+    // После прыжка наклоняется так, чтобы большой палец смотрел точно вверх.
     // Лежала — встала на манжету — в прыжке — в колодце, по запястье, потом глубже.
-    let y = this.lift + (2.05 - this.lift) * up + joy; if (hop > 0) y = 2.05 + (0.9 - 2.05) * hop + 26 * hop * (1 - hop); y -= sink * sink * 13.5; if (T > LAND) y += Math.exp(-(T - LAND) * 3) * Math.sin((T - LAND) * 12) * 0.7;
-    const lean = this.tilt * (1 - up) - (hop > 0 && hop < 1 ? Math.sin(hop * Math.PI) * 0.5 : 0) + shake, roll = shake * 0.6 + Math.sin(T * 6) * 0.05 + (T > LAND ? 0.62 * wave(clamp01((T - LAND) / 0.5)) : 0);
+    let y = this.lift + (2.05 - this.lift) * up + joy; if (hop > 0) y = 2.05 + (0.9 - 2.05) * hop + 26 * hop * (1 - hop); y -= sink ** 1.3 * 9.6; if (T > LAND) y += Math.exp(-(T - LAND) * 3) * Math.sin((T - LAND) * 12) * 0.7;
+    const lean = this.tilt * (1 - up) - (hop > 0 && hop < 1 ? Math.sin(hop * Math.PI) * 0.5 : 0) + shake - (T > LAND ? 0.95 * wave(clamp01((T - LAND) / 0.5)) : 0), roll = shake * 0.6 + Math.sin(T * 6) * 0.05;
     setPalm(h.palm, lean, y, (1.35 + Math.sin(T * 2.3) * 0.2 * (1 - hop)) * up, roll, joy > 0 ? -joy * 0.05 : 0);
     if (hop > 0) { h.palm.elements[12] += this.well.x * wave(hop); h.palm.elements[14] += this.well.z * wave(hop); }
     h.mats[0].copy(h.palm);
@@ -64,7 +65,7 @@ export class Farewell {
     const lx = this.at.x - 0.6 * air, ly = this.at.y * (1 - air) + 0.75 * air + 22 * air * (1 - air), lz = this.at.z + 8.6 * air + crawl * 0.75;
     m.compose(v.set(lx, ly + Math.abs(Math.sin(t * 9)) * 0.12 * Math.min(1, crawl), lz), q.setFromEuler(e.set(air < 1 ? T * 13 : 1.5 + Math.sin(t * 9) * 0.18, air < 1 ? T * 5 : 0.2, 0)), v.clone().set(1, 1, 1)).multiply(this.tip);
     for (let j = 0; j < 3; j++) h.mats[joint(SIXTH, j)].premultiply(m);
-    h.sixSkin.u.uSix.value = 0.6; h.sixSkin.u.uGone.value = clamp01((T - 6.8) / 1.5);
+    h.sixSkin.u.uSix.value = 0.6; h.sixSkin.u.uGone.value = clamp01((T - 7.6) / 1.6);
     h.skin.u.uGone.value = h.gear.u.uGone.value = clamp01((T - END + 0.9) / 0.85); if (T > END - 0.9) h.rings.visible = false;
   }
 }

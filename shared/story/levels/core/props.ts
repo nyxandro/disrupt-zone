@@ -2,7 +2,7 @@
 import { registerBreakables } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { AnyProp, PropDef } from '../../../props';
-import { CTRL, DESK, FRAMES, HOLOS, HR, KEYS, MEET, PITCH, PORT, ROWS, TABLE, TILES, WALL, Y, ZKEY, isHole, keyAt } from './layout';
+import { CTRL, DESK, FRAMES, HOLOS, HR, KEYS, MEET, PITCH, PORT, ROWS, TABLE, WALL, Y, ZKEY, isHole, keyAt } from './layout';
 
 type Box = readonly [number, number, number, number, number, number];
 const p = (w: number, h: number, d: number, solid = true, boxes?: readonly Box[]): PropDef => ({ size: [w, h, d], solid, boxes });
@@ -23,6 +23,7 @@ export const CORE_PROPS = {
   // файрвол
   pylon: p(1.1, 3.4, 1.1), bricks: p(1.5, 1.05, 1.5), rules: wall(3.6, 2.1, 0.1),
   // планёрка
+  pillar: p(1, 5.4, 1), flipchart: p(1.7, 2.2, 1, true, [[-0.8, 0, -0.2, 0.8, 2.1, 0.2]]),
   execchair: p(1.1, 2.1, 1.1, true, [[-0.45, 0, -0.45, 0.45, 0.6, 0.45], [-0.5, 0.6, -0.5, 0.5, 2, -0.3]]), carafe: air(0.6, 0.55, 0.6), mic: air(0.3, 0.7, 0.3), protocol: air(0.7, 0.3, 0.5), holo: p(3.2, 1.2, 3.2),
   // рабочий стол исполина
   mug: p(3.6, 3.4, 3), pencup: p(2.6, 5, 2.6), stapler: p(1.7, 1.7, 4.4), mouse: p(2.6, 1.3, 3.8), sticky: p(2.4, 0.35, 2.4), icon: air(1.7, 0.03, 1.9), desklamp: p(3.4, 7.6, 3.4),
@@ -35,7 +36,7 @@ registerBreakables('core', {
   folder: { hp: 210, stuff: 'paper' }, diskette: { hp: 240, stuff: 'plastic' }, bin: { hp: 260, stuff: 'metal' }, hourglass: { hp: 160, stuff: 'glass' }, errors: { hp: 260, stuff: 'electronics' }, capcube: { hp: 300, stuff: 'plastic' }, spy: { hp: 70, stuff: 'electronics' },
   poster: { hp: 26, stuff: 'paper' }, neon: { hp: 60, stuff: 'glass' }, hrdesk: { hp: 420, stuff: 'wood' }, chairs: { hp: 220, stuff: 'plastic' }, queue: { hp: 60, stuff: 'metal' }, rack: { hp: 480, stuff: 'electronics', stays: true }, cablecoil: { hp: 200, stuff: 'plastic' },
   handtree: { hp: 520, stuff: 'plant', stays: true }, catloaf: { hp: 90, stuff: 'soft' }, shroomlet: { hp: 20, stuff: 'plant' }, vent: { hp: 120, stuff: 'metal' }, lantern: { hp: 26, stuff: 'glass' }, column: { hp: 420, stuff: 'stone' }, stele: { hp: 380, stuff: 'stone' },
-  bricks: { hp: 420, stuff: 'stone' }, rules: { hp: 120, stuff: 'metal' }, execchair: { hp: 240, stuff: 'soft' }, carafe: { hp: 13, stuff: 'water' }, mic: { hp: 20, stuff: 'electronics' }, protocol: { hp: 20, stuff: 'paper' },
+  bricks: { hp: 420, stuff: 'stone' }, rules: { hp: 120, stuff: 'metal' }, flipchart: { hp: 90, stuff: 'paper' }, execchair: { hp: 240, stuff: 'soft' }, carafe: { hp: 13, stuff: 'water' }, mic: { hp: 20, stuff: 'electronics' }, protocol: { hp: 20, stuff: 'paper' },
 });
 
 export const CORE_PLACED: PropPlacement[] = [];
@@ -77,14 +78,15 @@ put('column', -35.2, Y.cloudC, -10.4, 0, 0); put('column', -26.8, Y.cloudC, -17.
   for (const [i, x] of [-1.4, 1.2, 6.8, 9.4].entries()) { put('execchair', x, y, TABLE.z1 + 1.1, 2, i); put('execchair', x, y, TABLE.z0 - 1.1, 0, i + 1); }
   put('execchair', TABLE.x1 + 1.3, y, MEET.z, 3, 4); put('carafe', -1.6, top, -54.6); put('carafe', 9.2, top, -53.2); for (const [i, x] of [-2.4, 0.4, 7.2, 10.4].entries()) { put('protocol', x, top, i % 2 ? -52.7 : -55.3, i % 2 ? 0 : 2, i); put('mic', x + 0.8, top, i % 2 ? -52.6 : -55.4, i % 2 ? 0 : 2, 0); }
   for (const h of HOLOS) put('holo', h.x, y - 1.2, h.z, 0, h.n);
-  put('bin', 13.4, y, -62.6, 0, 2); put('errors', -8.6, y, -57.4, 1, 0); put('capcube', 12.6, y, -44.4, 0, 1); put('folder', -5, y, -64.6, 0, 1); put('spy', 18.6, y, -51, 3, 0); put('spy', -10.6, y, -49.4, 1, 1); put('capcube', 0.4, y, -66.8, 0, 0);
+  put('bin', 13.4, y, -62.6, 0, 2); put('errors', -1.4, y, -46.8, 0, 0); put('capcube', 9.4, y, -46.4, 0, 1); put('folder', -5, y, -64.6, 0, 1); put('spy', 18.8, y, -57.6, 3, 0); put('flipchart', 0.6, y, -40.6, 0, 0); put('flipchart', 17.6, y, -52.6, 3, 1); put('flipchart', 4.6, y, -68.4, 0, 2);
+  for (const [i, [px, pz]] of ([[-11.6, -47.9], [-9.7, -44.8], [-7.1, -41.8], [15.1, -41.8], [17.7, -44.8], [-11.6, -60.4], [-9.7, -63.3], [17.7, -63.3], [15.1, -66.3], [-3.2, -69.2], [11.2, -69.2], [11.2, -38.8]] as const).entries()) put('pillar', px, y, pz, 0, i % 2);
+  put('hourglass', -6.8, y, -66.3, 0, 1); put('diskette', 10, y, -41.4, 0, 1); put('capcube', -9.4, y, -51, 0, 4); put('capcube', 0.4, y, -66.8, 0, 0);
 }
 // ───────────── 5. Рабочий стол ─────────────
 {
   const y = Y.desk, { x0, x1, z0, z1 } = DESK;
   put('mug', x0 - 3.2, y, z0 + 3.4, 1, 0); put('pencup', x1 + 2.6, y, z0 + 3, 0, 0); put('stapler', x0 - 2.4, y, z1 - 4, 0, 0); put('mouse', x1 + 2.8, y, z1 - 5, 0, 0); put('desklamp', x0 - 3.6, y, z1 - 10.4, 1, 0); put('sticky', x1 + 2.4, y, z1 - 10.6, 0, 0);
   put('capcube', -5.2, y, -79, 0, 2); put('capcube', 5.2, y, -79, 0, 3); put('errors', -5.25, y, -87.6, 1, 1); put('errors', 5.25, y, -87.6, 1, 2); put('spy', -16.4, y, -90.6, 1, 1); put('spy', 16.4, y, -90.6, 3, 2);
-  for (const [i, t] of TILES.entries()) put('icon', (t.x0 + t.x1) / 2, y + 0.012, (t.z0 + t.z1) / 2, 0, i);
   put('icon', -15.2, y + 0.012, -83.4, 0, 6); put('icon', 15.2, y + 0.012, -83.4, 0, 7);
 }
 // ───────────── клавиатура ─────────────

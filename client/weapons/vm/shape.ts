@@ -159,11 +159,12 @@ export function palmField(h: HandPlan, digits: Digit[]) {
 
 const T0 = new THREE.Vector3();
 type Field = (p: THREE.Vector3) => number;
-const gradient = (f: Field, p: THREE.Vector3, out: THREE.Vector3) => {
-  const e = 6e-4; T0.copy(p);
-  T0.x = p.x + e; let a = f(T0); T0.x = p.x - e; out.x = a - f(T0); T0.x = p.x;
-  T0.y = p.y + e; a = f(T0); T0.y = p.y - e; out.y = a - f(T0); T0.y = p.y;
-  T0.z = p.z + e; a = f(T0); T0.z = p.z - e; out.z = a - f(T0);
+/** Направление от поверхности; d0 — уже известное расстояние в самой точке. */
+const gradient = (f: Field, p: THREE.Vector3, out: THREE.Vector3, d0 = f(p)) => {
+  const e = 3e-4; T0.copy(p);
+  T0.x = p.x + e; out.x = f(T0) - d0; T0.x = p.x;
+  T0.y = p.y + e; out.y = f(T0) - d0; T0.y = p.y;
+  T0.z = p.z + e; out.z = f(T0) - d0;
   return out.normalize();
 };
 
@@ -182,7 +183,7 @@ function sculpt(b: ArmBuilder, h: HandPlan, end: number): HandBuild {
   const v0 = b.count, tri0 = b.triangles;
   const pts: THREE.Vector3[] = [], own: number[] = [];
   const p = new THREE.Vector3(), g = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-  const project = (q: THREE.Vector3, steps = 4) => { for (let i = 0; i < steps; i++) { const d = field(q); if (Math.abs(d) < 1e-6) break; gradient(field, q, g); q.addScaledVector(g, -d * 0.9); } return q; };
+  const project = (q: THREE.Vector3, steps = 4) => { for (let i = 0; i < steps; i++) { const d = field(q); if (Math.abs(d) < 1e-6) break; gradient(field, q, g, d); q.addScaledVector(g, -d * 0.9); } return q; };
   /** Влияние большого пальца на ладонь рядом с ним. */
   const thumbPull = (q: THREE.Vector3) => { const [t, w, d] = thumb.local(q); return smooth(0.03, 0.0135, Math.hypot(w, d)) * smooth(-0.004, 0.014, t); };
   const blend = (a: number[], c: number[], k: number) => { const m = new Map<number, number>(); for (let i = 0; i < a.length; i += 2) m.set(a[i], (m.get(a[i]) ?? 0) + a[i + 1] * (1 - k)); for (let i = 0; i < c.length; i += 2) m.set(c[i], (m.get(c[i]) ?? 0) + c[i + 1] * k); return [...m].filter((e) => e[1] > 0.004).sort((x, y) => y[1] - x[1]).slice(0, 4).flat(); };

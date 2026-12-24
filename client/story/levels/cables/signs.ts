@@ -53,7 +53,8 @@ export function signs(list: readonly Sign[]): THREE.Mesh {
   const K = 0.74, order = (Object.entries(ART) as [SignName, Art][]).sort((a, b) => b[1].h - a[1].h);
   for (const [name, a] of order) { const w = Math.ceil(a.w * K), h = Math.ceil(a.h * K); if (x + w > SIZE) { x = 0; y += row + 6; row = 0; } if (y + h > SIZE) throw new Error(`CABLES_SIGNS_FULL: вывеска ${name} не влезает в лист`); spot.set(name, { x, y, k: K }); x += w + 6; row = Math.max(row, h); }
   const map = canvasTexture(SIZE, SIZE, (g) => { for (const [name, a] of order) { const s = spot.get(name)!; g.save(); g.translate(s.x, s.y); g.scale(K, K); g.beginPath(); g.rect(0, 0, a.w, a.h); g.clip(); a.draw(g, a.w, a.h); g.restore(); } });
-  map.anisotropy = 8;
+  // Ореолы неона полупрозрачны: без домножения на альфу шейдер делил бы их цвет почти на ноль и заливал полэкрана белым.
+  map.anisotropy = 8; map.premultiplyAlpha = true;
   const pos: number[] = [], uv: number[] = [], par: number[] = [], idx: number[] = [], e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3();
   list.forEach((s, n) => {
     const a = ART[s.name], at = spot.get(s.name)!, h = (s.w * a.h) / a.w, o = pos.length / 3; q.setFromEuler(e.set(s.flat ? -Math.PI / 2 : 0, s.yaw, s.tilt ?? 0, 'YXZ'));
@@ -66,7 +67,7 @@ export function signs(list: readonly Sign[]): THREE.Mesh {
     vertexShader: 'attribute vec2 aPar; varying vec2 vU, vP; void main() { vU = uv; vP = aPar; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform sampler2D map; uniform float uT; varying vec2 vU, vP;
       float h(float p) { return fract(sin(p * 127.1) * 43758.5); }
-      void main() { vec4 c = texture2D(map, vU); if (c.a < .02) discard; vec3 l = pow(c.rgb / max(c.a, .01), vec3(2.2)); float s = floor(uT * 13.) + vP.x * 90., k = 1. + .06 * sin(uT * 3. + vP.x * 30.);
+      void main() { vec4 c = texture2D(map, vU); if (c.a < .02) discard; vec3 l = pow(min(c.rgb / max(c.a, .02), vec3(1.)), vec3(1.5)); float s = floor(uT * 13.) + vP.x * 90., k = 1. + .06 * sin(uT * 3. + vP.x * 30.);
         k *= mix(1., step(.24, h(s)) * .8 + .2, vP.y * step(.62, h(floor(uT * .7) + vP.x * 9.)));
         gl_FragColor = vec4(l * k * (gl_FrontFacing ? 1.35 : .3), c.a);
         #include <tonemapping_fragment>

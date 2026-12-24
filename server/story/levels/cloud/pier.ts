@@ -1,7 +1,7 @@
 /** Причал: регистрация, облако-батут, выдача джетпаков и первый полёт через пропасть. */
 import type { V3 } from '../../../../shared/protocol';
 import type { Flow, Section, Stage } from '../../api';
-import { air, isle, mid } from './kit';
+import { air, isle, mid, press } from './kit';
 
 const GATE: readonly V3[] = [[-3.4, 0, 84.4], [3, 0, 84.8], [0.4, 0, 82.4], [-6.6, 0, 88.8], [6.9, 0, 86.4]];
 const HALL: readonly V3[] = [[-20.6, 5, 69.6], [-12.4, 5, 62.2], [-18, 5, 60.2], [-8.6, 5, 65], [-21, 5, 62.4]];
@@ -16,7 +16,7 @@ function* boarding(s: Stage): Flow {
   yield* s.wait(1.6);
   s.mood('fight');
   s.say('director', 'Добро пожаловать в облако. Ваши зарплаты хранятся здесь: надёжно, отказоустойчиво и без права доступа.');
-  const desk = s.wave([{ kind: 'chatbot', at: GATE, n: 2 }, { kind: 'spammer', at: [GATE[2]], n: 1 }, { kind: 'cloud:invoice', at: air('pier', 4), n: 3 }], { every: 1.2 });
+  const desk = s.wave([{ kind: 'chatbot', at: GATE, n: 2 }, { kind: 'spammer', at: [GATE[2]], n: 1 }, { kind: 'cloud:invoice', at: air('pier', 4), n: 2 }], { max: 2 + s.size, every: 1.8 });
   yield* desk.cleared();
   s.mood('explore');
   s.set('up', true);
@@ -31,7 +31,7 @@ function* boarding(s: Stage): Flow {
   yield* s.reach(isle('hall'));
   s.mood('explore');
   s.goal('Разберите джетпаки', { hint: 'Стойка с ранцами у западного края', at: [-21.4, 6, 64.6], icon: 'use' });
-  yield* s.use('pack');
+  yield* press(s, 'pack');
   s.jetpacks(true);
   s.cue('packed');
   s.announce('Джетпак выдан', 'Держите ПРОБЕЛ в воздухе', 'win');
@@ -53,7 +53,7 @@ function* boarding(s: Stage): Flow {
   s.say('clip', 'Впереди платный доступ. Его закрывает крестик на рекламе. Крестик размером с пиксель, цельтесь вдвоём.');
   s.goal('Закройте рекламу', { hint: 'Держите E у щита: вдвоём быстрее', at: [28.5, 12, 53], icon: 'use' });
   const spam = s.wave([{ kind: 'spammer', at: [TERRACE[2], TERRACE[3]], n: 1 }, { kind: 'cloud:invoice', at: air('terrace', 4), n: 2 }], { every: 2 });
-  yield* s.use('cross');
+  yield* press(s, 'cross');
   s.set('pay', true);
   s.announce('Пробный период: 7 дней', 'Потом спишем почку', 'info');
   yield* spam.cleared();

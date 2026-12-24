@@ -28,7 +28,7 @@ export class Papers {
     const m = reg.mat.clone() as THREE.MeshStandardMaterial; m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = 0.16;
     this.mesh = new THREE.InstancedMesh(g, m, Papers.N); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Papers.N * 3), 3);
     for (let i = 0; i < Papers.N; i++) { this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, K.set(TINT[i % TINT.length]!)); }
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = 'hr-papers';
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.name = 'hr-papers';
   }
   throw(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size = 1, orbit = 0): void {
     const i = this.next; this.next = (i + 1) % Papers.N; this.d.set([x, y, z, vx, vy, vz, 0, life, size, 3 + Math.random() * 6, orbit, Math.random() * 40], i * Papers.W); this.live = Math.max(this.live, life);
@@ -74,14 +74,14 @@ export class Stamps {
   readonly meshes: THREE.InstancedMesh[];
   private static readonly N = 10;
   private readonly drops: (Drop | null)[] = Array.from({ length: Stamps.N }, () => null);
-  private busy = false;
+  private busy = false; private fresh = true;
   constructor(private readonly onHit: (p: V3, size: number) => void) {
-    this.meshes = stampParts().map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, Stamps.N); for (let i = 0; i < Stamps.N; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; m.receiveShadow = true; m.name = 'hr-stamps'; return m; });
+    this.meshes = stampParts().map((p) => { const m = new THREE.InstancedMesh(p.geometry, p.material, Stamps.N); for (let i = 0; i < Stamps.N; i++) m.setMatrixAt(i, ZERO); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.receiveShadow = true; m.name = 'hr-stamps'; return m; });
   }
   drop(p: V3, size: number, fall: number): void { const i = Math.max(0, this.drops.findIndex((d) => !d)); this.drops[i] = { x: p[0], z: p[2], t: 0, fall, size, hit: false }; this.busy = true; }
   update(dt: number): void {
-    if (!this.busy) return;
-    this.busy = false;
+    if (!this.busy && !this.fresh) return;
+    this.busy = this.fresh = false;
     for (let i = 0; i < Stamps.N; i++) {
       const d = this.drops[i]; if (!d) continue;
       d.t += dt; const q = d.t / d.fall, after = d.t - d.fall; let y = 0, sq = 1, s = d.size;
@@ -118,9 +118,9 @@ export class SmileShield {
           float flick = 1. - uFear * step(.55, fract(sin(floor(uT * 17.) * 12.9) * 437.5)); vec3 c = mix(vec3(1., .25, .55), vec3(1., .78, .4), wave * .5 + .3 * rim);
           float a = (rim * .62 + p * (.05 + .07 * wave + near * .9 + ring * .8) + ring * .55) * uK * flick * smoothstep(-3.4, -1.2, vP.y); gl_FragColor = vec4(c * a * 1.5, a); }`,
     }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false; this.mesh.name = 'hr-smile-shield';
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.name = 'hr-smile-shield';
   }
-  hit(local: THREE.Vector3): void { local.sub(this.mesh.position).setLength(5.6); this.u.uHits.value[this.next = (this.next + 1) % 4]!.set(local.x, local.y, local.z, 0); }
+  hit(local: THREE.Vector3): void { local.setLength(5.6); this.u.uHits.value[this.next = (this.next + 1) % 4]!.set(local.x, local.y, local.z, 0); }
   update(dt: number, t: number, on: boolean, fear: number): void {
     const u = this.u; u.uT.value = t; u.uK.value = damp(u.uK.value, on ? 1 : 0, on ? 5 : 9, dt); u.uFear.value = clamp01(fear); this.mesh.visible = u.uK.value > 0.01;
     for (const h of u.uHits.value) h.w += dt;

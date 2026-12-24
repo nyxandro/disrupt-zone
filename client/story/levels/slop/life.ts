@@ -15,8 +15,8 @@ export function slopLife(s: LevelScene): LevelLife {
   let plop = 0, party = 0;
   return {
     update(dt, t, camera) {
-      SLOP_TIME.value = t; st.t = t; eye.setFromMatrixPosition(camera.matrixWorld);
-      homes.update(t, eye); tease.update(dt, t, eye, st.far);
+      SLOP_TIME.value = t; st.t = t; eye.setFromMatrixPosition(camera.matrixWorld); st.eye.copy(eye);
+      lawn.update(eye); homes.update(t, eye); tease.update(dt, t, eye, st.far);
       // Крокодил закладывает вираж вокруг леса, то и дело проседая.
       const a = t * 0.085, R = 74; plane.position.set(Math.cos(a) * R * 0.8, 58 + Math.sin(t * 0.5) * 3, Math.sin(a) * R * 1.15 - 10); plane.rotation.set(Math.sin(t * 0.5) * 0.08, -a, 0.34 + Math.sin(t * 0.9) * 0.06, 'YXZ'); for (const p of props) p.rotation.y = t * 26;
       // Капли реки там, где она бьётся о скалы.

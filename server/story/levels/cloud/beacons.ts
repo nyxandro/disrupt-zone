@@ -2,7 +2,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import { LIGHTS } from '../../../../shared/story/levels/cloud/spots';
 import type { Flow, Section, Stage } from '../../api';
-import { air, isle, mid, round } from './kit';
+import { air, isle, mid, press, round, unstick } from './kit';
 
 /** Метка маяка — у входа, а не в башне: к ней ведут и людей, и ботов. */
 const DOOR: Record<Beacon, V3> = { amazon: [-28.2, 10, 32.8], azure: [-26, 23, 7], google: [31.4, 18, 14.4] };
@@ -35,7 +35,9 @@ function* beacons(s: Stage): Flow {
     const w = s.wave([{ kind: 'drone', at: air('amazon', 4, 6, 1.4), n: 2 }, { kind: 'spammer', at: [[-26, 9, 34.4], [-33.6, 9, 27.8]], n: 1 }, { kind: 'chatbot', at: [[-28, 9, 28], [-34.4, 9, 33.2]], n: 1 }], { every: 1.6 });
     s.say('clip', '«Амазонка»: доставим всё, кроме линзы. Линза на кочке повыше. Принесите — руки будут заняты, стрелять не выйдет.');
     s.arm('lamp', true); ask.set('amazon', () => (s.used('lamp') ? 'lampBase' : 'lamp'));
+    const off = s.go(unstick(s, () => [s.used('lamp') ? 'lampBase' : 'lamp']));
     yield* s.use('lampBase');
+    off();
     done('amazon', '«Амазонка» светит! За доставку света уже списали.');
     yield* w.cleared();
   };
@@ -44,8 +46,9 @@ function* beacons(s: Stage): Flow {
     const w = s.wave([{ kind: 'cloud:architect', at: [[-24, 26, 1]], n: 1 }, { kind: 'cloud:invoice', at: air('azure', 4, 5), n: 2 }], { every: 1.2 });
     s.say('clip', '«Ажур» просит второй фактор. Факторов два, плиты две: встаньте на обе разом. Одному плита поверит на шесть секунд.');
     s.arm('plateA', true); s.arm('plateB', true); ask.set('azure', () => (s.used('plateA') ? 'plateB' : 'plateA'));
+    const off = s.go(unstick(s, () => ['plateA', 'plateB']));
     for (let held = 0; held < FACTORS * 60; yield) held = s.used('plateA') && s.used('plateB') ? held + 1 : Math.max(0, held - 1);
-    s.arm('plateA', false); s.arm('plateB', false);
+    off(); s.arm('plateA', false); s.arm('plateB', false);
     done('azure', '«Ажур» подтвердил, что вы — это вы. Он не уверен, но подтвердил.');
     yield* w.cleared();
   };
@@ -54,7 +57,7 @@ function* beacons(s: Stage): Flow {
     const w = s.wave([{ kind: 'cloud:invoice', at: air('google', 5, 5), n: 4 }, { kind: 'chatbot', at: [[36.4, 17, 17.8], [28.4, 17, 14.6], [33.6, 17, 8]], n: 2 }], { every: 1.8 });
     s.say('clip', '«Гугля» не светит, пока вы не примете cookies. Их тысяча четыреста восемьдесят восемь. Держите E, остальные прикрывают.');
     ask.set('google', () => 'cookie');
-    yield* s.use('cookie');
+    yield* press(s, 'cookie');
     done('google', '«Гугля» теперь знает о вас всё и поэтому светит вслед.');
     yield* w.cleared();
   };

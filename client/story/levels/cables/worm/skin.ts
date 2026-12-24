@@ -34,7 +34,7 @@ float rim = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.6
 // Грязь и подпалины: у техники 1987 года другой краски нет.
 float grime = wn(vRest * vec3(1.6, 1.6, 2.3)); if (mode < 1.) diffuseColor.rgb *= .72 + .42 * smoothstep(.2, .75, grime);
 // Иней садится пятнами, сперва на спину.
-float cold = smoothstep(.0, .3, uIce * 1.35 - wn(vRest * 2.1 + 5.) * .7 - .12 + vIceK) * step(.01, uIce); if (mode > 1. && mode < 6.) cold *= .35;
+float cold = smoothstep(.0, .3, uIce * .84 - wn(vRest * vec3(1.7, 1.7, 1.1) + 5.) * 1.15 + vIceK) * step(.01, uIce); if (mode > 1. && mode < 6.) cold *= mode == 5. ? 0. : .35;
 diffuseColor.rgb = mix(diffuseColor.rgb * mix(vec3(1.), vec3(.55, .85, 1.25), step(.01, uIce) * uIce * .8), vec3(.55, .85, 1.), cold * (.42 + .4 * smoothstep(.55, .8, grime)));
 float run = smoothstep(.45, .7, wn(vec3(vRest.x * 5., vRest.y * 1.4 + uTime * .5, vRest.z * 5.)));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .72, .02), uPee * run * .6); diffuseColor.rgb *= 1. - uWet * .22;
@@ -45,7 +45,7 @@ if (mode == 0.) totalEmissiveRadiance += diffuseColor.rgb * power;
 else if (mode == 1.) totalEmissiveRadiance += mix(vec3(1., .46, .05), vec3(1., .05, .03), uHeat) * power * (.35 + .65 * step(.35, fract(uTime * 1.3 + vRest.z * .37))) * (1. - cold * .6);
 else if (mode == 2. || mode == 3.) totalEmissiveRadiance += diffuseColor.rgb * power * (.86 + .14 * sin(vRest.y * 60. + uTime * 8.));
 else if (mode == 4.) totalEmissiveRadiance += diffuseColor.rgb * power;
-else if (mode == 5.) totalEmissiveRadiance += diffuseColor.rgb * power * uOpen * (.7 + .5 * beat) + vec3(1., .55, .08) * uOpen * .8;
+else if (mode == 5.) { diffuseColor.rgb *= vec3(1., .72, .2); totalEmissiveRadiance += vec3(2.6, 1.15, .06) * (.25 + diffuseColor.g) * uOpen * (.75 + .6 * beat); }
 else if (mode == 6.) totalEmissiveRadiance += mix(vec3(.75, .05, .22), vec3(2.6, .75, .1), uHeat) * power * (.55 + .45 * sin(vRest.z * 5. + uTime * 6.));
 else if (mode == 7.) { float p = fract(vRest.z * .055 + uTime * .42 + vMat.x), hot = uHeat * smoothstep(.42, .78, wn(vRest * vec3(1.3, 1.3, .8) + vec3(0., 0., uTime * 1.2))); totalEmissiveRadiance += vColor.rgb * power * smoothstep(0., .05, p) * smoothstep(.22, .05, p) * 3.2 * (1. - cold); totalEmissiveRadiance += vec3(2.2, .42, .05) * hot; diffuseColor.rgb *= 1. - hot * .6; }
 totalEmissiveRadiance += (diffuseColor.rgb * .75 + vec3(.05, .09, .2)) * rim * .5 + vec3(.06, .36, .7) * cold * (.08 + rim * .8);

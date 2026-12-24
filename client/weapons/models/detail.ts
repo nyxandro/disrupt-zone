@@ -49,14 +49,15 @@ function noise(out: Float32Array, fu: number, fv: number, amp: number, seed: num
 }
 /** Ячейки: расстояние до ближайшей точки, 0..~1 в долях ячейки. */
 function cells(n: number, seed: number) {
-  const r = rng(seed), px = Float32Array.from({ length: n * n }, () => r()), py = Float32Array.from({ length: n * n }, () => r()), out = new Float32Array(N * N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = (x / N) * n, v = (y / N) * n, i = u | 0, j = v | 0; let best = 9;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
-      const k = ((j + b + n) % n) * n + ((i + a + n) % n), dx = i + a + px[k] - u, dy = j + b + py[k] - v;
-      best = Math.min(best, dx * dx + dy * dy);
+  const r = rng(seed), px = Float32Array.from({ length: n * n }, () => r()), py = Float32Array.from({ length: n * n }, () => r()), out = new Float32Array(N * N), X = new Float32Array(9), Y = new Float32Array(9), from = (i: number) => Math.ceil((i * N) / n);
+  // Идём по ячейкам: девять соседних точек одни на всю ячейку
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    for (let b = -1, o = 0; b <= 1; b++) for (let a = -1; a <= 1; a++, o++) { const k = ((j + b + n) % n) * n + ((i + a + n) % n); X[o] = i + a + px[k]; Y[o] = j + b + py[k]; }
+    for (let y = from(j); y < from(j + 1); y++) for (let x = from(i); x < from(i + 1); x++) {
+      const u = (x / N) * n, v = (y / N) * n; let best = 9;
+      for (let o = 0; o < 9; o++) { const dx = X[o] - u, dy = Y[o] - v, d = dx * dx + dy * dy; if (d < best) best = d; }
+      out[y * N + x] = Math.sqrt(best);
     }
-    out[y * N + x] = Math.sqrt(best);
   }
   return out;
 }
@@ -106,15 +107,17 @@ export function detailTexture(): THREE.DataArrayTexture {
   if (tex) return tex;
   const data = new Uint8Array(N * N * 4 * LAYERS), list = layers();
   if (list.length !== LAYERS) throw new Error(`WEAPON_DETAIL_LAYERS: слоёв фактуры ${list.length}, а нужно ${LAYERS}`);
-  const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
-  list.forEach((l, k) => {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x, o = (k * N * N + i) * 4;
+  // Этот вид массива сам округляет и обрезает до 0..255
+  const put = new Uint8ClampedArray(data.buffer), M = N - 1; let o = 0;
+  for (const { h, gain, rough } of list) for (let y = 0; y < N; y++) {
+    const up = ((y + M) & M) * N, dn = ((y + 1) & M) * N, row = y * N;
+    for (let x = 0; x < N; x++, o += 4) {
+      const i = row + x;
       // Высота задана в точках картинки, поэтому разность соседей и есть наклон.
-      const du = (l.h[y * N + ((x + 1) % N)] - l.h[y * N + ((x + N - 1) % N)]) / 2, dv = (l.h[((y + 1) % N) * N + x] - l.h[((y + N - 1) % N) * N + x]) / 2;
-      data[o] = byte(0.502 + du * 0.5); data[o + 1] = byte(0.502 + dv * 0.5); data[o + 2] = byte(l.gain(i) * 0.5); data[o + 3] = byte(0.5 + l.rough(i));
+      put[o] = 128 + (h[row + ((x + 1) & M)] - h[row + ((x + M) & M)]) * 63.75; put[o + 1] = 128 + (h[dn + x] - h[up + x]) * 63.75;
+      put[o + 2] = gain(i) * 127.5; put[o + 3] = 127.5 + rough(i) * 255;
     }
-  });
+  }
   tex = new THREE.DataArrayTexture(data, N, N, LAYERS);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;

@@ -15,12 +15,13 @@ export interface IsleOpt {
 const LAYERS = [[1, 0], [2.2, 1.1], [2.6, 3], [2.4, 5.4]] as const;
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
 
-/** Внутри ли точка: край эллипса дышит, чтобы остров не выглядел циркульным. */
+/** Во сколько раз край острова в эту сторону дальше полуоси: край дышит, чтобы остров не выглядел циркульным. */
+export const ragged = (a: number, seed: number, rough: number): number => 1 + rough * (0.055 * Math.sin(a * 3 + seed) + 0.045 * Math.sin(a * 5 + seed * 2.3) + 0.03 * Math.sin(a * 9 + seed * 4.1));
+/** Внутри ли точка. */
 function inside(b: Blob, x: number, z: number, inset: number, seed: number, rough: number): boolean {
   const rx = b[2] - inset, rz = b[3] - inset;
   if (rx < 0.8 || rz < 0.8) return false;
-  const dx = (x - b[0]) / rx, dz = (z - b[1]) / rz, a = Math.atan2(dz, dx);
-  const k = 1 + rough * (0.055 * Math.sin(a * 3 + seed) + 0.045 * Math.sin(a * 5 + seed * 2.3) + 0.03 * Math.sin(a * 9 + seed * 4.1));
+  const dx = (x - b[0]) / rx, dz = (z - b[1]) / rz, k = ragged(Math.atan2(dz, dx), seed, rough);
   return dx * dx + dz * dz < k * k;
 }
 

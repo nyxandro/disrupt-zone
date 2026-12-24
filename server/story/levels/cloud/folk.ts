@@ -17,7 +17,7 @@ export class Invoice extends Mind {
     if (m.s.p0) m.s.p0 = 0;
     if (this.angle < 0) this.angle = Math.atan2(m.s.x - foe.x, m.s.z - foe.z) + Math.PI * 2;
     this.angle += this.side * 0.014 * (0.8 + this.k * 0.6);
-    const r = 6.2 + this.k * 2.6, up = 2.6 + this.k * 1.6 + Math.sin(s.tick * 0.05 + this.k * 9) * 0.5;
+    const r = 6.2 + this.k * 2.6, up = 2.1 + this.k * 1.3 + Math.sin(s.tick * 0.05 + this.k * 9) * 0.5;
     s.glide(m, [foe.x + Math.sin(this.angle) * r, foe.y + up, foe.z + Math.cos(this.angle) * r], m.def.speed);
     if (Math.hypot(m.vx, m.vz) < 0.6 && (s.tick + m.age) % 40 === 0) this.side = -this.side;
     if (this.cd === 0 && flat(m, foe) < 13 && s.sees(m, foe) && this.free(m, s, foe)) s.act(m, ACT.WINDUP);
