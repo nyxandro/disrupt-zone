@@ -55,7 +55,7 @@ export function createGlass(world: World): GlassView {
   };
   const sets = [make(false), make(true)];
   const broken = new THREE.InstancedMesh(jag, new THREE.MeshStandardMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.55, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false }), Math.max(1, n));
-  for (const x of [...sets, broken]) { x.frustumCulled = false; x.renderOrder = 5; group.add(x); }
+  for (const x of [...sets, broken]) { x.count = n; x.frustumCulled = false; x.renderOrder = 5; group.add(x); }
 
   const gone = new Set<number>();
   const paint = () => {

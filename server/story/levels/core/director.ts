@@ -5,6 +5,7 @@
  *   фаза 3, клавиатура — смахнул отряд со стола; Ctrl и Z вместе отменяют всё, что он натворил, и роняют его лицом в клавиши.
  * Здоровье кончилось — выключает компьютер. Последнее Ctrl+Z надо удержать, пока идёт завершение работы.
  */
+import { HARD_HP } from '../../mobsys';
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { clamp } from '../../../../shared/sim/math';
@@ -74,7 +75,7 @@ export class Director implements MobBrain {
   private weigh(m: MobBody, s: Stage): void {
     const n = clamp(s.size, 1, 3);
     if (n === this.crowd) return;
-    const full = m.def.hp * HARDNESS_HP[s.hard] * BULK[n], k = full / m.s.maxHp;
+    const full = m.def.hp * HARD_HP[s.hard] * BULK[n], k = full / m.s.maxHp;
     m.s.maxHp = Math.round(full); m.hp = Math.max(1, m.hp * k); this.crowd = n;
     for (let i = 0; i < 3; i++) this.procs[i] *= k;
   }
