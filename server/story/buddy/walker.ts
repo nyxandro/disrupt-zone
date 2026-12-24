@@ -230,7 +230,7 @@ export class Walker {
     // Дороги не было, и с тех пор ничего не открылось: полный перебор карты раз в секунду ничего не изменит.
     const key = `${g.node}|${g.mover}|${this.deadEnd.stand(self)}|${[...ground.world.switched].filter(([, on]) => on).map(([id]) => id).join()}`;
     if (key === this.deadEnd.key && tick < this.deadEnd.until) { this.nextPlan = tick + 60; this.dirty = true; this.fail(this.reason); return; }
-    const ok = atlas.search(ground.world, starts, g, { jet: !!(self.gear & GEAR.JET), seed: this.seed, grudge: this.grudge, avoid: this.avoid, foot: this.foot }, this.route);
+    const ok = atlas.search(ground.world, starts, g, { jet: !!(self.gear & GEAR.JET), seed: this.seed, grudge: this.grudge, avoid: this.avoid, sore: 8 * Math.max(1, this.stuckRow), foot: this.foot }, this.route);
     this.avoid = -1;
     if (!ok || !this.route.complete) {
       // С джетпаком долетим и там, где дороги нет, — но с ближнего к цели места.
@@ -443,7 +443,18 @@ export class Walker {
     const s = chance(0.5) ? 1 : -1;
     this.wriggleX = -this.dz * s; this.wriggleZ = this.dx * s; this.wriggleUntil = tick + rint(10, 20);
     if (this.stuckRow >= 2 && this.at < this.route.n && this.route.node[this.at] < this.atlas.count) { this.avoid = this.route.node[this.at]; this.dirty = true; }
+    // Прыжки на месте не помогли: отойти на пару метров и зайти иначе. Без этого бот прыгал бы на один и тот же ящик вечно.
+    if (this.stuckRow >= 5) this.backOff(self, tick);
     if (this.stuckRow === 5) this.turns.trouble(`застрял в ${show([self.x, self.y, self.z])} по дороге к ${show([this.gx, this.gy, this.gz])}`);
+  }
+
+  private backOff(self: Player, tick: number): void {
+    const { atlas: { nav } } = this;
+    this.atlas.around(self.x, self.y, self.z, 4, this.list);
+    const free = this.list.filter((n) => Math.hypot(nav.x[n] - self.x, nav.z[n] - self.z) > 1.6 && this.ground.trace(self.x, self.y, self.z, nav.x[n], nav.z[n], 1.2));
+    if (!free.length) return;
+    const n = free[rint(0, free.length - 1)], x = nav.x[n] - self.x, z = nav.z[n] - self.z, d = Math.hypot(x, z);
+    this.jump = false; this.wriggleX = x / d; this.wriggleZ = z / d; this.wriggleUntil = tick + rint(24, 48);
   }
 
   /** Клавиши, которые при таком взгляде ведут ближе всего к направлению. */

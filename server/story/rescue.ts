@@ -110,7 +110,8 @@ export class Rescue {
       const a = mate.yaw + Math.PI + i * Math.PI / 4, px = x - Math.sin(a) * 1.1, pz = z - Math.cos(a) * 1.1;
       if (world.free(px, y + 0.05, pz, PLAYER.height) && this.firm(px, y, pz, 0.3) && this.roomy(p, px, y, pz)) return { x: px, y, z: pz, yaw: mate.yaw };
     }
-    return { x, y, z, yaw: mate.yaw };
+    // Места, где товарищ стоял, могло уже не стать: остров унесло, плита исчезла. Тогда — к контрольной точке.
+    return this.firm(x, y, z, 0.3) ? { x, y, z, yaw: mate.yaw } : this.parts.point(p);
   }
 
   /** Не стоит ли там уже кто-нибудь другой. */

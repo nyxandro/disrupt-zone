@@ -24,7 +24,7 @@ export interface Route { n: number; node: Int32Array; kind: Uint8Array; glass: I
 export const newRoute = (): Route => ({ n: 0, node: new Int32Array(MAX_ROUTE), kind: new Uint8Array(MAX_ROUTE), glass: new Int16Array(MAX_ROUTE), complete: false });
 
 export interface Goal { node: number; /** Цель стоит на этой площадке. */ mover: number; x: number; y: number; z: number }
-export interface SearchOpt { jet: boolean; seed: number; /** Личные обиды на переходы: прибавка к цене. */ grudge: ReadonlyMap<number, number>; avoid: number;
+export interface SearchOpt { jet: boolean; seed: number; /** Личные обиды на переходы: прибавка к цене. */ grudge: ReadonlyMap<number, number>; avoid: number; /** Насколько больно идти мимо avoid: растёт, если застрял там не в первый раз. */ sore?: number;
   /** Только своими силами: без тросов, катапульт и площадок, и без прыжков, которые уже не вышли. */ foot?: boolean;
   /** Дальше этого не искать: дорога длиннее всё равно не нужна. */ far?: number }
 
@@ -247,7 +247,7 @@ export class Atlas {
         const zone = zoneOf[d];
         if (zone) { cost += toll[zone] * 0.5; if (cost === Infinity) continue; }
         if (edgeGlass[k] >= 0 && !world.broken.has(edgeGlass[k])) cost += 10;
-        if (o.avoid >= 0 && Math.abs(x[d] - x[o.avoid]) < 0.8 && Math.abs(z[d] - z[o.avoid]) < 0.8 && Math.abs(y[d] - y[o.avoid]) < 1) cost += 8;
+        if (o.avoid >= 0 && Math.abs(x[d] - x[o.avoid]) < 0.8 && Math.abs(z[d] - z[o.avoid]) < 0.8 && Math.abs(y[d] - y[o.avoid]) < 1) cost += o.sore ?? 8;
         // Личный вкус: трое напарников не должны бежать гуськом след в след.
         cost *= 1 + (((Math.floor(x[d] / 3) * 7 + Math.floor(z[d] / 3) * 13 + o.seed) & 7) * 0.03);
         reach(d, g[a] + cost, a, k);

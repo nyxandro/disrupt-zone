@@ -17,7 +17,7 @@ export function* mop(s: Stage, text: string, ...waves: Wave[]): Flow {
 export function* arrive(s: Stage, here: Zone, ahead: Zone): Flow { yield* s.race(s.reach(here, 'any'), s.until(() => s.inside(ahead).length > 0)); }
 /** Кто встал на ноги уже по ту сторону закрытого пути, тому обратно хода нет: переносим к своим. */
 export function rally(s: Stage, lost: (x: number, z: number) => boolean, spots: readonly { x: number; y: number; z: number; yaw: number }[]): void {
-  s.squad.forEach((p, i) => { if (lost(p.x, p.z)) { const q = spots[i % spots.length]; s.place(p, [q.x, q.y, q.z], q.yaw); } });
+  s.everyone.forEach((p, i) => { if (lost(p.x, p.z)) { const q = spots[i % spots.length]; s.place(p, [q.x, q.y, q.z], q.yaw); } });
 }
 
 /**
