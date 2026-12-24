@@ -1,0 +1,132 @@
+.dz-menu { position: absolute; inset: 0; }
+.dz-logo { position: absolute; left: calc(var(--u) * 34); top: calc(var(--u) * 24); display: flex; gap: calc(var(--u) * 20); font-size: calc(var(--u) * 82); z-index: 2; transform: rotate(-2deg); transform-origin: 0 100%; }
+.dz-logo .dz-letters { flex-wrap: nowrap; }
+.dz-menu .dz-lid { position: absolute; left: calc(var(--u) * 32); top: calc(var(--u) * 100); width: calc(var(--u) * 776); height: calc(var(--u) * 588); padding: calc(var(--u) * 34) calc(var(--u) * 24) calc(var(--u) * 22); display: flex; flex-direction: column; }
+
+.dz-tabs { display: flex; gap: calc(var(--u) * 4); margin: 0 calc(var(--u) * -8) calc(var(--u) * 14); }
+.dz-tab { padding: calc(var(--u) * 8) calc(var(--u) * 13) calc(var(--u) * 7); border-radius: calc(var(--u) * 11); font: 400 calc(var(--u) * 17)/1.1 var(--head); color: var(--soft); }
+.dz-tab:hover { color: var(--paper); }
+.dz-tab[aria-selected='true'] { background: var(--paper); color: var(--ink); }
+.dz-tab-n { margin-left: calc(var(--u) * 7); padding: calc(var(--u) * 1) calc(var(--u) * 7) 0; border-radius: calc(var(--u) * 8); background: var(--lime); color: var(--ink); }
+.dz-tab-n:empty { display: none; }
+.dz-views { flex: 1; min-height: 0; position: relative; }
+.dz-view { height: 100%; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--lid-3) transparent; }
+
+/* Герои */
+.dz-heroes { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 1fr 1fr; gap: calc(var(--u) * 12); padding: calc(var(--u) * 9) calc(var(--u) * 6) calc(var(--u) * 9); }
+.dz-hero { display: grid; grid-template-rows: 1fr auto; min-height: 0; border-radius: calc(var(--u) * 16); background: var(--lid-2); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3); transition: transform .16s var(--slap); overflow: hidden; }
+.dz-hero .dz-face { width: 100%; height: 100%; min-height: 0; border: 0; border-radius: calc(var(--u) * 14) calc(var(--u) * 14) 0 0; }
+.dz-hero-t { display: block; padding: calc(var(--u) * 6) calc(var(--u) * 9) calc(var(--u) * 7); }
+.dz-hero-t b { display: block; font: 400 calc(var(--u) * 15.5)/1.1 var(--head); white-space: nowrap; }
+.dz-hero-t small { display: block; font-size: max(11px, calc(var(--u) * 12.5)); color: var(--soft); white-space: nowrap; }
+.dz-hero:hover { transform: translateY(calc(var(--u) * -3)) rotate(-1deg); }
+.dz-hero[aria-checked='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 calc(var(--u) * 4) var(--paper), 0 calc(var(--u) * 5) 0 calc(var(--u) * 4) rgba(12, 11, 24, .55); transform: rotate(-2deg); z-index: 1; }
+.dz-hero[aria-checked='true'] small { color: #55576b; }
+.dz-heroes-min { grid-template: none / repeat(8, 1fr); gap: calc(var(--u) * 7); padding: calc(var(--u) * 2); }
+.dz-heroes-min .dz-hero { aspect-ratio: 1; display: block; border-radius: calc(var(--u) * 12); }
+.dz-heroes-min .dz-hero .dz-face { border-radius: calc(var(--u) * 12); }
+
+/* Нейросеть */
+.dz-ai { display: flex; align-items: center; gap: calc(var(--u) * 12); min-height: calc(var(--u) * 42); margin: calc(var(--u) * 12) 0; padding: calc(var(--u) * 8) calc(var(--u) * 16) calc(var(--u) * 8) calc(var(--u) * 9); border-radius: calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 4); background: var(--violet); }
+.dz-ai-who { flex: none; padding: calc(var(--u) * 4) calc(var(--u) * 9) calc(var(--u) * 3); border-radius: calc(var(--u) * 9); background: var(--paper); color: var(--violet); font: 400 calc(var(--u) * 13.5)/1.2 var(--head); }
+.dz-ai-t { font-weight: 600; line-height: 1.25; }
+.dz-ai.is-bad { background: var(--pink); color: var(--ink); }
+.dz-ai.is-bad .dz-ai-who { color: var(--ink); }
+.dz-ai.is-new .dz-ai-t { animation: dz-type .5s steps(22) both; }
+@keyframes dz-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* Ник и главная кнопка */
+.dz-composer { display: flex; align-items: flex-end; gap: calc(var(--u) * 20); }
+.dz-composer-n { flex: 1; }
+.dz-nick { font-size: calc(var(--u) * 21); }
+.dz-composer .dz-btn-play { transform: rotate(-1.500deg); min-width: calc(var(--u) * 226); }
+.dz-composer .dz-btn-make { font-size: calc(var(--u) * 26); padding: calc(var(--u) * 16) calc(var(--u) * 26) calc(var(--u) * 14); }
+.dz-composer .dz-btn-play:hover:not(:disabled) { transform: rotate(0) scale(1.04); }
+.dz-composer .dz-btn-play:active:not(:disabled) { transform: rotate(0) scale(.97); }
+
+/* Бейдж героя, под 3D-моделью */
+.dz-badge { position: absolute; right: calc(var(--u) * 40); bottom: calc(var(--u) * 36); width: calc(var(--u) * 372); padding: calc(var(--u) * 20) calc(var(--u) * 22) calc(var(--u) * 16); border-radius: calc(var(--u) * 16); background: var(--paper); color: var(--ink); box-shadow: 0 calc(var(--u) * 6) 0 rgba(12, 11, 24, .5); transform: rotate(1.200deg); }
+.dz-badge-hole { position: absolute; left: 50%; top: calc(var(--u) * 7); width: calc(var(--u) * 46); height: calc(var(--u) * 8); margin-left: calc(var(--u) * -23); border-radius: calc(var(--u) * 4); background: var(--lid-3); }
+.dz-badge-n { display: block; font: 400 calc(var(--u) * 29)/1.05 var(--head); margin-top: calc(var(--u) * 4); }
+.dz-badge-t { display: inline-block; margin: calc(var(--u) * 5) 0 calc(var(--u) * 6); padding: calc(var(--u) * 2) calc(var(--u) * 8); border-radius: calc(var(--u) * 7); background: var(--ink); color: var(--paper); font-weight: 600; font-size: calc(var(--u) * 14); }
+.dz-corner { position: absolute; right: calc(var(--u) * 40); top: calc(var(--u) * 30); display: grid; justify-items: end; gap: calc(var(--u) * 10); }
+.dz-win { display: flex; gap: calc(var(--u) * 8); pointer-events: auto; }
+.dz-btn-win { padding: calc(var(--u) * 7) calc(var(--u) * 12) calc(var(--u) * 6); border-width: calc(var(--u) * 2.5); border-radius: calc(var(--u) * 11); font-size: calc(var(--u) * 15); }
+.dz-btn-win .is-off { display: none; }
+.dz-inv { padding: calc(var(--u) * 7) calc(var(--u) * 13); border-radius: calc(var(--u) * 9); background: var(--ink); color: var(--paper); font-weight: 600; font-size: calc(var(--u) * 14); }
+
+/* Комнаты */
+.dz-rooms-list { display: grid; gap: calc(var(--u) * 8); }
+.dz-room { display: grid; grid-template-columns: calc(var(--u) * 92) 1fr calc(var(--u) * 226) calc(var(--u) * 92); align-items: center; gap: calc(var(--u) * 12); min-height: calc(var(--u) * 68); padding: calc(var(--u) * 7) calc(var(--u) * 12) calc(var(--u) * 7) calc(var(--u) * 8); border-radius: calc(var(--u) * 13); background: var(--paper); color: var(--ink); }
+.dz-room .dz-map-a { width: 100%; height: calc(var(--u) * 58); border-radius: calc(var(--u) * 9); }
+.dz-room-main { min-width: 0; display: grid; }
+.dz-room-map { font: 400 calc(var(--u) * 13.5)/1.35 var(--head); }
+.dz-room-t { display: block; font: 700 calc(var(--u) * 17)/1.2 var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-room-p { font-size: max(11px, calc(var(--u) * 13)); line-height: 1.2; color: #55576b; }
+.dz-room-vs { display: grid; grid-template-columns: 1fr calc(var(--u) * 60) 1fr; align-items: center; gap: calc(var(--u) * 7); }
+.dz-room-score { text-align: center; font: 400 calc(var(--u) * 18)/1 var(--head); white-space: nowrap; }
+.dz-room.ph-waiting .dz-room-score, .dz-room.ph-countdown .dz-room-score { text-align: center; font: 600 calc(var(--u) * 13)/1 var(--text); color: #55576b; }
+.dz-squad { display: grid; gap: calc(var(--u) * 4); }
+.dz-squad.t0 { justify-items: end; }
+.dz-squad b { font: 400 calc(var(--u) * 18)/1 var(--head); }
+.dz-pips { display: flex; gap: calc(var(--u) * 3); }
+.dz-squad.t0 .dz-pips { flex-direction: row-reverse; }
+.dz-pips i { width: calc(var(--u) * 11); height: calc(var(--u) * 11); border-radius: calc(var(--u) * 4); box-shadow: inset 0 0 0 calc(var(--u) * 2) #b7b9c9; }
+.dz-pips i.on { background: var(--t); box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--ink); }
+.dz-btn-join { padding: calc(var(--u) * 9) calc(var(--u) * 8) calc(var(--u) * 8); box-shadow: 0 calc(var(--u) * 3) 0 rgba(12, 11, 24, .25); border-color: var(--ink); border-width: calc(var(--u) * 2.5); }
+.dz-empty { display: none; height: 100%; place-content: center; justify-items: center; gap: calc(var(--u) * 10); text-align: center; }
+.dz-rooms.is-empty .dz-rooms-list { display: none; }
+.dz-rooms.is-empty .dz-empty { display: grid; }
+.dz-empty-ghost { display: grid; place-items: center; width: calc(var(--u) * 104); height: calc(var(--u) * 104); border-radius: calc(var(--u) * 26); border: calc(var(--u) * 3) dashed var(--lid-3); color: var(--lid-3); font-size: calc(var(--u) * 60); transform: rotate(-6deg); }
+.dz-empty p { color: var(--soft); margin-bottom: calc(var(--u) * 8); }
+
+/* Создание. Всё живёт на одном экране: карточки арен забирают высоту, которая осталась от остальных строк. */
+.dz-create { height: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 10); padding: calc(var(--u) * 2) calc(var(--u) * 3) calc(var(--u) * 3); }
+.dz-create-r { display: grid; grid-template-columns: calc(var(--u) * 116) 1fr; column-gap: calc(var(--u) * 14); align-items: center; }
+.dz-create-r .dz-field-l { margin: 0; }
+.dz-create-r .dz-field-r { position: relative; }
+.dz-create-w { position: absolute; left: calc(var(--u) * 14); color: #b3125f; font-weight: 600; font-size: calc(var(--u) * 14.5); pointer-events: none; }
+
+.dz-maps { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto auto / repeat(3, 1fr); column-gap: calc(var(--u) * 12); padding: calc(var(--u) * 3); }
+/* Строки общие на все карточки: картинки одного роста при подписях разной длины. */
+.dz-map { position: relative; min-height: 0; display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; border-radius: calc(var(--u) * 16); background: var(--lid-2); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3); transition: transform .16s var(--slap); }
+.dz-map .dz-map-a { width: 100%; height: 100%; min-height: 0; border-radius: calc(var(--u) * 14) calc(var(--u) * 14) 0 0; }
+.dz-map-n { justify-self: start; margin: calc(var(--u) * -15) 0 0 calc(var(--u) * 8); padding: calc(var(--u) * 4) calc(var(--u) * 9) calc(var(--u) * 3); border-radius: calc(var(--u) * 8); background: var(--ink); color: var(--paper); font: 400 calc(var(--u) * 17)/1.1 var(--head); white-space: nowrap; transform: rotate(-2deg); }
+.dz-map-d { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin: calc(var(--u) * 4) calc(var(--u) * 9) calc(var(--u) * 7) calc(var(--u) * 10); font-size: max(11px, calc(var(--u) * 12.5)); line-height: 1.22; color: var(--soft); }
+.dz-map:hover { transform: translateY(calc(var(--u) * -3)) rotate(-.6deg); }
+.dz-map[aria-checked='true'] { background: var(--paper); box-shadow: 0 0 0 calc(var(--u) * 4) var(--paper), 0 calc(var(--u) * 5) 0 calc(var(--u) * 4) rgba(12, 11, 24, .55); transform: rotate(-1deg); z-index: 1; }
+.dz-map[aria-checked='true'] .dz-map-n { background: var(--yellow); color: var(--ink); }
+.dz-map[aria-checked='true'] .dz-map-d { color: #45475a; }
+
+.dz-who { row-gap: calc(var(--u) * 9); }
+.dz-who > .dz-h2 { grid-row: span 2; color: var(--yellow); }
+.dz-who > .dz-seg { gap: calc(var(--u) * 10); }
+.dz-who > .dz-seg > .dz-seg-b { position: relative; padding: calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 52); text-align: left; font-size: calc(var(--u) * 20); border-radius: calc(var(--u) * 14); box-shadow: inset 0 0 0 calc(var(--u) * 2.5) var(--lid-3); }
+.dz-who > .dz-seg > .dz-seg-b[aria-checked='true'] { background: var(--yellow); box-shadow: 0 calc(var(--u) * 3) 0 rgba(12, 11, 24, .5); }
+.dz-who small { display: block; margin-top: calc(var(--u) * 2); font: 500 max(11px, calc(var(--u) * 13))/1.25 var(--text); }
+.dz-who-i { position: absolute; left: calc(var(--u) * 14); top: 50%; margin-top: -.5em; font-size: calc(var(--u) * 28); }
+/* Высота строки одинакова с ботами и без: переключение ничего не сдвигает. */
+.dz-create-lv { display: flex; align-items: center; gap: calc(var(--u) * 14); height: calc(var(--u) * 36); }
+.dz-create-lv .dz-seg { flex: 0 0 calc(var(--u) * 316); }
+.dz-create-lv .dz-seg-b { padding-inline: calc(var(--u) * 6); }
+.dz-create-lv .dz-note { line-height: 1.25; }
+
+/* Настройки */
+.dz-settings { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 22) calc(var(--u) * 36); padding: calc(var(--u) * 2) calc(var(--u) * 4); align-content: start; }
+.dz-set-wide { grid-column: 1 / -1; }
+.dz-set-2 { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10) calc(var(--u) * 36); align-items: start; }
+.dz-settings .dz-note { margin: calc(var(--u) * 8) 0 0; }
+.dz-set-row { display: grid; grid-template-columns: 1fr auto; gap: calc(var(--u) * 1) calc(var(--u) * 10); padding: 0 0 calc(var(--u) * 9); font-weight: 600; }
+.dz-range { grid-row: 2; grid-column: 1 / -1; }
+.dz-range-v { font: 400 calc(var(--u) * 16)/1.3 var(--head); color: var(--yellow); }
+.dz-range { appearance: none; width: 100%; height: calc(var(--u) * 24); background: none; cursor: grab; pointer-events: auto; }
+.dz-range::-webkit-slider-runnable-track { height: calc(var(--u) * 8); border-radius: calc(var(--u) * 4); background: linear-gradient(90deg, var(--yellow) calc(var(--k) * 100%), var(--lid-3) 0); }
+.dz-range::-moz-range-track { height: calc(var(--u) * 8); border-radius: calc(var(--u) * 4); background: linear-gradient(90deg, var(--yellow) calc(var(--k) * 100%), var(--lid-3) 0); }
+.dz-range::-webkit-slider-thumb { appearance: none; width: calc(var(--u) * 22); height: calc(var(--u) * 22); margin-top: calc(var(--u) * -7); border-radius: calc(var(--u) * 8); border: calc(var(--u) * 3) solid var(--paper); background: var(--ink); transform: rotate(-8deg); }
+.dz-range::-moz-range-thumb { width: calc(var(--u) * 16); height: calc(var(--u) * 16); border-radius: calc(var(--u) * 8); border: calc(var(--u) * 3) solid var(--paper); background: var(--ink); }
+
+/* Кнопки управления */
+.dz-keys { columns: 2; column-gap: calc(var(--u) * 36); padding: calc(var(--u) * 2) calc(var(--u) * 4); }
+.dz-keys-r { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 12); min-height: calc(var(--u) * 41); break-inside: avoid; border-bottom: calc(var(--u) * 2) solid var(--lid-2); font-weight: 600; }
+.dz-keys small { display: block; font-size: max(11px, calc(var(--u) * 12.5)); font-weight: 500; color: var(--soft); line-height: 1.2; }
+.dz-keys dd { display: flex; gap: calc(var(--u) * 4); align-items: center; flex: none; }

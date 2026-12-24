@@ -1,0 +1,223 @@
+.dz-game, .dz-hud, .dz-plates { position: absolute; inset: 0; }
+.dz-game.is-board :is(.dz-sight, .dz-hud-live, .dz-top, .dz-wait, .dz-count), .dz-game.is-paused :is(.dz-sight, .dz-wait, .dz-hud-live, .dz-chat), .dz-game.is-ended :is(.dz-sight, .dz-hud-live, .dz-top, .dz-wait, .dz-death) { visibility: hidden; }
+
+/* Прицел. Плечи нарисованы для верхнего луча, остальные повёрнуты в crosshair.ts. */
+.dz-sight { position: absolute; left: 50%; top: 50%; --aim: var(--paper); }
+.dz-sight.is-enemy { --aim: var(--pink); }
+.dz-sight.is-ally { --aim: var(--lime); }
+/* Прицел и колба меняются почти каждый кадр: свои слои, чтобы не перерисовывать соседей. */
+.dz-cross { position: absolute; will-change: transform; }
+.dz-cross.is-off { display: none; }
+.dz-arm { position: absolute; width: 0; height: 0; }
+.dz-arm::before { content: ''; position: absolute; left: calc(var(--u) * -1.5); bottom: 0; width: calc(var(--u) * 3); height: calc(var(--u) * 11); background: var(--aim); border-radius: calc(var(--u) * 1); box-shadow: 0 0 0 calc(var(--u) * 1.2) var(--ink); }
+.dz-dot { position: absolute; width: calc(var(--u) * 4); height: calc(var(--u) * 4); margin: calc(var(--u) * -2); border-radius: 50%; background: var(--aim); box-shadow: 0 0 0 calc(var(--u) * 1.2) var(--ink); }
+/* Дробовик: круг из четырёх дуг. */
+.dz-cross.w1 .dz-arm::before { width: calc(var(--u) * 26); height: calc(var(--u) * 8); left: calc(var(--u) * -13); border-radius: calc(var(--u) * 13) calc(var(--u) * 13) 0 0 / calc(var(--u) * 8) calc(var(--u) * 8) 0 0; background: none; box-shadow: none; border: calc(var(--u) * 3) solid var(--aim); border-bottom: 0; filter: drop-shadow(0 0 calc(var(--u) * 1) var(--ink)) drop-shadow(0 0 calc(var(--u) * 1) var(--ink)); }
+/* Рельса без прицела: одна точка, стреляй наугад. */
+.dz-cross.w2 .dz-arm::before { width: calc(var(--u) * 2); height: calc(var(--u) * 5); left: calc(var(--u) * -1); opacity: .7; }
+/* Базука: скобы и метка падения. */
+.dz-cross.w3 .dz-arm::before { width: calc(var(--u) * 16); height: calc(var(--u) * 3); left: calc(var(--u) * -8); }
+.dz-cross.w3 .dz-arm.a2::before { width: calc(var(--u) * 3); height: calc(var(--u) * 18); left: calc(var(--u) * -1.5); bottom: 0; }
+.dz-cross.w3 .dz-arm.a0::before { display: none; }
+/* Кулер: капли. */
+.dz-cross.w4 .dz-arm::before { width: calc(var(--u) * 7); height: calc(var(--u) * 9); left: calc(var(--u) * -3.5); border-radius: 50% 50% 50% 50% / 75% 75% 35% 35%; }
+/* Ближний бой: уголки. */
+.dz-cross:is(.w5, .w6) .dz-arm:is(.a0, .a2)::before { display: none; }
+.dz-cross:is(.w5, .w6) .dz-arm::before { width: calc(var(--u) * 9); height: calc(var(--u) * 9); left: calc(var(--u) * -4.5); bottom: calc(var(--u) * 7); background: none; box-shadow: none; border: solid var(--aim); border-width: calc(var(--u) * 3) calc(var(--u) * 3) 0 0; border-radius: calc(var(--u) * 1); transform: rotate(-45deg); filter: drop-shadow(0 0 calc(var(--u) * 1) var(--ink)) drop-shadow(0 0 calc(var(--u) * 1) var(--ink)); }
+.dz-aim { position: absolute; top: calc(var(--u) * 46); left: 0; transform: translateX(-50%); padding: calc(var(--u) * 2) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: var(--ink); font-weight: 700; color: var(--t); white-space: nowrap; opacity: 0; transition: opacity .12s; }
+.dz-aim.is-on { opacity: 1; }
+
+/* Счёт */
+.dz-top { position: absolute; top: calc(var(--u) * 14); left: 50%; display: flex; align-items: stretch; transform: translateX(-50%); }
+.dz-score { position: relative; display: flex; align-items: center; gap: calc(var(--u) * 12); width: calc(var(--u) * 176); padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 14); border: calc(var(--u) * 3) solid var(--paper); background: var(--t); color: var(--ink); }
+.dz-score.t1 { flex-direction: row-reverse; }
+.dz-score-t { flex: 1; font: 400 calc(var(--u) * 16)/1 var(--head); }
+.dz-score.t1 .dz-score-t { text-align: right; }
+.dz-score-n { font: 400 calc(var(--u) * 38)/1 var(--head); }
+.dz-score-me { position: absolute; bottom: calc(var(--u) * -13); left: calc(var(--u) * 14); padding: calc(var(--u) * 1) calc(var(--u) * 8); border-radius: calc(var(--u) * 7); background: var(--paper); font: 700 calc(var(--u) * 12.5)/1.3 var(--text); display: none; }
+.dz-score.t1 .dz-score-me { left: auto; right: calc(var(--u) * 14); }
+.dz-score.is-mine .dz-score-me { display: block; }
+.dz-time { display: grid; place-content: center; justify-items: center; min-width: calc(var(--u) * 122); margin: 0 calc(var(--u) * -8); padding: calc(var(--u) * 5) calc(var(--u) * 18) calc(var(--u) * 6); z-index: 1; border-radius: calc(var(--u) * 12); background: var(--ink); }
+.dz-time-n { font: 400 calc(var(--u) * 30)/1 var(--head); }
+.dz-time-l { font-size: calc(var(--u) * 13); font-weight: 600; color: var(--soft); line-height: 1.1; }
+.dz-time.is-hurry .dz-time-n { color: var(--pink); animation: dz-throb 1s ease-in-out infinite; }
+@keyframes dz-throb { 50% { transform: scale(1.12); } }
+
+/* Низ экрана */
+.dz-hud-live.is-dead { opacity: 0; }
+.dz-hud-live { transition: opacity .2s; }
+.dz-left { position: absolute; left: calc(var(--u) * 22); bottom: calc(var(--u) * 20); }
+.dz-vitals { display: flex; align-items: flex-end; gap: calc(var(--u) * 14); }
+.dz-hp { display: flex; align-items: flex-end; gap: calc(var(--u) * 11); }
+.dz-hp-face { width: calc(var(--u) * 78); height: calc(var(--u) * 78); transform: rotate(-3deg); }
+.dz-hp-face .dz-face { width: 100%; height: 100%; }
+.dz-hp-r { display: flex; align-items: center; gap: calc(var(--u) * 10); }
+.dz-hp-n, .dz-ammo-n { font: 400 calc(var(--u) * 56)/.9 var(--head); -webkit-text-stroke: calc(var(--u) * 9) var(--ink); paint-order: stroke fill; letter-spacing: .04em; }
+.dz-hp-bar { display: flex; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4); border-radius: calc(var(--u) * 9); background: var(--ink); width: calc(var(--u) * 168); }
+.dz-hp-bar i { flex: 1; height: calc(var(--u) * 12); border-radius: calc(var(--u) * 3); background: var(--lime); opacity: .16; transition: opacity .2s; }
+.dz-hp-bar i.on { opacity: 1; }
+.dz-hp.is-low .dz-hp-bar i { background: var(--pink); }
+.dz-hp.is-low .dz-hp-n { color: var(--pink); }
+.dz-hp.is-low .dz-hp-face { animation: dz-throb .7s ease-in-out infinite; }
+.dz-hp.is-hit { animation: dz-shake .25s linear; }
+@keyframes dz-shake { 20% { transform: translate(calc(var(--u) * -5), calc(var(--u) * 2)) rotate(-1.500deg); } 50% { transform: translate(calc(var(--u) * 4), calc(var(--u) * -2)) rotate(1deg); } 80% { transform: translate(calc(var(--u) * -2), calc(var(--u) * 1)); } }
+.dz-streak { padding: calc(var(--u) * 4) calc(var(--u) * 9) calc(var(--u) * 3); border-radius: calc(var(--u) * 9); border: calc(var(--u) * 2.5) solid var(--paper); background: var(--pink); color: var(--ink); font: 400 calc(var(--u) * 14)/1 var(--head); transform: rotate(-4deg); display: none; }
+.dz-streak.is-on { display: block; }
+
+.dz-pee { position: relative; display: flex; align-items: flex-end; gap: calc(var(--u) * 7); }
+.dz-flask { width: calc(var(--u) * 53); height: calc(var(--u) * 80); will-change: transform; }
+.dz-flask .bg { fill: var(--ink); stroke: var(--paper); stroke-width: 6; stroke-linejoin: round; }
+.dz-flask .wave { fill: var(--pee); }
+.dz-flask circle { fill: #fff8b8; }
+.dz-flask .gl { fill: none; stroke: var(--ink); stroke-width: 2.500; stroke-linecap: round; }
+.dz-pee .dz-kbd { position: absolute; left: calc(var(--u) * 17); bottom: calc(var(--u) * 12); }
+.dz-pee-n { padding: calc(var(--u) * 3) calc(var(--u) * 8); margin-bottom: calc(var(--u) * 3); border-radius: calc(var(--u) * 8); background: var(--ink); font-weight: 600; font-size: calc(var(--u) * 13.5); white-space: nowrap; }
+.dz-pee.is-low .dz-pee-n { color: var(--soft); }
+.dz-pee.is-low .dz-kbd { opacity: .5; }
+.dz-pee.is-full .dz-pee-n { background: var(--pee); color: var(--ink); }
+.dz-pee.is-full .dz-flask { animation: dz-wobble .5s ease-in-out infinite; }
+@keyframes dz-wobble { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+
+.dz-sts { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 6); width: calc(var(--u) * 420); margin-bottom: calc(var(--u) * 12); }
+.dz-st { --c: var(--steel); display: none; align-items: center; gap: calc(var(--u) * 6); padding: calc(var(--u) * 4) calc(var(--u) * 10) calc(var(--u) * 4) calc(var(--u) * 7); border-radius: calc(var(--u) * 10); border: calc(var(--u) * 2.5) solid var(--paper); background: var(--c); color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 14); line-height: 1.2; }
+.dz-st .dz-i { font-size: calc(var(--u) * 17); }
+.dz-st b { font: 400 calc(var(--u) * 14)/1.2 var(--head); }
+.dz-st.is-on { display: flex; animation: dz-pop .25s var(--slap); }
+.st-pee { --c: var(--pee); } .st-wet { --c: var(--water); } .st-tilt { --c: var(--red); } .st-blind { --c: var(--paper); border-color: var(--ink); } .st-boost { --c: var(--lime); }
+@keyframes dz-pop { from { transform: scale(.4) rotate(-10deg); opacity: 0; } }
+
+.dz-slots { position: absolute; bottom: calc(var(--u) * 20); left: 50%; display: flex; gap: calc(var(--u) * 4); transform: translateX(-34%); }
+.dz-slot { position: relative; display: grid; place-items: center; width: calc(var(--u) * 58); height: calc(var(--u) * 38); border-radius: calc(var(--u) * 10); background: rgba(27, 26, 43, .82); color: var(--soft); font-size: calc(var(--u) * 19); transition: transform .16s var(--slap); }
+.dz-slot b { position: absolute; left: calc(var(--u) * 5); top: calc(var(--u) * 3); font: 400 calc(var(--u) * 11.5)/1 var(--head); }
+.dz-slot .dz-wi { margin-top: calc(var(--u) * 9); }
+.dz-slot.is-on { background: var(--paper); color: var(--ink); transform: translateY(calc(var(--u) * -9)) scale(1.16); margin: 0 calc(var(--u) * 6); }
+
+.dz-right { position: absolute; right: calc(var(--u) * 22); bottom: calc(var(--u) * 20); display: flex; align-items: flex-end; gap: calc(var(--u) * 16); }
+.dz-ammo { display: grid; justify-items: end; min-width: calc(var(--u) * 168); }
+.dz-ammo-r { display: flex; align-items: baseline; }
+.dz-ammo-n { font-size: calc(var(--u) * 66); }
+.dz-ammo-m { font: 400 calc(var(--u) * 28)/1 var(--head); -webkit-text-stroke: calc(var(--u) * 7) var(--ink); paint-order: stroke fill; color: var(--soft); }
+.dz-ammo-w { padding: calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: var(--ink); font-weight: 600; font-size: calc(var(--u) * 14); white-space: nowrap; }
+.dz-ammo-d, .dz-ammo-x { display: none; }
+.dz-ammo.is-empty .dz-ammo-x { display: block; margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 5) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: var(--pink); color: var(--ink); font-weight: 700; font-size: max(11px, calc(var(--u) * 14)); animation: dz-pop .22s var(--slap); }
+.dz-ammo.is-empty .dz-ammo-d { display: none !important; }
+.dz-ammo.is-told .dz-ammo-d { display: block; max-width: calc(var(--u) * 250); margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 4) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: var(--yellow); color: var(--ink); font-weight: 600; font-size: max(11px, calc(var(--u) * 13.5)); line-height: 1.25; text-align: right; animation: dz-pop .22s var(--slap); }
+.dz-ammo.is-rl .dz-ammo-d { display: none; }
+.dz-ammo.is-dry .dz-ammo-n { color: var(--pink); }
+.dz-ammo.is-melee .dz-ammo-r { display: none; }
+.dz-rl { display: none; }
+.dz-ammo.is-rl .dz-rl { display: block; width: calc(var(--u) * 210); margin-top: calc(var(--u) * 6); padding: calc(var(--u) * 7) calc(var(--u) * 10) calc(var(--u) * 9); border-radius: calc(var(--u) * 11); border: calc(var(--u) * 2.5) solid var(--paper); background: var(--yellow); color: var(--ink); }
+.dz-ammo.is-rl .dz-ammo-w { display: none; }
+.dz-rl-t { display: block; font-weight: 700; margin-bottom: calc(var(--u) * 5); }
+.dz-rl-b { height: calc(var(--u) * 8); border-radius: calc(var(--u) * 4); background: rgba(27, 26, 43, .25); overflow: hidden; }
+.dz-rl-b i { display: block; height: 100%; background: var(--ink); transform-origin: 0 0; transform: scaleX(0); }
+.dz-cds { display: grid; gap: calc(var(--u) * 14); }
+.dz-cd { position: relative; display: grid; place-items: center; width: calc(var(--u) * 50); height: calc(var(--u) * 50); border-radius: calc(var(--u) * 15); border: calc(var(--u) * 3) solid var(--paper); background: var(--yellow); color: var(--ink); font-size: calc(var(--u) * 23); }
+.dz-cd-f { position: absolute; inset: 0; border-radius: calc(var(--u) * 11); background: var(--ink); transform: scaleY(0); transform-origin: 0 0; opacity: .88; }
+.dz-cd-n { position: absolute; font: 400 calc(var(--u) * 25)/1 var(--head); color: var(--paper); -webkit-text-stroke: calc(var(--u) * 6) var(--ink); paint-order: stroke fill; }
+.dz-cd.is-busy .dz-wi { opacity: .25; }
+.dz-cd .dz-kbd { position: absolute; left: calc(var(--u) * -9); bottom: calc(var(--u) * -8); font-size: calc(var(--u) * 12); }
+.dz-cd:not(.is-busy) { animation: dz-ready .35s var(--slap); }
+@keyframes dz-ready { from { transform: scale(1.35) rotate(9deg); } }
+
+.dz-net { position: absolute; left: calc(var(--u) * 22); top: calc(var(--u) * 16); padding: calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: rgba(27, 26, 43, .8); font-size: calc(var(--u) * 13.5); font-weight: 600; font-variant-numeric: tabular-nums; display: none; }
+.dz-net.is-on { display: block; }
+
+/* Ожидание и отсчёт */
+.dz-wait { position: absolute; left: 50%; top: calc(var(--u) * 122); width: calc(var(--u) * 520); margin-left: calc(var(--u) * -260); padding: calc(var(--u) * 18) calc(var(--u) * 24); border-radius: calc(var(--u) * 18); background: var(--paper); color: var(--ink); text-align: center; display: none; box-shadow: 0 calc(var(--u) * 5) 0 rgba(12, 11, 24, .45); }
+.dz-wait.is-on { display: block; }
+.dz-wait > p { margin: calc(var(--u) * 6) auto 0; font-weight: 600; max-width: calc(var(--u) * 440); }
+.dz-wait-map:empty { display: none; }
+.dz-wait-map { margin-bottom: calc(var(--u) * 10); }
+.dz-wait-map .dz-map-a { width: calc(var(--u) * 64); height: calc(var(--u) * 36); }
+.dz-wait-map b { font-size: calc(var(--u) * 19); }
+.dz-wait-r { display: flex; gap: calc(var(--u) * 8); margin: calc(var(--u) * 12) 0; }
+.dz-wait-t { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * 8) calc(var(--u) * 14); border-radius: calc(var(--u) * 11); background: var(--t); font: 400 calc(var(--u) * 17)/1 var(--head); }
+.dz-wait-t b { font-weight: 400; font-size: calc(var(--u) * 22); }
+.dz-wait-host { font-weight: 500; font-size: calc(var(--u) * 14); color: #45475a; }
+.dz-count { position: absolute; left: 50%; top: 57%; width: calc(var(--u) * 300); margin-left: calc(var(--u) * -150); text-align: center; font: 400 calc(var(--u) * 170)/1 var(--head); color: var(--yellow); -webkit-text-stroke: calc(var(--u) * 26) var(--ink); paint-order: stroke fill; display: none; }
+.dz-count.is-on { display: block; }
+.dz-count.is-tick { animation: dz-tick 1s var(--slap); }
+@keyframes dz-tick { 0% { transform: scale(2) rotate(-14deg); opacity: 0; } 18% { transform: scale(1) rotate(-4deg); opacity: 1; } 80% { transform: scale(1) rotate(-4deg); opacity: 1; } 100% { transform: scale(.8); opacity: .2; } }
+
+/* Рельса: бенчмарк */
+.dz-scope { position: absolute; inset: 0; visibility: hidden; }
+.dz-scope.is-on { visibility: visible; }
+.dz-scope-hole { position: absolute; inset: 0; background: radial-gradient(circle, transparent 38vh, var(--yellow) calc(38vh + 1px), var(--yellow) calc(38vh + calc(var(--u) * 3)), var(--ink) calc(38vh + calc(var(--u) * 3) + 1px)); }
+.dz-scope-x { position: absolute; left: 50%; top: 50%; width: 72vh; height: 72vh; transform: translate(-50%, -50%); fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.dz-scope-x .c { fill: var(--pink); stroke: var(--paper); stroke-width: 1; }
+.dz-scope-x .b { stroke: var(--pink); stroke-width: 2.6; }
+.dz-osd { position: absolute; top: 50%; width: calc((100vw - 78vh) / 2 - calc(var(--u) * 56)); max-width: calc(var(--u) * 330); transform: translateY(-50%); }
+.dz-osd h3 { font: 400 calc(var(--u) * 24)/1 var(--head); color: var(--yellow); margin-bottom: calc(var(--u) * 14); }
+.dz-osd-l { left: calc(var(--u) * 26); } .dz-osd-r2 { right: calc(var(--u) * 26); }
+.dz-osd-r { display: flex; justify-content: space-between; gap: calc(var(--u) * 10); padding: calc(var(--u) * 6) 0; border-bottom: calc(var(--u) * 2) solid var(--lid-3); font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+.dz-osd-r b { color: var(--lime); font-weight: 700; white-space: nowrap; }
+.dz-osd-g { height: calc(var(--u) * 62); margin-bottom: calc(var(--u) * 8); border-radius: calc(var(--u) * 8); background: var(--lid-2); overflow: hidden; }
+.dz-osd-g svg { width: 200%; height: 100%; fill: none; stroke: var(--lime); stroke-width: 2.5; }
+.dz-osd-v { margin-top: calc(var(--u) * 12); font-weight: 700; min-height: 2.7em; }
+.dz-scope.is-on .dz-osd-g svg { animation: dz-graph 4s linear infinite; }
+@keyframes dz-graph { to { transform: translateX(-50%); } }
+.dz-hud.is-scope :is(.dz-slots, .dz-pee) { opacity: 0; }
+.dz-hud.is-scope .dz-aim { top: calc(var(--u) * 68); }
+
+/* Лента убийств */
+.dz-feed { position: absolute; right: calc(var(--u) * 22); top: calc(var(--u) * 18); display: grid; justify-items: end; gap: calc(var(--u) * 6); }
+.dz-kill { padding: calc(var(--u) * 5) calc(var(--u) * 11); border-radius: calc(var(--u) * 11); background: rgba(27, 26, 43, .88); animation: dz-in-r .22s var(--slap); transition: opacity .25s, transform .25s; }
+.dz-kill.is-mine { box-shadow: 0 0 0 calc(var(--u) * 3) var(--yellow); }
+.dz-kill.is-out { opacity: 0; transform: translateX(calc(var(--u) * 30)); }
+.dz-kill-r { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 9); font-weight: 700; white-space: nowrap; }
+.dz-kill-r .dz-wi { font-size: calc(var(--u) * 19); }
+.dz-kill-h { color: var(--yellow); font-size: calc(var(--u) * 16); }
+.dz-kill-r b { max-width: calc(var(--u) * 170); overflow: hidden; text-overflow: ellipsis; }
+.dz-kill-q { display: block; max-width: calc(var(--u) * 340); margin-left: auto; text-align: right; font-size: max(11px, calc(var(--u) * 13)); line-height: 1.25; color: var(--soft); }
+/* В прицеле рельсы справа стоит панель с графиком: оставляем две последние записи без цитат. */
+.dz-game:has(.dz-hud.is-scope) :is(.dz-kill-q, .dz-kill:not(:nth-last-child(-n+2))) { display: none; }
+@keyframes dz-in-r { from { transform: translateX(calc(var(--u) * 60)); opacity: 0; } }
+
+/* Чат */
+.dz-chat { position: absolute; left: calc(var(--u) * 22); bottom: calc(var(--u) * 172); width: calc(var(--u) * 372); }
+.dz-chat-log { display: flex; flex-direction: column; justify-content: flex-end; gap: calc(var(--u) * 3); max-height: calc(var(--u) * 176); overflow: hidden; }
+.dz-msg { align-self: flex-start; padding: calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: rgba(27, 26, 43, .8); overflow-wrap: anywhere; line-height: 1.25; transition: opacity .3s; max-width: 100%; }
+.dz-msg b { margin-right: calc(var(--u) * 7); }
+.dz-msg-d { display: inline-block; vertical-align: -.12em; margin-right: calc(var(--u) * 5); color: var(--soft); }
+.dz-msg.is-sys { color: var(--yellow); }
+.dz-msg.is-old { opacity: 0; }
+.dz-chat-f { display: none; margin-top: calc(var(--u) * 6); }
+.dz-chat-h { display: inline-block; margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 1) calc(var(--u) * 8); border-radius: calc(var(--u) * 7); background: rgba(27, 26, 43, .8); font-size: max(11px, calc(var(--u) * 12.5)); color: var(--soft); }
+.dz-chat.is-open .dz-chat-f { display: block; }
+.dz-chat.is-open .dz-chat-log { overflow-y: auto; display: block; pointer-events: auto; scrollbar-width: none; }
+.dz-chat.is-open .dz-msg { opacity: 1; width: fit-content; margin-bottom: calc(var(--u) * 3); }
+.dz-chat-in { height: calc(var(--u) * 38); font-size: calc(var(--u) * 16); }
+
+/* Объявления */
+.dz-ann { position: absolute; left: 50%; top: 25%; width: calc(var(--u) * 1000); margin-left: calc(var(--u) * -500); text-align: center; }
+.dz-ann-i { display: grid; justify-items: center; gap: calc(var(--u) * 8); transition: opacity .2s, transform .2s; }
+.dz-ann-i.is-out { opacity: 0; transform: translateY(calc(var(--u) * -20)) scale(.94); }
+.dz-game.is-waiting .dz-ann { top: 55%; }
+.dz-ann .is-l { font-size: calc(var(--u) * 80); }
+.dz-ann .is-m { font-size: calc(var(--u) * 54); }
+.dz-ann .dz-letter { animation: dz-slap .3s calc(var(--i) * 24ms) var(--slap) both; }
+@keyframes dz-slap { from { transform: translateY(calc(var(--u) * -30)) scale(2.1) rotate(calc(var(--r) * -4)); opacity: 0; } to { transform: rotate(var(--r)); opacity: 1; } }
+.dz-ann-s { padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 10); background: var(--ink); font-weight: 700; font-size: calc(var(--u) * 17); animation: dz-pop .25s .28s var(--slap) both; }
+.k-lose .dz-ann-s { background: var(--pink); color: var(--ink); }
+.k-win .dz-ann-s { background: var(--lime); color: var(--ink); }
+.k-warn .dz-ann-s { background: var(--yellow); color: var(--ink); }
+
+/* Над головами */
+.dz-pl { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: calc(var(--u) * 2); transform-origin: 0 0; visibility: hidden; will-change: transform; }
+.dz-pl.is-on { visibility: visible; }
+.dz-pl-r { display: flex; align-items: center; gap: calc(var(--u) * 4); padding: calc(var(--u) * 1) calc(var(--u) * 8); border-radius: calc(var(--u) * 7); background: rgba(27, 26, 43, .78); }
+.dz-pl-n { font-size: calc(var(--u) * 14); color: var(--t); white-space: nowrap; }
+.dz-pl-bot, .dz-pl-pee { display: none; font-size: calc(var(--u) * 13); color: var(--soft); }
+.dz-pl-pee { color: var(--pee); }
+.dz-pl.is-bot .dz-pl-bot, .dz-pl.is-pee .dz-pl-pee { display: block; }
+.dz-pl-hp { width: calc(var(--u) * 62); height: calc(var(--u) * 6); padding: calc(var(--u) * 1.5); border-radius: calc(var(--u) * 3); background: var(--ink); }
+.dz-pl-hp i { display: block; height: 100%; border-radius: calc(var(--u) * 1); background: var(--t); transform-origin: 0 0; }
+.dz-pl.is-ally .dz-pl-hp i { background: var(--lime); }
+.dz-pl-b { position: relative; width: max-content; max-width: calc(var(--u) * 230); margin-bottom: calc(var(--u) * 8); padding: calc(var(--u) * 7) calc(var(--u) * 12); border-radius: calc(var(--u) * 13); background: var(--paper); color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 15); line-height: 1.2; text-align: center; overflow-wrap: anywhere; box-shadow: 0 0 0 calc(var(--u) * 3) var(--t), 0 0 0 calc(var(--u) * 4.5) var(--ink); display: none; }
+.dz-pl-b::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * -8); width: calc(var(--u) * 14); height: calc(var(--u) * 9); margin-left: calc(var(--u) * -7); background: var(--paper); clip-path: polygon(0 0, 100% 0, 40% 100%); }
+.dz-pl.is-talk .dz-pl-b { display: block; animation: dz-pop .22s var(--slap); }
+/* Карточка смерти ложится по центру снизу: чат на это время уходит выше неё. */
+.dz-game:has(.dz-hud-live.is-dead) .dz-chat:not(.is-open) { width: calc(var(--u) * 262); }
+/* Под открытой таблицей счёта лента только мешает читать её шапку. */
+.dz-game.is-board .dz-feed { visibility: hidden; }

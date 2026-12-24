@@ -1,0 +1,116 @@
+/** Сборка интерфейса: какие экраны видны и куда идут команды игры. */
+import { TEAMS } from '../../shared/config';
+import { PALETTE } from '../gfx/kit';
+import type { CreateUI, HudFrame, RoomRow, UI, WindowState } from '../contracts';
+import './base.css';
+import './menu.css';
+import './hud.css';
+import './screens.css';
+import { createContext } from './context';
+import { Flag, h } from './dom';
+import { createDeath, createResults } from './endings';
+import { createAnnouncer, createChat, createKillFeed } from './feed';
+import { installFont } from './font';
+import { createHud } from './hud';
+import { createMenu } from './menu';
+import { createErrors, createLoading } from './overlays';
+import { createPause } from './pause';
+import { createPlates } from './plates';
+import { createScoreboard } from './scoreboard';
+import { createWheel } from './wheel';
+
+export const createUI: CreateUI = (root, actions) => {
+  installFont();
+  const el = h('div', 'dz');
+  for (const [k, v] of Object.entries(PALETTE)) el.style.setProperty(`--${k}`, v);
+  for (const t of TEAMS) { el.style.setProperty(`--t${t.id}`, t.color); el.style.setProperty(`--t${t.id}d`, t.dark); }
+
+  const errors = createErrors(() => actions.sound('uiBack'));
+  const ctx = createContext(actions, errors.show);
+  const plates = createPlates(), hud = createHud(ctx), feed = createKillFeed(), chat = createChat(ctx);
+  const announcer = createAnnouncer(), wheel = createWheel(ctx), board = createScoreboard();
+  const death = createDeath(), results = createResults(), loading = createLoading();
+  const game = h('div', 'dz-game', plates.el, hud.el, feed.el, chat.el, death.el, announcer.el, wheel.el, board.el, results.el);
+  game.hidden = true;
+  el.append(game, loading.el, errors.el);
+  root.append(el);
+  // Пустые места интерфейса пропускают щелчки к холсту игры.
+  root.style.pointerEvents = 'none';
+  const waiting = new Flag(game, 'is-waiting');
+
+  let menu: ReturnType<typeof createMenu> | null = null;
+  let pause: ReturnType<typeof createPause> | null = null;
+  let rooms: RoomRow[] | null = null;
+  let win: WindowState | null = null;
+  /** Один на меню и паузу: и там, и там игрок меняет себя. */
+  const profile = { name: '', hero: 0 };
+
+  /** Нажатая кнопка держит фокус, и пробел-прыжок нажал бы её ещё раз. */
+  const dropFocus = () => { const a = document.activeElement; if (a instanceof HTMLElement && el.contains(a)) a.blur(); };
+
+  const ui: UI = {
+    showMenu(p, settings) {
+      ctx.loadSettings(settings);
+      profile.name = p.name; profile.hero = p.hero;
+      if (!menu) {
+        menu = createMenu(ctx, profile);
+        pause = createPause(ctx, (hero) => { profile.hero = hero; actions.setProfile({ ...profile }); });
+        game.before(menu.el); game.append(pause.el);
+        if (rooms) menu.setRooms(rooms);
+        if (win) menu.setWindow(win);
+      }
+      menu.show();
+      menu.el.hidden = false; game.hidden = true;
+      ui.setPaused(false); ui.scoreboard(false); chat.open(false); wheel.open(false);
+      death.show(null, ''); results.show(null);
+      plates.clear(); feed.clear(); chat.clear(); announcer.clear();
+    },
+    setRooms(list) { rooms = list; menu?.setRooms(list); },
+    setWindow(w) { win = w; menu?.setWindow(w); },
+    showGame() {
+      if (menu) menu.el.hidden = true;
+      game.hidden = false;
+      dropFocus();
+    },
+    setPaused(on) {
+      if (!pause) throw new Error('UI_SETTINGS_MISSING: пауза доступна только после showMenu, оттуда приходят настройки');
+      pause.open(on);
+      if (on) { chat.open(false); wheel.open(false); ui.scoreboard(false); }
+      // Поле чата трогать нельзя: мышь отпускается как раз ради него.
+      else if (!chat.focused) dropFocus();
+      game.classList.toggle('is-paused', on);
+    },
+    hud(f: HudFrame) {
+      const now = performance.now();
+      waiting.set(f.phase === 'waiting');
+      hud.update(f, now);
+      board.update(f, now);
+      pause?.update(f);
+      if (!f.alive) death.tick(f.respawnIn);
+      results.tick(f.phase, f.secondsLeft);
+    },
+    scoreboard(on) { board.open(on); game.classList.toggle('is-board', on); },
+    tauntWheel: wheel.open,
+    tauntMove: wheel.move,
+    chatOpen: chat.open,
+    get chatFocused() { return chat.focused; },
+    kill: feed.add,
+    chat: chat.add,
+    announce(text, sub, kind) {
+      // На экране итогов всё уже сказано крупно, второй заголовок лёг бы поверх.
+      if (!results.open) announcer.say(text, sub, kind);
+    },
+    bubble: plates.say,
+    nameplate: plates.place,
+    removeNameplate: plates.free,
+    death(e) { death.show(e, profile.name); },
+    results(r) {
+      results.show(r);
+      game.classList.toggle('is-ended', r !== null);
+      if (r) { death.show(null, ''); announcer.clear(); }
+    },
+    error: errors.show,
+    loading: loading.show,
+  };
+  return ui;
+};

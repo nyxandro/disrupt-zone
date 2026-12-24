@@ -1,0 +1,114 @@
+/*
+ * Интерфейс — крышка рабочего ноутбука. Три материала:
+ *   крышка  — тёмный матовый металл, держит экраны меню;
+ *   винил   — цветная наклейка с белой каймой: всё, что нажимают или что важно прямо сейчас;
+ *   бумага  — этикетка с чернильным текстом: списки, таблицы, поля ввода.
+ * Цвет несёт смысл: жёлтый — действие, оранжевый и бирюзовый — команды, розовый — беда,
+ * салатовый — здоровье и готовность, фиолетовый — говорит нейросеть.
+ * Размеры заданы в --u: это 1 пиксель макета 1280×720, он растёт вместе с окном.
+ */
+.dz {
+  --u: clamp(.8px, min(100vw / 1280, 100vh / 720), 2px);
+  --head: 'DZ Rezak', Impact, 'Arial Black', sans-serif;
+  --text: Bahnschrift, 'Avenir Next', Ubuntu, 'Segoe UI', 'Trebuchet MS', sans-serif;
+  --lid: #211f38; --lid-2: #2f2c50; --lid-3: #413d6b; --soft: #b9b6d6;
+  --slap: cubic-bezier(.2, 1.6, .4, 1);
+  position: fixed; inset: 0; overflow: hidden; pointer-events: none; user-select: none;
+  font: 500 calc(var(--u) * 15)/1.35 var(--text); color: var(--paper); text-align: left;
+}
+/* Сброс с нулевым весом: любой класс ниже его перебивает. */
+:where(.dz) *, :where(.dz) *::before, :where(.dz) *::after { box-sizing: border-box; }
+.dz [hidden] { display: none !important; }
+:where(.dz :is(h1, h2, h3, p, dl, dd)) { margin: 0; font-weight: inherit; font-size: inherit; }
+:where(.dz :is(button, input)) { font: inherit; color: inherit; margin: 0; padding: 0; border: 0; background: none; }
+:where(.dz button) { cursor: pointer; text-align: inherit; }
+:where(.dz button:disabled) { cursor: default; }
+:where(.dz :focus) { outline: none; }
+.dz :focus-visible { outline: calc(var(--u) * 3) solid var(--cyan); outline-offset: calc(var(--u) * 2); }
+:where(.dz svg) { display: block; flex: none; }
+:where(.dz q) { quotes: '«' '»'; }
+.dz ::selection { background: var(--violet); color: var(--paper); }
+.dz .t0 { --t: var(--t0); --td: var(--t0d); }
+.dz .t1 { --t: var(--t1); --td: var(--t1d); }
+.dz .n0 { color: var(--t0); }
+.dz .n1 { color: var(--t1); }
+
+.dz-h2 { font: 400 calc(var(--u) * 26)/1.05 var(--head); }
+.dz-h3 { font: 400 calc(var(--u) * 15)/1.1 var(--head); color: var(--soft); margin-bottom: calc(var(--u) * 9); }
+.dz-note { font-size: max(11px, calc(var(--u) * 13.5)); color: var(--soft); }
+.dz-i { width: 1em; height: 1em; }
+.dz-wi { width: 2.286em; height: 1em; }
+.dz-face { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; border: calc(var(--u) * 3) solid var(--paper); border-radius: 22%; }
+.dz-face .k, .dz-map-a .k { fill: var(--ink); stroke: none; }
+.dz-map-a { background: var(--ink); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.dz-map-a .t { font-family: var(--head); text-anchor: middle; stroke: none; }
+.dz-map-chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 9); }
+.dz-map-chip .dz-map-a { width: calc(var(--u) * 50); height: calc(var(--u) * 28); border-radius: calc(var(--u) * 7); }
+.dz-map-chip b { font: 400 calc(var(--u) * 16)/1.1 var(--head); white-space: nowrap; }
+
+.dz-kbd {
+  display: inline-grid; place-items: center; min-width: 1.7em; padding: .12em .45em; border-radius: .35em;
+  font: 400 calc(var(--u) * 13)/1.2 var(--head); background: var(--paper); color: var(--ink); box-shadow: 0 .16em 0 var(--steel);
+}
+
+/* Крышка */
+.dz-lid { background: var(--lid); border-radius: calc(var(--u) * 26); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3), 0 calc(var(--u) * 10) 0 rgba(12, 11, 24, .5); pointer-events: auto; }
+
+/* Кнопки */
+.dz-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--u) * 8);
+  padding: calc(var(--u) * 9) calc(var(--u) * 18) calc(var(--u) * 8); border-radius: calc(var(--u) * 13); border: calc(var(--u) * 3) solid var(--paper);
+  background: var(--lid-3); color: var(--paper); font: 400 calc(var(--u) * 17)/1.1 var(--head); white-space: nowrap;
+  box-shadow: 0 calc(var(--u) * 3) 0 rgba(12, 11, 24, .55); transition: transform .14s var(--slap), filter .14s;
+}
+.dz-btn:hover:not(:disabled) { transform: translateY(calc(var(--u) * -2)) rotate(-1deg); filter: brightness(1.08); }
+.dz-btn:active:not(:disabled) { transform: translateY(calc(var(--u) * 2)); transition-duration: .04s; }
+.dz-btn:disabled { opacity: .55; }
+.dz-btn.is-busy { opacity: 1; }
+.dz-btn.is-busy::after { content: ''; width: .8em; height: .8em; border-radius: 50%; border: .16em solid currentColor; border-right-color: transparent; animation: dz-spin .7s linear infinite; }
+.dz-btn-go, .dz-btn-play, .dz-btn-join { background: var(--yellow); color: var(--ink); }
+.dz-btn-play { font-size: calc(var(--u) * 34); padding: calc(var(--u) * 14) calc(var(--u) * 38) calc(var(--u) * 12); border-width: calc(var(--u) * 4); border-radius: calc(var(--u) * 18); }
+.dz-btn-bad { background: var(--pink); color: var(--ink); }
+.dz-btn-ico { padding: 0; width: calc(var(--u) * 44); height: calc(var(--u) * 44); font-size: calc(var(--u) * 22); flex: none; }
+.dz-btn-ico .dz-i { width: calc(var(--u) * 22); height: calc(var(--u) * 22); }
+@keyframes dz-spin { to { transform: rotate(1turn); } }
+
+/* Поля */
+.dz-input {
+  width: 100%; height: calc(var(--u) * 44); padding: 0 calc(var(--u) * 14); border: 0; border-radius: calc(var(--u) * 12); background: var(--paper); color: var(--ink);
+  font: 600 calc(var(--u) * 18)/1 var(--text); user-select: text; pointer-events: auto; box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--steel);
+}
+.dz-input::placeholder { color: #75788c; opacity: 1; }
+.dz-input:focus { outline: none; box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--violet); }
+.dz-input[aria-invalid='true'] { box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--pink); }
+.dz-field-l, .dz-composer-l { display: block; margin-bottom: calc(var(--u) * 6); font: 400 calc(var(--u) * 15)/1.1 var(--head); color: var(--soft); }
+.dz-field-r { display: flex; gap: calc(var(--u) * 8); align-items: center; }
+
+.dz-seg { display: flex; gap: calc(var(--u) * 6); }
+.dz-seg-b { flex: 1; padding: calc(var(--u) * 9) calc(var(--u) * 10) calc(var(--u) * 8); border-radius: calc(var(--u) * 11); background: var(--lid-2); color: var(--soft); font: 400 calc(var(--u) * 15)/1.1 var(--head); text-align: center; box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3); transition: transform .14s var(--slap); }
+.dz-seg-b:hover { color: var(--paper); }
+.dz-seg-b[aria-checked='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 calc(var(--u) * 2) 0 rgba(12, 11, 24, .5); transform: rotate(-1.200deg); }
+
+.dz-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: calc(var(--u) * 14); padding: calc(var(--u) * 5) 0; font-weight: 600; }
+.dz-toggle-s { flex: none; width: calc(var(--u) * 50); height: calc(var(--u) * 28); padding: calc(var(--u) * 4); border-radius: calc(var(--u) * 14); background: var(--lid-2); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--lid-3); }
+.dz-toggle-s i { display: block; width: calc(var(--u) * 20); height: calc(var(--u) * 20); border-radius: 50%; background: var(--steel); transition: transform .18s var(--slap); }
+.dz-toggle[aria-checked='true'] .dz-toggle-s { background: var(--lime); box-shadow: none; }
+.dz-toggle[aria-checked='true'] .dz-toggle-s i { background: var(--ink); transform: translateX(calc(var(--u) * 22)); }
+
+/* Надписи из отдельных букв-наклеек */
+.dz-letters { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0 .26em; line-height: 1; }
+.dz-word { display: inline-flex; }
+.dz-letter { display: block; transform: rotate(var(--r)); }
+.dz-letter svg { overflow: visible; }
+.dz-letter-raw { font: 900 .9em/1.1 var(--text); padding: 0 .06em; }
+.dz-letter path { stroke-linejoin: round; }
+.dz-l-edge { fill: var(--ink); stroke: var(--ink); stroke-width: 150; }
+.dz-l-rim { fill: var(--paper); stroke: var(--paper); stroke-width: 104; }
+.dz-l-face { stroke: var(--ink); stroke-width: 34; paint-order: stroke fill; }
+.dz-letters.is-l { font-size: calc(var(--u) * 88); }
+.dz-letters.is-m { font-size: calc(var(--u) * 62); }
+.dz-letters.is-s { font-size: calc(var(--u) * 44); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dz *, .dz *::before, .dz *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

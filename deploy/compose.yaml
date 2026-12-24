@@ -1,0 +1,30 @@
+name: disrupt-zone
+
+services:
+  web:
+    # Метку образа подставляет deploy.sh; прошлые образы остаются на сервере для отката.
+    image: disrupt-zone:${TAG:?не задана метка образа}
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Сервер общий с рабочими проектами: игра не должна забрать у них память и процессор.
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    networks: [frontend]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:17844/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+
+networks:
+  frontend:
+    name: disrupt-zone-frontend
+    internal: true

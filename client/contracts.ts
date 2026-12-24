@@ -1,0 +1,339 @@
+/**
+ * Договорённости между частями клиента. Каждая часть живёт в своей папке
+ * и общается с остальными только через эти типы.
+ */
+import type * as THREE from 'three';
+import type { HeroId } from '../shared/heroes';
+import type { MapDef, PickupKind, PropPlacement } from '../shared/maps/types';
+import type { PropKind } from '../shared/props';
+import type { Award, ChatMsg, RoomMeta, V3 } from '../shared/protocol';
+import type { World } from '../shared/sim/world';
+import type { ProjectileKind } from '../shared/sim/projectile';
+import type { TeamId } from '../shared/config';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+// ───────────────────────── Предметы: client/world/props ─────────────────────────
+
+/**
+ * buildProp(kind, variant): неподвижные меши мир сам склеит по материалам.
+ * Всё, что шевелится или меняет материал на ходу, помечается userData.dynamic = true и обновляется через update.
+ */
+export interface PropVisual { object: THREE.Object3D; update?(dt: number, t: number): void }
+export type BuildProp = (kind: PropKind, variant: number, placement?: PropPlacement) => PropVisual;
+
+// ───────────────────────── Мир: client/world ─────────────────────────
+
+export interface WorldView {
+  group: THREE.Group;
+  /** Фоновый гул этого места. */
+  readonly ambience: LoopId;
+  /** Направление на солнце. */
+  readonly sun: THREE.Vector3;
+  update(dt: number, t: number, camera: THREE.Camera): void;
+  breakGlass(index: number): void;
+  resetGlass(broken: ReadonlySet<number>): void;
+  setPickup(index: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void;
+  setQuality(q: Quality): void;
+  dispose(): void;
+}
+export type CreateWorldView = (map: MapDef, world: World, scene: THREE.Scene, quality: Quality) => WorldView;
+
+// ───────────────────────── Герои: client/characters ─────────────────────────
+
+/**
+ * Суставы. Каждый — Object3D, поворот которого двигает всё, что ниже. Исходная поза: стоит прямо, руки вниз,
+ * лицом в -Z (как камера), ноги на y=0, рост около 1.8. В исходной позе у всех суставов нулевые повороты.
+ * hips → spine → chest → neck → head; chest → shoulderL/R → elbowL/R → handL/R; hips → hipL/R → kneeL/R → footL/R.
+ * L — левая сторона самого героя, то есть -X. Локти сгибаются положительным rotation.x, колени — отрицательным.
+ */
+export type JointName =
+  | 'hips' | 'spine' | 'chest' | 'neck' | 'head'
+  | 'shoulderL' | 'elbowL' | 'handL' | 'shoulderR' | 'elbowR' | 'handR'
+  | 'hipL' | 'kneeL' | 'footL' | 'hipR' | 'kneeR' | 'footR';
+
+export type Expression = 'idle' | 'angry' | 'smug' | 'pain' | 'laugh' | 'shock' | 'cry' | 'dead' | 'disgust';
+
+export interface HeroRig {
+  /** Корень: стоит в точке ног, вращается по yaw. */
+  root: THREE.Group;
+  joints: Record<JointName, THREE.Object3D>;
+  /** Исходные смещения суставов от родителя; анимация прибавляет к ним, а не затирает. */
+  rest: Record<JointName, THREE.Vector3>;
+  /** Точка хвата в правой ладони: -Z вперёд вдоль ствола, +Y вверх. */
+  gripR: THREE.Object3D;
+  gripL: THREE.Object3D;
+  /** Откуда льётся струя: спереди таза, поверх одежды. */
+  hose: THREE.Object3D;
+  setExpression(e: Expression): void;
+  /** Моргание, вентиляторы, антенны, уши, хвосты, болтающиеся детали. */
+  update(dt: number, t: number, speed: number): void;
+  /** 0..1: жёлтые потёки и блеск воды поверх материалов. */
+  setSoak(pee: number, wet: number): void;
+  /** Белая вспышка при попадании, 0..1. */
+  setFlash(k: number): void;
+  /** Рот открывается под речь, 0..1. */
+  setMouth(k: number): void;
+  /** Полупрозрачность неуязвимости. */
+  setGhost(on: boolean): void;
+  dispose(): void;
+}
+/** buildHero(hero, team): цвет команды — повязка, ободок, светящиеся детали. */
+export type BuildHero = (hero: HeroId, team: TeamId) => HeroRig;
+
+/** Снимок игрока на текущий кадр, уже сглаженный. */
+export interface CharacterFrame {
+  x: number; y: number; z: number;
+  yaw: number; pitch: number;
+  vx: number; vy: number; vz: number;
+  grounded: boolean; crouch: boolean; alive: boolean;
+  weapon: number;
+  firing: boolean; peeing: boolean; zoom: boolean;
+  /** 0..1 ход перезарядки или доставания, -1 — не идёт. */
+  reload: number; draw: number;
+  /** Номер насмешки и секунды от её начала. */
+  taunt: number; tauntTime: number;
+  pee: number; wet: number; tilt: boolean; blind: boolean; boost: boolean; slow: boolean; shield: boolean;
+  /** Идёт отсчёт или показ на витрине меню. */
+  frozen: boolean;
+}
+
+export type CharacterEvent =
+  | { k: 'shot' } | { k: 'swing'; heavy: boolean } | { k: 'throw' }
+  | { k: 'hurt'; dir: V3; head: boolean; strong: boolean } | { k: 'jump' } | { k: 'land'; speed: number }
+  | { k: 'soaked' } | { k: 'spawn' } | { k: 'kill' } | { k: 'talk'; seconds: number };
+
+export interface CharacterView {
+  rig: HeroRig;
+  hero: HeroId; team: TeamId;
+  /** Пока alive=false, позу не трогает: суставами управляет физика падения. */
+  update(dt: number, t: number, f: CharacterFrame): void;
+  play(e: CharacterEvent): void;
+  /** Мировые точки дула и макушки. */
+  muzzle(out: THREE.Vector3): THREE.Vector3;
+  headTop(out: THREE.Vector3): THREE.Vector3;
+  hose(out: THREE.Vector3): THREE.Vector3;
+  dispose(): void;
+}
+export type CreateCharacter = (hero: HeroId, team: TeamId) => CharacterView;
+
+// ───────────────────────── Оружие: client/weapons ─────────────────────────
+
+/** Начало координат — рукоять (точка хвата), ствол смотрит в -Z, верх +Y. Размеры настоящие, в метрах. */
+export interface WeaponModel {
+  root: THREE.Group;
+  muzzle: THREE.Object3D;
+  /** Куда ложится левая рука; у одноручного — null. */
+  foregrip: THREE.Object3D | null;
+  /** Подвижные части для анимаций: магазин, барабан, крышка, вентиляторы, бутыль. */
+  parts: Record<string, THREE.Object3D>;
+  update(dt: number, t: number, s: { firing: boolean; ammo: number; mag: number; heat: number; reload: number }): void;
+  dispose(): void;
+}
+export type BuildWeaponModel = (weapon: number, team: TeamId) => WeaponModel;
+/** Модели брошенного и летящего: кружка, капча-граната, снаряд. */
+export type BuildProjectileModel = (kind: ProjectileKind) => { object: THREE.Object3D; update?(dt: number, t: number): void };
+
+export interface ViewModelFrame {
+  weapon: number; ammo: number; mag: number;
+  speed: number; grounded: boolean; crouch: boolean; sprint: boolean; zoom: boolean;
+  firing: boolean; peeing: boolean;
+  reload: number; draw: number;
+  /** Скорость поворота камеры, рад/с, для инерции оружия. */
+  turnX: number; turnY: number;
+  vy: number; wet: number; pee: number; tilt: boolean; boost: boolean;
+  taunt: number; frozen: boolean;
+}
+export type ViewModelEvent =
+  | { k: 'shot'; kick: number } | { k: 'swing'; heavy: boolean; left: boolean } | { k: 'meleeImpact' }
+  | { k: 'throw'; what: 'mug' | 'captcha' } | { k: 'dry' } | { k: 'land'; speed: number } | { k: 'hurt' } | { k: 'inspect' } | { k: 'soaked' };
+
+/** Руки и оружие от первого лица. group кладётся в камеру: локальный -Z вперёд. */
+export interface ViewModel {
+  group: THREE.Group;
+  setHero(hero: HeroId, team: TeamId): void;
+  update(dt: number, t: number, f: ViewModelFrame): void;
+  play(e: ViewModelEvent): void;
+  /** Мировая точка дула для трассеров. */
+  muzzle(out: THREE.Vector3): THREE.Vector3;
+}
+export type CreateViewModel = () => ViewModel;
+
+// ───────────────────────── Эффекты: client/fx ─────────────────────────
+
+export interface Fx {
+  /** Перенести эффекты на другую арену: следы и частицы прежней убираются. */
+  setWorld(world: World): void;
+  update(dt: number, t: number, camera: THREE.PerspectiveCamera): void;
+  /** Трассер и вспышка у дула. own — стреляем мы сами (вспышка крупнее и ближе). */
+  muzzle(weapon: number, from: THREE.Vector3, dir: THREE.Vector3, own: boolean): void;
+  tracer(weapon: number, from: THREE.Vector3, to: THREE.Vector3): void;
+  /** Попадание в мир: искры, пыль, след на стене. */
+  impact(weapon: number, p: V3, n: V3): void;
+  /** Попадание в игрока: мультяшные звёздочки, байты, перья — не кровь. */
+  hit(weapon: number, p: V3, dir: V3, head: boolean, killed: boolean): void;
+  /** Струя: вызывается каждый кадр, пока льётся. */
+  stream(kind: 'water' | 'pee', from: THREE.Vector3, dir: THREE.Vector3, dt: number): void;
+  explosion(kind: ProjectileKind, p: V3, n: V3): void;
+  /** Хвост за летящим снарядом, каждый кадр. */
+  trail(kind: ProjectileKind, p: THREE.Vector3, dt: number): void;
+  glass(p: V3, d: V3, size: [number, number, number]): void;
+  /** Мелкая постоянная живость вокруг героя: пар тильта, капли, мухи, искры бодрости. Каждый кадр. */
+  aura(kind: 'tilt' | 'wet' | 'pee' | 'boost' | 'blind' | 'shield', p: THREE.Vector3, dt: number): void;
+  /** Всплеск при возрождении, подборе, победе. */
+  burst(kind: 'spawn' | 'pickup' | 'confetti' | 'soaked' | 'keys' | 'land', p: THREE.Vector3, color?: string): void;
+  /** Всплывающая цифра урона. */
+  damageNumber(p: V3, dmg: number, head: boolean): void;
+  setQuality(q: Quality): void;
+  clear(): void;
+}
+export type CreateFx = (scene: THREE.Scene, world: World, quality: Quality) => Fx;
+
+/** Эффекты на стекле экрана: DOM/canvas поверх игры. */
+export interface ScreenFx {
+  /** k — сила 0..1. Уровни задаются каждый кадр и сами плавно гаснут. */
+  update(dt: number, s: { pee: number; wet: number; hp: number; tilt: boolean; boost: boolean; dead: boolean; zoom: number }): void;
+  /** Свежие брызги на экран. */
+  splash(kind: 'pee' | 'water' | 'coffee', power: number): void;
+  /** Капча во весь экран: «выберите все квадраты с…». Живёт seconds, клики по квадратам её не снимают, а дразнят. */
+  captcha(seconds: number): void;
+  /** Красная засветка со стороны удара; angle — угол относительно взгляда, 0 — спереди, по часовой. */
+  hurt(angle: number, dmg: number): void;
+  hitmarker(head: boolean, kill: boolean): void;
+  clear(): void;
+}
+export type CreateScreenFx = (root: HTMLElement) => ScreenFx;
+
+// ───────────────────────── Физика падений и обломков: client/physics ─────────────────────────
+
+export type DebrisKind = 'key' | 'glass' | 'paper' | 'mugShard' | 'token' | 'bolt' | 'hat';
+export interface Physics {
+  /** Пересобрать неподвижные препятствия под другую арену. */
+  setWorld(world: World): void;
+  update(dt: number): void;
+  /** Тряпичная кукла: захватывает суставы героя и двигает их до release. */
+  ragdoll(id: string, rig: HeroRig, velocity: V3, impulse: V3): void;
+  release(id: string): void;
+  debris(kind: DebrisKind, p: V3, velocity: V3, count: number): void;
+  /** Толчок всего лежащего вокруг точки. */
+  blast(p: V3, radius: number, power: number): void;
+  clear(): void;
+}
+export type CreatePhysics = (scene: THREE.Scene, world: World) => Promise<Physics>;
+
+// ───────────────────────── Звук: client/audio ─────────────────────────
+
+export type SoundId =
+  | 'shot0' | 'shot1' | 'shot2' | 'shot3' | 'swing' | 'swingHeavy' | 'hitKeyboard' | 'dry'
+  | 'reloadStart' | 'reloadEnd' | 'draw' | 'throw' | 'explosion' | 'mugBreak' | 'captcha' | 'glass'
+  | 'impactWall' | 'hitmarker' | 'headshot' | 'killConfirm' | 'hurt' | 'death' | 'respawn'
+  | 'jump' | 'land' | 'step' | 'splat' | 'soaked' | 'slip'
+  | 'pickup' | 'eat' | 'drink' | 'laugh' | 'clap' | 'sad' | 'tilt'
+  | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak';
+export type LoopId = 'water' | 'pee' | 'token' | 'office' | 'factory' | 'dust';
+
+export interface AudioEngine {
+  /** Браузер разрешает звук только после первого клика. */
+  unlock(): void;
+  listener(p: THREE.Vector3, forward: THREE.Vector3): void;
+  /** Без at звук играет «в голове». */
+  play(id: SoundId, opt?: { at?: V3; vol?: number; pitch?: number }): void;
+  /** Длящийся звук: вызывать каждый кадр, пока нужен; сам гаснет, когда перестали. key различает источники. */
+  loop(id: LoopId, key: string, opt?: { at?: V3; vol?: number; pitch?: number }): void;
+  /** Реплика голосом героя; возвращает примерную длину в секундах. */
+  say(text: string, hero: HeroId, at?: V3): number;
+  music(mode: 'menu' | 'fight' | 'end' | 'off'): void;
+  setVolume(v: { master: number; music: number; voice: number }): void;
+  update(dt: number): void;
+}
+export type CreateAudio = () => AudioEngine;
+
+// ───────────────────────── Интерфейс: client/ui ─────────────────────────
+
+export interface Settings {
+  sensitivity: number; fov: number; quality: Quality;
+  master: number; music: number; voice: number;
+  invertY: boolean; showFps: boolean;
+  /** Разворачивать бой на весь экран: во вкладке только так Ctrl+W её не закроет. В приложении — разворачивать всю игру. */
+  fullscreen: boolean;
+}
+
+export interface RoomRow extends RoomMeta { roomId: string; clients: number; maxClients: number }
+
+export interface PlayerRow {
+  id: string; name: string; hero: number; team: number; bot: boolean; alive: boolean; self: boolean; host: boolean;
+  kills: number; deaths: number; assists: number; peed: number; mocked: number; damage: number; ping: number;
+}
+
+/** Всё, что нужно интерфейсу боя, раз в кадр. Обновлять DOM только при изменении значений. */
+export interface HudFrame {
+  phase: string; secondsLeft: number; scoreA: number; scoreB: number; scoreLimit: number; myTeam: number;
+  alive: boolean; hp: number; respawnIn: number;
+  /** ammo — в стволе, spare — в запасе. */
+  weapon: number; ammo: number; mag: number; spare: number; reload: number;
+  bladder: number; mugCd: number; captchaCd: number;
+  pee: number; wet: number; tilt: number; blind: number; boost: number; slow: number;
+  streak: number; zoom: boolean; spread: number;
+  fps: number; ping: number; players: PlayerRow[]; roomTitle: string; isHost: boolean; bots: boolean; botLevel: number;
+  /** id арены: на ожидании и паузе показываем её название. */
+  map: string;
+  /** Кого видим под прицелом: ник и команда. */
+  aimName: string; aimTeam: number;
+}
+
+/** Что интерфейс просит сделать. Ошибка из промиса показывается игроку понятным текстом. */
+/** Что браузер разрешает делать с окном игры и что сейчас. */
+export interface WindowState { canFull: boolean; full: boolean; canInstall: boolean }
+
+export interface UiActions {
+  /** Зайти к людям; false — открытых комнат нет, пора предложить создать свою. */
+  quickPlay(): Promise<boolean>;
+  createRoom(o: { title: string; map: string; bots: boolean; botLevel: number }): Promise<void>;
+  joinRoom(roomId: string): Promise<void>;
+  leaveRoom(): void;
+  setProfile(p: { name: string; hero: number }): void;
+  setTeam(team: TeamId): void;
+  setBots(on: boolean, level: number): void;
+  startNow(): void;
+  sendChat(text: string): void;
+  taunt(id: number): void;
+  setSettings(s: Settings): void;
+  /** Вернуться в игру: захватить мышь. */
+  resume(): void;
+  toggleFullscreen(): void;
+  /** Поставить игру на компьютер как приложение. */
+  install(): Promise<void>;
+  sound(id: SoundId): void;
+}
+
+export interface UI {
+  /** Главное меню: ник, выбор героя, комнаты. Сам герой крутится в 3D позади — его рисует игра. */
+  showMenu(profile: { name: string; hero: number }, settings: Settings): void;
+  setRooms(rooms: RoomRow[]): void;
+  setWindow(w: WindowState): void;
+  /** Экран боя. Меню паузы открывается, когда мышь отпущена. */
+  showGame(): void;
+  setPaused(paused: boolean): void;
+  hud(f: HudFrame): void;
+  scoreboard(open: boolean): void;
+  tauntWheel(open: boolean): void;
+  /** Движение мыши при открытом колесе; возвращает выбранную насмешку или 0. */
+  tauntMove(dx: number, dy: number): number;
+  chatOpen(open: boolean): void;
+  readonly chatFocused: boolean;
+  kill(e: { killer: string; killerTeam: number; victim: string; victimTeam: number; weapon: number; head: boolean; mine: boolean; line: string }): void;
+  chat(m: ChatMsg): void;
+  announce(text: string, sub: string | undefined, kind: 'info' | 'streak' | 'win' | 'lose' | 'warn'): void;
+  /** Реплика над головой: экранные координаты в пикселях; visible=false прячет. */
+  bubble(id: string, text: string, team: number, seconds: number): void;
+  /** Ник, полоска жизни и пузырь над головой; вызывается каждый кадр для видимых. */
+  nameplate(id: string, x: number, y: number, scale: number, visible: boolean, info: { name: string; team: number; hp: number; ally: boolean; pee: number; bot: boolean }): void;
+  removeNameplate(id: string): void;
+  /** Экран смерти: кто, чем и с какой издёвкой. */
+  death(e: { killer: string; hero: number; weapon: number; line: string } | null): void;
+  results(r: { winner: number; myTeam: number; scoreA: number; scoreB: number; awards: Award[]; players: PlayerRow[] } | null): void;
+  /** Плашка ошибки: короткий код и понятный текст. */
+  error(code: string, text: string): void;
+  loading(text: string | null): void;
+}
+export type CreateUI = (root: HTMLElement, actions: UiActions) => UI;

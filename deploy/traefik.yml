@@ -1,0 +1,25 @@
+# Маршрут игры в общем Traefik сервера: /opt/platform/traefik/config/dynamic/disrupt-zone.yml.
+# Файл подхватывается сам, перезапуск прокси не нужен. Адрес на sslip.io — прежний, оставлен для старых ссылок.
+http:
+  routers:
+    disrupt-zone-http:
+      rule: Host(`disrupt-zone.nyxandro.ru`) || Host(`disrupt-zone.178.212.13.132.sslip.io`)
+      entryPoints: [web]
+      middlewares: [disrupt-zone-https]
+      service: disrupt-zone
+    disrupt-zone:
+      rule: Host(`disrupt-zone.nyxandro.ru`) || Host(`disrupt-zone.178.212.13.132.sslip.io`)
+      entryPoints: [websecure]
+      service: disrupt-zone
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    disrupt-zone-https:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  services:
+    disrupt-zone:
+      loadBalancer:
+        servers:
+          - url: http://disrupt-zone-web-1:17844
