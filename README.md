@@ -8,9 +8,9 @@
 
 **Играть: https://disrupt-zone.nyxandro.ru** (нужны компьютер, клавиатура и мышь)
 
-[![Трейлер Disrupt Zone](docs/media/trailer.webp)](https://nyxandro.github.io/disrupt-zone/media/trailer.mp4)
+[![Трейлер Disrupt Zone](docs/media/trailer.webp)](https://nyxandro.github.io/disrupt-zone/)
 
-**Трейлер, 70 секунд со звуком:** [смотреть в браузере](https://nyxandro.github.io/disrupt-zone/media/trailer.mp4) · [скачать в 1080p, 60 кадров/с](https://github.com/nyxandro/disrupt-zone/releases/download/v1.0.0/disrupt-zone-trailer.mp4)
+**Трейлер, 70 секунд со звуком:** [смотреть в браузере](https://nyxandro.github.io/disrupt-zone/) · [скачать в 1080p, 60 кадров/с](https://github.com/nyxandro/disrupt-zone/releases/download/v1.0.0/disrupt-zone-trailer.mp4)
 
 > В игре есть мат, моча и пародии. Высмеиваем персонажей, технологии и игровые провалы.
 
