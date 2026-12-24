@@ -77,6 +77,10 @@ export function pocket(b: Body, f: Field, at: P3, dir: P3, w: number, h: number,
   const l = Math.hypot(...dir), far: P3 = [at[0] - (dir[0] / l) * 0.02, at[1] - (dir[1] / l) * 0.02, at[2] - (dir[2] / l) * 0.02];
   b.s.add(patchOn(f, far, dir, w, h, o.lift ?? 0.004, { corner: o.corner ?? 8, nx: o.nx ?? 5, ny: o.ny ?? 4, shape: o.shape, roll: o.roll, dome: o.dome }), look, { bone: o.bone ?? 'chest', placed: true, weigh: o.weigh ?? b.weighTop, seam: o.region ? undefined : edging, region: o.region });
 }
+/** Задний карман: сидит на ягодице, верх под подолом, низ уголком. */
+export function rearPocket(b: Body, side: Side, look: Look): void {
+  pocket(b, b.pants, [side * 0.137, 0.762, 0.26], [-side * 0.24, 0, -1], 0.086, 0.092, look, { bone: 'hips', weigh: b.weighPants, corner: 10, lift: 0.0055, nx: 4, shape: (x, y) => [x * (0.95 + y * 0.05), y < -0.5 ? y + 0.24 * Math.abs(x) - 0.1 : y] });
+}
 /** Картонка, бейдж, бирка: тонкая плита с картинкой. z — в сторону зрителя спереди (-1) или сзади (1). */
 export function plaque(b: Body, bone: string, at: P3, w: number, h: number, region: Region, look: Look, o: { face?: -1 | 1; rot?: P3; t?: number; print?: Look } = {}): void {
   const face = o.face ?? -1, rot = o.rot ?? [0, 0, 0], t = o.t ?? 0.003, out = new THREE.Vector3(0, 0, face * (t / 2 + 0.0004)).applyEuler(new THREE.Euler(...rot));

@@ -36,7 +36,7 @@ export const valera: MakePlan = (hero) => {
   const arm: Tube = [[0, 0.09], [-0.1, 0.096], [-0.21, 0.089], [-0.27, 0.087], [-0.34, 0.093], [-0.41, 0.095], [-0.448, 0.088], [-0.475, 0.068], [-0.5, 0.06]];
   const top = b.sew({ rings, look: pink, sleeves: pink, arm, end: 0.475, crumple: 0.9, fan: 1, yoke: 0.064, print: { front: { r: vibe, x: 0, y: 1.205, w: 0.26, h: 0.13 }, back: { r: works, x: 0, y: 1.052, w: 0.29, h: 0.207 } } });
   b.belt(rings, 0.822, fold(0.05, 0.004, 0.03), deep); b.trim(rings, 0.874);
-  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.108, zb: 0.12, p: 2.4 }, { y: 0.78, rx: 0.186, zf: 0.136, zb: 0.137, p: 2.5 }, { y: 0.85, rx: 0.184, zf: 0.134, zb: 0.13, p: 2.5 }], look: joggers, leg: LEG, end: 0.632, crumple: 1, fan: 1 });
+  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.108, zb: 0.12, p: 2.4 }, { y: 0.78, rx: 0.186, zf: 0.136, zb: 0.137, p: 2.5 }, { y: 0.85, rx: 0.184, zf: 0.134, zb: 0.13, p: 2.5 }], look: joggers, leg: LEG, end: 0.632, crumple: 1, fan: 1, tuck: 0.803 });
   // Карман-кенгуру: скошенные края, из него торчит телефон с промптом.
   s.add(patchOn(top, [0, 0.965, -0.24], [0, 0, 1], 0.27, 0.125, 0.0085, { nx: 6, ny: 3, corner: 9, shape: (x, y) => [x * (1 - 0.3 * smooth(-0.3, 1, y)), y] }), pink, { bone: 'spine', placed: true, weigh: b.weighTop, seam: edging });
   const prompt = atlas.add(120, 200, (g, w, h) => { g.fillStyle = '#12101c'; g.fillRect(0, 0, w, h); const say = (t: string, y: number, col: string, right: boolean) => { g.fillStyle = col; g.beginPath(); g.roundRect(right ? 30 : 8, y, 82, 30, 9); g.fill(); g.fillStyle = '#fff'; g.font = '700 13px Arial'; g.textAlign = 'center'; g.fillText(t, (right ? 71 : 49), y + 20); }; say('почини', 14, '#ff4fa3', true); say('починил!', 52, '#3b3f55', false); say('НЕТ', 90, '#ff4fa3', true); say('ты прав!', 128, '#3b3f55', false); say('ААААА', 166, '#ff4fa3', true); });
@@ -66,7 +66,7 @@ export const valera: MakePlan = (hero) => {
     s.add(tape(b.pants, stripe(b, side), 0.026, 0.0028, { steps: 14, across: 2 }), { ...jersey(c.accent), rough: 0.6 }, { bone: `hip${k}`, placed: true, weigh: b.weighPants, seam: (u, _v, w) => Math.min(u, 1 - u) * w });
     b.cuff(side, true, LEG, 0.636, [[-0.004, 0.026], [0.005, 0.02], [0.006, -0.012], [-0.004, -0.0225], [-0.012, 0.0]], rib('#23253a'));
     // Носки разные: стирка — это для тех, у кого не горит дедлайн.
-    s.add(loft([{ y: 0.03, rx: 0.056, zf: 0.056 }, { y: 0.11, rx: 0.053, zf: 0.053 }], { seg: 12, sub: 1, top: false, bottom: false }), rib(side < 0 ? '#ffd23f' : '#6b4dff'), { bone: `foot${k}`, at: [0, 0.0, 0.002] });
+    b.ankle(side, rib(side < 0 ? '#ffd23f' : '#6b4dff'), 1.22);
     sneaker(b, side, { scale: 1.22, upper: jersey('#8df06a'), sole: rubbery('#ffffff', 0.5), toe: leather(PINK, 0.4), trim: leather('#ffffff', 0.4), heel: leather('#5b2bd1', 0.4), lace: { color: '#ffffff', rough: 0.8 }, loose: side > 0 });
   }
 

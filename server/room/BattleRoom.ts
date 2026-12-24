@@ -159,7 +159,7 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
   onDown(_victim: Player, _by: string, _weapon: number, _line: string): boolean { return false; }
   onFell(_p: Player): boolean { return false; }
 
-  protected say(m: ChatMsg) { this.broadcast('chat', m); }
+  say(m: ChatMsg) { this.broadcast('chat', m); }
   protected system(text: string) { this.say({ id: '', name: '', team: 2, text, system: true }); }
   protected tell(p: Player, text: string, sub: string) { this.clients.getById(p.id)?.send('announce', { text, sub, kind: 'warn' }); }
 

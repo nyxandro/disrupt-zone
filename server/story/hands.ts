@@ -4,7 +4,7 @@
  * отошли от компьютера), точка держится сама ещё несколько секунд после того, как её отпустили. Поэтому задание
  * на троих проходимо и одному.
  */
-import { SQUAD_SIZE, TICK_RATE, sec } from '../../shared/config';
+import { REACH, SQUAD_SIZE, TICK_RATE, sec } from '../../shared/config';
 import type { V3 } from '../../shared/protocol';
 import { UseState, type Player } from '../../shared/schema';
 import { BTN, GEAR } from '../../shared/sim/step';
@@ -13,10 +13,6 @@ import type { Crew, Member } from './crew';
 import type { StoryHost } from './host';
 import { helpKey } from './rescue';
 
-/** С какого расстояния достают до точки, если уровень не сказал иначе; у плиты — половина стороны. */
-const REACH = 2.2;
-const PLATE = 0.9;
-const HELP_REACH = 2;
 /** Насколько быстрее держать вдвоём и втроём. */
 const TOGETHER = [0, 1, 1.8, 2.4] as const;
 /** Шкала откатывается медленнее, чем растёт: отпустил на секунду — не всё пропало. */
@@ -227,7 +223,7 @@ export class Hands {
       }
       case 'plate':
         for (const p of players.values()) {
-          const r = def.reach ?? PLATE;
+          const r = def.reach ?? REACH.plate;
           if (p.alive && p.grounded && Math.abs(p.x - s.at[0]) < r && Math.abs(p.z - s.at[2]) < r && Math.abs(p.y - s.at[1]) < 0.6) by.push(p);
         }
       // дальше плита работает как рычаг
@@ -261,5 +257,5 @@ export class Hands {
 export const held = (s: Spot) => s.def.kind === 'lever' || s.def.kind === 'plate';
 const show = (st: UseState, k: number, by: number) => { const r = Math.round(k); if (st.k !== r) st.k = r; if (st.by !== by) st.by = by; };
 /** Точка может стоять на полу и висеть на стене, поэтому по высоте достают с запасом. */
-const reaches = (p: Player, s: Spot) => Math.hypot(p.x - s.at[0], p.z - s.at[2]) <= (s.def.reach ?? REACH) && s.at[1] - p.y > -1.3 && s.at[1] - p.y < 2.4;
-const near = (p: Player, mate: Player) => Math.hypot(p.x - mate.x, p.z - mate.z) <= HELP_REACH && Math.abs(p.y - mate.y) < 1.5;
+const reaches = (p: Player, s: Spot) => Math.hypot(p.x - s.at[0], p.z - s.at[2]) <= (s.def.reach ?? REACH.use) && s.at[1] - p.y > REACH.below && s.at[1] - p.y < REACH.above;
+const near = (p: Player, mate: Player) => Math.hypot(p.x - mate.x, p.z - mate.z) <= REACH.mate && Math.abs(p.y - mate.y) < REACH.mateY;

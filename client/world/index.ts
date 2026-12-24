@@ -67,7 +67,8 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
   merger.build(solid).dispose();
   const contact = contactShadows(map);
   const panes = windows(map), casters = shadowProxy(world);
-  group.add(solid, contact.mesh, panes, casters.mesh);
+  group.add(solid, panes, casters.mesh);
+  if (contact.mesh) group.add(contact.mesh);
 
   const lights = createLights(map, look, quality), glass = createGlass(world), pickups = createPickups(), air = createAir(map, look), sky = look.sky();
   group.add(lights.group, glass.group, pickups.group, air.group, sky);
@@ -128,7 +129,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
       // Склеенные геометрии наши; материалы kit и исходные геометрии предметов общие и переживут смену карты.
       solid.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       for (const m of [panes, casters.mesh]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); }
-      const own = [sky, contact.mesh, ...(decor?.extra ?? [])];
+      const own = [sky, ...(contact.mesh ? [contact.mesh] : []), ...(decor?.extra ?? [])];
       for (const root of own) root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const mt = m.material as THREE.MeshBasicMaterial; mt.map?.dispose(); mt.dispose(); });
     },
   };

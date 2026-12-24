@@ -57,14 +57,13 @@ export const dipsik: MakePlan = (hero) => {
   for (const side of SIDES) {
     const k = suf(side);
     // Острый гребень плавника за локтем.
-    s.add(tube([[side * 0.006, 0.02, 0.055], [side * 0.012, -0.06, 0.115], [side * 0.014, -0.14, 0.142], [side * 0.012, -0.2, 0.128]], (t) => 0.036 * (1 - t * 0.6), { seg: 8, steps: 7, flat: 0.42 }), blue, { bone: `elbow${k}` });
+    s.add(tube([[side * 0.006, 0.02, 0.055], [side * 0.012, -0.06, 0.115], [side * 0.013, -0.135, 0.135], [side * 0.01, -0.19, 0.098], [side * 0.006, -0.225, 0.05]], (t) => 0.036 * (1 - t * 0.45), { seg: 8, steps: 7, flat: 0.42 }), blue, { bone: `elbow${k}` });
     b.armband(side, 0.098, fin);
     hand(b, side, blue, { scale: GRIP, fingers: 3, plain: true });
     for (let i = 0; i < 4; i++) s.add(tape(b.pants, stripe(b, side, (i - 1.5) * 0.17), 0.0105, 0.0022, { steps: 11, across: 1 }), white, { bone: `hip${k}`, placed: true, weigh: b.weighPants });
     b.cuff(side, true, LEG, 0.594, [[-0.004, 0.024], [0.0045, 0.019], [0.005, -0.012], [0.002, -0.02], [-0.008, -0.02], [-0.012, 0]], rib('#141c42'));
-    s.add(loft([{ y: 0.03, rx: 0.056, zf: 0.056 }, { y: 0.1, rx: 0.054, zf: 0.054 }], { seg: 14, sub: 1, top: false, bottom: false }), rib('#f5f6fa'), { bone: `foot${k}`, at: [0, 0, 0.002] });
-    sneaker(b, side, { scale: 1.22, upper: leather('#eef1f8', 0.38), sole: rubbery('#f4f5f8', 0.5), toe: leather('#2f45c4', 0.35), trim: leather('#2f45c4', 0.35), heel: leather(c.accent, 0.35), lace: { color: '#26389f', rough: 0.8 }, loose: side < 0 });
-    for (let i = 0; i < 4; i++) s.add(gBox(0.004, 0.055, 0.0085, 0), leather('#2f45c4', 0.35), { bone: `foot${k}`, at: [side * 0.0915, -0.018, -0.045 + i * 0.021], rot: [0.5, 0, side * 0.12] });
+    b.ankle(side, rib('#f5f6fa'), 1.22);
+    sneaker(b, side, { scale: 1.22, upper: leather('#eef1f8', 0.38), sole: rubbery('#f4f5f8', 0.5), toe: leather('#2f45c4', 0.35), trim: leather('#2f45c4', 0.35), heel: leather(c.accent, 0.35), lace: { color: '#26389f', rough: 0.8 }, loose: side < 0, bars: leather('#2f45c4', 0.35) });
   }
 
   // Золотая цепь панцирного плетения и монета.

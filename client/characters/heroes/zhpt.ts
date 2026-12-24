@@ -91,14 +91,14 @@ export const zhpt: MakePlan = (hero) => {
     hand(b, side, rubber, { scale: 1.3, fingers: 3, plain: true });
 
     // Нога: шаровой тазобедренный, бедро, колено с наколенником, голень.
-    s.add(ball(11), rubber, { bone: hp, scale: 0.088 });
+    s.add(ball(11), rubber, { bone: hp, scale: [0.07, 0.088, 0.088] });
     s.add(loft(tubeRings([[-0.045, 0.074], [-0.052, 0.09], [-0.075, 0.1], [-0.2, 0.0995], [-0.265, 0.088], [-0.285, 0.078], [-0.29, 0.064]], 2.4), { seg: 18, sub: 1 }), white, { bone: hp, seam: (u, _v, w) => Math.abs(u - (side > 0 ? 0 : 0.5)) * w });
     s.add(loft(Array.from({ length: 7 }, (_, i): Ring => { const r = i % 2 ? 0.07 : 0.06; return { y: -0.054 + i * 0.018, rx: r, zf: r }; }), { seg: 16, sub: 1, top: false, bottom: false }), rubber, { bone: hp, at: [0, -0.36, 0], skin: (p) => [hp, kn, Math.min(1, Math.max(0, (0.5 - p.y) / 0.08))] });
     s.add(warp(ball(13), (v) => { v.z = Math.min(v.z, 0.1); }), panel, { bone: kn, at: [0, 0.004, -0.044], scale: [0.058, 0.062, 0.043], seam: (_u, v, _w, h) => Math.abs(v - 0.5) * h + 0.003 }); screw(kn, 0, 0.004, -0.087, 0.0085, side);
     for (const x of SIDES) { s.add(cyl(1, 1, 1, 14), steel, { bone: kn, at: [x * 0.073, 0, 0], rot: [0, 0, Math.PI / 2], scale: [0.034, 0.016, 0.034] }); s.add(cyl(1, 1, 1, 6), panel, { bone: kn, at: [x * 0.083, 0, 0], rot: [0, 0, Math.PI / 2], scale: [0.016, 0.01, 0.016] }); }
     const shin = tubeRings([[-0.055, 0.062], [-0.062, 0.078], [-0.085, 0.089], [-0.2, 0.107], [-0.25, 0.111], [-0.268, 0.105], [-0.273, 0.09]], 2.4); s.add(loft(shin, { seg: 18, sub: 1 }), white, { bone: kn, seam: (_u, v, _w, h) => Math.abs(v - 0.16) * h });
     s.add(gBox(0.05, 0.085, 0.01, 0), green, { bone: kn, at: [0, -0.165, -0.103], rot: [0.12, 0, 0] }); for (let i = 0; i < 3; i++) s.add(gBox(0.034, 0.008, 0.004, 0), dark, { bone: kn, at: [0, -0.146 - i * 0.02, -0.1075 - i * 0.0024], rot: [0.12, 0, 0] });
-    s.add(ball(10), rubber, { bone: ft, at: [0, 0.035, 0.005], scale: 0.068 });
+    b.ankle(side, rubber, 1.24);
     sneaker(b, side, { scale: 1.24, upper: shell('#dfe5ea', 0.3), sole: rubbery('#2b3640', 0.6), toe: panel, trim: green, heel: green });
   }
 

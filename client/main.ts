@@ -281,8 +281,7 @@ class App {
     // Следующий уровень качаем заранее, пока отряд читает итоги.
     if (m.next) this.fetchLevel(m.next as LevelKey).catch((e: unknown) => console.warn('LEVEL_PRELOAD_FAILED: следующий уровень заранее не загрузился, попробуем при переезде', e));
     a.after(FINISH_WAIT, () => {
-      const r = { ...m, took: m.seconds, seconds: m.next ? Math.ceil(a.secondsLeft) : -1, players: a.playerRows(true) };
-      this.ui.finish(r);
+      this.ui.finish({ ...m, took: m.seconds, seconds: m.next ? Math.ceil(a.secondsLeft) : -1, players: a.playerRows(true) });
     });
   }
 

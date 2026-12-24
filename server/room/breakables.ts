@@ -75,12 +75,15 @@ export class PropBreaker implements PropDamage {
   private readonly stage: Uint8Array;
   /** Разбитые и тик, с которого им пора обратно. */
   private readonly back = new Map<number, number>();
+  /** В каком тике предмет перестал быть целым. */
+  private readonly since: Int32Array;
 
   constructor(private readonly h: CombatHost) {
     const l = layoutOf(h.world.map);
     this.items = l.items; this.ghosts = l.ghosts;
     this.hp = Float32Array.from(l.items, (t) => t.def?.hp ?? 0);
     this.stage = new Uint8Array(l.items.length);
+    this.since = new Int32Array(l.items.length);
   }
 
   shot(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, box: number, dmg: number): void {
@@ -131,6 +134,7 @@ export class PropBreaker implements PropDamage {
   }
 
   private set(i: number, stage: 0 | 1 | 2, p: V3, d: V3): void {
+    if (this.stage[i] === 0) this.since[i] = this.h.tick;
     this.stage[i] = stage;
     if (stage === 0) this.h.state.props.delete(String(i)); else this.h.state.props.set(String(i), stage);
     this.h.fx({ k: 'prop', i, stage, p, d });
@@ -159,9 +163,15 @@ export class PropBreaker implements PropDamage {
     return false;
   }
 
-  /** Всё цело, как в начале боя. Клиенты узнают об этом из состояния: отдельных событий тут не нужно. */
+  /**
+   * Всё цело, как в начале боя. Клиенты узнают об этом из состояния. Но то, что сломалось в этот же тик, в состояние
+   * уйти не успело, а событие о поломке уже в очереди: отменяем его вторым событием, иначе у клиента предмет пропал бы навсегда.
+   */
   reset(): void {
-    for (const t of this.items) { this.hp[t.i] = t.def?.hp ?? 0; this.stage[t.i] = 0; }
+    for (const t of this.items) {
+      if (this.stage[t.i] && this.since[t.i] === this.h.tick) this.set(t.i, 0, [t.x, t.y, t.z], [0, 1, 0]);
+      this.hp[t.i] = t.def?.hp ?? 0; this.stage[t.i] = 0;
+    }
     for (const i of this.back.keys()) this.h.world.setWrecked(i, false);
     this.back.clear();
     this.h.state.props.clear();

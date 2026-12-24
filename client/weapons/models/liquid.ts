@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { canvasTexture, Spring } from '../../gfx/kit';
 import { FONT, rr, text } from './atlas';
 import { latheZ } from './forge';
+import { CALM, OPAQUE } from './uber';
 
 /** Наружный профиль перевёрнутой 19-литровой бутыли: [радиус, высота] от горлышка вверх. */
 export const PROFILE = [[0.0165, 0], [0.0165, 0.017], [0.0205, 0.0185], [0.0205, 0.0225], [0.0175, 0.024], [0.0185, 0.031], [0.0275, 0.0385], [0.044, 0.0475], [0.0605, 0.0575], [0.0715, 0.069], [0.0765, 0.0805], [0.077, 0.099], [0.0748, 0.1025], [0.0748, 0.1055], [0.077, 0.109], [0.077, 0.141], [0.0748, 0.1445], [0.0748, 0.1475], [0.077, 0.151], [0.077, 0.183], [0.0748, 0.1865], [0.0748, 0.1895], [0.077, 0.193], [0.0768, 0.2035], [0.0735, 0.2095], [0.066, 0.2125], [0.056, 0.2118], [0.046, 0.2085], [0.0001, 0.207]] as const;
@@ -113,13 +114,13 @@ export class Liquid {
       s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', PARS)
         .replace('#include <color_fragment>', 'vec4 tag = wLabel(vLp); diffuseColor.rgb = tag.rgb * tag.a;')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .42, tag.a);')
-        .replace('#include <opaque_fragment>', /* glsl */`
+        .replace(OPAQUE, /* glsl */`
 {
   vec3 ln = normalize(vLn); vec4 look = wLook(vLp, ln, vEye); look.rgb = wDew(vLp, look.rgb, ln);
   float veil = mix(look.a, 1., tag.a), shine = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
   diffuseColor.a = clamp(max(veil, shine), 0., 1.); outgoingLight = (look.rgb * look.a * (1. - tag.a) + outgoingLight) / max(diffuseColor.a, .001);
 }
-#include <opaque_fragment>`);
+${CALM}`);
     };
     m.customProgramCacheKey = () => 'dz-water';
     this.mesh = new THREE.Mesh(shape(fine), m); this.mesh.renderOrder = 2; this.mesh.castShadow = false;

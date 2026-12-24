@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { canvasTexture } from '../../gfx/kit';
 import { FONT, rr, text, type G } from './atlas';
+import { CALM, OPAQUE } from './uber';
 
 const PW = 640, PH = 480;
 export const INKS = ['#22d3ee', '#ff4fa3', '#ffd23f'] as const;
@@ -113,7 +114,7 @@ export function diffusionMaterial(): DiffusionMaterial {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.u, { uUi });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPane; varying vec3 vPane;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = vec3(aPane, 0., 0.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', PARS).replace('#include <map_fragment>', '').replace('#include <emissivemap_fragment>', EMIT);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', PARS).replace('#include <map_fragment>', '').replace('#include <emissivemap_fragment>', EMIT).replace(OPAQUE, CALM);
   };
   m.customProgramCacheKey = () => 'dz-diffusion';
   return m;

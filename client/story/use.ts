@@ -1,12 +1,11 @@
 /** Что сейчас под рукой: ближайшая рабочая кнопка, рычаг, груз или раненый товарищ. Решает сервер, здесь — подсказка и тиканье удержания. */
+import { REACH } from '../../shared/config';
 import type { Player, Story } from '../../shared/schema';
 import { GEAR, BTN, type SimPlayer } from '../../shared/sim/step';
 import type { StoryLevel, UseSpot } from '../../shared/story/types';
 import type { AudioEngine } from '../contracts';
 import type { StoryHud } from './contracts';
 
-/** Те же расстояния, что у сервера (server/story/hands.ts): точка без своего reach и лежащий товарищ, м. */
-const REACH = 2.2, REACH_MATE = 2;
 /** Как часто тикает удержание, с. */
 const TICK = 0.16;
 /** Под таким ключом среди точек сервер держит ход помощи раненому. */
@@ -34,7 +33,7 @@ export class Hands {
       if (!down) for (const p of players) {
         if (p === self || !p.alive || p.downT === 0) continue;
         const d = Math.hypot(p.x - s.x, p.z - s.z);
-        if (d > REACH_MATE || Math.abs(p.y - s.y) > 1.5 || d >= near) continue;
+        if (d > REACH.mate || Math.abs(p.y - s.y) > REACH.mateY || d >= near) continue;
         near = d; this.target = p.id; prompt.text = `Поднять: ${p.name}`; prompt.k = helpOf(story, p.id); prompt.hold = true;
       }
       // Раненый важнее любой кнопки, а с грузом в руках остальное не взять: в гнездо он встанет сам.
@@ -46,7 +45,7 @@ export class Hands {
         if (spot.kind === 'plate' || spot.kind === 'socket' || (spot.kind === 'item' && down)) continue;
         // Груз могли уронить в другом месте: где он сейчас, говорит его метка.
         const at = (spot.kind === 'item' ? story.marks.get(`use:${id}`) : undefined) ?? spot, d = Math.hypot(at.x - s.x, at.z - s.z), up = at.y - s.y;
-        if (d > (spot.reach ?? REACH) || up < -1.3 || up > 2.4 || d >= near) continue;
+        if (d > (spot.reach ?? REACH.use) || up < REACH.below || up > REACH.above || d >= near) continue;
         near = d; this.target = id; prompt.text = spot.prompt; prompt.hold = spot.kind === 'hold' || spot.kind === 'lever'; prompt.k = prompt.hold ? u.k / 100 : 0;
       }
     }

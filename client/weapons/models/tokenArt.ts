@@ -55,7 +55,7 @@ const budget: Draw = (g) => {
   g.fillStyle = '#f6ecd4'; g.beginPath(); g.arc(58, 58, 57, 0, 7); g.fill(); g.lineWidth = 9;
   for (const [c, a, b] of [['#d3232f', 0.8, 1.1], ['#e8a317', 1.1, 1.45], ['#3f9d55', 1.45, 2.2]] as const) { g.strokeStyle = c; g.beginPath(); g.arc(58, 58, 42, a * Math.PI, b * Math.PI); g.stroke(); }
   g.strokeStyle = INK; for (let i = 0; i <= 14; i++) { const a = (0.8 + i * 0.1) * Math.PI, m = i % 7 === 0 || i === 7; g.lineWidth = m ? 3.4 : 1.6; g.beginPath(); g.moveTo(58 + Math.cos(a) * 51, 58 + Math.sin(a) * 51); g.lineTo(58 + Math.cos(a) * (m ? 35 : 43), 58 + Math.sin(a) * (m ? 35 : 43)); g.stroke(); }
-  text(g, 'БЮДЖЕТ', 58, 76, 14, INK, 62); text(g, '× ЗАРПЛАТА', 58, 90, 8, INK, 54); text(g, '0', 27, 66, 11, '#d3232f'); text(g, '∞', 90, 66, 13, '#3f7d4a');
+  text(g, 'БЮДЖЕТ', 58, 38, 12.5, INK, 56); text(g, '× ЗАРПЛАТА', 58, 84, 8.5, INK, 56); text(g, '0', 27, 66, 11, '#d3232f'); text(g, '∞', 90, 66, 13, '#3f7d4a');
 };
 /** Гравированная табличка на затыльнике. */
 const plate: Draw = (g, w) => { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.roundRect(3, 3, w - 6, 40, 5); g.stroke(); text(g, 'НЕ КОРМИТЬ НАЛИЧКОЙ', w / 2, 17, 16, '#fff', w - 24); text(g, 'ТОЛЬКО ТОКЕНЫ · СДАЧИ НЕТ', w / 2, 33, 10.5, '#fff', w - 24); };

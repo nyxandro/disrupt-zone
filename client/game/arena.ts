@@ -287,7 +287,8 @@ export class Arena {
       boost: sim.boostT > 0, dead: !self.alive, zoom: sim.zoom ? 1 : 0,
     });
     audio.listener(this.eye, lookVec(input.yaw, input.pitch));
-    audio.loop(worldView.ambience, 'ambience', { vol: 0.25 });
+    // Фоны уровней прохождения записаны тише фонов арен.
+    audio.loop(worldView.ambience, 'ambience', { vol: story ? 0.45 : 0.25 });
     audio.update(dt);
     if (!story) this.phase();
     this.hud(dt);

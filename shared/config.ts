@@ -70,6 +70,10 @@ export const RIDE = {
 export const JET = { fuel: 132, thrust: 33, maxUp: 6.6, regen: 2, air: 3.2 } as const;
 /** Сколько раненый лежит и ждёт помощи, и с какой скоростью ползёт. */
 export const DOWN = { ticks: sec(25), speed: 0.9, accel: 32 } as const;
+/** До чего дотягиваются клавишей E, м: точка без своего reach, полстороны плиты, раненый товарищ; ниже и выше ног. */
+export const REACH = { use: 2.2, plate: 0.9, mate: 2, mateY: 1.5, below: -1.3, above: 2.4 } as const;
+/** Сколько подборов бывает на карте разом, вместе с добычей: больше клиент не рисует. */
+export const PICKUP_PLACES = 64;
 
 /** Моча: шкала 0..100. */
 export const PEE = {

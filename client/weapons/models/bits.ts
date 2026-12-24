@@ -1,4 +1,4 @@
-/** Повторяющиеся узлы оружия: рукоять, счётчик, лампочки-индикаторы, болтающийся провод. */
+/** Повторяющиеся узлы оружия: рукоять, лампочки-индикаторы, болтающийся провод. */
 import * as THREE from 'three';
 import { clamp01 } from '../../gfx/kit';
 import { subRect } from './atlas';
@@ -29,35 +29,6 @@ export function grip(f: Forge, color: string, trim: string, o: { fine?: boolean;
   f.slab(fillet([[-0.012, 0.058], [-0.016, 0.004, 0.006], [-0.03, -0.001, 0.008], [-0.074, -0.001, 0.012], [-0.086, 0.012, 0.012], [-0.086, 0.058]], q), 0.013, 0, trim, 0, 0, 0, { rough: 0.42, metal: 0.4, tex: 'cast', holes: [fillet([[-0.02, 0.053], [-0.023, 0.007, 0.006], [-0.033, 0.0045, 0.006], [-0.072, 0.0045, 0.009], [-0.081, 0.014, 0.009], [-0.081, 0.053]], q)] });
   // Крючок-полумесяц: вогнутая сторона смотрит на палец
   f.slab([[-0.034, 0.054], [-0.0352, 0.038], [-0.0395, 0.024], [-0.046, 0.0125], [-0.0518, 0.0108], [-0.0532, 0.0142], [-0.048, 0.0235], [-0.0457, 0.036], [-0.0466, 0.054]], 0.0085, fine ? 0.0012 : 0, o.accent ?? '#ff3b47', 0, 0, 0, { rough: 0.35, metal: 0.3, tex: 'none' });
-}
-
-/** Цифровое табло: лицом в +Z, меняет цифры правкой UV без перерисовки текстур. */
-export class Counter {
-  readonly mesh: THREE.Mesh;
-  private shown = -1; private low = false;
-  constructor(private digits: number, w: number, h: number, private on: string, private alarm = '#ff3b47') {
-    const f = new Forge();
-    for (let i = 0; i < digits; i++) f.decal('digits', w / digits, h, on, (i - (digits - 1) / 2) * (w / digits), 0, 0, { glow: FX.mask + 2.6 });
-    this.mesh = part(f.build());
-    this.mesh.castShadow = false;
-    this.set(0, false);
-  }
-  set(v: number, low: boolean) {
-    const n = Math.max(0, Math.min(10 ** this.digits - 1, Math.round(v)));
-    if (n !== this.shown) {
-      this.shown = n;
-      const uv = this.mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
-      let rest = n;
-      for (let i = this.digits - 1; i >= 0; i--) {
-        const r = subRect('digits', rest % 10, 0, 11, 1); rest = Math.floor(rest / 10);
-        // Порядок вершин PlaneGeometry: верх-лево, верх-право, низ-лево, низ-право.
-        uv.setXY(i * 4, r[0], r[3]); uv.setXY(i * 4 + 1, r[2], r[3]); uv.setXY(i * 4 + 2, r[0], r[1]); uv.setXY(i * 4 + 3, r[2], r[1]);
-      }
-      uv.needsUpdate = true;
-    }
-    if (low !== this.low) { this.low = low; paint(this.mesh.geometry, 0, this.digits * 4, low ? this.alarm : this.on); }
-  }
-  dispose() { this.mesh.geometry.dispose(); }
 }
 
 const TMP_C = new THREE.Color();
@@ -163,9 +134,6 @@ export class Dangle {
   }
   dispose() { this.inst.dispose(); }
 }
-
-/** Звено провода: лежит вдоль −Z от нуля на длину len. */
-export const cableLink = (r: number, len: number, color: string, o?: Opt) => (f: Forge) => { f.rod(r, len * 1.16, color, 0, 0, -len / 2, { rough: 0.7, ...o }, 5); };
 
 /** Кусок времени [a, b] внутри хода 0..1. */
 export const span = (k: number, a: number, b: number) => clamp01((k - a) / (b - a));

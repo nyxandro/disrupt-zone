@@ -18,7 +18,8 @@ const heavy = (stuff: Stuff, hp: number): Breakable => ({ hp, stuff, stays: true
 
 /**
  * Мелочь и экраны — пара попаданий, мебель — сосредоточенный огонь или взрыв, укрытия — полмагазина команды.
- * Числа подобраны прогоном десятиминутных боёв ботов 5 на 5: за бой разбивается от четверти до 45 % ломаемого.
+ * Числа подобраны прогоном десятиминутных боёв ботов 5 на 5: за бой разбивается около 45 % ломаемого в офисе и четверть на заводе
+ * и в песках — там больше углов, куда бой не заходит, и дальше снижать прочность бесполезно.
  */
 const BREAKABLES: Partial<Record<PropKind, Breakable>> = {
   // рабочие места
@@ -41,24 +42,24 @@ const BREAKABLES: Partial<Record<PropKind, Breakable>> = {
   poster: b('paper', 78), posterWide: b('paper', 104), neonSign: b('glass', 78), clock: b('plastic', 39), extinguisher: b('metal', 40), ledTicker: b('electronics', 78),
 
   // завод: линия
-  conveyor: heavy('metal', 900), conveyorEnd: heavy('metal', 800), roboArm: b('electronics', 330), press: heavy('metal', 1400), cncMachine: heavy('electronics', 900), scanGate: heavy('electronics', 520),
+  conveyor: heavy('metal', 900), conveyorEnd: heavy('metal', 800), roboArm: b('electronics', 210), press: heavy('metal', 1400), cncMachine: heavy('electronics', 900), scanGate: heavy('electronics', 520),
   // агенты и роботы
-  agentWorker: b('electronics', 104), chargePod: heavy('electronics', 600), deliveryBot: b('electronics', 90), drone: b('electronics', 26), bossHologram: b('electronics', 90),
+  agentWorker: b('electronics', 90), chargePod: heavy('electronics', 600), deliveryBot: b('electronics', 78), drone: b('electronics', 26), bossHologram: b('electronics', 90),
   // склад
-  palletBoxes: b('paper', 117), palletLow: b('paper', 104), forklift: heavy('metal', 900), barrelGroup: heavy('metal', 700), crateMetal: b('metal', 200), cableReel: b('wood', 200),
+  palletBoxes: b('paper', 65), palletLow: b('paper', 65), forklift: heavy('metal', 900), barrelGroup: heavy('metal', 700), crateMetal: b('metal', 130), cableReel: b('wood', 143),
   // инженерия
-  ventUnit: heavy('metal', 700), generator: heavy('electronics', 800), controlDesk: b('electronics', 180), powerCabinet: b('electronics', 220), turnstile: b('metal', 220),
-  highbayLamp: b('glass', 26), warningBeacon: b('glass', 20), factorySign: b('metal', 26), factoryPoster: b('paper', 26), kpiBoard: b('electronics', 65), timeClock: b('electronics', 40), bigFan: heavy('metal', 420),
+  ventUnit: heavy('metal', 700), generator: heavy('electronics', 800), controlDesk: b('electronics', 130), powerCabinet: b('electronics', 104), turnstile: b('metal', 130),
+  highbayLamp: b('glass', 13), warningBeacon: b('glass', 13), factorySign: b('metal', 26), factoryPoster: b('paper', 26), kpiBoard: b('electronics', 52), timeClock: b('electronics', 40), bigFan: heavy('metal', 420),
 
   // песчаный город: ящики и укрытия
-  woodCrate: b('wood', 240), woodCrateBig: b('wood', 390), dataCrate: b('electronics', 310), barrelRust: b('metal', 104), sandbags: b('sand', 280),
+  woodCrate: b('wood', 182), woodCrateBig: b('wood', 290), dataCrate: b('electronics', 208), barrelRust: b('metal', 91), sandbags: b('sand', 220),
   // техника
-  oldCar: heavy('metal', 1100), cyberPickup: heavy('metal', 1300), dieselGen: heavy('electronics', 800), solarPanel: b('glass', 110), satDish: b('metal', 60),
+  oldCar: heavy('metal', 1100), cyberPickup: heavy('metal', 1300), dieselGen: heavy('electronics', 800), solarPanel: b('glass', 65), satDish: b('metal', 39),
   // базар
-  gpuStall: b('wood', 240), clayPot: b('ceramic', 45), clayPots: b('ceramic', 65), rugStack: b('cloth', 220), stoneWell: heavy('stone', 1100),
-  palmYoung: b('plant', 180), dryBush: b('plant', 20), chicken: b('feather', 13), bombDeploy: b('electronics', 50),
+  gpuStall: b('wood', 143), clayPot: b('ceramic', 45), clayPots: b('ceramic', 65), rugStack: b('cloth', 220), stoneWell: heavy('stone', 1100),
+  palmYoung: b('plant', 180), dryBush: b('plant', 13), chicken: b('feather', 13), bombDeploy: b('electronics', 50),
   // стены и верёвки
-  wantedPoster: b('paper', 26), shutters: b('wood', 36), oldDoor: b('wood', 104), awning: b('cloth', 39), wallRug: b('cloth', 26), acUnit: b('electronics', 80), wallLantern: b('glass', 20), laundryLine: b('cloth', 40),
+  wantedPoster: b('paper', 26), shutters: b('wood', 26), oldDoor: b('wood', 65), awning: b('cloth', 39), wallRug: b('cloth', 26), acUnit: b('electronics', 65), wallLantern: b('glass', 13), laundryLine: b('cloth', 40),
 };
 
 const own = new Map<string, Breakable>();

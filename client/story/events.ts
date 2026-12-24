@@ -5,7 +5,7 @@ import type { StoryEvent, V3 } from '../../shared/protocol';
 import { CAUSE, W } from '../../shared/weapons';
 import type { SoundId } from '../contracts';
 import type { StoryLayer } from './layer';
-import { deedSound } from './mob-sounds';
+import { deedSound, giantPitch } from './mob-sounds';
 
 const v = new THREE.Vector3();
 /** Что эффекты умеют рисовать: удар самой корпорации выглядит как обычная оплеуха. */
@@ -98,7 +98,7 @@ function mobHurt(s: StoryLayer, e: Extract<StoryEvent, { k: 'mobHurt' }>): void 
   if (mine) screen.hitmarker(e.crit && !shield, false);
   const at = mine ? undefined : e.p, vol = mine ? 0.6 : 0.35;
   if (shield) audio.play('shieldHit', { at: e.p, vol: mine ? 0.8 : 0.45 });
-  else if (l?.def.boss) audio.play('bossHit', { at: e.p, vol: e.crit ? 0.9 : 0.5, pitch: e.crit ? 1.15 : 1 });
+  else if (l?.def.boss) audio.play('bossHit', { at: e.p, vol: e.crit ? 0.9 : 0.5, pitch: giantPitch(l) * (e.crit ? 1.15 : 1) });
   else audio.play(e.crit ? 'mobCrit' : 'mobHit', { at, vol });
 }
 
@@ -106,8 +106,8 @@ function mobDie(s: StoryLayer, e: Extract<StoryEvent, { k: 'mobDie' }>): void {
   const { a, mobs } = s, { fx, audio, screen, physics, ui } = a.parts, mine = e.by === a.session.id;
   const l = mobs.die(e);
   if (!l) return;
-  const { f, def } = l, at: V3 = [f.x, f.y + def.height * 0.6, f.z], drift: V3 = [e.impulse[0] * 0.25, 3, e.impulse[2] * 0.25];
-  if (def.boss) { audio.play('bossDie', { at }); a.shake(at, 1, 60); }
+  const { f, def } = l, at: V3 = [f.x, f.y + def.height * (def.boss ? 0.85 : 0.6), f.z], drift: V3 = [e.impulse[0] * 0.25, 3, e.impulse[2] * 0.25];
+  if (def.boss) { audio.play('bossDie', { at, pitch: giantPitch(l) }); a.shake(at, 1, 60); }
   else {
     audio.play('mobDie', { at, vol: 0.8, pitch: Math.min(1.5, Math.max(0.75, 1.75 / Math.max(0.5, def.height))) });
     fx.hit(fxCause(e.w), at, [0, 1, 0], false, true);

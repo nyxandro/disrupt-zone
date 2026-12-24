@@ -40,6 +40,7 @@ const RANGE = 42;
 const BUDGET = 4;
 /** Больше кусков от одного предмета не летит: самая мелочь уходит в крошку. */
 const FLY = 14;
+let warmed = false;
 const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler();
 
 export class Breakage {
@@ -74,6 +75,7 @@ export class Breakage {
       if (textured(source)) this.skin(fold.material, map); else if (map) sampler(map);
     }
     this.group.add(this.puffs.mesh);
+    this.warm();
   }
 
   /** Материал картинки по её сведённому материалу; одинаковые картинки получают один номер. */
@@ -95,6 +97,18 @@ export class Breakage {
     m.bind(new THREE.Skeleton([new THREE.Bone()]), new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.visible = false; m.name = 'chunk-sample';
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
     return m;
+  }
+
+  /** Первый раскол браузер выполняет ещё не разогнанным кодом, вдесятеро медленнее: разминаемся на паре предметов под экраном загрузки. */
+  private warm(): void {
+    if (warmed) return;
+    let left = 6;
+    for (const [i, p] of this.o.map.props.entries()) {
+      if (!left || !breakable(p.kind)) continue;
+      const b = this.split(i, [p.x, p.y + 0.3, p.z], false);
+      if (b?.shards.length) { this.bundle(b).geometry.dispose(); left--; }
+    }
+    warmed = left === 0;
   }
 
   private far(i: number): boolean { const p = this.o.map.props[i]; return this.eye.distanceTo(v.set(p.x, p.y, p.z)) > RANGE; }

@@ -1,4 +1,10 @@
+/** Клиентская половина уровня «Мы вам перезвоним». */
 import type { LevelClient } from '../../contracts';
-import { FACTORY_LOOK } from '../../../world/looks/factory';
+import { HR_LOOK } from './look';
+import { HR_MACHINES } from './machines';
+import { HR_PROP_SPECS } from './props';
+import { HR_SIDES, HR_SKINS } from './skins';
 
-export const level: LevelClient = { key: 'hr', look: { ...FACTORY_LOOK, decor: undefined, cuts: { x: [], z: [] } } };
+export const level: LevelClient = {
+  key: 'hr', look: HR_LOOK, skins: HR_SKINS, sides: HR_SIDES, props: HR_PROP_SPECS, machines: HR_MACHINES, ambience: 'story:hr',
+};

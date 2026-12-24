@@ -17,16 +17,22 @@ export const FX = { rainbow: 10, keycap: 20, heat: 30, mask: 40, engrave: 50, em
 /** Прибавка к номеру слоя фактуры: прозрачные места картинки у этой детали не рисуются. */
 export const CLEAR = 100;
 
+/**
+ * Потолок яркости: гладкое стекло или полировка, поймав лампу точно в зеркало, дают блик в десятки тысяч единиц,
+ * и ореол от одной такой точки заливает полэкрана. Белым блик остаётся и так. Ставится во все материалы оружия и рук.
+ */
+export const OPAQUE = '#include <opaque_fragment>', CALM = `${OPAQUE}\ngl_FragColor.rgb = clamp(gl_FragColor.rgb, 0., 4.);`;
+
 /** Общее время для радуги: одно на все стволы. */
 const uTime = { value: 0 };
 export const setForgeTime = (t: number) => { uTime.value = t; };
 
-export interface UberUniforms { uHeat: { value: number }; uWet: { value: number }; uPee: { value: number }; uFlash: { value: number } }
+export interface UberUniforms { uHeat: { value: number } }
 export interface UberMaterial extends THREE.MeshStandardMaterial { u: UberUniforms }
 
 const FRAG_PARS = /* glsl */`
 varying vec3 vMat; varying vec3 vObj; varying vec4 vSurf; varying vec3 vLoc;
-uniform float uTime, uHeat, uWet, uPee, uFlash;
+uniform float uTime, uHeat;
 uniform highp sampler2DArray uDetail;
 vec3 hue(float h){ return clamp(abs(fract(h + vec3(0., .6667, .3333)) * 6. - 3.) - 1., 0., 1.); }
 float cellNoise(vec2 p){ return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
@@ -69,20 +75,9 @@ float gain = mix(1., dt.b * 2., min(vSurf.y, 1.));
 vec3 base = vColor.rgb * gain;
 base = mix(base, vMat.y > .5 ? base * 1.35 + .1 : mix(base * 1.5 + .05, vec3(.5), .22), worn);
 diffuseColor.rgb = isMask ? vec3(.012,.015,.03) : isCut ? base * (1. - decal.a * (vMat.z < 59.5 ? .62 : -.25)) : base * (1. - decal.a) + decal.rgb * mix(1., gain, .6);
-#ifdef SOAKABLE
-  // Потёки стекают по предплечью: вытянутый шум, который медленно ползёт.
-  float dr = cellNoise(vec2(vObj.x * 130., 3.)) * .6 + .4;
-  float run = smoothstep(.5, .66, sin(vObj.x * 160. + sin(vObj.z * 34. + uTime * .8) * 1.6) * .5 + .5) * dr;
-  float pk = uPee * (.05 + .93 * run);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .7, .01), pk);
-  diffuseColor.rgb *= 1. - .22 * uWet;
-#endif
 `;
 const FRAG_ROUGH = /* glsl */`
 float roughnessFactor = (vMat.z >= 9.5 && vMat.z < 29.5) ? .5 : clamp(vMat.x + (dt.a - .5) - worn * (vMat.x - .32) * .7 + (isCut ? decal.a * .25 : 0.), .04, 1.);
-#ifdef SOAKABLE
-roughnessFactor = mix(roughnessFactor, .06, uWet * .85);
-#endif
 `;
 const FRAG_NORMAL = /* glsl */`
 {
@@ -104,10 +99,6 @@ else if (vMat.z < 39.5) {
   totalEmissiveRadiance += mix(cold * .45, hot * (1. + 2.4 * h), smoothstep(.04, .4, h)) * (vMat.z - 30.);
 }
 else if (vMat.z < 49.5) totalEmissiveRadiance += vColor.rgb * decal.a * (vMat.z - 40.);
-totalEmissiveRadiance += vec3(uFlash);
-#ifdef SOAKABLE
-totalEmissiveRadiance += vec3(.42, .27, .0) * uPee * run;
-#endif
 diffuseColor.rgb *= 1. - .5 * occ;
 `;
 /** Щели не ловят ни неба, ни бликов; к краю силуэта поверхность собирает свет неба. */
@@ -120,10 +111,10 @@ const FRAG_AO = /* glsl */`
 }
 `;
 
-function makeUber(soakable: boolean): UberMaterial {
+/** Свой экземпляр: для нагрева рельсы или другой картинки. Программа видеокарты при этом общая. */
+export function ownUber(): UberMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlasTexture() }) as UberMaterial;
-  m.u = { uHeat: { value: 0 }, uWet: { value: 0 }, uPee: { value: 0 }, uFlash: { value: 0 } };
-  if (soakable) m.defines = { ...m.defines, SOAKABLE: '' };
+  m.u = { uHeat: { value: 0 } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, m.u, { uTime, uDetail: { value: detailTexture() } });
     s.vertexShader = s.vertexShader
@@ -137,16 +128,15 @@ function makeUber(soakable: boolean): UberMaterial {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL)
       .replace('#include <emissivemap_fragment>', FRAG_EMIT)
-      .replace('#include <aomap_fragment>', FRAG_AO);
+      .replace('#include <aomap_fragment>', FRAG_AO)
+      .replace(OPAQUE, CALM);
   };
-  m.customProgramCacheKey = () => 'dz-uber' + (soakable ? '-soak' : '');
+  m.customProgramCacheKey = () => 'dz-uber';
   return m;
 }
 let shared: UberMaterial | undefined;
 /** Общий материал всего оружия. Не менять: им рисуются все стволы сразу. */
-export const uber = (): UberMaterial => (shared ??= makeUber(false));
-/** Свой экземпляр: для нагрева рельсы и мокрых рук. Программа видеокарты при этом общая. */
-export const ownUber = (soakable = false): UberMaterial => makeUber(soakable);
+export const uber = (): UberMaterial => (shared ??= ownUber());
 
 let glass: THREE.MeshStandardMaterial | undefined;
 /** Стекло с просветлением: посередине почти прозрачное, к краю отливает фиолетовым с зеленью, на выпуклости лежит отражение окна. Рисуется одним проходом. */
@@ -154,7 +144,7 @@ export function lensGlass(): THREE.MeshStandardMaterial {
   if (glass) return glass;
   const m = glass = new THREE.MeshStandardMaterial({ color: '#0b1220', roughness: 0.04, metalness: 0, transparent: true, opacity: 1, depthWrite: false });
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', /* glsl */`
+    s.fragmentShader = s.fragmentShader.replace(OPAQUE, /* glsl */`
       float gf = 1. - saturate(dot(normal, normalize(vViewPosition))), gk = gf * gf;
       vec3 coat = mix(vec3(.10, .42, .55), vec3(.62, .18, .85), smoothstep(.05, .5, gf)); coat = mix(coat, vec3(.25, .95, .55), smoothstep(.45, .95, gf));
       float spec = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b);
@@ -163,7 +153,7 @@ export function lensGlass(): THREE.MeshStandardMaterial {
       float win = (1. - smoothstep(.125, .14, wa.x)) * (1. - smoothstep(.15, .165, wa.y)) * smoothstep(.008, .018, wa.x) * smoothstep(.008, .018, wa.y);
       outgoingLight = outgoingLight * 1.4 + coat * (.13 + .6 * gk) + vec3(.8, .92, 1.) * win * .55;
       diffuseColor.a = clamp(.13 + .6 * gk + spec * .9 + win * .42, 0., .95);
-      #include <opaque_fragment>`);
+      ${CALM}`);
   };
   m.customProgramCacheKey = () => 'dz-lens';
   return m;

@@ -146,9 +146,9 @@ export function settle(g: THREE.BufferGeometry, o: Settle): THREE.BufferGeometry
         for (let k = 0; k < 3; k++) { const l = Math.max(0.35, slope(field, x, y, z, n)), s = THREE.MathUtils.clamp((field(x, y, z) + 0.013) / l, -0.014, 0.014); x -= n.x * s; y -= n.y * s; z -= n.z * s * rail; }
         hidden[i] = 1; p.setXYZ(i, x, y, z); nr.setXYZ(i, n.x, n.y, n.z); continue;
       }
-    } else if (own && own(x, y, z) < -0.05 && d < -0.004 || d < -deep) { hidden[i] = 1; continue; }
+    } else if (own && own(x, y, z) < -0.036 && d < -0.004 || d < -deep) { hidden[i] = 1; continue; }
     for (let k = 0; k < 4; k++) {
-      const side = own ? own(x, y, z) : 1, level = lift - (side < 0 ? Math.min(0.013, -side * 0.32) : 0); d = field(x, y, z) - level;
+      const side = own ? own(x, y, z) : 1, level = lift - (side < 0 ? Math.min(0.018, -side * 0.42) : 0); d = field(x, y, z) - level;
       if (Math.abs(d) < 1e-4) break;
       const l = Math.max(0.35, slope(field, x, y, z, n)), s = THREE.MathUtils.clamp(d / l, -0.03, 0.03);
       x -= n.x * s; y -= n.y * s; z -= n.z * s * rail;

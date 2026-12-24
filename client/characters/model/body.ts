@@ -6,13 +6,14 @@ import { Atlas } from './atlas';
 import { around, hem, panel, rows, settle, tape, windowPrint, wrapPrint } from './cloth';
 import type { FaceSpec } from './face';
 import type { Field } from './field';
-import { Profile, blob, bone, cast, column, join, moved } from './field';
+import { Profile, blob, bone, cast, column, join, moved, slope } from './field';
 import type { JiggleSpec } from './jiggle';
 import type { Look, Side } from './looks';
 import { SIDES, suf, teamLook } from './looks';
 import type { SkinFn, Weigh, Weights } from './sculpt';
 import { Sculpt, smooth } from './sculpt';
 import type { P3, Ring } from './shapes';
+import { loft } from './shapes';
 
 export * from './looks';
 
@@ -72,7 +73,7 @@ export interface TopSpec {
   seg?: number; high?: readonly number[];
 }
 export interface Print { r: ReturnType<Atlas['add']>; x: number; y: number; w: number; h: number }
-export interface PantsSpec { rings: readonly Ring[]; look: Look; leg: Tube; /** Дополнительные объёмы: ягодицы, пузо над ремнём. */ extra?: readonly Field[];  end: number; crumple?: number; fan?: number; soft?: number; legMod?: (a: number, y: number) => number; p?: number; seams?: boolean }
+export interface PantsSpec { rings: readonly Ring[]; look: Look; leg: Tube; /** Дополнительные объёмы: ягодицы, пузо над ремнём. */ extra?: readonly Field[]; end: number; /** Выше этой высоты штаны спрятаны под подол верха. */ tuck?: number; crumple?: number; fan?: number; soft?: number; legMod?: (a: number, y: number) => number; p?: number; seams?: boolean }
 
 const v = new THREE.Vector3();
 const glutes = (f: Frame): Field[] => SIDES.map((k) => blob([k * f.hipX * 0.62, f.hipY - 0.028, 0.055], [0.072, 0.078, 0.082]));
@@ -106,7 +107,7 @@ export class Body {
       s.bone(`foot${k}`, `knee${k}`, [0, f.footY - f.kneeY, 0]);
       s.helper(`deltoid${k}`, `shoulder${k}`, 'part');
       s.helper(`bend${k}`, `elbow${k}`, 'bend'); s.helper(`fore${k}`, `elbow${k}`, 'swing'); s.helper(`wring${k}`, `elbow${k}`, 'twist');
-      s.helper(`groin${k}`, `hip${k}`, 'part', 1 / 3); s.helper(`thigh${k}`, `hip${k}`, 'part', 2 / 3); s.helper(`knuckle${k}`, `knee${k}`, 'bend');
+      s.helper(`groin${k}`, `hip${k}`, 'part', 1 / 3); s.helper(`thigh${k}`, `hip${k}`, 'part', 2 / 3); s.helper(`knuckle${k}`, `knee${k}`, 'bend'); s.helper(`ankle${k}`, `foot${k}`, 'bend');
     }
   }
 
@@ -137,8 +138,13 @@ export class Body {
   /** Вдоль оси руки и поперёк неё — в позе манекена. */
   private limb(side: Side, leg: boolean, p: { x: number; y: number; z: number }): [number, number] { const q = this.axis(side, leg), x = p.x - q.x, y = p.y - q.y, a = x * q.dx + y * q.dy; return [a, Math.hypot(x - a * q.dx, y - a * q.dy, p.z)]; }
 
+  /** Твёрдая мелочь на ткани: вся едет как одна её точка. at — в осях фигурки. */
+  pinned(at: P3, weigh: Weigh = this.weighTop): Weigh { const w = weigh(new THREE.Vector3(...at)); return () => [...w]; }
   weighTop: Weigh = (p) => this.weighWith(p, pairs(this.spineSkin(p)));
   weighWith(p: THREE.Vector3, base: Weights): Weights {
+    // Подол держится за те же бёдра, что и штаны под ним: в приседе колено не прошивает ткань.
+    const low = smooth(this.f.hips + 0.05, this.f.hips - 0.04, p.y);
+    if (low > 0) base = merge([...base.map((e) => (typeof e === 'number' ? e * (1 - low) : e)), ...this.weighPants(p).map((e) => (typeof e === 'number' ? e * low : e))]);
     const side: Side = p.x < 0 ? -1 : 1, [a, q] = this.limb(side, false, p), k = suf(side), r = 0.1;
     const near = Math.max(1 - smooth(r + 0.012, r + 0.07, q), a > 0 && q < r + 0.08 ? smooth(0.03, 0.09, a) : 0), w = smooth(-0.062, 0.03, a) * near;
     if (w < 0.002) return base;
@@ -156,6 +162,14 @@ export class Body {
     }
     return merge(out);
   };
+  /** Носок и подъём: сверху держится за голень, снизу — за стопу, иначе при шаге щиколотка отрывается. */
+  ankleSkin(side: Side): SkinFn {
+    const k = suf(side), y = this.f.footY; return (p) => (p.y > y + 0.09 ? [`ankle${k}`, `knee${k}`, smooth(y + 0.09, y + 0.14, p.y)] : [`foot${k}`, `ankle${k}`, smooth(y + 0.052, y + 0.09, p.y)]);
+  }
+  /** Щиколотка в носке: от башмака до середины голени, видна в беге и на корточках. Уступ затыкает голенище, чтобы башмак не выглядел пустым. */
+  ankle(side: Side, look: Look, k = 1.16): void {
+    const top = 0.16, y = 0.14 * k - this.f.footY; this.s.add(loft([{ y: y - 0.004, rx: 0.052 * k, zf: 0.053 * k, zb: 0.061 * k }, { y: y + 0.003, rx: 0.046, zf: 0.046, zb: 0.05 }, { y: y + 0.02, rx: 0.046, zf: 0.046, zb: 0.048 }, { y: y + 0.045, rx: 0.048, zf: 0.048 }, { y: top, rx: 0.052, zf: 0.052 }], { seg: 12, sub: 1, top: false, bottom: false }), look, { bone: `foot${suf(side)}`, at: [side * 0.008, 0, 0.005], skin: this.ankleSkin(side) });
+  }
   armSkin(side: Side): SkinFn { const a = `shoulder${suf(side)}`, b = `elbow${suf(side)}`, y = this.f.elbowY; return (p) => [a, b, smooth(y + 0.055, y - 0.055, p.y)]; }
 
   /** Поле руки или ноги в позе манекена. */
@@ -244,7 +258,7 @@ export class Body {
     const field = (this.pants = join(soft, pelvis, ...limbs, ...(o.extra ?? glutes(f)))), y0 = pr.y0, y1 = pr.y1, seams = o.seams !== false;
     const own = SIDES.map((k, i): Field => { const q = this.axis(k, true); return (x, y, z) => { const a = (x - q.x) * q.dx + (y - q.y) * q.dy - cut; return a < -0.06 ? a : Math.min(a, (pelvis(x, y, z) - limbs[i](x, y, z)) * 0.7 + 0.012); }; }), hub: Field = (x, y, z) => 0.03 - Math.max(own[0](x, y, z), own[1](x, y, z));
     const trunk = panel(pr, rows([y0, 4], [y1, 1]), { seg: 24, from: -Math.PI / 2, kind: o.look.kind, zeroA: Math.PI / 2, zeroY: y0, crumple: () => (o.crumple ?? 0) * 0.8, seam: (u, _y, w) => (seams ? Math.max(0.0005, Math.min(Math.abs(u - 0.5), Math.abs(u - 0.25), Math.abs(u - 0.75)) * w) : 1) });
-    this.s.add(settle(trunk, { field, own: hub, reach: 0.09 }), o.look, { bone: 'hips', placed: true, weigh: this.weighPants });
+    this.s.add(this.tuck(settle(trunk, { field, own: hub, reach: 0.09 }), o.tuck), o.look, { bone: 'hips', placed: true, weigh: this.weighPants });
     // Дно между ногами.
     const base = new THREE.CircleGeometry(0.05, 10); base.rotateX(Math.PI / 2); base.translate(0, y0 - 0.01, 0.005);
     this.s.add(settle(base, { field, own: hub, reach: 0.06 }), o.look, { bone: 'hips', placed: true, weigh: this.weighPants });
@@ -256,11 +270,24 @@ export class Body {
         crumple: (_, y) => (o.crumple ?? 0) * (0.3 + 0.7 * smooth(end + 0.14, end + 0.02, y) + 0.3 * smooth(-0.14, -0.03, y)),
         seam: (u) => (seams ? Math.max(0.0005, Math.min(Math.abs(u - outer), Math.abs(u - (1 - outer))) * w) : 1),
       }), k, true);
-      this.s.add(settle(g, { field, own: own[i], reach: 0.13 }), o.look, { bone: `hip${suf(k)}`, placed: true, weigh: this.weighPants });
+      this.s.add(this.tuck(settle(g, { field, own: own[i], reach: 0.13 }), o.tuck), o.look, { bone: `hip${suf(k)}`, placed: true, weigh: this.weighPants });
       this.s.solid(limbs[i], this.box(k, true, o.end, 0.13));
     });
     this.s.solid(pelvis, new THREE.Box3(new THREE.Vector3(-0.28, y0, -0.28), new THREE.Vector3(0.28, y1, 0.28)));
     return field;
+  }
+
+  /** Под подолом штаны уходят внутрь верха, иначе бёдра проступают сквозь ткань рваным краем. */
+  private tuck(g: THREE.BufferGeometry, y0?: number): THREE.BufferGeometry {
+    if (y0 === undefined) return g;
+    const p = g.getAttribute('position') as THREE.BufferAttribute, n = new THREE.Vector3(), low = this.f.hips - 0.025;
+    for (let i = 0; i < p.count; i++) {
+      const k = smooth(y0 - 0.006, y0 + 0.008, p.getY(i)); if (k <= 0) continue;
+      for (let j = 0; j < 3; j++) { const x = p.getX(i), y = Math.max(low, p.getY(i)), z = p.getZ(i), d = this.top(x, y, z) + 0.013; if (d <= 0) break; slope(this.top, x, y, z, n); const l = Math.hypot(n.x, n.z) || 1; p.setX(i, x - (n.x / l) * d * k); p.setZ(i, z - (n.z / l) * d * k); }
+    }
+    // Выше подола ткань не видна никогда: такие треугольники не держим.
+    const ix = g.index, deep = y0 + 0.022; if (ix) { const keep: number[] = []; for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (t.some((q) => p.getY(q) < deep)) keep.push(...t); } g.setIndex(keep); }
+    return g;
   }
 
   /** Кант на рукаве или штанине: y — вниз от плеча (бедра). */
@@ -274,7 +301,7 @@ export class Body {
   }
 
   /** Командный кант по подолу: виден со спины, когда повязки закрыты корпусом. */
-  trim(rings: readonly Ring[], y: number, weigh?: Weigh): void { this.belt(rings, y, [[-0.003, 0.013], [0.0024, 0.0105], [0.0028, 0], [0.0024, -0.0105], [-0.003, -0.013]], teamLook, { weigh }); }
+  trim(rings: readonly Ring[], y: number, weigh?: Weigh, seg = 26): void { this.belt(rings, y, [[-0.003, 0.0135], [0.0042, 0.0105], [0.0046, 0], [0.0042, -0.0105], [-0.003, -0.0135]], teamLook, { weigh, seg }); }
 
   /** Повязка команды на плече: ткань с узлом и хвостиками, туго перехватывает рукав. */
   armband(side: Side, y: number, list: Tube): this {

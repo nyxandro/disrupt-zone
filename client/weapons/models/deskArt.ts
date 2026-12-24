@@ -50,7 +50,7 @@ export function deskForged(key: string, make: (f: Forge) => void): THREE.BufferG
   return forged(key, (f) => {
     make(f);
     const build = f.build.bind(f);
-    f.build = () => { const g = build(), t = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < t.count; i++) if (Math.abs(t.getX(i) - BLANK_UV[0]) < 1e-6 && Math.abs(t.getY(i) - BLANK_UV[1]) < 1e-6) t.setXY(i, NIL[0], NIL[1]); return g; };
+    f.build = (twin) => { const g = build(twin), t = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < t.count; i++) if (Math.abs(t.getX(i) - BLANK_UV[0]) < 1e-6 && Math.abs(t.getY(i) - BLANK_UV[1]) < 1e-6) t.setXY(i, NIL[0], NIL[1]); return g; };
   });
 }
 export const deskPart = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, m: THREE.Material = deskUber()) => part(g, x, y, z, m);

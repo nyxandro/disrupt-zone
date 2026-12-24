@@ -48,6 +48,8 @@ export function panel(pr: Profile, ys: readonly number[], o: PanelOptions): THRE
   // Перёд и спинка идут наружу вдоль общего бокового шва, иначе на плече между ними откроется щель.
   if (!whole) for (let j = 0; j < up.length; j++) for (const i of [0, cols - 1]) { const lo = Math.max(0, j - 1) * cols + i, hi = Math.min(up.length - 1, j + 1) * cols + i, dx = pos[hi * 3] - pos[lo * 3], dy = pos[hi * 3 + 1] - pos[lo * 3 + 1], l = Math.hypot(dx, dy) * Math.sign(pos[lo * 3]); nr.setXYZ(j * cols + i, dy / l, -dx / l, 0); }
   if (o.radial) for (let i = 0; i < n; i++) { const x = nr.getX(i), z = nr.getZ(i), l = Math.hypot(x, z) || 1; nr.setXYZ(i, x / l, 0, z / l); }
+  // Край полотнища сшит с соседним: при прореживании его вершины остаются на месте, иначе шов разойдётся.
+  if (!whole) { const pin = new Uint8Array(n); for (let j = 0; j < up.length; j++) pin[j * cols] = pin[j * cols + cols - 1] = 1; g.setAttribute('pin', new THREE.BufferAttribute(pin, 1)); }
   g.setAttribute('fab', new THREE.BufferAttribute(fab, 4)); g.setAttribute('fan', new THREE.BufferAttribute(fan, 1));
   if (prn) g.setAttribute('print', new THREE.BufferAttribute(prn, 2));
   return g;
@@ -79,9 +81,11 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(),
 
 /** Лямка, шов, лампас, резинка: полоса вдоль пути, прижатая к поверхности. Края уходят в ткань — видна толщина. */
 export function tape(field: Field, path: readonly P3[], width: number | ((t: number) => number), lift: number, o: { steps?: number; closed?: boolean; across?: number; shape?: (s: number) => number; ends?: boolean } = {}): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), o.closed ?? false), steps = o.steps ?? path.length * 3, across = o.across ?? 4, cols = across + 3, pos = new Float32Array((steps + 1) * cols * 3), uv = new Float32Array((steps + 1) * cols * 2);
+  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), o.closed ?? false), n0 = o.steps ?? path.length * 3, across = o.across ?? 4, cols = across + 3, cut = !o.closed && o.ends !== false;
+  // Торцы — те же крайние ряды, но утопленные: край отрезан прямо, а не «ласточкиным хвостом».
+  const steps = n0 + (cut ? 2 : 0), pos = new Float32Array((steps + 1) * cols * 3), uv = new Float32Array((steps + 1) * cols * 2);
   for (let j = 0; j <= steps; j++) {
-    const k = j / steps; curve.getPointAt(o.closed ? k % 1 : k, a); curve.getTangentAt(o.closed ? k % 1 : k, t); slope(field, a.x, a.y, a.z, n);
+    const k = cut ? Math.min(1, Math.max(0, (j - 1) / n0)) : j / steps; curve.getPointAt(o.closed ? k % 1 : k, a); curve.getTangentAt(o.closed ? k % 1 : k, t); slope(field, a.x, a.y, a.z, n);
     side.crossVectors(t, n).normalize(); const w = (typeof width === 'number' ? width : width(k)) / 2;
     for (let i = 0; i < cols; i++) {
       // Крайние столбцы — боковая грань: та же кромка, но утопленная.
@@ -90,7 +94,7 @@ export function tape(field: Field, path: readonly P3[], width: number | ((t: num
     }
   }
   const g = grid(pos, uv, cols, steps + 1, false), p = g.getAttribute('position'), edge = new Uint8Array(p.count);
-  for (let i = 0; i < p.count; i++) edge[i] = i % cols === 0 || i % cols === cols - 1 || (!o.closed && o.ends !== false && (i < cols || i >= p.count - cols)) ? 1 : 0;
+  for (let i = 0; i < p.count; i++) edge[i] = i % cols === 0 || i % cols === cols - 1 || (cut && (i < cols || i >= p.count - cols)) ? 1 : 0;
   return press(g, field, (i, u) => (edge[i] ? -0.003 : lift * (o.shape ? o.shape(u * 2 - 1) : 1)));
 }
 

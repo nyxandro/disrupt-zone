@@ -8,7 +8,7 @@ import { Profile, blob, bone, column, join } from './field';
 import type { P3, Ring } from './shapes';
 import { loft, tube } from './shapes';
 
-export interface ShoeOptions { upper: Look; sole: Look; toe?: Look; lace?: Look; trim?: Look; tongue?: Look; heel?: Look; scale?: number; /** Развязанный шнурок волочится по полу. */ loose?: boolean }
+export interface ShoeOptions { upper: Look; sole: Look; toe?: Look; lace?: Look; trim?: Look; tongue?: Look; heel?: Look; scale?: number; /** Развязанный шнурок волочится по полу. */ loose?: boolean; /** Полоски на наружном боку. */ bars?: Look }
 
 const UPPER: Ring[] = [
   { y: 0.03, rx: 0.071, zf: 0.163, zb: 0.09, p: 2.5 }, { y: 0.055, rx: 0.074, zf: 0.166, zb: 0.092, p: 2.4 }, { y: 0.08, rx: 0.07, zf: 0.145, zb: 0.088, p: 2.2 },
@@ -17,10 +17,10 @@ const UPPER: Ring[] = [
 const pr = new Profile(UPPER);
 /** Поле верха: носок, подъём и пятка слиты. */
 const last: Field = join(0.022, column(new Profile([{ y: 0.02, rx: 0.056, zf: 0.05, zb: 0.074, z: 0.01 }, { y: 0.09, rx: 0.055, zf: 0.055, zb: 0.071, z: 0.006 }, { y: 0.16, rx: 0.055, zf: 0.056, zb: 0.064, z: 0.004 }])), blob([0, 0.034, -0.082], [0.069, 0.055, 0.082]), bone([0, 0.05, -0.075], [0, 0.088, -0.012], 0.052, 0.054));
-const waist = (a: number) => 1 - 0.1 * Math.exp(-(((Math.cos(a) ** 2 - 0.92) / 0.09) ** 2));
+const waist = (a: number) => 1 - 0.075 * Math.exp(-(((Math.cos(a) ** 2 - 0.92) / 0.09) ** 2));
 /** Мысок сходит к бокам на нет дугой. */
 function sweep(g: THREE.BufferGeometry): THREE.BufferGeometry { const p = g.getAttribute('position') as THREE.BufferAttribute, uv = g.getAttribute('uv'); for (let i = 0; i < p.count; i++) p.setY(i, 0.04 + (p.getY(i) - 0.04) * (1.12 - 0.95 * Math.abs(uv.getX(i) * 2 - 1) ** 2.6)); return g; }
-let set: { upper: THREE.BufferGeometry; toe: THREE.BufferGeometry; lip: THREE.BufferGeometry; heel: THREE.BufferGeometry; stay: THREE.BufferGeometry[]; laces: THREE.BufferGeometry[]; tongue: THREE.BufferGeometry; sole: THREE.BufferGeometry; stripe: THREE.BufferGeometry; tail: THREE.BufferGeometry } | null = null;
+let set: { upper: THREE.BufferGeometry; toe: THREE.BufferGeometry; lip: THREE.BufferGeometry; heel: THREE.BufferGeometry; stay: THREE.BufferGeometry[]; laces: THREE.BufferGeometry[]; tongue: THREE.BufferGeometry; sole: THREE.BufferGeometry; stripe: THREE.BufferGeometry; tail: THREE.BufferGeometry; bars: THREE.BufferGeometry[] } | null = null;
 
 function parts() {
   if (set) return set;
@@ -34,9 +34,11 @@ function parts() {
     stay: [-1, 1].map((k) => tape(last, [0, 0.33, 0.66, 1].map((t) => vamp(t, k * (pin(t) + 0.004))), 0.017, 0.0032, { steps: 5, across: 1 })),
     laces: [0.02, 0.24, 0.46, 0.66].flatMap((t, i) => (i < 3 ? [-1, 1] : [1]).map((k) => tape(last, [vamp(t, -k * pin(t)), vamp(t + (i < 3 ? 0.11 : 0), 0), vamp(t + (i < 3 ? 0.22 : 0), k * pin(t))], 0.0088, 0.0056 + (k > 0 ? 0.0012 : 0), { steps: 4, across: 1 }))),
     tail: tube([[0.004, 0.13, -0.087], [0.028, 0.12, -0.1], [0.05, 0.09, -0.108], [0.078, 0.03, -0.11], [0.105, 0.005, -0.14], [0.13, 0.005, -0.12]], 0.0038, { seg: 4, steps: 10, flat: 0.7 }),
-    tongue: loft([{ y: 0.11, rx: 0.03, zf: 0.007, z: -0.054, p: 3 }, { y: 0.145, rx: 0.033, zf: 0.0075, z: -0.06, p: 3 }, { y: 0.17, rx: 0.03, zf: 0.006, z: -0.068, p: 2.8 }], { seg: 8, sub: 1, top: 0.004, bottom: false }),
-    sole: loft([{ y: 0.0, rx: 0.069, zf: 0.164, zb: 0.09, p: 2.5 }, { y: 0.006, rx: 0.077, zf: 0.176, zb: 0.098, p: 2.5 }, { y: 0.016, rx: 0.0785, zf: 0.179, zb: 0.1, p: 2.5 }, { y: 0.019, rx: 0.0765, zf: 0.176, zb: 0.098, p: 2.5 }, { y: 0.031, rx: 0.078, zf: 0.177, zb: 0.099, p: 2.5 }, { y: 0.0335, rx: 0.073, zf: 0.17, zb: 0.093, p: 2.5 }], { seg: 20, sub: 1, top: false, bottom: 0, mod: (a) => waist(a) }),
-    stripe: loft([{ y: 0.031, rx: 0.074, zf: 0.172, zb: 0.095, p: 2.5 }, { y: 0.0335, rx: 0.0785, zf: 0.1775, zb: 0.0995, p: 2.5 }, { y: 0.045, rx: 0.0785, zf: 0.177, zb: 0.0995, p: 2.5 }, { y: 0.0485, rx: 0.074, zf: 0.17, zb: 0.095, p: 2.5 }], { seg: 20, sub: 1, top: false, bottom: false, mod: (a) => waist(a) }),
+    bars: [0, 1, 2, 3].map((i) => tape(last, [[0.075, 0.05, -0.052 + i * 0.019], [0.07, 0.072, -0.044 + i * 0.019], [0.06, 0.098, -0.034 + i * 0.019]], 0.0085, 0.0026, { steps: 3, across: 1 })),
+    tongue: loft([{ y: 0.11, rx: 0.03, zf: 0.007, z: -0.048, p: 3 }, { y: 0.145, rx: 0.033, zf: 0.0075, z: -0.053, p: 3 }, { y: 0.166, rx: 0.029, zf: 0.006, z: -0.059, p: 2.8 }], { seg: 8, sub: 1, top: 0.004, bottom: false }),
+    sole: loft([{ y: 0.0, rx: 0.072, zf: 0.166, zb: 0.09, p: 2.5 }, { y: 0.006, rx: 0.081, zf: 0.179, zb: 0.099, p: 2.5 }, { y: 0.016, rx: 0.0825, zf: 0.182, zb: 0.101, p: 2.5 }, { y: 0.019, rx: 0.0805, zf: 0.179, zb: 0.099, p: 2.5 }, { y: 0.0325, rx: 0.0825, zf: 0.181, zb: 0.1005, p: 2.5 }], { seg: 24, sub: 1, top: false, bottom: 0, mod: (a) => waist(a) }),
+    // Рант заходит внутрь до самого верха: сзади и с боков между ними не видно щели.
+    stripe: loft([{ y: 0.0325, rx: 0.083, zf: 0.1815, zb: 0.1012, p: 2.5 }, { y: 0.045, rx: 0.083, zf: 0.181, zb: 0.1012, p: 2.5 }, { y: 0.0488, rx: 0.0795, zf: 0.175, zb: 0.0975, p: 2.5 }, { y: 0.0475, rx: 0.052, zf: 0.14, zb: 0.074, p: 2.4 }], { seg: 24, sub: 1, top: false, bottom: false, mod: (a) => waist(a) }),
   };
   return set;
 }
@@ -48,6 +50,7 @@ export function sneaker(b: Body, side: Side, o: ShoeOptions): void {
   if (o.toe) s.add(p.toe, o.toe, place);
   if (o.heel ?? o.trim) s.add(p.heel, (o.heel ?? o.trim)!, { ...place, seam: (u, w, W, H) => Math.min(Math.min(u, 1 - u) * W, Math.min(w, 1 - w) * H) });
   if (o.trim) for (const g of p.stay) s.add(g, o.trim, { ...place, seam: (u, _v, W) => Math.min(u, 1 - u) * W });
+  if (o.bars) for (const g of p.bars) s.add(g, o.bars, { ...place, scale: [side * k, k, k] });
   s.add(p.tongue, o.tongue ?? o.upper, place);
   if (o.lace) { const lace: Look = { kind: 'jersey', ...o.lace }; for (const g of p.laces) s.add(g, lace, place); if (o.loose) s.add(p.tail, lace, { ...place, scale: [side * k, k, k] }); }
   footSolid(b, side, at, rot, k, last);

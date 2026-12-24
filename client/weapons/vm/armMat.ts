@@ -4,6 +4,7 @@
  * корпус оружия отбрасывает на руки мягкую тень, посчитанную формулой, без карты теней.
  */
 import * as THREE from 'three';
+import { CALM, OPAQUE } from '../models/uber';
 import { TEX } from './shape';
 
 /** Предел уклона рельефа, который помещается в текстуру. */
@@ -112,7 +113,8 @@ export function armMaterial(): ArmMaterial {
       .replace('#include <normal_fragment_begin>', NORMAL)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vMat.z + vec3(.07, .042, 0.) * uPee * run;')
       .replace('#include <lights_fragment_begin>', 'float gunShade = 1.;\n' + THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\ngunShade = capShade(vPlace, directLight.direction, uCapA[0], uCapB[0].xyz, 2.4) * capShade(vPlace, directLight.direction, uCapA[1], uCapB[1].xyz, 2.4) * .8 + .2;\ndirectLight.color *= gunShade;'))
-      .replace('#include <aomap_fragment>', LIGHT);
+      .replace('#include <aomap_fragment>', LIGHT)
+      .replace(OPAQUE, CALM);
   };
   m.customProgramCacheKey = () => 'dz-arm';
   return m;

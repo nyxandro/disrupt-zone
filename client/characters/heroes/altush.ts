@@ -11,7 +11,7 @@ import { sneaker } from '../model/shoe';
 import type { P3 } from '../model/shapes';
 import { HeadShape, ball, cap, cyl, loft, ringGeo, tube } from '../model/shapes';
 import type { MakePlan } from './index';
-import { aim, curl, disc, domed, plaque, pocket, roll, skinZ } from './parts';
+import { aim, curl, disc, domed, plaque, pocket, rearPocket, roll, skinZ } from './parts';
 
 export const altush: MakePlan = (hero) => {
   const b = new Body(hero), { s, atlas } = b, c = b.def.colors, tone = flesh(c.skin), skin = skinned(tone), wool = knit('#8a93a3'), cuff = rib('#707a8b');
@@ -28,7 +28,7 @@ export const altush: MakePlan = (hero) => {
   for (const x of [-0.052, 0.052]) for (const k of SIDES) s.add(tape(top, Array.from({ length: 13 }, (_, i): P3 => { const y = 0.905 + i * 0.037, q = x + k * 0.0135 * Math.sin(i * 1.15); return [q, y, skinZ(top, q, y)]; }), 0.021, 0.0095, { steps: 13, across: 2, ends: false, shape: (q) => 1 - 0.5 * q * q }), wool, { bone: 'chest', placed: true, weigh: b.weighTop });
   // Ворот: вязаная стойка, резинка в два слоя.
   s.add(tube(Array.from({ length: 12 }, (_, i): P3 => { const a = (i / 12) * Math.PI * 2; return [Math.cos(a) * 0.094, 1.4 - Math.max(0, Math.sin(a)) * 0.012, -Math.sin(a) * 0.088]; }), 0.0165, { seg: 7, steps: 26, closed: true, flat: 1.25 }), cuff, { bone: 'chest', placed: true, turn: true });
-  b.slacks({ rings: [{ y: 0.735, rx: 0.155, zf: 0.108, zb: 0.118, p: 2.4 }, { y: 0.79, rx: 0.184, zf: 0.13, zb: 0.134, p: 2.5 }, { y: 0.85, rx: 0.182, zf: 0.132, zb: 0.128, p: 2.5 }], look: jeans, leg: LEG, end: 0.68, crumple: 0.8, fan: 1 });
+  b.slacks({ rings: [{ y: 0.735, rx: 0.155, zf: 0.108, zb: 0.118, p: 2.4 }, { y: 0.79, rx: 0.184, zf: 0.13, zb: 0.134, p: 2.5 }, { y: 0.85, rx: 0.182, zf: 0.132, zb: 0.128, p: 2.5 }], look: jeans, leg: LEG, end: 0.68, crumple: 0.8, fan: 1, tuck: 0.8 });
 
   // Значок «AGI скоро»: болтается на булавке. Срок зачёркнут и переписан.
   const pin = atlas.add(256, 256, (g, w, h) => {
@@ -47,8 +47,8 @@ export const altush: MakePlan = (hero) => {
     b.armband(side, 0.095, arm);
     hand(b, side, skin, { nail: skinned('#f8dcc8', 0.28) });
     b.cuff(side, true, LEG, 0.676, fold(0.02, 0.003, 0.05), { ...jeans, crumple: 0.6 }, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.062) });
-    sneaker(b, side, { scale: 1.14, upper: jersey('#efeade'), sole: rubbery('#fbfaf5', 0.55), toe: rubbery('#fdfcf8', 0.4), trim: leather('#dfe5e6', 0.5), heel: leather(c.accent, 0.45), lace: { color: c.accent, rough: 0.8 } });
-    pocket(b, b.pants, [side * 0.112, 0.765, 0.26], [-side * 0.25, 0, -1], 0.135, 0.128, jeans, { bone: 'hips', weigh: b.weighPants, shape: (x, y) => [x * (0.94 + y * 0.06), y < -0.6 ? y + 0.2 * Math.abs(x) - 0.05 : y] });
+    b.ankle(side, rib('#f2d15a'), 1.14); sneaker(b, side, { scale: 1.14, upper: jersey('#efeade'), sole: rubbery('#fbfaf5', 0.55), toe: rubbery('#fdfcf8', 0.4), trim: leather('#dfe5e6', 0.5), heel: leather(c.accent, 0.45), lace: { color: c.accent, rough: 0.8 } });
+    rearPocket(b, side, jeans);
     // Лямки рюкзака с пряжкой и хвостиком.
     const x = side * 0.128, strap: P3[] = [[side * 0.115, 1.3, 0.15], [side * 0.125, 1.392, 0.05], [side * 0.126, 1.385, -0.04], [x, 1.32, skinZ(top, x, 1.32)], [side * 0.136, 1.2, skinZ(top, side * 0.136, 1.2)], [side * 0.165, 1.1, skinZ(top, side * 0.165, 1.1)], [side * 0.205, 1.045, 0.0], [side * 0.15, 1.02, skinZ(top, side * 0.15, 1.02, true)], [side * 0.09, 1.015, skinZ(top, side * 0.09, 1.015, true)]];
     s.add(tape(top, strap, (t) => (t < 0.6 ? 0.042 : 0.028), 0.0085, { steps: 16, across: 2, shape: (q) => 1 - 0.3 * q * q }), pack, { bone: 'chest', placed: true, weigh: b.weighTop, seam: (u, _v, w) => Math.min(u, 1 - u) * w });

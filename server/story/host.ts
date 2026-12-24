@@ -1,5 +1,5 @@
 /** Внутренние договорённости серверной части прохождения: комната ↔ сцена ↔ мобы ↔ напарники. */
-import type { V3 } from '../../shared/protocol';
+import type { ChatMsg, V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
 import type { Cmd } from '../../shared/sim/step';
 import type { StoryLevel } from '../../shared/story/types';
@@ -22,6 +22,8 @@ export interface StoryHost extends CombatHost {
   rnd(): number;
   /** Идёт ли пролёт камеры: мобы и люди замерли. */
   readonly paused: boolean;
+  /** Сообщение в чат: так разговаривают напарники. */
+  say(m: ChatMsg): void;
 }
 
 /** Мобы, их снаряды и удары по площади. Реализация — server/story/mobsys.ts, класс MobSystem. */

@@ -1,5 +1,5 @@
 /** Голова напарника: что сейчас важнее всего и какие кнопки для этого нажать. */
-import { MOVE, PLAYER, sec, TICK_RATE } from '../../../shared/config';
+import { MOVE, PLAYER, REACH, sec, TICK_RATE } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
 import type { Pickup, Player } from '../../../shared/schema';
 import { clamp, wrapAngle } from '../../../shared/sim/math';
@@ -349,7 +349,7 @@ export class BuddyBrain {
     walker.go(at[0], at[1], at[2], Math.min(r, (spot.reach ?? 2) * 0.6)); walker.update(self, t);
     const d = Math.hypot(self.x - (spot.kind === 'item' ? at[0] : spot.x), self.z - (spot.kind === 'item' ? at[2] : spot.z));
     this.sprint = d > 2.5;
-    if (plate || spot.kind === 'socket' || d > (spot.reach ?? 2.2) - 0.1) return;
+    if (plate || spot.kind === 'socket' || d > (spot.reach ?? REACH.use) - 0.1) return;
     // Кнопку и груз берут нажатием, рычаг и шкалу — держат.
     this.use = spot.kind === 'lever' || spot.kind === 'hold' ? true : (t + this.n * 3) % 24 < 10;
     if (spot.kind === 'item' && self.gear & GEAR.CARRY) this.use = false;

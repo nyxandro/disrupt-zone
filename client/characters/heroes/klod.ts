@@ -12,7 +12,7 @@ import { sneaker } from '../model/shoe';
 import type { P3 } from '../model/shapes';
 import { HeadShape, ball, cap, cyl, loft, ringGeo, tube } from '../model/shapes';
 import type { MakePlan } from './index';
-import { button, disc, lock, plaque, pocket, skinZ, warp } from './parts';
+import { button, disc, lock, plaque, pocket, rearPocket, skinZ, warp } from './parts';
 
 /** Лучи: угол от правого бока вверх (градусы), длина от центра. Вниз — короткие, чтобы не лезли в воротник. */
 const RAYS: readonly (readonly [number, number])[] = [[4, 0.292], [31, 0.27], [58, 0.3], [84, 0.275], [109, 0.302], [137, 0.268], [163, 0.297], [190, 0.268], [216, 0.262], [-38, 0.258], [-13, 0.27]];
@@ -57,7 +57,7 @@ export const klod: MakePlan = (hero) => {
   const sorry = atlas.add(170, 90, (g, w, h) => { g.fillStyle = '#fff9ec'; g.fillRect(0, 0, w, h); g.fillStyle = '#2f6f8f'; g.fillRect(0, 0, w, 22); label(g, 'ПРИВЕТ, Я', w / 2, 12, 16, '#fff', 150); label(g, 'ВИНОВАТ', w / 2, 58, 34, '#7b3a26', 156); });
   plaque(b, 'chest', [0.112, 0.082, z(0.112, 0.082) - 0.005], 0.07, 0.037, sorry, paper('#fff9ec'), { rot: [0.12, 0.4, -0.06], t: 0.0022 });
 
-  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.108, zb: 0.12, p: 2.4 }, { y: 0.78, rx: 0.184, zf: 0.133, zb: 0.134, p: 2.5 }, { y: 0.85, rx: 0.182, zf: 0.132, zb: 0.128, p: 2.5 }], look: trousers, leg: LEG, end: 0.63, crumple: 0.7, fan: 1 });
+  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.108, zb: 0.12, p: 2.4 }, { y: 0.78, rx: 0.184, zf: 0.133, zb: 0.134, p: 2.5 }, { y: 0.85, rx: 0.182, zf: 0.132, zb: 0.128, p: 2.5 }], look: trousers, leg: LEG, end: 0.63, crumple: 0.7, fan: 1, tuck: 0.802 });
   for (const side of SIDES) {
     const k = suf(side);
     pocket(b, top, elbowAt(b, side), [0, 0, -1], 0.078, 0.108, tan, { bone: `shoulder${k}`, corner: 2.4, roll: side * 0.95, lift: 0.0045 });
@@ -65,9 +65,9 @@ export const klod: MakePlan = (hero) => {
     b.armband(side, 0.098, arm);
     hand(b, side, clay, { plain: true, fat: 1.06 });
     b.cuff(side, true, LEG, 0.626, fold(0.034, 0.004, 0.05), trousers, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.078) });
-    s.add(loft([{ y: 0.03, rx: 0.056, zf: 0.056 }, { y: 0.12, rx: 0.053, zf: 0.053 }], { seg: 14, sub: 1, top: false, bottom: false }), rib('#2f6f8f'), { bone: `foot${k}`, at: [0, 0.0, 0.002] });
+    b.ankle(side, rib('#2f6f8f'), 1.12);
     sneaker(b, side, { scale: 1.12, upper: dark, sole: rubbery('#2a1610', 0.55), toe: leather('#6b3622', 0.16), trim: leather('#3a1b11', 0.3), heel: leather('#6b3622', 0.2), lace: { color: '#f1e9dc', rough: 0.8 } });
-    pocket(b, b.pants, [side * 0.112, 0.765, 0.26], [-side * 0.24, 0, -1], 0.125, 0.12, trousers, { bone: 'hips', weigh: b.weighPants });
+    rearPocket(b, side, trousers);
   }
   // Белый флаг в заднем кармане: сдаётся заранее.
   s.bone('flag', 'hips', [-0.125, -0.02, 0.16]);

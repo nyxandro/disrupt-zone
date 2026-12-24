@@ -1,5 +1,5 @@
 /** Припасы: подборы карты и добытое с мобов, патроны, джетпаки. */
-import { JET, sec } from '../../shared/config';
+import { JET, PICKUP_PLACES, sec } from '../../shared/config';
 import type { PickupKind } from '../../shared/maps/types';
 import type { V3 } from '../../shared/protocol';
 import { Pickup, type Player } from '../../shared/schema';
@@ -13,8 +13,8 @@ import type { StoryHost } from './host';
 const RESPAWN: Record<PickupKind, number> = { doshik: sec(40), shawarma: sec(90), energy: sec(60), coffee: sec(45), ammo: sec(35), jet: sec(4) };
 /** Добытое с мобов лежит недолго и не копится сверх меры. */
 const LOOT_LIFE = sec(45);
-/** Всего мест под припасы, вместе с картой: больше клиент не рисует (client/world/pickups.ts, MAX). */
-const PLACES = 16;
+/** Сколько добычи лежит разом: дальше новая ложится вместо самой старой. */
+const LOOT_PLACES = 24;
 /** Отработавшее место добычи прячем под карту, когда у клиента доиграет подбор: иначе на полу останется пустой круг. */
 const HIDE_AFTER = sec(1);
 const HIDDEN = -1000;
@@ -36,7 +36,8 @@ export class Supplies {
   constructor(private readonly h: StoryHost, private readonly crew: Crew) {
     for (const s of h.level.map.pickups) this.add(s.kind, s.x, s.y, s.z);
     this.fixed = this.at.length;
-    this.loot = Math.max(2, PLACES - this.fixed);
+    this.loot = Math.min(LOOT_PLACES, PICKUP_PLACES - this.fixed);
+    if (this.loot < 2) throw new Error(`PICKUPS_TOO_MANY: на уровне «${h.level.key}» ${this.fixed} припасов, а мест вместе с добычей всего ${PICKUP_PLACES}`);
   }
   private add(kind: PickupKind, x: number, y: number, z: number): number {
     const k = new Pickup();

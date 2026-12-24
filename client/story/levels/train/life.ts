@@ -1,0 +1,71 @@
+/** Живость «Релиз-трейна»: мир летит мимо, балки свистят, хвост отцепляется, позади маячит Дедлайн. */
+import * as THREE from 'three';
+import type { WorldView } from '../../../contracts';
+import type { LevelLife, LevelScene } from '../../contracts';
+import { BEAMS, CARS, passIn } from '../../../../shared/story/levels/train/layout';
+import { damp } from '../../../gfx/kit';
+import { createLand } from './land';
+import { createPassing } from './passing';
+import { Parting } from './part';
+import { Chase } from './chase';
+import { SKY_TIME } from './sky';
+import { createWeather } from './weather';
+
+/** Тик сервера считается от начала комнаты: мир едет по нему, поэтому балки совпадают с ловушками. */
+const FOG = new THREE.FogExp2('#2c2f68', 0.0072);
+/** Как быстро разгоняется отцепленное, м/с², и дальше какого расстояния его уже не видно. */
+const PULL = 3.4, LOST = 260;
+
+/** Вентиль открыли: пар бьёт из горловины. */
+function hiss(s: LevelScene, id: string): void {
+  const at: [number, number, number] = id === 'ventA' ? [0, 4.1, 49.4] : id === 'ventB' ? [0, 4.1, 34.2] : [0, 2.7, 28.9];
+  s.audio.play('sparks', { at, vol: 1, pitch: 0.5 }); for (let i = 0; i < 4; i++) s.fx.explosion('orb', [at[0], at[1] + i * 0.7, at[2]], [0, 1, 0]);
+}
+/** Полёт фичи из пушки: цепочка искр до циферблата. */
+function tracer(s: LevelScene, a: readonly [number, number, number], b: readonly [number, number, number]): void {
+  const p = new THREE.Vector3(); for (let i = 0; i <= 16; i++) { const k = i / 16; p.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(k * Math.PI) * 2.2, a[2] + (b[2] - a[2]) * k); s.fx.trail('rocket', p, 0.1); }
+}
+export function createLife(s: LevelScene, view: WorldView): LevelLife {
+  const { scene, world } = s, land = createLand(), passing = createPassing(), weather = createWeather(s.quality), chase = new Chase(s), parting = new Parting(view.group), before = scene.fog;
+  scene.fog = FOG; scene.add(land.group, passing.group, weather.group);
+  const eye = new THREE.Vector3();
+  let tail = 0, side = 0, tv = 0, sv = 0, horn = 9, wind = 0, sway = 0;
+  const off = (id: string) => world.switched.get(id) === false;
+  /** Отцеплено: ворота за нами закрыты, а не «ещё не открывались». */
+  const free = (on: boolean, d: number, v: number, dt: number): [number, number] => (on ? (d > LOST ? [d, v] : [d + v * dt, v + PULL * dt]) : [0, 0]);
+  // Вошёл посреди уровня — всё уже давно уехало.
+  if (off('tailShut') && world.switched.size) tail = LOST + 1;
+  if (off('eject')) side = LOST + 1;
+  return {
+    update(dt, t, camera) {
+      const clock = s.clock(), sec = clock / 60;
+      camera.getWorldPosition(eye);
+      SKY_TIME.value = sec;
+      land.update(sec, eye);
+      const arena = off('eject');
+      passing.update(clock, t, arena);
+      [tail, tv] = free(off('tailShut'), tail, tv, dt); [side, sv] = free(arena, side, sv, dt);
+      parting.update(tail, side);
+      // Состав покачивает: наклоняется не пол, а весь мир вокруг.
+      sway += dt; land.group.rotation.z = Math.sin(sway * 0.9) * 0.0035 + Math.sin(sway * 2.3) * 0.0012;
+      wind = damp(wind, world.switched.get('gust') ? 9 : 0, 2.5, dt); weather.gust(wind * dt);
+      // Гудок — за полторы секунды до балки, и только тем, кому она достанется.
+      const next = passIn(BEAMS, eye.z, clock), roof = eye.y > 3.9 && eye.x > -3.4 && eye.x < 3.4 && eye.z > CARS.tankB[0] && eye.z < CARS.reefer[1];
+      if (roof && !arena && next < 1.9 && horn >= 1.9) s.audio.play('alarm', { at: [eye.x, eye.y + 1, eye.z - 14], vol: 0.55, pitch: 0.7 });
+      horn = next;
+      chase.update(dt, t, eye, tail);
+    },
+    cue(what, o) {
+      if (what === 'chase') chase.show(o.n ?? 1);
+      else if (what === 'unhook') { chase.show(3); s.audio.play('gate', { at: [0, 1, -22], vol: 1, pitch: 0.7 }); s.shake([0, 0, -22], 0.8); }
+      else if (what === 'hiss' && o.s) hiss(s, o.s);
+      else if (what === 'gun') { const p: [number, number, number] = [2.4, 2.4, -77.4]; s.fx.explosion('rocket', p, [-1, 0.6, 0]); s.audio.play('bomb', { at: p, vol: 1, pitch: 0.8 }); s.shake(p, 0.7); if (o.p) tracer(s, p, o.p); }
+      else if (what === 'forked' || what === 'switch') { s.audio.play('gate', { at: what === 'switch' ? [0, 1, -98] : [11, 1, -58], vol: 1, pitch: 0.8 }); s.fx.burst('confetti', new THREE.Vector3(what === 'switch' ? 0 : 11, 2.6, what === 'switch' ? -96 : -58)); }
+      else if (what === 'burn') { for (let i = 0; i < 5; i++) s.fx.explosion('bomb', [-3 + (i % 3) * 3, 0.4, -64 - i], [0, 1, 0]); s.audio.play('explosion', { at: [0, 0, -66], vol: 1 }); }
+    },
+    dispose() {
+      scene.remove(land.group, passing.group, weather.group); if (scene.fog === FOG) scene.fog = before;
+      parting.update(0, 0); land.dispose(); passing.dispose(); weather.dispose(); chase.dispose();
+    },
+  };
+}

@@ -3,7 +3,7 @@ import type { CreatePhysics, Physics } from '../contracts';
 import type { V3 } from '../../shared/protocol';
 import { Chunks } from './chunks';
 import { Debris } from './debris';
-import { STATIC_BIT, groups, MAX_DOLLS } from './groups';
+import { DEBRIS_BIT, STATIC_BIT, groups, MAX_DOLLS } from './groups';
 import { Ragdoll } from './ragdoll';
 import type { AnyDebris } from './shapes';
 
@@ -73,6 +73,7 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     tiles.clear(); glass.clear(); movers.length = 0;
   };
   raise();
+  warm(sim, there.findIndex((on) => on === 1), size, middle);
   /** Общий мир меняют другие; здесь только догоняем: что исчезло, что вернулось, куда уехали площадки. */
   const dirty = new Set<number>();
   const sync = () => {
@@ -150,3 +151,17 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   };
   return physics;
 };
+
+/**
+ * Первый шаг с настоящим касанием браузер собирает из wasm в машинный код, и посреди боя это рывок в полторы сотни миллисекунд.
+ * Роняем пробный кусок под экраном загрузки. floor — блок, на который он упадёт.
+ */
+function warm(sim: RAPIER.World, floor: number, size: (i: number) => RAPIER.Vector3, middle: (i: number) => RAPIER.Vector3): void {
+  if (floor < 0) return; // стоячих блоков на карте нет, касаться нечего
+  const c = middle(floor), y = c.y + size(floor).y, body = sim.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(c.x, y + 0.09, c.z));
+  const cube = Float32Array.from({ length: 24 }, (_, i) => ((i / 3) >> (i % 3)) & 1 ? 0.1 : -0.1), hull = RAPIER.ColliderDesc.convexHull(cube);
+  if (!hull) throw new Error('PHYSICS_WARM_HULL: Rapier не построил пробный куб');
+  for (const d of [hull, RAPIER.ColliderDesc.ball(0.09), RAPIER.ColliderDesc.cuboid(0.09, 0.09, 0.09)]) sim.createCollider(d.setMass(1).setCollisionGroups(groups(DEBRIS_BIT, 0xffff)), body);
+  for (let i = 0; i < 6; i++) sim.step();
+  sim.removeRigidBody(body);
+}

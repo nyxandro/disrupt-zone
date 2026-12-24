@@ -1,5 +1,6 @@
 /** Ломается мебель: кто куда летит, что сыплется, чем гремит. Зовётся на каждое событие «prop» от сервера. */
 import * as THREE from 'three';
+import { propDef } from '../../shared/props';
 import type { V3 } from '../../shared/protocol';
 import type { World } from '../../shared/sim/world';
 import { W } from '../../shared/weapons';
@@ -48,7 +49,7 @@ function chipped(p: ShatterParts, view: WreckView, physics: WreckPhysics, e: Pro
   if (b.shards.length) physics.chunks.scatter(launch(view, b, look, e, 0.55, true));
   for (const [kind, n] of look.crumbs) physics.crumbs(kind, e.p, [out.x * 1.8, 1.8, out.z * 1.8], Math.round(n * 0.28 * Math.min(1.2, k)), [0.05, 0.05, 0.05]);
   at.set(e.p[0], e.p[1], e.p[2]);
-  puffs.dust(at, half.clone().multiplyScalar(0.12), out, look.dust, 4 * look.dusty, 0.28 + 0.16 * k);
+  puffs.dust(at, half.clone().multiplyScalar(0.12), out, look.dust, 4 * look.dusty, 0.28 + 0.16 * k, floor);
   if (look.live === 'sparks' || b.stuff === 'metal') puffs.sparks(at, out.multiplyScalar(1.6), 16, 3.4, floor);
   if (look.live === 'leak') puffs.drops(at, out.multiplyScalar(1.4), 16, 1.2, floor);
   p.audio.play('propHit', { at: e.p, vol: 0.9, pitch: THREE.MathUtils.clamp(1.35 - k * 0.3, 0.7, 1.4) });
@@ -59,15 +60,36 @@ function chipped(p: ShatterParts, view: WreckView, physics: WreckPhysics, e: Pro
 function broken(p: ShatterParts, view: WreckView, physics: WreckPhysics, e: PropHit, b: Broken, look: StuffLook): void {
   const { puffs } = view.breakage, k = bulk(), floor = floorUnder(p.world, [mid.x, mid.y, mid.z]);
   if (b.shards.length) physics.chunks.scatter(launch(view, b, look, e, 1, false));
+  // Сквозь настенное и мелочь пули пролетают: следы за ними остались на стене, им висеть есть на чем.
+  if (propDef(p.world.map.props[e.i].kind).solid) wipeMarks(p.scene, b.box);
   for (const [kind, n] of look.crumbs) physics.crumbs(kind, [mid.x, mid.y, mid.z], [dir.x * 0.45, 1.6 + Math.max(0, dir.y) * 0.3, dir.z * 0.45], Math.round(n * Math.min(1.7, 0.35 + k * 0.65)), [half.x * 0.7, half.y * 0.7, half.z * 0.7]);
   out.copy(dir).multiplyScalar(0.35);
-  puffs.dust(mid, half, out, look.dust, (7 + 9 * k) * look.dusty, 0.45 + 0.42 * k);
+  puffs.dust(mid, half, out, look.dust, (7 + 9 * k) * look.dusty, 0.45 + 0.42 * k, floor);
   if (look.live === 'sparks' || b.stuff === 'metal') puffs.sparks(mid, out, 18 + 22 * k, 4.5 + k, floor);
   if (b.panes && !b.panes.isEmpty()) { const s = b.panes.getSize(at); p.fx.glass([mid.x, mid.y, mid.z], [dir.x * 0.3, 0.6, dir.z * 0.3], [s.x, s.y, s.z]); }
   else if (b.stuff === 'glass') p.fx.glass([mid.x, mid.y, mid.z], [dir.x * 0.3, 0.6, dir.z * 0.3], [half.x * 2, half.y * 2, half.z * 2]);
   if (b.stuff === 'water') flood(p, puffs, floor, k);
   if (p.world.map.props[e.i].kind === 'aquarium') physics.crumbs('fish', [mid.x, mid.y + half.y * 0.4, mid.z], [dir.x * 0.3, 2, dir.z * 0.3], 7, [half.x * 0.7, half.y * 0.2, half.z * 0.5]);
   for (const [id, vol, pitch] of look.sounds) p.audio.play(id, { at: [mid.x, mid.y, mid.z], vol: vol * Math.min(1.1, 0.55 + k * 0.4), pitch: pitch * THREE.MathUtils.clamp(1.3 - k * 0.26, 0.7, 1.35) });
+}
+
+/** Меш следов на сцену один и живёт всю игру; узнаём его по собственным данным экземпляров. */
+const marksOf = new WeakMap<THREE.Scene, THREE.InstancedMesh>();
+/** Дырки от пуль, копоть и лужи на боках разбитого предмета повисли бы в воздухе. Пол под ним не трогаем. */
+function wipeMarks(scene: THREE.Scene, box: THREE.Box3): void {
+  let m = marksOf.get(scene);
+  if (!m) {
+    scene.traverse((o) => { const x = o as THREE.InstancedMesh; if (x.isInstancedMesh && x.geometry.hasAttribute('aRect') && x.geometry.hasAttribute('aLook')) m = x; });
+    if (!m) throw new Error('SHATTER_MARKS_MISSING: на сцене нет меша со следами от пуль');
+    marksOf.set(scene, m);
+  }
+  const a = m.instanceMatrix.array, { min, max } = box, k = 0.04; let hit = false;
+  for (let i = 0, o = 0; i < m.count; i++, o += 16) {
+    const x = a[o + 12], y = a[o + 13], z = a[o + 14];
+    if (x < min.x - k || x > max.x + k || z < min.z - k || z > max.z + k || y < min.y + k || y > max.y + k) continue;
+    a.fill(0, o, o + 12); hit = true;
+  }
+  if (hit) m.instanceMatrix.needsUpdate = true;
 }
 
 /** Вода выплёскивается во все стороны и растекается лужами. */
@@ -114,7 +136,7 @@ function mend(p: ShatterParts, view: WreckView, physics: WreckPhysics, e: PropHi
   if (!b) return;
   b.box.getCenter(mid); b.box.getSize(half).multiplyScalar(0.5);
   const look = STUFF[b.stuff], c = mid.clone(), h = half.clone(), done = () => {
-    view.breakage.puffs.dust(at.set(c.x, c.y - h.y * 0.8, c.z), h.clone().setY(0.05), out.set(0, 0, 0), look.dust, 6, 0.4);
+    view.breakage.puffs.dust(at.set(c.x, c.y - h.y * 0.8, c.z), h.clone().setY(0.05), out.set(0, 0, 0), look.dust, 6, 0.4, c.y - h.y - 0.08);
     p.fx.burst('land', c.clone(), '#7cf3ff');
     view.breakage.puffs.sparks(c, out.set(0, 0.6, 0), 14, 2.4 + h.length(), c.y - h.y, '#7cf3ff');
     p.audio.play('land', { at: [c.x, c.y, c.z], vol: 0.5, pitch: 1.2 });

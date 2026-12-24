@@ -1,22 +1,23 @@
 /** Подборы: дошик, шаурма, энергетик и кофе. По одному набору экземпляров на вид плюс общий набор подсветки. */
 import * as THREE from 'three';
+import { PICKUP_PLACES } from '../../shared/config';
 import type { PickupKind } from '../../shared/maps/types';
 import { canvasTexture, clamp01, ease, gBox, gCyl, gSphere, gTorus } from '../gfx/kit';
 
 type G = CanvasRenderingContext2D;
-const MAX = 16, S = 256;
+const MAX = PICKUP_PLACES, S = 256;
 const KINDS: readonly PickupKind[] = ['doshik', 'shawarma', 'energy', 'coffee', 'ammo', 'jet'];
 const GLOW: Record<PickupKind, THREE.Color> = { doshik: new THREE.Color('#ffb02e'), shawarma: new THREE.Color('#7cff5b'), energy: new THREE.Color('#22d3ee'), coffee: new THREE.Color('#ff8a4f'), ammo: new THREE.Color('#ffd23f'), jet: new THREE.Color('#ff4fa3') };
 
-/** Лист 2×2 с этикетками; угол каждой клетки — чистый белый под детали, крашенные цветом вершин. */
+/** Лист 3×2 с этикетками; угол каждой клетки — чистый белый под детали, крашенные цветом вершин. */
 function labels() {
   const put = (g: G, s: string, x: number, y: number, size: number, color: string, stroke?: string) => {
     g.font = `900 ${size}px "Arial Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (stroke) { g.lineJoin = 'round'; g.strokeStyle = stroke; g.lineWidth = size * 0.2; g.strokeText(s, x, y); }
     g.fillStyle = color; g.fillText(s, x, y);
   };
-  return canvasTexture(S * 2, S * 2, (g) => {
-    g.fillStyle = '#fff'; g.fillRect(0, 0, S * 2, S * 2);
+  return canvasTexture(S * 3, S * 2, (g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, S * 3, S * 2);
     // Дошик: крышка.
     g.fillStyle = '#e5262f'; g.fillRect(8, 8, S - 16, S - 16); g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(128, 160, 96, 62, -0.12, 0, 7); g.fill();
     g.strokeStyle = '#fff3c4'; g.lineWidth = 7; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(52, 142 + i * 11); g.bezierCurveTo(90, 118 + i * 12, 150, 186 + i * 6, 206, 142 + i * 9); g.stroke(); }
@@ -32,6 +33,14 @@ function labels() {
     g.save(); g.translate(S, S); g.fillStyle = '#b5713f'; g.fillRect(8, 8, S - 16, S - 16); g.fillStyle = 'rgba(60,25,8,.3)'; for (let i = 0; i < 16; i++) g.fillRect(8 + i * 15, 8, 4, S - 16);
     for (const x of [64, 192]) { g.fillStyle = '#fff3df'; g.beginPath(); g.arc(x, 128, 50, 0, 7); g.fill(); put(g, 'ДЛЯ', x, 108, 26, '#5b2f14'); put(g, 'ПРОДА', x, 140, 27, '#c0392b'); }
     g.restore();
+    // Токены: борт ящика, картинка сжата по высоте вдвое.
+    g.save(); g.translate(S * 2, 0); g.fillStyle = '#ffd23f'; g.fillRect(8, 8, S - 16, S - 16); g.fillStyle = '#1b1a2b';
+    for (const y of [8, S - 52]) for (let i = 0; i < 9; i++) { g.beginPath(); for (const [a, b] of [[0, 44], [16, 0], [32, 0], [16, 44]]) g.lineTo(Math.min(S - 8, 8 + i * 30 + a), y + b); g.fill(); }
+    g.save(); g.scale(1, 1.7); put(g, 'ТОКЕНЫ', 128, 68, 44, '#1b1a2b'); put(g, 'НЕ ЕСТЬ', 128, 95, 20, '#d01530'); g.restore(); g.restore();
+    // Огнетушитель джетпака.
+    g.save(); g.translate(S * 2, S); g.fillStyle = '#e5262f'; g.fillRect(8, 8, S - 16, S - 16); g.fillStyle = '#fff3df'; g.fillRect(8, 70, S - 16, 112);
+    for (const x of [64, 192]) { put(g, 'ВВЕРХ', x, 98, 30, '#d01530'); g.fillStyle = '#1b1a2b'; g.beginPath(); for (const [a, b] of [[0, -28], [26, 2], [11, 2], [11, 26], [-11, 26], [-11, 2], [-26, 2]]) g.lineTo(x + a, 148 + b); g.fill(); put(g, 'ОГОНЬ', x, 216, 24, '#ffd23f'); }
+    g.restore();
   });
 }
 
@@ -44,7 +53,7 @@ class Parts {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m); this.pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.nor.push(v.x, v.y, v.z); this.col.push(c.r, c.g, c.b);
-      if (cell < 0) this.uv.push(0.004, 0.996); else { const cx = cell % 2, cy = cell > 1 ? 0 : 1, f = (x: number) => 0.035 + x * 0.93; this.uv.push((cx + f(U.getX(i))) / 2, (cy + f(U.getY(i))) / 2); }
+      if (cell < 0) this.uv.push(0.003, 0.996); else { const cx = cell > 3 ? 2 : cell % 2, cy = cell === 0 || cell === 1 || cell === 4 ? 1 : 0, f = (x: number) => 0.035 + x * 0.93; this.uv.push((cx + f(U.getX(i))) / 3, (cy + f(U.getY(i))) / 2); }
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.idx.push(o + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.idx.push(o + i);
     return this;
@@ -59,8 +68,29 @@ class Parts {
 
 /** Модели крупнее настоящих раза в два: подбор должен читаться через весь опенспейс. */
 const MODELS: Record<PickupKind, () => THREE.BufferGeometry> = {
-  ammo: () => new Parts().add(gBox(0.5, 0.3, 0.34, 0.04), '#ffd23f', [0, 0, 0]).build(),
-  jet: () => new Parts().add(gCyl(0.12, 0.12, 0.5, 14), '#ff4fa3', [-0.14, 0, 0]).add(gCyl(0.12, 0.12, 0.5, 14), '#ff4fa3', [0.14, 0, 0]).build(),
+  ammo: () => {
+    const b = new Parts(), dark = '#2a2745';
+    // Ящик без верха, полный монет; крышка откинута назад.
+    b.add(gBox(0.52, 0.24, 0.34, 0.03), '#ffc21f', [0, -0.06, 0]).add(gBox(0.46, 0.03, 0.28, 0.01), '#7a4a12', [0, 0.062, 0]);
+    for (const z of [1, -1]) b.add(new THREE.PlaneGeometry(0.47, 0.21), '#ffffff', [0, -0.06, z * 0.1715], [0, z > 0 ? 0 : Math.PI, 0], [1, 1, 1], 4);
+    for (const x of [-1, 1]) { b.add(gBox(0.03, 0.26, 0.36, 0.01), dark, [x * 0.255, -0.06, 0]).add(gTorus(0.05, 0.014, 14), '#c7ced9', [x * 0.285, -0.03, 0], [0, Math.PI / 2, 0]); for (const z of [-1, 1]) b.add(gBox(0.05, 0.05, 0.05, 0.012), '#c7ced9', [x * 0.25, 0.05, z * 0.165]); }
+    b.add(gBox(0.52, 0.035, 0.34, 0.014), '#ffd23f', [0, 0.2, -0.235], [-1.15, 0, 0]).add(gBox(0.44, 0.012, 0.26, 0.004), dark, [0, 0.207, -0.215], [-1.15, 0, 0]);
+    const coin = (x: number, y: number, z: number, rx: number, rz: number, c: string) => b.add(gCyl(0.062, 0.062, 0.02, 16), c, [x, y, z], [rx, 0, rz]).add(gCyl(0.04, 0.04, 0.026, 6), '#fff3a8', [x, y, z], [rx, 0, rz]);
+    for (let i = 0; i < 15; i++) coin(-0.18 + (i % 5) * 0.09, 0.085 + ((i * 7) % 4) * 0.012, -0.09 + Math.floor(i / 5) * 0.088, ((i * 5) % 7) * 0.13 - 0.4, ((i * 3) % 5) * 0.16 - 0.3, i % 4 ? '#ffb000' : '#22d3ee');
+    coin(0.05, 0.16, 0.02, 1.35, 0.3, '#ffb000');
+    return b.build();
+  },
+  jet: () => {
+    const b = new Parts(), steel = '#c7ced9', dark = '#2a2745';
+    for (const x of [-0.135, 0.135]) {
+      b.add(gCyl(0.115, 0.115, 0.36, 22), '#ffffff', [x, 0, 0], [0, 0, 0], [1, 1, 1], 5).add(gSphere(0.115, 18), '#e5262f', [x, 0.18, 0], [0, 0, 0], [1, 0.7, 1]).add(gCyl(0.035, 0.045, 0.07, 12), steel, [x, 0.285, 0]);
+      b.add(gBox(0.03, 0.03, 0.15, 0.01), dark, [x, 0.33, 0.03], [0.25, 0, 0]).add(gCyl(0.028, 0.028, 0.03, 12), '#fff7d6', [x, 0.29, 0.05], [Math.PI / 2, 0, 0]).add(gCyl(0.07, 0.115, 0.05, 18), dark, [x, -0.2, 0]).add(gCyl(0.1, 0.06, 0.1, 18), steel, [x, -0.27, 0]).add(gCyl(0.075, 0.075, 0.012, 16), '#ffb000', [x, -0.318, 0]);
+    }
+    // Термос-бак, изолента и лямки.
+    b.add(gCyl(0.06, 0.06, 0.3, 16), steel, [0, 0.02, -0.07]).add(gCyl(0.045, 0.06, 0.06, 14), '#22d3ee', [0, 0.2, -0.07]).add(gBox(0.52, 0.045, 0.245, 0.012), '#ffd23f', [0, -0.1, 0]).add(gBox(0.52, 0.03, 0.245, 0.01), dark, [0, 0.12, 0]);
+    for (const x of [-0.1, 0.1]) b.add(gTorus(0.14, 0.022, 16), dark, [x, 0.02, -0.12], [0, Math.PI / 2, 0], [1, 1.25, 1]);
+    return b.build();
+  },
   doshik: () => {
     const b = new Parts();
     b.add(gBox(0.46, 0.17, 0.36, 0.06), '#e5262f', [0, 0, 0]).add(gBox(0.472, 0.05, 0.372, 0.02), '#ffd23f', [0, -0.012, 0]).add(gBox(0.5, 0.035, 0.4, 0.015), '#ffffff', [0, 0.09, 0]).add(gBox(0.4, 0.02, 0.3, 0.008), '#ff9a3c', [0, 0.1, 0]);

@@ -12,8 +12,21 @@ export interface Measure {
   belly: number; back: number; waist: number;
   /** Толщина бедра спереди. */
   thigh: number;
+  /** Перед туловища по высоте: о него опирается оружие. */
+  trunk: Trunk;
   /** Цвет кисти: вытянутые пальцы делаются под него. */
   hand: string;
+}
+
+/** Срезы туловища вниз от середины плеч. */
+export class Trunk {
+  constructor(private readonly top: number, private readonly step: number, private readonly fronts: readonly number[], private readonly sides: readonly number[]) {}
+  /** Вынос передней стенки в точке (x, y) от оси груди; 0 — тела здесь нет. */
+  front(x: number, y: number): number {
+    const s = (this.top - y) / this.step, i = Math.floor(s); if (i < 0 || i >= this.fronts.length - 1) return 0;
+    const k = s - i, side = this.sides[i] + (this.sides[i + 1] - this.sides[i]) * k, a = Math.abs(x) / side; if (a >= 1) return 0;
+    return (this.fronts[i] + (this.fronts[i + 1] - this.fronts[i]) * k) * (1 - a ** 2.4) ** (1 / 2.4);
+  }
 }
 
 const EYE_HEIGHT = 1.6;
@@ -108,7 +121,12 @@ function take(rig: HeroRig): Measure {
     return best - origin * sign;
   };
   const cy = [sh.y - 0.06, sh.y - 0.12, sh.y - 0.2], by = [hips.y + 0.12, hips.y + 0.05, hips.y], ey = [eye - 0.05, eye, eye + 0.04];
+  // Плечевой скат держат уже руки, поэтому там ширину берём со среза ниже.
+  const cuts = Array.from({ length: 12 }, (_, i) => sh.y + 0.02 - i * 0.04), fronts = cuts.map((y) => surface(soup.body, 2, -1, 0.05, y) + sh.z), sides = cuts.map((y) => surface(soup.body, 0, 1, sh.z, y));
+  for (let i = cuts.length - 2; i >= 0; i--) if (sides[i] < 0.12) sides[i] = sides[i + 1];
+  if (fronts.some((z) => z <= 0)) throw new Error('ANIM_MEASURE_TRUNK: у модели героя дыра в туловище');
   return {
+    trunk: new Trunk(0.02, 0.04, fronts, sides),
     eyeY: eye - head.y, topY: top - head.y,
     face: wide('head', 'лицо', 2, -1, 0.02, ey, head.z), side: wide('head', 'бок головы', 0, 1, head.z, ey, 0),
     chestFront: wide('body', 'грудь', 2, -1, 0.05, cy, sh.z), chestBack: wide('body', 'спина', 2, 1, 0.05, cy, sh.z), chestSide: wide('body', 'бок груди', 0, 1, sh.z, cy, 0),

@@ -4,17 +4,22 @@ import type { BuildWeaponModel, HeroRig, WeaponModel } from '../../contracts';
 import type { TeamId } from '../../../shared/config';
 import { WEAPONS } from '../../../shared/weapons';
 import { Spring } from '../../gfx/kit';
+import { shove } from './clear';
 import { gun, type Ctx } from './ctx';
 import { C } from './pose';
 import { damp, sat, seg } from './keys';
 import { HOLDS, type Frame6 } from './holds';
 import { LEFT, RIGHT, quat } from './skeleton';
 
-const v = new THREE.Vector3(), qAim = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+const v = new THREE.Vector3(), vf = new THREE.Vector3(), qAim = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
 const PISTOL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
 const fr = new Float64Array(6);
 /** Секунды, за которые прежнее оружие исчезает из руки. */
 const SWAP = 0.07;
+/** Чужими глазами двуручное оружие чуть меньше: иначе от приклада до цевья не хватает рук. */
+const GUN = 0.88;
+/** Насколько ладонь может не дойти до середины цевья. */
+const SLACK = 0.012;
 
 const mixFrame = (to: Frame6, k: number) => { for (let i = 0; i < 6; i++) fr[i] += (to[i] - fr[i]) * k; };
 
@@ -45,6 +50,10 @@ export class Holder {
   private readonly torso = new Spring(0, 150, 13);
   private readonly swayX = new Spring(0, 90, 10);
   private readonly swayY = new Spring(0, 120, 11);
+  /** Куда просится левая ладонь и насколько корпус довёрнут, чтобы она дотянулась. */
+  private readonly fore = new THREE.Vector3();
+  private foreOn = 0;
+  private lean = 0;
   /** Правая рука свободно качается вместе с оружием (бег с клавиатурой). */
   pump = 0;
 
@@ -66,7 +75,7 @@ export class Holder {
   }
   reset(): void {
     for (const s of [this.back, this.climb, this.side, this.roll, this.torso, this.swayX, this.swayY]) { s.x = 0; s.v = 0; }
-    this.old = -1; this.stow = 0; this.hot = 0; this.aim = 0; this.zoom = 0; this.heat = 0; this.pump = 0;
+    this.old = -1; this.stow = 0; this.hot = 0; this.aim = 0; this.zoom = 0; this.heat = 0; this.pump = 0; this.lean = 0; this.foreOn = 0;
   }
 
   /** Сменилось оружие — переставляем модель; wantStow — руки нужны для другого. */
@@ -87,7 +96,7 @@ export class Holder {
       const b = h.back;
       this.onBack.position.set(b[0], b[1], this.chestBack + b[2]); quat(this.onBack.quaternion, b[3], b[4], b[5]);
       this.onBack.scale.setScalar(Math.max(0.001, pop * h.backScale));
-    } else this.inHand.scale.setScalar(Math.max(0.001, pop));
+    } else this.inHand.scale.setScalar(Math.max(0.001, pop) * (h.left === 'free' ? 1 : GUN));
 
     this.hot = Math.max(0, this.hot - dt);
     const auto = f.firing && WEAPONS[f.weapon].auto && !WEAPONS[f.weapon].melee;
@@ -106,7 +115,8 @@ export class Holder {
   body(c: Ctx): void {
     const { p, f, t } = c, h = HOLDS[f.weapon], k = (1 - this.stow) * (1 - this.pump * 0.8), aim = this.aim;
     const blade = h.blade * (0.55 + 0.45 * aim) * k;
-    p[C.sw] -= blade * 0.4; p[C.cw] -= blade * 0.6;
+    const lean = this.lean * k;
+    p[C.hw] -= lean * 0.35; p[C.sw] -= blade * 0.4 + lean * 0.25; p[C.cw] -= blade * 0.6 + lean * 0.4;
     p[C.cp] += this.torso.x - 0.07 * aim * k; p[C.sp] += this.torso.x * 0.6 + h.leanBack * k;
     p[C.cr] += this.roll.x * 0.25;
     p[C.hz] += Math.max(-0.05, Math.min(0.09, this.torso.x * 0.35));
@@ -127,7 +137,7 @@ export class Holder {
     mixFrame(h.sprint, loco.sprint * (1 - this.aim)); mixFrame(h.aim, this.aim); if (h.zoom) mixFrame(h.zoom, this.zoom);
     const steady = 1 - 0.75 * this.zoom, bob = steady * loco.run * (1 - loco.air);
     fr[0] += bob * 0.028 * loco.swingLR; fr[1] += bob * -0.03 * loco.beat + Math.sin(t * 1.9) * 0.004; fr[4] += bob * 0.09 * loco.swingLR; fr[5] += bob * 0.07 * loco.swingLR;
-    fr[4] -= this.swayX.x * steady; fr[0] += this.swayX.x * 0.1; fr[3] += this.swayY.x * 0.9; fr[1] += this.swayY.x * 0.35;
+    fr[4] += this.lean * h.follow - this.swayX.x * steady; fr[0] += this.swayX.x * 0.1; fr[3] += this.swayY.x * 0.9; fr[1] += this.swayY.x * 0.35;
     if (this.heat > 0.01) { const a = this.heat * this.heat * h.shake; fr[0] += a * 0.01 * Math.sin(t * 77); fr[1] += a * 0.012 * Math.sin(t * 89 + 1); fr[5] += a * 0.05 * Math.sin(t * 73); }
     fr[2] += this.back.x; fr[3] += this.climb.x; fr[4] += this.side.x; fr[5] += this.roll.x; fr[1] += this.climb.x * 0.05;
     // Доставание: из-за спины или с бедра, с перелётом.
@@ -149,6 +159,7 @@ export class Holder {
     fr[3] += down * 0.35 * (1 - this.aim) * (1 - c.gunW) * (h.grip === 'pistol' && h.pump === 0 ? 1 : 0);
     v.set(fr[0] * K, fr[1] * K + down * 0.03, fr[2] * K - down * 0.07).applyQuaternion(qAim).add(sk.pMid);
     quat(qa, fr[3], fr[4], fr[5]).premultiply(qAim);
+    if (h.left !== 'free') v.addScaledVector(vf.set(0, 0, -1).applyQuaternion(sk.qChest), shove(f.weapon, this.weapon, GUN, c.m.trunk, qa, v, sk.qChest, sk.pMid));
     const g = sk.goals[RIGHT], keep = (1 - this.pump) * (1 - seg(this.stow, 0, 0.5));
     g.mix(v, keep).aimElbow(h.poleR[0], h.poleR[1], h.poleR[2], keep);
     qb.copy(qa); if (h.grip === 'pistol') qb.multiply(PISTOL);
@@ -160,7 +171,7 @@ export class Holder {
   settle(c: Ctx, release: number): void {
     const { sk, f } = c, h = HOLDS[f.weapon];
     if (this.pump > 0.01) { qb.copy(sk.qHand[RIGHT]); if (h.grip === 'pistol') qb.multiply(qa.copy(PISTOL).invert()); gun.q.slerp(qb, this.pump); }
-    gun.p.copy(sk.palm[RIGHT]); gun.parts = this.weapon.parts;
+    gun.p.copy(sk.palm[RIGHT]); gun.k = h.left === 'free' ? 1 : GUN; gun.parts = this.weapon.parts; this.foreOn = 0;
     if (h.left === 'free') return;
     const keep = (1 - release) * (1 - seg(this.stow, 0, 0.5)) * (1 - this.pump);
     if (keep <= 0.001) return;
@@ -171,7 +182,7 @@ export class Holder {
       v.copy(fore.position);
       for (let o = fore.parent; o && o !== this.weapon.root; o = o.parent) v.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position);
     } else v.set(h.left[0], h.left[1], h.left[2]);
-    v.applyQuaternion(gun.q).add(gun.p);
+    v.multiplyScalar(gun.k).applyQuaternion(gun.q).add(gun.p); this.fore.copy(v); this.foreOn = keep;
     const g = sk.goals[LEFT];
     g.mix(v, keep).aimElbow(h.poleL[0], h.poleL[1], h.poleL[2], keep);
     quat(qa, 0, 0, h.palmL).premultiply(gun.q);
@@ -182,6 +193,9 @@ export class Holder {
   attach(c: Ctx): void {
     const { sk } = c;
     gun.p.copy(sk.palm[RIGHT]);
+    // Не дотянулась левая — в следующих кадрах корпус понемногу разворачивается к цевью, пока ладонь не ляжет.
+    const miss = this.foreOn > 0.98 ? sk.palm[LEFT].distanceTo(this.fore) - SLACK : -0.03;
+    this.lean = Math.max(0, Math.min(0.6, this.lean + miss * 16 * c.dt));
     this.inHand.quaternion.copy(qa.multiplyQuaternions(sk.qHand[RIGHT], this.rig.gripR.quaternion).invert()).multiply(gun.q);
   }
 

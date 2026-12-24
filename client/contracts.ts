@@ -348,8 +348,8 @@ export interface UI {
   dialog(who: SpeakerKey, text: string, seconds: number): void;
   /** Пролёт камеры: чёрные полосы и крупная подпись; null — конец. */
   cinema(o: { title?: string; sub?: string } | null): void;
-  /** Итоги уровня; seconds — через сколько поедем дальше сами, -1 — уровень последний. */
-  finish(r: (StoryResult & { seconds: number; players: PlayerRow[] }) | null): void;
+  /** Итоги уровня; took — за сколько секунд прошли, seconds — через сколько поедем дальше сами, -1 — уровень последний. */
+  finish(r: (StoryResult & { took: number; seconds: number; players: PlayerRow[] }) | null): void;
   scoreboard(open: boolean): void;
   tauntWheel(open: boolean): void;
   /** Движение мыши при открытом колесе; возвращает выбранную насмешку или 0. */

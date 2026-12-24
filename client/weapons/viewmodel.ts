@@ -48,10 +48,16 @@ export const createViewModel: CreateViewModel = () => {
   const weapons: WeaponModel[] = [];
   /** Детали каждого ствола под именами привязок «part:имя». */
   const holds: Record<string, THREE.Object3D>[] = [];
-  /** Хваты [правая, левая] каждого ствола, подобранные под пальцы этого героя. */
-  let grips: (Grip | null)[][] = [];
-  /** Хваты деталей и реквизита и штатные места подвижных деталей. */
-  const fits = new Map<Grab, Fit>(), rests: Record<string, { p: THREE.Vector3; q: THREE.Quaternion }>[] = [];
+  /**
+   * Хваты под пальцы этого героя: [правая, левая] у каждого ствола и все предметы из клипов.
+   * Подбираются по одному за кадр, а нужный прямо сейчас — сразу: разом они задержали бы первый кадр боя.
+   */
+  let grips: (Grip | null)[][] = [], fits = new Map<Grab, Fit>(), todo: (() => void)[] = [];
+  const held = new Map<HeroId, { grips: (Grip | null)[][]; fits: Map<Grab, Fit>; todo: (() => void)[] }>(), source = new Map<Grab, { weapon: number; part?: string; item?: string }>();
+  KITS.forEach((k, weapon) => { for (const c of [k.reload, k.draw, k.inspect]) for (const { grab, part, item } of c?.grabs ?? []) if (!source.has(grab)) source.set(grab, { weapon, part, item }); });
+  for (const { grab, part, item } of THROW.grabs) source.set(grab, { weapon: -1, part, item });
+  /** Штатные места подвижных деталей. */
+  const rests: Record<string, { p: THREE.Vector3; q: THREE.Quaternion }>[] = [];
   let team: TeamId | null = null, hero: HeroId | null = null;
   let puffs: Puffs | null = null;
   const items = buildItems(), itemList = Object.values(items);
@@ -84,7 +90,7 @@ export const createViewModel: CreateViewModel = () => {
       let pose: Pose | null = null;
       if (on === 'home') {
         const h = side > 0 ? kit.right : kit.left;
-        const g = grips[cur][side > 0 ? 0 : 1];
+        const g = gripOf(cur)[side > 0 ? 0 : 1];
         p.fromArray(h.p as unknown as number[]); setDeg(q, h.r[0], h.r[1], h.r[2]); pose = POSES[h.f];
         if (g) { pose = g.pose; p.add(off.set(-g.shift * side, 0, 0).applyQuaternion(q)); }
         if (side < 0 && kit.left.guard) { p.y += Math.sin(phase + 1) * 0.02 * walk + sprint * 0.02; p.z += Math.sin(phase) * 0.05 * walk * (0.4 + sprint); p.x += sx.x * 0.4; return pose; }
@@ -97,7 +103,7 @@ export const createViewModel: CreateViewModel = () => {
       p.applyQuaternion(gun.quaternion).add(gun.position); q.premultiply(gun.quaternion);
       return pose;
     },
-    fit(g): Fit { const f = fits.get(g); if (!f) throw new Error('VIEWMODEL_GRAB_UNKNOWN: хват не подобран: его нет среди клипов'); return f; },
+    fit: (g): Fit => fits.get(g) ?? seize(g),
   };
   /** Поднимаемся от детали до самого оружия: место в системе рукояти. */
   function climb(from: THREE.Object3D, p: THREE.Vector3, q: THREE.Quaternion) {
@@ -137,9 +143,10 @@ export const createViewModel: CreateViewModel = () => {
       if (!puffs) { puffs = new Puffs(); quiet(puffs.group); root.add(puffs.group); }
       if (hero !== h || team !== tm) { const plan = armOf(HEROES[h]); if (hero !== h) dye(plan); armR.dress(plan, tm); armL.dress(plan, tm); }
       if (hero !== h || team !== tm) {
-        grips = weapons.map((_, i) => [fit(i, 1), KITS[i].left.guard ? null : fit(i, -1)]);
-        fits.clear();
-        KITS.forEach((k, i) => { for (const c of [k.reload, k.draw, k.inspect]) if (c) seize(c, i); }); seize(THROW, -1);
+        // Хваты зависят от пальцев и формы оружия, но не от команды: смена стороны их не пересчитывает
+        let known = held.get(h);
+        if (!known) held.set(h, known = { grips: [], fits: new Map(), todo: [...[...source.keys()].reverse().map((g) => () => { places.fit(g); }), ...weapons.map((_, i) => () => { gripOf(i); })] });
+        ({ grips, fits, todo } = known);
       }
       hero = h; team = tm;
     },
@@ -194,6 +201,7 @@ export const createViewModel: CreateViewModel = () => {
       }
       if (warm > 0 && --warm >= 0) for (let i = 0; i < weapons.length; i++) { const r = weapons[i].root, on = i === cur || warm > 0; r.visible = on; r.scale.setScalar(i === cur || warm === 0 ? 1 : 1e-4); }
       const w = weapons[cur], kit = KITS[cur];
+      todo.pop()?.();
       pickMode(f);
 
       // Ход текущего клипа
@@ -327,6 +335,7 @@ export const createViewModel: CreateViewModel = () => {
     },
   };
 
+  const gripOf = (i: number) => (grips[i] ??= [fit(i, 1), KITS[i].left.guard ? null : fit(i, -1)]);
   /** Смыкаем пальцы вокруг рукояти или цевья настоящей модели. */
   function fit(i: number, side: 1 | -1): Grip {
     const kit = KITS[i], h = side > 0 ? kit.right : kit.left, w = weapons[i], arm = side > 0 ? armR : armL, p = new THREE.Vector3(...h.p), q = setDeg(new THREE.Quaternion(), ...h.r);
@@ -334,13 +343,11 @@ export const createViewModel: CreateViewModel = () => {
     const at = new THREE.Vector3(GRIP_AT.x * side, GRIP_AT.y, GRIP_AT.z), m = new THREE.Matrix4().compose(p.sub(at.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1));
     return fitGrip(arm.rig, arm.stiff, w.root, m, at, { from: POSES[h.f], seat: 0.012, trigger: side > 0 && i !== W.KEYBOARD ? TRIGGER : undefined, thumb: h.thumb });
   }
-  /** Хваты всех предметов клипа левой рукой. */
-  function seize(c: Clip, weapon: number) {
-    for (const { grab: g, part, item } of c.grabs) {
-      if (fits.has(g)) continue;
-      const o = item ? items[item as ItemName] : part ? weapons[weapon]?.parts[part] : null; if (!o && !g.tip) throw new Error(`VIEWMODEL_PART_UNKNOWN: у оружия ${weapon} нет детали «${part ?? item}»`);
-      const f = grabFit(armL.rig, armL.stiff, o, g, GRIP_AT); fits.set(g, f);
-    }
+  /** Хват предмета из клипа левой рукой. */
+  function seize(g: Grab): Fit {
+    const at = source.get(g); if (!at) throw new Error('VIEWMODEL_GRAB_UNKNOWN: хват не подобран: его нет среди клипов');
+    const o = at.item ? items[at.item as ItemName] : at.part ? weapons[at.weapon]?.parts[at.part] : null; if (!o && !g.tip) throw new Error(`VIEWMODEL_PART_UNKNOWN: у оружия ${at.weapon} нет детали «${at.part ?? at.item}»`);
+    const f = grabFit(armL.rig, armL.stiff, o, g, GRIP_AT); fits.set(g, f); return f;
   }
   /** Краски рук: одна текстура на обе, живёт до смены героя. */
   function dye(plan: ArmPlan) {

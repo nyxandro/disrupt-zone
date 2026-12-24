@@ -1,5 +1,5 @@
 /** Кто за что берётся: рычаги, плиты, кнопки, грузы и раненые. Каждой точке — свой напарник, люди выбирают первыми. */
-import { sec } from '../../../shared/config';
+import { REACH, sec } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
 import type { Player } from '../../../shared/schema';
 import { GEAR } from '../../../shared/sim/step';
@@ -10,7 +10,6 @@ import type { Atlas } from './atlas';
 export interface Job { readonly spot: UseSpot; readonly at: V3; /** Плиту и рычаг не отпускают. */ readonly held: boolean }
 /** Сколько даём людям, прежде чем нажать самим: это их приключение. */
 const GRACE = { button: sec(5), hold: sec(3), item: sec(8), socket: sec(8), lever: 0, plate: 0 } as const;
-const REACH = 2.2, PLATE = 0.9;
 
 export class Jobs {
   /** Кто при деле: id бота → точка. */
@@ -51,7 +50,7 @@ export class Jobs {
       if (spot.kind === 'item' && carriers > 0 && !ordered) continue;
       if (!held && !ordered && o) continue;
       if (humans.length && tick - this.liveAt.get(spot.id)! < GRACE[spot.kind] && humans.some((p) => dist(p, at) < 30)) continue;
-      const r = spot.reach ?? (spot.kind === 'plate' ? PLATE : REACH);
+      const r = spot.reach ?? (spot.kind === 'plate' ? REACH.plate : REACH.use);
       if (humans.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < r && Math.abs(p.y - spot.y) < 2.4 && (spot.kind === 'plate' || st.by > 0)) && spot.kind !== 'hold') continue;
       want.push({ spot, at, rank: ordered ? 0 : held ? 1 : 2 });
     }
@@ -101,7 +100,7 @@ export class Jobs {
     return at;
   }
   private stand(spot: UseSpot): V3 {
-    const { nav, rim } = this.atlas(), { world } = this.h, r = Math.max(0.6, (spot.reach ?? REACH) - 0.6), a = (spot.rot ?? 0) * Math.PI / 2, fx = Math.sin(a), fz = Math.cos(a);
+    const { nav, rim } = this.atlas(), { world } = this.h, r = Math.max(0.6, (spot.reach ?? REACH.use) - 0.6), a = (spot.rot ?? 0) * Math.PI / 2, fx = Math.sin(a), fz = Math.cos(a);
     let best: V3 = [spot.x, spot.y, spot.z], bs = Infinity;
     for (const y of [spot.y, spot.y - 1.2, spot.y - 2.2]) for (const n of this.atlas().around(spot.x, y, spot.z, r, [])) {
       const x = nav.x[n], ny = nav.y[n], z = nav.z[n], front = (x - spot.x) * fx + (z - spot.z) * fz;

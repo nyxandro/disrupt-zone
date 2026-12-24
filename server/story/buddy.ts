@@ -5,7 +5,7 @@
  */
 import { PLAYER, sec } from '../../shared/config';
 import { botChat } from '../../shared/phrases';
-import type { ChatMsg, FxEvent, V3 } from '../../shared/protocol';
+import type { FxEvent, V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
 import type { Cmd } from '../../shared/sim/step';
 import { MOB } from '../../shared/story/mobs';
@@ -79,7 +79,7 @@ export class Buddies implements BuddyMind, Team {
     if (this.alone || tick < this.hushUntil) return;
     this.hushUntil = tick + HUSH;
     const text = kind === 'kill' || kind === 'death' ? botChat(kind, p.hero, state.map) : buddyLine(kind);
-    talker(this.host)?.say({ id: p.id, name: p.name, team: p.team, text, dead: !p.alive });
+    this.host.say({ id: p.id, name: p.name, team: p.team, text, dead: !p.alive });
   }
 
   /** Чем занят бот: одной строкой, для автопроходчика. */
@@ -190,5 +190,3 @@ function closest(p: Player, list: readonly Player[]): Player | null {
   for (const x of list) { const d = Math.hypot(x.x - p.x, x.y - p.y, x.z - p.z); if (d < bd) { bd = d; best = x; } }
   return best;
 }
-/** Чат есть у комнаты, а в StoryHost его пока не описали: в прогоне без сети говорить некому. */
-function talker(h: StoryHost): { say(m: ChatMsg): void } | null { return 'say' in h ? h as StoryHost & { say(m: ChatMsg): void } : null; }

@@ -71,16 +71,17 @@ export class Nav {
   /** Узлы, куда доходят пешком, без прыжков: пол, а не шкафы. */
   readonly ground: Uint8Array;
 
-  private readonly x0: number;
-  private readonly z0: number;
-  private readonly nx: number;
-  private readonly nz: number;
-  private readonly cellStart: Int32Array;
-  private readonly edgeStart: Int32Array;
-  private readonly edgeTo: Int32Array;
-  private readonly edgeKind: Uint8Array;
-  private readonly edgeGlass: Int16Array;
-  private readonly edgeCost: Float32Array;
+  // Сама сетка и её рёбра: по ним напарники в прохождении строят свою карту переходов (server/story/buddy/atlas.ts).
+  readonly x0: number;
+  readonly z0: number;
+  readonly nx: number;
+  readonly nz: number;
+  readonly cellStart: Int32Array;
+  readonly edgeStart: Int32Array;
+  readonly edgeTo: Int32Array;
+  readonly edgeKind: Uint8Array;
+  readonly edgeGlass: Int16Array;
+  readonly edgeCost: Float32Array;
   private readonly coarse: Uint16Array;
 
   // Рабочая память поиска; поиски идут строго по одному.

@@ -111,7 +111,7 @@ export class Gear {
     }
     // Подбросило катапультой: по сети об этом отдельно не говорят, видно по скорости.
     const fast = f.vy > 8.5;
-    if (fast && !k.fast && !own) audio.play('launch', { at, vol: 0.8 });
+    if (fast && !k.fast && !own) { audio.play('launch', { at, vol: 0.8 }); this.story.machines.launchedNear(f.x, f.y, f.z); }
     k.fast = fast;
     const { root, joints } = rig, down = src.downT > 0;
     let lean = 0;

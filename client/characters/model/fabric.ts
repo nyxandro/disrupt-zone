@@ -31,8 +31,9 @@ float dzFold(vec2 f, float k, float fan, out float valley) {
     h += (ra * 0.0042 + rb * 0.0021) * k; valley += k * (1.0 - ra * 0.75 - rb * 0.25) * 0.5;
   }
   if (fan > 0.01) {
-    float d = length(f * vec2(0.8, 1.0)), an = atan(f.y, abs(f.x) + 0.006), s = sin(an * 7.5 + dzN2(f * 22.0) * 2.6 + step(0.0, f.x) * 1.3);
-    float env = smoothstep(0.006, 0.03, d) * exp(-d * d * 120.0) * fan;
+    float d = length(f * vec2(0.8, 1.0)), an = atan(f.y, abs(f.x) + 0.006), s = sin(an * 6.0 + dzN2(f * 22.0) * 2.6 + step(0.0, f.x) * 1.3);
+    // Заломы расходятся от сгиба в стороны, а не звездой: вверх и вниз ткань натянута.
+    float env = smoothstep(0.004, 0.034, d) * exp(-d * d * 120.0) * fan * smoothstep(0.3, 0.85, abs(f.x) / max(d, 1e-4));
     h += s * 0.0034 * env; valley += (0.5 - 0.5 * s) * env * 0.7;
   }
   return h;
@@ -75,8 +76,9 @@ void dzFabric(inout vec3 col, inout float rough, out float high) {
   } else if (KIND(8)) {
     vec2 q = f * 330.0, i = floor(q), g = fract(q); float d1 = 9.0, d2 = 9.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y), c = o + vec2(dzH2(i + o), dzH2(i + o + 17.0)) - g; float d = dot(c, c); if (d < d1) { d2 = d1; d1 = d; } else d2 = min(d2, d); }
-    float cell = smoothstep(0.0, 0.35, sqrt(d2) - sqrt(d1)), s = dzSee(0.003, px), rub = dzN2(f * 38.0);
-    h += cell * 0.00045 * s; tone *= mix(1.0, 0.78 + 0.26 * cell, s) * (0.86 + 0.28 * rub); rough += (rub - 0.5) * 0.22;
+    float cell = smoothstep(0.0, 0.35, sqrt(d2) - sqrt(d1)), s = dzSee(0.0021, px), rub = dzN2(f * 38.0);
+    // Лаковая кожа гладкая: на ней зерно превращалось бы в рябь бликов.
+    h += cell * 0.00034 * s * smoothstep(0.1, 0.5, rough); tone *= mix(1.0, 0.8 + 0.23 * cell, s) * (0.86 + 0.28 * rub); rough += (rub - 0.5) * 0.22;
   } else if (KIND(9)) {
     // Волосы: по ширине — тонкие пряди, вдоль — плавный изгиб.
     float bend = dzN2(f * vec2(38.0, 16.0)) * 0.012, x = f.x + bend, s = dzSee(0.0022, px), sm = dzSee(0.009, px);

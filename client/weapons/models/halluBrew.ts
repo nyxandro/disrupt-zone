@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { turned } from './forge';
+import { CALM, OPAQUE } from './uber';
 
 /** Сосуд: место середины, радиус, полувысота (у шара — радиус), номер уровня; 0 — большая колба, 1..5 — ампулы. */
 export interface Vessel { x: number; y: number; z: number; r: number; half: number; id: number; ball?: boolean }
@@ -63,7 +64,7 @@ export class HalluBrew {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ = position - aSpot; vSize = aSize;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lit;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS).replace('#include <color_fragment>', FRAG_COLOR).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += lit;').replace(OPAQUE, CALM);
     };
     m.customProgramCacheKey = () => 'dz-brew';
     this.mesh = new THREE.Mesh(g, m); this.mesh.castShadow = false; this.mesh.userData.soft = true; this.fill.fill(1);

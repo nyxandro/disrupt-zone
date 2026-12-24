@@ -31,12 +31,10 @@ export const snezhana: MakePlan = (hero) => {
     { y: 0.76, rx: 0.254, zf: 0.198, zb: 0.196, p: 2.3 }, { y: 0.84, rx: 0.227, zf: 0.168, zb: 0.168, p: 2.4 }, { y: 0.93, rx: 0.18, zf: 0.13, zb: 0.127, p: 2.3 }, { y: 1.01, rx: 0.171, zf: 0.13, zb: 0.122, p: 2.3 }, { y: 1.12, rx: 0.194, zf: 0.154, zb: 0.134, p: 2.4 },
     { y: 1.21, rx: 0.205, zf: 0.159, zb: 0.142, p: 2.4 }, { y: 1.3, rx: 0.194, zf: 0.137, zb: 0.138, p: 2.4 }, { y: 1.365, rx: 0.146, zf: 0.106, zb: 0.115, p: 2.2 }, { y: 1.4, rx: 0.086, zf: 0.08, zb: 0.085 },
   ];
-  // Баска пиджака наполовину идёт за бёдрами, иначе колено в прыжке прошивает подол.
-  const hem: SkinFn = (p) => (p.y < 0.88 && Math.abs(p.x) > 0.02 ? ['hips', p.x < 0 ? 'hipL' : 'hipR', smooth(0.88, 0.77, p.y) * smooth(0.02, 0.13, Math.abs(p.x)) * 0.62] : b.spineSkin(p));
-  const weigh: Weigh = (p) => { const [a, q, w] = hem(p); return b.weighWith(p, [a, 1 - w, q, w]); };
+  const weigh = b.weighTop;
   const arm: Tube = [[0, 0.092], [-0.04, 0.095], [-0.1, 0.083], [-0.21, 0.074], [-0.27, 0.072], [-0.34, 0.075], [-0.43, 0.07], [-0.47, 0.077], [-0.49, 0.079]];
   const top = b.sew({ rings, look: violet, sleeves: violet, arm, end: 0.474, crumple: 0.3, fan: 0.75, yoke: 0.06, weigh, mod: (a, y) => 1 + 0.03 * Math.sin(a * 8) * smooth(0.87, 0.78, y), print: { back: { r: back, x: 0, y: 1.19, w: 0.25, h: 0.1375 } } });
-  b.belt(rings, 0.758, fold(0.02, 0.0035, 0.03), violet, { weigh, seg: 30 }); b.trim(rings, 0.782, weigh);
+  b.belt(rings, 0.758, fold(0.02, 0.0035, 0.03), violet, { weigh, seg: 44 }); b.trim(rings, 0.782, weigh, 44);
   const z = (x: number, y: number) => skinZ(top, x, y + 1.15), lay = (pts: readonly (readonly [number, number])[], lift: number, t = 0.006) => warp(plate(pts, t, 0.0018, 1), (v) => { v.z += z(v.x, v.y) - lift; });
   // Рубашка в вырезе, лацканы, воротник, брошь.
   s.add(patchOn(top, [0, 1.285, -0.24], [0, 0, 1], 0.17, 0.22, 0.004, { nx: 6, ny: 5, corner: 12, shape: (x, y) => [x * (0.06 + 0.47 * (y + 1)), y] }), shirt, { bone: 'chest', placed: true, weigh: b.weighTop });
@@ -58,7 +56,7 @@ export const snezhana: MakePlan = (hero) => {
   for (const [x, r, l] of [[-0.142, 0.35, 0.026], [-0.125, 0.02, 0.032], [-0.107, -0.35, 0.027]]) s.add(lock([[x, 0.05, z(x, 0.06) - 0.002], [x, 0.076, z(x, 0.076) - 0.006], [x - r * 0.03, 0.076 + l, z(x, 0.09) - 0.004]], 0.013, { steps: 3, flat: 0.35, root: 1 }), jersey(c.accent), { bone: 'chest' });
   s.add(tape(top, [[-0.155, 1.205, z(-0.155, 0.055)], [-0.095, 1.212, z(-0.095, 0.062)]], 0.012, 0.004, { steps: 3, across: 1 }), deep, { bone: 'chest', placed: true, weigh: b.weighTop });
 
-  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.11, zb: 0.125, p: 2.4 }, { y: 0.79, rx: 0.184, zf: 0.132, zb: 0.14, p: 2.4 }, { y: 0.9, rx: 0.165, zf: 0.12, zb: 0.12, p: 2.4 }], look: deep, leg: LEG, end: 0.664, crumple: 0.25, fan: 0.8 });
+  b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.11, zb: 0.125, p: 2.4 }, { y: 0.79, rx: 0.184, zf: 0.132, zb: 0.14, p: 2.4 }, { y: 0.9, rx: 0.165, zf: 0.12, zb: 0.12, p: 2.4 }], look: deep, leg: LEG, end: 0.664, crumple: 0.25, fan: 0.8, tuck: 0.755 });
   for (const side of SIDES) {
     const k = suf(side);
     b.cuff(side, false, arm, 0.474, fold(0.03, 0.0035, 0.03), violet, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.058) }); b.cuff(side, false, arm, 0.492, [[-0.02, 0.01], [-0.0145, 0.004], [-0.0145, -0.008], [-0.021, -0.009]], shirt);
@@ -149,13 +147,13 @@ const LEG: Tube = [[0, 0.095], [-0.08, 0.103], [-0.16, 0.101], [-0.27, 0.09], [-
 /** Туфля-лодочка: острый мысок, вырез, каблук командного цвета, красная подошва. */
 const LAST: Field = join(0.02, bone([0, 0.05, -0.02], [0, 0.034, -0.12], 0.047, 0.034), blob([0, 0.034, -0.142], [0.036, 0.026, 0.05]), bone([0, 0.075, 0.045], [0, 0.09, 0.03], 0.041, 0.043));
 function pump(b: Body, side: -1 | 1): void {
-  const { s } = b, name = `foot${suf(side)}`, rot: P3 = [0, -side * 0.12, 0], at: P3 = [side * 0.008, -0.1, 0], place = { bone: name, at, rot }, foot: Field = join(0.03, LAST, bone([0, 0.09, 0.02], [0, 0.22, 0.012], 0.04, 0.045));
+  const { s } = b, name = `foot${suf(side)}`, rot: P3 = [0, -side * 0.12, 0], at: P3 = [side * 0.008, -0.1, 0], place = { bone: name, at, rot }, foot: Field = join(0.03, LAST, bone([0, 0.09, 0.02], [0, 0.28, 0.01], 0.04, 0.048));
   const pr = new Profile([{ y: 0.02, rx: 0.05, zf: 0.17, zb: 0.07, p: 2.1 }, { y: 0.05, rx: 0.056, zf: 0.15, zb: 0.076, p: 2.1 }, { y: 0.085, rx: 0.048, zf: 0.07, zb: 0.075, p: 2 }, { y: 0.11, rx: 0.045, zf: 0.03, zb: 0.072 }]);
   const ys = [0.02, 0.032, 0.044, 0.056, 0.068, 0.082, 0.1], cols = 22, pos = new Float32Array((cols + 1) * ys.length * 3), uv = new Float32Array((cols + 1) * ys.length * 2);
   ys.forEach((y, j) => { for (let i = 0; i <= cols; i++) { const a = ((i % cols) / cols) * Math.PI * 2 - Math.PI / 2, k = j * (cols + 1) + i, z = Math.sin(a), h = j === ys.length - 1 ? y - 0.032 * Math.max(0, z) : y - (j / 6) ** 2 * 0.014 * Math.max(0, z); pr.at(h); pos.set([Math.cos(a) * pr.rx, h, -z * (z >= 0 ? pr.zf : pr.zb)], k * 3); uv.set([i / cols, j / (ys.length - 1)], k * 2); } });
-  s.add(settle(grid(pos, uv, cols + 1, ys.length, true), { field: LAST, lift: (_u, v) => (v > 0.99 ? 0.0055 : 0.003) }), leather('#ffd02e', 0.14), { ...place, seam: (_u, v, _w, h) => (1 - v) * h });
+  s.add(settle(grid(pos, uv, cols + 1, ys.length, true), { field: foot, lift: (_u, v) => (v > 0.99 ? 0.0065 : 0.0045) }), leather('#ffd02e', 0.14), { ...place, seam: (_u, v, _w, h) => (1 - v) * h });
   // Чулок в вырезе.
-  s.add(settle(loft([{ y: 0.05, rx: 0.042, zf: 0.06, zb: 0.06 }, { y: 0.09, rx: 0.044, zf: 0.05, zb: 0.055, z: 0.01 }, { y: 0.14, rx: 0.044, zf: 0.036, zb: 0.05, z: 0.012 }, { y: 0.2, rx: 0.045, zf: 0.04, zb: 0.046, z: 0.012 }], { seg: 11, sub: 1, top: false, bottom: false }), { field: foot }), jersey('#3b1a5e'), place);
+  s.add(settle(loft([{ y: 0.045, rx: 0.044, zf: 0.075, zb: 0.06 }, { y: 0.065, rx: 0.044, zf: 0.066, zb: 0.058, z: 0.006 }, { y: 0.09, rx: 0.044, zf: 0.05, zb: 0.055, z: 0.01 }, { y: 0.115, rx: 0.044, zf: 0.04, zb: 0.052, z: 0.012 }, { y: 0.15, rx: 0.044, zf: 0.036, zb: 0.05, z: 0.012 }, { y: 0.19, rx: 0.045, zf: 0.04, zb: 0.046, z: 0.012 }, { y: 0.26, rx: 0.045, zf: 0.04, zb: 0.046, z: 0.012 }], { seg: 12, sub: 1, top: false, bottom: false }), { field: foot }), jersey('#3b1a5e'), { ...place, skin: b.ankleSkin(side) });
   const print = (y: number, k: number) => ({ y, rx: 0.052 * k, zf: 0.186 * k, zb: 0.03, p: 2.05 });
   s.add(loft([print(0, 0.92), print(0.004, 1), print(0.013, 1), print(0.017, 0.94)], { seg: 20, sub: 1, bottom: 0, top: 0 }), vinyl('#e01e3c', 0.2), place);
   s.add(loft([{ y: 0, rx: 0.021, zf: 0.02, zb: 0.021 }, { y: 0.03, rx: 0.024, zf: 0.022, zb: 0.026 }, { y: 0.058, rx: 0.036, zf: 0.034, zb: 0.034 }], { seg: 12, sub: 2, top: 0, bottom: 0 }), teamLook, { ...place, at: [side * 0.008 - side * 0.007, -0.1, 0.062] });

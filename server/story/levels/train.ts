@@ -1,4 +1,12 @@
-/** Сценарий уровня «Релиз-трейн». */
+/** Сценарий уровня «Релиз-трейн»: крыши, вагоны, соседний состав и Дедлайн. */
 import type { LevelScript } from '../api';
+import { Conductor, Freeze } from './train/crew';
+import { Deadline } from './train/deadline';
+import { FINALE } from './train/finale';
+import { ROOFS } from './train/roofs';
+import { WAGONS } from './train/wagons';
 
-export const script: LevelScript = { sections: [], brains: {} };
+export const script: LevelScript = {
+  sections: [...ROOFS, ...WAGONS, FINALE],
+  brains: { 'train:freeze': () => new Freeze(), 'train:conductor': () => new Conductor(), 'train:deadline': () => new Deadline() },
+};

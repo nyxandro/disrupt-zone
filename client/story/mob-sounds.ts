@@ -13,7 +13,7 @@ const ACTS: Record<string, Partial<Record<number, Cue>>> = {
   bug: { [ACT.ATTACK]: ['bugBite', 0.7] },
   virus: { [ACT.ATTACK]: ['virusHop', 0.7] },
   virusling: { [ACT.ATTACK]: ['virusHop', 0.5, 1.5] },
-  chief: { [ACT.SPECIAL]: ['yell', 0.9], [ACT.ATTACK]: ['swing', 0.6, 0.8] },
+  chief: { [ACT.ATTACK]: ['swing', 0.6, 0.8] },
   trojan: { [ACT.SPECIAL]: ['charge', 1], [ACT.ATTACK]: ['slam', 0.6, 1.2] },
 };
 /** Чей снаряд: у одного и того же разряда турели и тролля разный голос. */
@@ -25,11 +25,23 @@ const DEEDS: Record<string, Cue> = {
   offended: ['tilt', 0.5], laugh: ['laugh', 0.45, 0.8], split: ['virusSplit', 0.9],
 };
 
+/** Выходки, которые звучат только у своего моба: у остальных тем же словом названо другое. */
+const OWN: Record<string, Record<string, Cue>> = {
+  chief: { roar: ['yell', 0.9] },
+  top: { stomp: ['slam', 0.8], snap: ['clap', 0.9, 1.7] },
+};
+
 const play = (audio: AudioEngine, c: Cue | undefined, at: V3) => { if (c) audio.play(c[0], { at, vol: c[1], pitch: c[2] }); };
 const heart = (l: Live): V3 => [l.f.x, l.f.y + l.def.height * 0.6, l.f.z];
 
 export const actSound = (audio: AudioEngine, l: Live, act: number) => play(audio, ACTS[l.def.key]?.[act], heart(l));
-export const deedSound = (audio: AudioEngine, l: Live, what: string) => { if (Object.hasOwn(DEEDS, what)) play(audio, DEEDS[what], heart(l)); };
+export function deedSound(audio: AudioEngine, l: Live, what: string): void {
+  // Топ-менеджер сперва объявляет номер «щелчок» и лишь потом щёлкает: звук нужен второму разу, когда приём уже идёт.
+  if (what === 'snap' && l.f.act !== ACT.SPECIAL) return;
+  play(audio, OWN[l.def.key]?.[what] ?? (Object.hasOwn(DEEDS, what) ? DEEDS[what] : undefined), heart(l));
+}
+/** Высота голоса исполина: чем он огромнее, тем ниже. */
+export const giantPitch = (l: Live): number => Math.min(1.15, Math.max(0.7, 1.25 - l.def.height * 0.035));
 export const isMobShot = (k: ProjectileKind): k is MobShot => Object.hasOwn(LAUNCH, k);
 export const launchSound = (audio: AudioEngine, kind: MobShot, owner: Live | undefined, at: V3) => play(audio, (owner && BY_OWNER[owner.def.key]) ?? LAUNCH[kind], at);
 export const landSound = (audio: AudioEngine, kind: MobShot, at: V3) => play(audio, LAND[kind], at);

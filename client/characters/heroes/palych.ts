@@ -15,7 +15,7 @@ import { footSolid } from '../model/shoe';
 import type { P3 } from '../model/shapes';
 import { HeadShape, ball, cap, cyl, grid, loft, ringGeo, tube } from '../model/shapes';
 import type { MakePlan } from './index';
-import { lock, plaque, pocket, skinZ, warp } from './parts';
+import { lock, plaque, pocket, rearPocket, skinZ, warp } from './parts';
 
 /** Олень крестиком: 1 — нитка узора. */
 const DEER = ['1000100010001', '1010100010101', '0111000001110', '0010000000100', '0011000001100', '0001100011000', '0000111110000', '0000011100000'];
@@ -56,14 +56,14 @@ export const palych: MakePlan = (hero) => {
   const top = b.sew({ rings, look: wool, sleeves: wool, arm, end: 0.478, crumple: 0.6, fan: 0.9, yoke: 0.064, weigh, print: { wrap: sweater } });
   b.belt(rings, 0.818, fold(0.054, 0.004, 0.03), edge, { weigh }); b.trim(rings, 0.862, weigh);
   s.add(tube(Array.from({ length: 12 }, (_, i): P3 => { const a = (i / 12) * Math.PI * 2; return [Math.cos(a) * 0.1, 1.398 - Math.max(0, Math.sin(a)) * 0.014, -Math.sin(a) * 0.098]; }), 0.017, { seg: 7, steps: 24, closed: true, flat: 1.3 }), edge, { bone: 'chest', placed: true, turn: true });
-  b.slacks({ rings: [{ y: 0.725, rx: 0.172, zf: 0.122, zb: 0.135, p: 2.4 }, { y: 0.78, rx: 0.203, zf: 0.158, zb: 0.15, p: 2.5 }, { y: 0.85, rx: 0.205, zf: 0.17, zb: 0.145, p: 2.4 }], look: velvet, leg: LEG, end: 0.632, crumple: 0.8, fan: 1 });
+  b.slacks({ rings: [{ y: 0.725, rx: 0.172, zf: 0.122, zb: 0.135, p: 2.4 }, { y: 0.78, rx: 0.203, zf: 0.158, zb: 0.15, p: 2.5 }, { y: 0.85, rx: 0.205, zf: 0.17, zb: 0.145, p: 2.4 }], look: velvet, leg: LEG, end: 0.632, crumple: 0.8, fan: 1, tuck: 0.797 });
 
   for (const side of SIDES) {
     b.cuff(side, false, arm, 0.472, fold(0.056, 0.0045, 0.03), red); b.armband(side, 0.098, arm);
     hand(b, side, skin, { scale: GRIP * 1.05, fat: 1.07, nail: skinned('#efc9a8', 0.4) });
     pocket(b, top, elbowPoint(b, side), [0, 0, -1], 0.084, 0.115, leather('#7d5333', 0.85), { bone: `shoulder${suf(side)}`, corner: 2.4, roll: side * 0.95, lift: 0.005 });
     b.cuff(side, true, LEG, 0.63, fold(0.024, 0.0035, 0.05), { ...velvet, crumple: 0.4 }, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.066) });
-    pocket(b, b.pants, [side * 0.115, 0.76, 0.28], [-side * 0.22, 0, -1], 0.13, 0.13, velvet, { bone: 'hips', weigh: b.weighPants });
+    rearPocket(b, side, velvet);
     sandal(b, side, sock, leather('#5a3823', 0.5), side < 0);
   }
   // Отвёртка в заднем кармане: ею чинят всё, включая принтер и людей.
@@ -162,15 +162,15 @@ const FOOT: Field = join(0.02, bone([0, 0.062, 0.03], [0, 0.062, -0.06], 0.049, 
 /** Сандалия на носок; у левой ноги из дырки торчит большой палец. */
 function sandal(b: Body, side: -1 | 1, sock: Look, strap: Look, hole: boolean): void {
   const { s } = b, name = `foot${suf(side)}`, rot: P3 = [0, -side * 0.14, 0], at: P3 = [side * 0.01, -0.1, 0], place = { bone: name, at, rot }, pr = new Profile([{ y: 0.022, rx: 0.06, zf: 0.17, zb: 0.075, p: 2.3 }, { y: 0.06, rx: 0.066, zf: 0.17, zb: 0.078, p: 2.2 }, { y: 0.095, rx: 0.056, zf: 0.115, zb: 0.07, p: 2.1 }, { y: 0.135, rx: 0.05, zf: 0.05, zb: 0.064 }, { y: 0.2, rx: 0.05, zf: 0.04, zb: 0.064 }]);
-  const rowsY = [0.026, 0.04, 0.054, 0.068, 0.086, 0.108, 0.14, 0.2], cols = 18, pos = new Float32Array((cols + 1) * rowsY.length * 3), uv = new Float32Array((cols + 1) * rowsY.length * 2);
+  const rowsY = [0.026, 0.04, 0.054, 0.068, 0.086, 0.108, 0.14, 0.18, 0.27], cols = 18, pos = new Float32Array((cols + 1) * rowsY.length * 3), uv = new Float32Array((cols + 1) * rowsY.length * 2);
   rowsY.forEach((y, j) => { pr.at(y); for (let i = 0; i <= cols; i++) { const a = ((i % cols) / cols) * Math.PI * 2 - Math.PI / 2, k = j * (cols + 1) + i, z = Math.sin(a); pos.set([Math.cos(a) * pr.rx, y, -z * (z >= 0 ? pr.zf : pr.zb)], k * 3); uv.set([i / cols, j / (rowsY.length - 1)], k * 2); } });
   const g = grid(pos, uv, cols + 1, rowsY.length, true);
-  s.add(settle(g, { field: FOOT }), { ...sock, crumple: 0.5 }, place);
+  s.add(settle(g, { field: FOOT }), { ...sock, crumple: 0.5 }, { ...place, skin: b.ankleSkin(side) });
   s.add(loft([{ y: 0.0, rx: 0.076, zf: 0.182, zb: 0.096, p: 2.4 }, { y: 0.006, rx: 0.082, zf: 0.189, zb: 0.102, p: 2.4 }, { y: 0.014, rx: 0.082, zf: 0.189, zb: 0.102, p: 2.4 }, { y: 0.017, rx: 0.079, zf: 0.186, zb: 0.099, p: 2.4 }], { seg: 20, sub: 1, top: false, bottom: 0 }), rubbery('#2a1c14'), place);
   s.add(loft([{ y: 0.015, rx: 0.079, zf: 0.186, zb: 0.099, p: 2.4 }, { y: 0.018, rx: 0.0825, zf: 0.19, zb: 0.1025, p: 2.4 }, { y: 0.028, rx: 0.0825, zf: 0.19, zb: 0.1025, p: 2.4 }, { y: 0.032, rx: 0.078, zf: 0.184, zb: 0.098, p: 2.4 }], { seg: 20, sub: 1, top: 0, bottom: false }), teamLook, place);
   for (const [z, h, w] of [[-0.118, 0.085, 0.036], [-0.05, 0.118, 0.032]] as const) s.add(tape(FOOT, [[-0.074, 0.03, z], [-0.055, h * 0.72, z], [0, h, z], [0.055, h * 0.72, z], [0.074, 0.03, z]], w, 0.006, { steps: 9, across: 2 }), strap, { ...place, seam: (u, _v, W) => Math.min(u, 1 - u) * W });
   s.add(tape(FOOT, [[-0.06, 0.05, 0.0], [-0.05, 0.085, 0.045], [0, 0.095, 0.075], [0.05, 0.085, 0.045], [0.06, 0.05, 0.0]], 0.026, 0.006, { steps: 7, across: 1 }), strap, { ...place, seam: (u, _v, W) => Math.min(u, 1 - u) * W });
   s.add(ringGeo(0.0145, 0.0026, 4, 4), chrome, { bone: name, at: [at[0] + side * 0.061, -0.027, -0.05], rot: [0, side * 1.25, Math.PI / 4] });
-  if (hole) { s.add(ball(9), skinned(flesh('#e8b08a')), { bone: name, at: [at[0] + 0.024, -0.053, -0.182], scale: [0.0185, 0.0175, 0.021], rot }); s.add(ball(6), skinned('#f4d9bd', 0.3), { bone: name, at: [at[0] + 0.022, -0.045, -0.196], scale: [0.0115, 0.0065, 0.0095], rot: [-0.45, 0, 0] }); s.add(ringGeo(0.0195, 0.0036, 14, 4), sock, { bone: name, at: [at[0] + 0.025, -0.054, -0.174], rot }); }
+  if (hole) { s.add(ball(9), skinned(flesh('#e8b08a')), { bone: name, at: [at[0] + 0.024, -0.053, -0.163], scale: [0.0185, 0.0175, 0.021], rot }); s.add(ball(6), skinned('#f4d9bd', 0.3), { bone: name, at: [at[0] + 0.022, -0.045, -0.177], scale: [0.0115, 0.0065, 0.0095], rot: [-0.45, 0, 0] }); s.add(ringGeo(0.0195, 0.0036, 14, 4), sock, { bone: name, at: [at[0] + 0.025, -0.054, -0.158], rot }); }
   footSolid(b, side, at, rot, 1, FOOT);
 }

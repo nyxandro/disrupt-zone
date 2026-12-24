@@ -147,6 +147,8 @@ const TOE = 0.15, HEEL = 0.07;
 const KNEE = 0.085;
 /** Предел изгиба кисти, радианы. */
 const WRIST = 0.95;
+/** Предел вытягивания носка, радианы. */
+const ANKLE = 0.95;
 /** Длины ноги и руки «среднего» героя: в них заданы все позы. */
 export const LEG = 0.72, ARM = 0.51;
 
@@ -249,7 +251,10 @@ export class Skeleton {
     quat(qa, pitch, yaw, p[o + 5]);
     j[s.hip].quaternion.copy(qb.copy(this.qHips).invert()).multiply(leg.qUp);
     j[s.knee].quaternion.copy(qb.copy(leg.qUp).invert()).multiply(leg.qLow);
-    j[s.foot].quaternion.copy(qb.copy(leg.qLow).invert()).multiply(qa);
+    const foot = j[s.foot].quaternion.copy(qb.copy(leg.qLow).invert()).multiply(qa);
+    // Носок тянется, но не складывается к икре: иначе на махе назад подошва прошивает штанину.
+    const bend = 2 * Math.atan2(foot.x, foot.w), over = (bend > Math.PI ? bend - Math.PI * 2 : bend) + ANKLE;
+    if (over < 0) foot.premultiply(qa.setFromAxisAngle(AX, -over));
   }
 
   /** Руки из прямых углов позы → цели для ладоней: дальше слои двигают уже точки. */

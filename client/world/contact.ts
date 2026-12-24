@@ -10,7 +10,12 @@ const FLOATING: ReadonlySet<AnyProp> = new Set<PropKind>(['ceilingLamp', 'highba
 /** Ширина основания, если она заметно меньше габарита. */
 const BASE: Partial<Record<AnyProp, number>> = { palm: 0.5, palmYoung: 0.45, roboArm: 1, satDish: 0.6, camel: 0.9 };
 
-export interface ContactShadows { mesh: THREE.Mesh; /** Убрать или вернуть пятно под предметом с этим номером. */ set(prop: number, on: boolean): void }
+export interface ContactShadows {
+  /** null — ставить пятна не под что: на пустой сетке программная отрисовка виснет на минуту, а прогрев шейдеров рисует и скрытые. */
+  mesh: THREE.Mesh | null;
+  /** Убрать или вернуть пятно под предметом с этим номером. */
+  set(prop: number, on: boolean): void;
+}
 
 export function contactShadows(map: MapDef): ContactShadows {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], col: number[] = [];
@@ -30,6 +35,7 @@ export function contactShadows(map: MapDef): ContactShadows {
     }
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
+  if (!spots.size) return { mesh: null, set() {} };
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
   const t = canvasTexture(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.filter = 'blur(11px)'; c.fillStyle = '#1a1030'; c.beginPath(); c.roundRect(26, 26, w - 52, h - 52, 14); c.fill(); });

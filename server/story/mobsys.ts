@@ -266,7 +266,8 @@ export class MobSystem implements Mobs, Harm {
 
   // ───────────── урон игрокам ─────────────
 
-  hurt(p: Player, dmg: number, at: V3, v: V3, by: Unit | null): boolean {
+  /** say — что написать в ленте вместо реплики моба. */
+  hurt(p: Player, dmg: number, at: V3, v: V3, by: Unit | null, say?: string): boolean {
     const { host } = this;
     if (!p.alive || p.downT > 0 || p.shieldT > 0 || p.frozen || host.paused || host.state.phase !== 'playing') return false;
     let sum = dmg * HARD_DMG[host.hard] * (by?.has(MOB.RAGE) ? RAGE_DMG : 1);
@@ -279,7 +280,7 @@ export class MobSystem implements Mobs, Harm {
     if (v[1] > 0) { p.vy = Math.max(p.vy, v[1]); if (v[1] > 1) p.grounded = false; }
     if (p.ride && Math.hypot(v[0], v[1], v[2]) > 4) p.ride = 0;
     const lines = by?.def.lines?.attack;
-    const line = by ? (lines?.length ? `${by.def.name}: «${pick(lines, host.rnd())}»` : `${by.def.name}: без комментариев`) : 'Корпорация благодарит за участие';
+    const line = say ?? (by ? (lines?.length ? `${by.def.name}: «${pick(lines, host.rnd())}»` : `${by.def.name}: без комментариев`) : 'Корпорация благодарит за участие');
     host.combat.damage(p, null, sum, CAUSE.MOB, false, at, [v[0] * 1.6, Math.max(2.5, v[1]), v[2] * 1.6], by?.id ?? '', line);
     if (by && (p.downT > 0 || !p.alive)) this.emote(by, 'laugh');
     return true;

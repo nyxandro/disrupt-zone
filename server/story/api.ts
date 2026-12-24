@@ -34,8 +34,13 @@ export interface Section {
 export type Zone = { box: readonly [number, number, number, number, number, number] } | { at: V3; r: number };
 
 export interface MobBrain {
-  /** Раз в тик, пока моб жив и не завис (STUN). Двигает и бьёт через s. */
+  /** Раз в тик, пока моб жив и не завис (STUN). Двигает и бьёт через s. Босс не зависает: его мозг тикает и при бите STUN и сам этот бит снимает. */
   tick(m: MobBody, s: Stage): void;
+  /**
+   * Моба ранили; part — имя зоны попадания. С dmg = 0 и особым part приходят сигналы (server/story/mobs/signals.ts):
+   * '!short' — замкнуло от воды или мочи либо повис на капче (что именно — в weapon), '!shield' — щит сломали, '!taunt' — осмеяли, foe уже переключён.
+   * Обычный моб при этом виснет сам, а мозг босса решает, что делать: открыть уязвимое место, сбить приём, разозлиться.
+   */
   onHurt?(m: MobBody, s: Stage, hit: { by: Player | null; dmg: number; weapon: number; part?: string }): void;
   /** Здоровье кончилось. Вернуть true — моб не умирает (следующая фаза босса: сам вернёт себе hp). */
   onDeath?(m: MobBody, s: Stage, by: Player | null): boolean | void;
@@ -60,6 +65,7 @@ export interface MobBody {
 
 export interface MobRef { readonly m: MobBody; readonly alive: boolean }
 export interface WaveItem { kind: string; /** Где появляются; несколько точек — по очереди. */ at: V3 | readonly V3[]; n?: number; yaw?: number; how?: 'poof' | 'drop' | 'door' | 'none' }
+/** left — сколько ещё врагов волны, живых и не вышедших. Осколки вирусов, баги из коня и свита топ-менеджера не в счёт: чтобы дождаться и их, смотрите Stage.mobs. */
 export interface Wave { readonly left: number; cleared(): Flow; /** Добить всех и больше не присылать. */ stop(): void }
 export interface StrikeOpt {
   shape: 'circle' | 'ring' | 'box' | 'cone'; at: V3; yaw?: number;
@@ -131,7 +137,10 @@ export interface Stage {
   move(id: string, to: number): Flow;
   /** Где сейчас площадка. */
   moverAt(id: string): V3;
-  /** Включить кнопку, рычаг, плиту и ждать, пока дело сделают. */
+  /**
+   * Включить кнопку, рычаг, плиту и ждать, пока дело сделают. Рычаг и плита — до первого касания, поэтому all(use(a), use(b)) не требует держать оба сразу.
+   * Для «вместе»: arm(a, true); arm(b, true); yield* until(() => used(a) && used(b)); потом arm(…, false).
+   */
   use(id: string): Flow;
   /** Включить или выключить точку без ожидания; состояние — used(). */
   arm(id: string, on: boolean): void;
@@ -144,6 +153,7 @@ export interface Stage {
   /** Дождаться отряда в зоне: all — всех, кто на ногах (отставших через 12 с подтягивает), any — любого. */
   reach(z: Zone, who?: 'all' | 'any'): Flow;
   inside(z: Zone): Player[];
+  /** Ранить с поправкой на сложность. by — кто бил: тогда считаются его ярость и пощада против толпы, а в ленту идёт его реплика; line — своя вместо неё. */
   hurt(p: Player, dmg: number, o?: { from?: V3; push?: number; up?: number; line?: string; by?: MobBody }): void;
   /** Подбросить или толкнуть, м/с. */
   shove(p: Player, v: V3): void;
@@ -186,6 +196,9 @@ export interface Stage {
   beam(id: string, from: V3, to: V3, o: { r: number; dps: number; look: string; warn?: boolean }): void;
 
   // ── боты-напарники ──
-  /** Подсказать ботам, куда идти и что делать прямо сейчас. use(), reach() и boss() подсказывают сами. */
+  /**
+   * Подсказать ботам, куда идти и что делать прямо сейчас. use(), reach() и boss() подсказывают сами.
+   * ride — только трос, pad — катапульта; площадку call описывают в level.links, иначе боты о ней не узнают. Живёт до guide(null) или конца use/reach.
+   */
   guide(o: { go?: V3; use?: string; ride?: string; pad?: string } | null): void;
 }

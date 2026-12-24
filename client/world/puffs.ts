@@ -11,10 +11,10 @@ const PUFF = 0, SPARK = 1, DROP = 2;
 const VERT = /* glsl */ `
 uniform float uTime;
 attribute vec4 aFrom; attribute vec4 aVel; attribute vec4 aLook; attribute vec4 aTint; attribute vec4 aMove;
-varying vec2 vUv; varying vec4 vTint; varying vec3 vKind;
+varying vec2 vUv; varying vec4 vTint; varying vec3 vKind; varying float vUp;
 void main() {
   float age = uTime - aFrom.w, life = aLook.x, k = age / life;
-  vUv = position.xy * 2.0; vKind = vec3(aLook.w, aMove.w, clamp(k, 0.0, 1.0)); vTint = aTint;
+  vUv = position.xy * 2.0; vKind = vec3(aLook.w, aMove.w, clamp(k, 0.0, 1.0)); vTint = aTint; vUp = 1.0;
   if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // С сопротивлением воздуха путь выходит на потолок, а не растёт вечно.
   float drag = aVel.w, run = drag > 0.0 ? (1.0 - exp(-drag * age)) / drag : age, slow = exp(-drag * age);
@@ -29,14 +29,16 @@ void main() {
     mv += d * position.x * reach + s * position.y * size;
   } else {
     float r = aMove.w * 6.28 + age * (aMove.w - 0.5) * 1.6, c = cos(r), n = sin(r);
-    mv.xy += mat2(c, n, -n, c) * position.xy * size;
+    vec2 o = mat2(c, n, -n, c) * position.xy * size; mv.xy += o;
+    // Высота этой точки клуба над полом: у пола он тает, иначе плоскость срезала бы его по линейке.
+    vUp = p.y + dot(viewMatrix[1].xy, o) - aMove.y;
     vTint.a *= smoothstep(0.1, 0.5 + size * 0.5, -mv.z);
   }
   gl_Position = projectionMatrix * vec4(mv, 1.0);
 }`;
 
 const FRAG = /* glsl */ `
-varying vec2 vUv; varying vec4 vTint; varying vec3 vKind;
+varying vec2 vUv; varying vec4 vTint; varying vec3 vKind; varying float vUp;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 void main() {
@@ -45,7 +47,7 @@ void main() {
     // Клуб: круг, изъеденный шумом; к концу жизни дыры съедают его целиком.
     vec2 q = vUv * 1.6 + vKind.y * 57.0;
     float n = noise(q * 1.3) * 0.6 + noise(q * 2.9) * 0.4, d = length(vUv);
-    a = smoothstep(0.0, 0.42, 1.0 - d - (n - 0.42) * 0.75 - k * 0.3) * (1.0 - smoothstep(0.35, 1.0, k)) * smoothstep(0.0, 0.06, k);
+    a = smoothstep(0.0, 0.42, 1.0 - d - (n - 0.42) * 0.75 - k * 0.3) * (1.0 - smoothstep(0.35, 1.0, k)) * smoothstep(0.0, 0.06, k) * smoothstep(0.0, 0.2, vUp);
     c *= 0.78 + 0.34 * smoothstep(-0.7, 0.8, vUv.y + (n - 0.5) * 1.2);
   } else if (vKind.x < 1.5) {
     float w = 1.0 - abs(vUv.y), t = 0.5 + vUv.x * 0.5;
@@ -104,12 +106,12 @@ export class Puffs {
   }
   private count(n: number): number { return Math.floor(n * this.amount + Math.random()); }
 
-  /** Облако пыли из объёма с полуразмерами h; dir — куда его несёт. */
-  dust(p: THREE.Vector3, h: THREE.Vector3, dir: THREE.Vector3, hex: string, n: number, size: number): void {
+  /** Облако пыли из объёма с полуразмерами h; dir — куда его несёт, floor — высота пола под ним. */
+  dust(p: THREE.Vector3, h: THREE.Vector3, dir: THREE.Vector3, hex: string, n: number, size: number, floor: number): void {
     for (let i = this.count(n); i > 0; i--) {
       color.set(hex).offsetHSL(0, 0, sym(0.05));
       v.set(sym(1), sym(1), sym(1)); const s = size * rnd(0.65, 1.3);
-      this.emit(PUFF, p.x + v.x * h.x, p.y + v.y * h.y, p.z + v.z * h.z, dir.x * rnd(0.2, 0.7) + v.x * 1.5, dir.y * rnd(0.1, 0.5) + rnd(0.1, 1.1), dir.z * rnd(0.2, 0.7) + v.z * 1.5, rnd(0.6, 1.4), s * 0.35, s * 1.25, rnd(0.3, 0.6), -0.12, 2.6, -1e6, 0, rnd(0, 0.07));
+      this.emit(PUFF, p.x + v.x * h.x, p.y + v.y * h.y, p.z + v.z * h.z, dir.x * rnd(0.2, 0.7) + v.x * 1.5, dir.y * rnd(0.1, 0.5) + rnd(0.1, 1.1), dir.z * rnd(0.2, 0.7) + v.z * 1.5, rnd(0.6, 1.4), s * 0.35, s * 1.25, rnd(0.3, 0.6), -0.12, 2.6, floor, 0, rnd(0, 0.07));
     }
   }
   sparks(p: THREE.Vector3, dir: THREE.Vector3, n: number, power: number, floor: number, hex = '#ffb21c'): void {

@@ -44,7 +44,10 @@ function fairIsle(p: Paint, z0: number, art: readonly string[], ink: Record<stri
 }
 const DEER = ['x.x.x.x.x.x.x.x.', '.x.x.x.x.x.x.x.x', '................', '..a...a.........', '..a.a.a.....s...', '...aaa.....sss..', '....aaa.....s...', '....a...........', '...aaaaaaaa.....', '...aaaaaaaaa....', '...aaaaaaaaa..s.', '...aaaaaaaa..sss', '...a.a..a.a...s.', '...a.a..a.a.....', '...a.a..a.a.....', '................', 'r.r.r.r.r.r.r.r.', '.r.r.r.r.r.r.r.r'];
 
-export function armOf(h: HeroDef): ArmPlan {
+const plans = new Map<string, ArmPlan>();
+/** Чертёж рук героя: один на всю игру, поэтому и вылепленная кисть, и складки рукава второй раз не считаются. */
+export function armOf(h: HeroDef): ArmPlan { let p = plans.get(h.key); if (!p) plans.set(h.key, p = draft(h)); return p; }
+function draft(h: HeroDef): ArmPlan {
   const { skin, main, accent } = h.colors;
   switch (h.key) {
     case 'ilon': {

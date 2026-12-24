@@ -44,8 +44,6 @@ export interface Opt {
   phase?: (p: THREE.Vector3) => number;
   /** UV детали уже указывают в атлас; отрицательные — «без картинки». */
   rawUv?: boolean;
-  /** Привязка к костям: две кости и доля второй. Точка — в позе привязки. */
-  skin?: (p: THREE.Vector3) => readonly [number, number, number];
 }
 
 /** Место узла: углы или направление лица, масштаб, зеркало по X. */
@@ -74,13 +72,16 @@ export const SOFT: Opt = { rough: 0.78, tex: 'stipple', wear: 0.12 };
 /** Дно щелей и отверстий: чернота, которую не берёт блик. */
 export const VOID: Opt = { rough: 1, tex: 'none', ao: 1 };
 
+interface Shade { pos: number; idx: number; shade: Float32Array; seen: number[] }
+
 export class Forge {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = [];
   private col: number[] = []; private mat: number[] = []; private idx: number[] = [];
   private surf: number[] = []; private loc: number[] = [];
-  private si: number[] = []; private sw: number[] = [];
-  /** Дополнительное преобразование поверх места детали: так детали пальцев кладутся в систему их кости. */
+  /** Дополнительное преобразование поверх места детали: его ставит at. */
   pre: THREE.Matrix4 | null = null;
+  /** Посчитанное при сборке затенение. */
+  shade: Shade | null = null;
 
   add(g: THREE.BufferGeometry, color: string, x: number, y: number, z: number, o: Opt = {}): this {
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0)), S.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1));
@@ -91,7 +92,7 @@ export class Forge {
     const base = this.pos.length / 3;
     const rect = o.cell ? (o.sub ? subRect(o.cell, ...o.sub) : cellRect(o.cell)) : null;
     const rough = o.rough ?? 0.5, metal = o.metal ?? 0, glow = o.glow ?? 0;
-    const tex = TEX[o.tex ?? (o.skin || (glow > 0 && glow < FX.engrave) ? 'none' : metal >= 0.5 ? 'brushed' : 'grain')];
+    const tex = TEX[o.tex ?? (glow > 0 && glow < FX.engrave ? 'none' : metal >= 0.5 ? 'brushed' : 'grain')];
     const power = tex.k * (o.texK ?? 1), wear = o.wear ?? 0.45, shade = o.ao ?? -1;
     // Фактура ложится по самой детали: у точёных и гнутых — по развёртке, у остальных — вдоль длинной стороны.
     const layer = tex.layer + (o.clear ? CLEAR : 0), loc = tex.layer ? g.getAttribute('loc') : undefined, per = (o.texS ?? 1) * tex.tile, axis = g.userData.axis as number;
@@ -103,7 +104,6 @@ export class Forge {
       if (loc) this.loc.push(loc.getX(i) * k0, loc.getY(i) * k1, 0);
       else { L[0] = p.getX(i) * (o.sx ?? 1); L[1] = p.getY(i) * (o.sy ?? 1); L[2] = p.getZ(i) * (o.sz ?? 1); this.loc.push(L[order[0]] / per, L[order[1]] / per, L[order[2]] / per); }
       this.surf.push(layer, power, wear, o.shade ? o.shade(V) : shade);
-      if (o.skin) { const [a, b, w] = o.skin(V); this.si.push(a, b, 0, 0); this.sw.push(1 - w, w, 0, 0); }
       this.mat.push(o.phase ? o.phase(V) : rough, metal, glow);
       V.fromBufferAttribute(nn, i).applyMatrix3(N).normalize();
       this.nor.push(V.x, V.y, V.z);
@@ -184,44 +184,33 @@ export class Forge {
 
   get triangles() { return this.idx.length / 3; }
 
-  /** Рука сужается к локтю сильнее, чем в жизни: у самого глаза предплечье иначе кажется бревном. */
-  private slim() {
-    for (let i = 0; i < this.si.length; i += 4) {
-      if (this.si[i] > 1) continue;
-      const p = (i / 4) * 3, k = 1 - 0.24 * Math.min(1, Math.max(0, (this.pos[p + 2] - 0.04) / 0.2));
-      this.pos[p] *= k; this.pos[p + 1] *= k;
-    }
-  }
-
-  build(): THREE.BufferGeometry {
+  /** twin — затенение уже готового близнеца: у второй команды та же форма, другие только краски. */
+  build(twin?: Shade): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mat, 3));
-    // Гнутым рукам затенение не считаем: в позе привязки пальцы лежат не там, где окажутся.
-    if (this.si.length) { for (let i = 3; i < this.surf.length; i += 4) this.surf[i] = Math.max(0, this.surf[i]); }
-    else { const r = occlusion(this.pos, this.nor, this.idx, this.surf); this.idx = r.seen; for (let i = 0; i < r.shade.length; i++) this.surf[i * 4 + 3] = r.shade[i]; }
+    const r = this.shade = twin && twin.pos === this.pos.length && twin.idx === this.idx.length ? twin : { pos: this.pos.length, idx: this.idx.length, ...occlusion(this.pos, this.nor, this.idx, this.surf) };
+    this.idx = r.seen; for (let i = 0; i < r.shade.length; i++) this.surf[i * 4 + 3] = r.shade[i];
     g.setAttribute('aSurf', new THREE.Float32BufferAttribute(this.surf, 4));
     g.setAttribute('aLoc', new THREE.Float32BufferAttribute(this.loc, 3));
-    if (this.si.length) {
-      this.slim();
-      if (this.si.length / 4 !== this.pos.length / 3) throw new Error('WEAPON_SKIN_PARTIAL: часть деталей не привязана к костям');
-      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
-      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    }
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     return g;
   }
 }
 
-const cache = new Map<string, THREE.BufferGeometry>();
+const cache = new Map<string, THREE.BufferGeometry>(), shades = new Map<string, Shade>();
 /** Геометрия строится один раз на вид детали и команду и живёт до конца игры. */
 export function forged(key: string, make: (f: Forge) => void): THREE.BufferGeometry {
   let g = cache.get(key);
-  if (!g) { const f = new Forge(); make(f); g = f.build(); cache.set(key, g); }
+  if (!g) {
+    // Номер команды в имени детали меняет только цвет: затенение берём у готового близнеца
+    const f = new Forge(), twin = key.replace(/\/[01](?=\/|$)/, ''); make(f); g = f.build(shades.get(twin)); cache.set(key, g);
+    if (f.shade && twin !== key) shades.set(twin, f.shade);
+  }
   return g;
 }
 

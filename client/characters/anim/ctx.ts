@@ -38,15 +38,15 @@ export function gunPose(c: Ctx, x: number, y: number, z: number, p: number, w: n
 const v = new THREE.Vector3();
 export type Space = 'chest' | 'hips' | 'head' | 'root' | 'gun';
 
-/** Положение и поворот оружия в координатах героя: заполняет слой хватов. */
-export const gun = { p: new THREE.Vector3(), q: new THREE.Quaternion(), parts: {} as Readonly<Record<string, THREE.Object3D>> };
+/** Положение, поворот и масштаб оружия в координатах героя: заполняет слой хватов. */
+export const gun = { p: new THREE.Vector3(), q: new THREE.Quaternion(), k: 1, parts: {} as Readonly<Record<string, THREE.Object3D>> };
 
 export function point(c: Ctx, s: Space, x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
   switch (s) {
     case 'chest': return c.sk.fromChest(out, x, y, z);
     case 'hips': return c.sk.fromHips(out, x, y, z);
     case 'head': return c.sk.fromHead(out, x, y, z);
-    case 'gun': return out.set(x, y, z).applyQuaternion(gun.q).add(gun.p);
+    case 'gun': return out.set(x, y, z).multiplyScalar(gun.k).applyQuaternion(gun.q).add(gun.p);
     case 'root': return out.set(x, y, z);
   }
 }
@@ -58,7 +58,7 @@ export function hand(c: Ctx, side: 0 | 1, s: Space, x: number, y: number, z: num
 export function handOnPart(c: Ctx, side: 0 | 1, name: string, x: number, y: number, z: number, w: number): void {
   const part = gun.parts[name];
   if (!part) throw new Error(`ANIM_PART_MISSING: у оружия ${c.f.weapon} нет детали «${name}»`);
-  v.set(x, y, z).applyQuaternion(part.quaternion).add(part.position).applyQuaternion(gun.q).add(gun.p);
+  v.set(x, y, z).applyQuaternion(part.quaternion).add(part.position).multiplyScalar(gun.k).applyQuaternion(gun.q).add(gun.p);
   c.sk.goals[side].mix(v, w);
 }
 /** Обе руки зеркально: x — наружу. */

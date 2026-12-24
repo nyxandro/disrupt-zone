@@ -63,6 +63,8 @@ export class Sculpt {
   private readonly aides = new Map<string, number>();
   private readonly pieces: Piece[] = [];
   private readonly solids: Solid[] = [];
+  /** Какие вершины собранной сетки нельзя трогать при прореживании. */
+  pins = new Uint8Array(0);
 
   /** Новая косточка: at — смещение от родителя, turn — поворот в позе манекена. */
   bone(name: string, parent: string | null, at: P3, turn = new THREE.Quaternion()): string {
@@ -109,14 +111,14 @@ export class Sculpt {
     const a = Object.fromEntries(ATTRS.map(([n, k]) => [n, n === 'skinIndex' ? new Uint16Array(nv * k) : new Float32Array(nv * k)])) as Record<(typeof ATTRS)[number][0], Float32Array>;
     const idx = new Uint32Array(ni), v = new THREE.Vector3(), n = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3();
     const unbind = new Map<string, THREE.Matrix4>(), back = (name: string) => { let m = unbind.get(name); if (!m) { const h = this.helpers.find((x) => x.name === name); m = this.toBind(h ? h.joint : name).invert(); unbind.set(name, m); } return m; };
-    let bv = 0, bi = 0;
+    const pins = new Uint8Array(nv); let bv = 0, bi = 0;
     for (const { g, look, o, m } of list) {
-      const p = g.getAttribute('position'), pn = g.getAttribute('normal'), pu = g.getAttribute('uv'), pf = g.getAttribute('fab'), pa = g.getAttribute('fan'), count = p.count;
+      const p = g.getAttribute('position'), pn = g.getAttribute('normal'), pu = g.getAttribute('uv'), pf = g.getAttribute('fab'), pa = g.getAttribute('fan'), hold = g.getAttribute('pin'), count = p.count;
       nm.getNormalMatrix(m);
       const flat = typeof look.color === 'string' ? c.set(look.color).clone() : null, kind = look.kind ?? 'plain', [W, H] = pf ? [1, 1] : metric(g, m, kind, o.turn ?? false);
       const surf = [look.rough ?? 0.5, look.metal ?? 0, look.glow ?? 0, KIND[kind]];
       for (let i = 0; i < count; i++) {
-        const k = bv + i;
+        const k = bv + i; if (hold) pins[k] = hold.getX(i);
         v.fromBufferAttribute(p, i).applyMatrix4(m); v.toArray(a.position, k * 3);
         n.fromBufferAttribute(pn, i).applyMatrix3(nm).normalize().toArray(a.normal, k * 3);
         a.surf.set(surf, k * 4); a.aux[k * 2] = this.shade(v, n) * (o.shade ?? 1); a.aux[k * 2 + 1] = pa ? pa.getX(i) : 0;
@@ -143,7 +145,7 @@ export class Sculpt {
     }
     const out = new THREE.BufferGeometry();
     for (const [name, k] of ATTRS) out.setAttribute(name, new THREE.BufferAttribute(a[name], k));
-    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.setIndex(new THREE.BufferAttribute(idx, 1)); if (!glass) this.pins = pins;
     return out;
   }
 

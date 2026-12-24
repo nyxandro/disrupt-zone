@@ -240,7 +240,9 @@ export class StoryStage implements Stage {
   hurt(p: Player, dmg: number, o: Parameters<Stage['hurt']>[2] = {}) {
     if (!p.alive || p.downT > 0 || p.shieldT > 0 || this.paused) return;
     const from = o.from ?? (o.by ? [o.by.s.x, o.by.s.y, o.by.s.z] : [p.x, p.y, p.z]), dx = p.x - from[0], dz = p.z - from[2], d = Math.hypot(dx, dz);
-    const ux = d > 0.05 ? dx / d : 0, uz = d > 0.05 ? dz / d : 0, push = o.push ?? 0, up = o.up ?? 0;
+    const ux = d > 0.05 ? dx / d : 0, uz = d > 0.05 ? dz / d : 0, push = o.push ?? 0, up = o.up ?? 0, unit = o.by && this.m.unit(o.by.id);
+    // От моба — его же путём: там ярость, пощада против толпы, его реплика и смех над упавшим.
+    if (unit) { this.m.hurt(p, dmg, [p.x - ux * 0.3, p.y + 1, p.z - uz * 0.3], [ux * push, up, uz * push], unit, o.line); return; }
     if (push || up) this.shove(p, [ux * push, up, uz * push]);
     this.h.combat.damage(p, null, dmg * HARD_DMG[this.hard], CAUSE.MOB, false, [p.x - ux * 0.3, p.y + 1, p.z - uz * 0.3], [ux * (push + 2), Math.max(3, up), uz * (push + 2)], o.by?.id ?? '', o.line);
   }

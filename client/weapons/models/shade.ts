@@ -7,7 +7,13 @@
 const RAYS = 26, DX = new Float32Array(RAYS), DY = new Float32Array(RAYS), DZ = new Float32Array(RAYS);
 for (let i = 0; i < RAYS; i++) { const y = 1 - ((i + 0.5) / RAYS) * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996323; DX[i] = Math.cos(a) * r; DY[i] = y; DZ[i] = Math.sin(a) * r; }
 /** Шаги луча в клетках и вес попадания: чем ближе преграда, тем темнее. */
-const STEPS = [1.1, 2.2, 3.6, 5.4, 7.6], WEIGHT = [1, 0.92, 0.72, 0.46, 0.22];
+const STEPS = [1.1, 2.2, 3.6, 5.4, 7.6], WEIGHT = [1, 0.92, 0.72, 0.46, 0.22], FAR = STEPS.length;
+/** Те же шаги для каждого луча в клетках сетки: [луч × шаг] → x, y, z. */
+const RX = new Float32Array(RAYS * FAR), RY = new Float32Array(RAYS * FAR), RZ = new Float32Array(RAYS * FAR);
+for (let k = 0; k < RAYS; k++) for (let s = 0; s < FAR; s++) { const i = k * FAR + s; RX[i] = DX[k] * STEPS[s]; RY[i] = DY[k] * STEPS[s]; RZ[i] = DZ[k] * STEPS[s]; }
+/** Поля сетки в клетках: самый длинный луч из самой крайней точки остаётся внутри, поэтому границы не проверяются. */
+const PAD = 11, MAX_CELLS = 3.2e6;
+const edge = (p: readonly number[], a: number, b: number) => (p[a] - p[b]) ** 2 + (p[a + 1] - p[b + 1]) ** 2 + (p[a + 2] - p[b + 2]) ** 2;
 
 /** own — заданное вручную затенение (< 0 — посчитать), лежит с шагом 4 со сдвигом 3. */
 export function occlusion(pos: readonly number[], nor: readonly number[], idx: readonly number[], own: readonly number[]): { shade: Float32Array; seen: number[] } {
@@ -17,26 +23,31 @@ export function occlusion(pos: readonly number[], nor: readonly number[], idx: r
   for (let i = 0; i < pos.length; i++) { const a = i % 3; if (pos[i] < lo[a]) lo[a] = pos[i]; if (pos[i] > hi[a]) hi[a] = pos[i]; }
   // Клетка — около 4 мм у ствола и крупнее у больших моделей; сетка не разрастается сверх пары миллионов.
   let c = Math.max(0.004, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 260);
-  const dims = () => hi.map((h, a) => Math.ceil((h - lo[a]) / c) + 3);
+  const dims = () => hi.map((h, a) => Math.ceil((h - lo[a]) / c) + 1 + PAD * 2);
   let [X, Y, Z] = dims();
-  while (X * Y * Z > 2.5e6) { c *= 1.25; [X, Y, Z] = dims(); }
-  const grid = new Uint8Array(X * Y * Z), ox = lo[0] - c, oy = lo[1] - c, oz = lo[2] - c;
-  const cell = (x: number, y: number, z: number) => { const i = ((x - ox) / c) | 0, j = ((y - oy) / c) | 0, k = ((z - oz) / c) | 0; return i < 0 || j < 0 || k < 0 || i >= X || j >= Y || k >= Z ? -1 : (k * Y + j) * X + i; };
+  while (X * Y * Z > MAX_CELLS) { c *= 1.25; [X, Y, Z] = dims(); }
+  const grid = new Uint8Array(X * Y * Z), XY = X * Y, per = 1 / c, ox = PAD - lo[0] * per, oy = PAD - lo[1] * per, oz = PAD - lo[2] * per;
   for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t] * 3, b = idx[t + 1] * 3, d = idx[t + 2] * 3;
-    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[d] - pos[a], vy = pos[d + 1] - pos[a + 1], vz = pos[d + 2] - pos[a + 2];
-    const s = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) / (c * 0.9)));
-    for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++) { const p = i / s, q = j / s, g = cell(pos[a] + ux * p + vx * q, pos[a + 1] + uy * p + vy * q, pos[a + 2] + uz * p + vz * q); if (g >= 0) grid[g] = 1; }
+    let a = idx[t] * 3, b = idx[t + 1] * 3, d = idx[t + 2] * 3;
+    // Идём рядами вдоль самой длинной стороны: тонкие длинные грани труб и пластин стоят столько, сколько занимают клеток
+    const ab = edge(pos, a, b), bd = edge(pos, b, d), da = edge(pos, d, a);
+    if (bd > ab && bd >= da) { const e = a; a = b; b = d; d = e; } else if (da > ab) { const e = a; a = d; d = b; b = e; }
+    const ax = pos[a] * per + ox, ay = pos[a + 1] * per + oy, az = pos[a + 2] * per + oz, ux = pos[b] * per + ox - ax, uy = pos[b + 1] * per + oy - ay, uz = pos[b + 2] * per + oz - az, vx = pos[d] * per + ox - ax, vy = pos[d + 1] * per + oy - ay, vz = pos[d + 2] * per + oz - az, l2 = ux * ux + uy * uy + uz * uz;
+    const k = l2 > 0 ? (ux * vx + uy * vy + uz * vz) / l2 : 0, along = Math.sqrt(l2) / 0.9, rows = Math.max(1, Math.ceil(Math.hypot(vx - ux * k, vy - uy * k, vz - uz * k) / 0.9));
+    for (let j = 0; j <= rows; j++) {
+      const q = j / rows, w = 1 - q, m = Math.max(1, Math.ceil(along * w)), x = ax + vx * q, y = ay + vy * q, z = az + vz * q;
+      for (let i = 0; i <= m; i++) { const p = (i / m) * w; grid[((z + uz * p) | 0) * XY + ((y + uy * p) | 0) * X + ((x + ux * p) | 0)] = 1; }
+    }
   }
   let blind = false;
   /** Доля закрытого неба; blind — не видно вообще ничего. */
-  const look = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
-    x += nx * c * 1.5; y += ny * c * 1.5; z += nz * c * 1.5; let hit = 0, all = 0; blind = true;
+  const look = (px: number, py: number, pz: number, nx: number, ny: number, nz: number) => {
+    const x = px * per + ox + nx * 1.5, y = py * per + oy + ny * 1.5, z = pz * per + oz + nz * 1.5; let hit = 0, all = 0; blind = true;
     for (let k = 0; k < RAYS; k++) {
-      const dx = DX[k], dy = DY[k], dz = DZ[k], w = dx * nx + dy * ny + dz * nz; if (w < 0.12) continue;
-      all += w; let free = true;
-      for (let s = 0; s < STEPS.length; s++) { const d = STEPS[s] * c, g = cell(x + dx * d, y + dy * d, z + dz * d); if (g >= 0 && grid[g]) { hit += w * WEIGHT[s]; free = false; break; } }
-      if (free) blind = false;
+      const w = DX[k] * nx + DY[k] * ny + DZ[k] * nz; if (w < 0.12) continue;
+      all += w; let s = 0;
+      for (let i = k * FAR; s < FAR; s++, i++) if (grid[((z + RZ[i]) | 0) * XY + ((y + RY[i]) | 0) * X + ((x + RX[i]) | 0)]) { hit += w * WEIGHT[s]; break; }
+      if (s === FAR) blind = false;
     }
     return all > 0 ? hit / all : 0;
   };

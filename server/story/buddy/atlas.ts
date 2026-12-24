@@ -68,8 +68,8 @@ export class Atlas {
     const t0 = performance.now();
     this.count = nav.count;
     // Сетка держит свои рёбра закрытыми: читаем их через скобки и ничего в ней не меняем.
-    this.edgeStart = nav['edgeStart']; this.edgeTo = nav['edgeTo']; this.edgeKind = nav['edgeKind']; this.edgeGlass = nav['edgeGlass']; this.edgeCost = nav['edgeCost'];
-    this.cellStart = nav['cellStart']; this.nx = nav['nx']; this.nz = nav['nz']; this.x0 = nav['x0']; this.z0 = nav['z0'];
+    this.edgeStart = nav.edgeStart; this.edgeTo = nav.edgeTo; this.edgeKind = nav.edgeKind; this.edgeGlass = nav.edgeGlass; this.edgeCost = nav.edgeCost;
+    this.cellStart = nav.cellStart; this.nx = nav.nx; this.nz = nav.nz; this.x0 = nav.x0; this.z0 = nav.z0;
     this.zoneOf = new Uint16Array(this.count); this.firstAt = new Int32Array(this.count);
     this.isle = new Int32Array(this.count).fill(-1);
     this.isleSize = this.islands();

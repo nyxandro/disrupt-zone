@@ -4,7 +4,7 @@ import { gBox } from '../../gfx/kit';
 import { label } from '../model/atlas';
 import type { Tube } from '../model/body';
 import { Body, GRIP, SIDES, chrome, denim, flesh, gold, jersey, leather, lit, metal, paper, rib, rubbery, shell, skinned, strands, vinyl } from '../model/body';
-import { fold, hem, patchOn, tape } from '../model/cloth';
+import { fold, hem, tape } from '../model/cloth';
 import { Profile } from '../model/field';
 import { hand } from '../model/hand';
 import { ears, neck, skull } from '../model/head';
@@ -13,7 +13,7 @@ import { smooth } from '../model/sculpt';
 import type { P3 } from '../model/shapes';
 import { HeadShape, ball, bead, cyl, loft, ringGeo, tube } from '../model/shapes';
 import type { MakePlan } from './index';
-import { bracelet, flat, lock, warp, watch } from './parts';
+import { bracelet, flat, lock, rearPocket, warp, watch } from './parts';
 
 export const ilon: MakePlan = (hero) => {
   const b = new Body(hero), { s, atlas } = b, c = b.def.colors, tone = flesh(c.skin), skin = skinned(tone), tee = jersey(BLACK), red = vinyl(c.accent, 0.35), jeans = denim('#34496f'), edge = rib('#23262f');
@@ -45,11 +45,12 @@ export const ilon: MakePlan = (hero) => {
   const collar: P3[] = Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return [Math.cos(a) * 0.101, 1.392 + Math.max(0, -Math.sin(a)) * 0.022 - Math.max(0, Math.sin(a)) * 0.014, -Math.sin(a) * 0.094]; });
   s.add(tube(collar, 0.0115, { seg: 6, steps: 26, closed: true, flat: 1.35 }), { ...edge, color: c.accent }, { bone: 'chest', placed: true, turn: true });
 
-  b.slacks({ rings: [{ y: 0.735, rx: 0.16, zf: 0.11, zb: 0.122, p: 2.4 }, { y: 0.79, rx: 0.19, zf: 0.131, zb: 0.143, p: 2.5 }, { y: 0.86, rx: 0.188, zf: 0.134, zb: 0.132, p: 2.6 }], look: jeans, leg: LEG, end: 0.665, crumple: 0.7, fan: 1 });
+  b.slacks({ rings: [{ y: 0.735, rx: 0.16, zf: 0.11, zb: 0.122, p: 2.4 }, { y: 0.79, rx: 0.19, zf: 0.131, zb: 0.143, p: 2.5 }, { y: 0.86, rx: 0.188, zf: 0.134, zb: 0.132, p: 2.6 }], look: jeans, leg: LEG, end: 0.665, crumple: 0.7, fan: 1, tuck: 0.812 });
   // Ремень с барской пряжкой, хлястики.
-  b.belt(rings, 0.842, [[-0.004, 0.018], [0.0055, 0.0165], [0.007, 0.012], [0.007, -0.012], [0.0055, -0.0165], [-0.004, -0.018]], leather('#6a3b22', 0.4), { seam: (_u, v, _w, h) => Math.min(v, 1 - v) * h - 0.006 });
-  s.add(gBox(0.082, 0.056, 0.012, 0.005, 1), gold, { bone: 'hips', at: [0, -0.018, -0.163] }); s.add(gBox(0.068, 0.042, 0.006, 0, 1), vinyl('#181a22', 0.25), { bone: 'hips', at: [0, -0.018, -0.1685] });
-  for (const k of SIDES) s.add(cyl(1, 1, 1, 6), gold, { bone: 'hips', at: [0, -0.018, -0.172], rot: [0, 0, k * 0.72], scale: [0.0052, 0.05, 0.004] });
+  b.belt(rings, 0.842, [[-0.004, 0.018], [0.007, 0.0165], [0.0088, 0.012], [0.0088, -0.012], [0.007, -0.0165], [-0.004, -0.018]], leather('#6a3b22', 0.4), { seam: (_u, v, _w, h) => Math.min(v, 1 - v) * h - 0.006 });
+  const clasp = b.pinned([0, 0.842, -0.16]);
+  s.add(gBox(0.082, 0.056, 0.012, 0.005, 1), gold, { bone: 'hips', weigh: clasp, at: [0, -0.018, -0.163] }); s.add(gBox(0.068, 0.042, 0.006, 0, 1), vinyl('#181a22', 0.25), { bone: 'hips', weigh: clasp, at: [0, -0.018, -0.1685] });
+  for (const k of SIDES) s.add(cyl(1, 1, 1, 6), gold, { bone: 'hips', weigh: clasp, at: [0, -0.018, -0.172], rot: [0, 0, k * 0.72], scale: [0.0052, 0.05, 0.004] });
 
   const arm: Tube = [[0, 0.076], [-0.08, 0.08], [-0.14, 0.08], [-0.21, 0.071], [-0.27, 0.066], [-0.33, 0.071], [-0.4, 0.063], [-0.455, 0.0505], [-0.495, 0.046], [-0.53, 0.037]];
   for (const side of SIDES) {
@@ -61,12 +62,11 @@ export const ilon: MakePlan = (hero) => {
     if (side < 0) watch(b, side, limb, 0.448, metal('#e8b13c', 0.25), gold, lit('#1a9fc4', 0.6)); else bracelet(b, side, limb, 0.45, 0.013, 0.005, rubbery('#e23b3b', 0.5));
     // Подвороты с изнанкой.
     b.cuff(side, true, LEG, 0.645, [[-0.004, 0.032], [0.005, 0.03], [0.0085, 0.024], [0.0085, -0.02], [0.005, -0.029], [-0.004, -0.03], [-0.007, -0.02], [-0.0075, 0.02]], { ...denim('#93a9cf'), crumple: 0.5 }, { seam: (_u, v, _w, h) => Math.min(Math.abs(v * h - 0.062), h - v * h) });
-    sneaker(b, side, { scale: 1.16, upper: leather('#f1eee6', 0.46), sole: rubbery('#f6f4ee', 0.6), toe: rubbery(c.accent, 0.42), trim: leather('#23262f', 0.4), lace: { color: '#15161c', rough: 0.8 }, loose: side < 0 });
-    // Задние карманы.
-    s.add(patchOn(b.pants, [side * 0.112, 0.765, 0.26], [-side * 0.25, 0, -1], 0.14, 0.13, 0.0045, { corner: 9, ny: 4, shape: (x, y) => [x * (0.94 + y * 0.06), y < -0.6 ? y + 0.2 * Math.abs(x) - 0.05 : y] }), jeans, { bone: 'hips', placed: true, weigh: b.weighPants, seam: (u, v, w, h) => Math.min(Math.min(u, 1 - u) * w, Math.min(v, 1 - v) * h) });
+    b.ankle(side, rib('#f1eee6'), 1.16); sneaker(b, side, { scale: 1.16, upper: leather('#f1eee6', 0.46), sole: rubbery('#f6f4ee', 0.6), toe: rubbery(c.accent, 0.42), trim: leather('#23262f', 0.4), lace: { color: '#15161c', rough: 0.8 }, loose: side < 0 });
+    rearPocket(b, side, jeans);
     // Дуги передних карманов с заклёпками.
     s.add(tape(b.pants, [[side * 0.1, 0.83, -0.12], [side * 0.112, 0.795, -0.115], [side * 0.15, 0.775, -0.09]], 0.009, 0.003, { steps: 6, across: 2 }), jeans, { bone: 'hips', placed: true, weigh: b.weighPants, seam: (u, _v, w) => u * w });
-    s.add(bead(1), metal('#c98046', 0.3), { bone: 'hips', at: [side * 0.106, -0.077, -0.121], scale: 0.0055 });
+    s.add(bead(1), metal('#c98046', 0.3), { bone: 'hips', at: [side * 0.106, -0.077, -0.121], scale: 0.0055, weigh: b.pinned([side * 0.106, 0.783, -0.121], b.weighPants) });
   }
   // Ценник, который забыли срезать: скромная вещь для скромного человека.
   s.bone('tag', 'chest', [0.03, 0.247, 0.1]);

@@ -15,8 +15,9 @@ import { speakerFace } from './speakers';
 import { MAX_STARS, star } from './stars';
 import { rank } from './storymenu';
 
-/** seconds — сколько до отъезда; took — за сколько прошли, если игра это сообщила: иначе знаем только рекорд. */
-type Result = NonNullable<Parameters<UI['finish']>[0]> & { took?: number };
+type Result = NonNullable<Parameters<UI['finish']>[0]>;
+/** В горячке после босса Enter могут нажать мимоходом, а он увозит весь отряд: первые мгновения не слушаем, мс. */
+const DEAF_MS = 2500;
 const MAX_AWARDS = 6;
 const PRAISE = ['Премия: выговор без занесения', 'Премию урезали, но она была', 'Премия полная. Распишись за воздух'];
 /** Расчётный листок: ставки за настоящие подвиги отряда. Остаток всегда один и тот же. */
@@ -50,7 +51,7 @@ const stat = (label: string, value: string, note: string) => h('div', 'dz-fin-n'
 export function createFinish(ctx: Ctx) {
   const el = h('div', 'dz-fin'), on = new Flag(el, 'is-on');
   const table = createSquadTable(false), left = new Live(h('b', 'dz-fin-c'));
-  let next: StoryLevel | null = null, isOpen = false, pressed = false, last = 0, blocked = () => false;
+  let next: StoryLevel | null = null, isOpen = false, openedAt = 0, pressed = false, last = 0, blocked = () => false;
   /** Успехи до этого прохождения и вместе с ним. */
   let before: StoryProgress = {}, after: StoryProgress = {};
   const goText = new Live(h('span')), go = ctx.snd.button('', 'dz-btn dz-btn-go dz-fin-go', () => leave());
@@ -67,14 +68,12 @@ export function createFinish(ctx: Ctx) {
   addEventListener('keydown', (e) => {
     if (!isOpen || (e.code !== 'Enter' && e.code !== 'NumpadEnter') || blocked()) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!e.repeat) { ctx.snd.play('uiClick'); leave(); }
+    if (!e.repeat && performance.now() - openedAt > DEAF_MS) { ctx.snd.play('uiClick'); leave(); }
   }, true);
 
   const timing = (r: Result, level: StoryLevel): HTMLElement => {
-    const was = before[level.key], now = after[level.key];
-    if (r.took !== undefined) return stat('Время', clock(r.took), !was || r.took < was.best ? 'личный рекорд' : `лучшее ${clock(was.best)}`);
-    if (!now) return stat('Время', '—', 'часы украли');
-    return !was || now.best < was.best ? stat('Время', clock(now.best), 'личный рекорд') : stat('Лучшее время', clock(now.best), 'сегодня медленнее');
+    const was = before[level.key];
+    return stat('Время', clock(r.took), !was || r.took < was.best ? 'личный рекорд' : `лучшее ${clock(was.best)}`);
   };
   const body = (r: Result, level: StoryLevel) => {
     const { players } = r;
@@ -112,7 +111,7 @@ export function createFinish(ctx: Ctx) {
     /** Уехать не вышло: кнопка снова живая. */
     retry() { pressed = false; go.classList.remove('is-busy'); goText.set('Ехать сейчас'); },
     show(r: Result | null) {
-      isOpen = r !== null; on.set(isOpen);
+      isOpen = r !== null; openedAt = performance.now(); on.set(isOpen);
       if (!r) { el.replaceChildren(); return; }
       const level = levelOf(r.level);
       next = r.next === null ? null : nextLevel(level.key);
