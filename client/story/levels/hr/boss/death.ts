@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { clamp01, ease } from '../../../../gfx/kit';
 import { J } from '../../../mobs/people/pose';
-import { seg } from './paint';
+import { GROWN, seg } from './paint';
 import type { General } from './view';
 
 export const DEATH = 8.4;
@@ -28,10 +28,10 @@ export function dying(g: General, dt: number, T: number): void {
   g.bone('phone').scale.setScalar(1e-4); g.bone('fan').scale.setScalar(1e-4); g.fingers(dt, t); g.mood(T < HIT ? 'shock' : 'dead'); if (T > HIT && T < 5.4) for (const n of ['pupL', 'pupR']) g.bone(n).rotation.set(Math.sin(t * 9 * (n === 'pupL' ? 1 : -1)) * 0.45, Math.cos(t * 9) * 0.45, 0);
   if (at(was, T, 0.1)) g.sound('yell', 1, 1.3);
   if (at(was, T, 0.85)) g.sound('charge', 1, 1.3);
-  if (at(was, T, HIT)) { const p0 = g.headAt(); g.bone('mark').scale.setScalar(1); g.sound('stamp', 1, 0.55); g.sound('slam', 1, 0.8); scene.shake(p0, 1); g.papers.burst(p0, 40, 12, 8); scene.fx.burst('confetti', new THREE.Vector3(p0[0] - 1.5, p0[1] + 1, p0[2])); }
+  if (at(was, T, HIT)) { const p0 = g.headAt(); g.bone('mark').scale.setScalar(1); g.sound('stamp', 1, 0.55); g.sound('slam', 1, 0.8); scene.shake(p0, 1); g.papers.burst(p0, 40, 15, 9); scene.fx.burst('confetti', new THREE.Vector3(p0[0] - 1.5, p0[1] + 1, p0[2])); }
   // Тело уходит в бумагу, вихрь поднимается от туфель к причёске.
   const gone = seg(3.7, 5.9, T); g.u.uGhost.value = gone * 2.7; if (gone > 0.9) g.bone('hips').scale.setScalar(1);
-  if (T > 3.2 && T < 6.1) { const n = Math.floor(T * 100) - Math.floor(was * 100); g.papers.swirl(f.x, f.z, f.y + 0.6 + seg(3.2, 5.8, T) * 14.2, 2.9 + Math.sin(T * 3) * 0.7, n); if (Math.floor(T * 5) !== Math.floor(was * 5)) { g.sound('throw', 0.8, 0.5 + (T - 3) * 0.25, [f.x, f.y + 5, f.z]); scene.shake([f.x, f.y, f.z], 0.3); } }
+  if (T > 3.2 && T < 6.1) { const n = Math.floor(T * 100) - Math.floor(was * 100); g.papers.swirl(f.x, f.z, f.y + 0.6 + seg(3.2, 5.8, T) * 14.2 * GROWN, (2.9 + Math.sin(T * 3) * 0.7) * GROWN, n); if (Math.floor(T * 5) !== Math.floor(was * 5)) { g.sound('throw', 0.8, 0.5 + (T - 3) * 0.25, [f.x, f.y + 5, f.z]); scene.shake([f.x, f.y, f.z], 0.3); } }
   if (T > 3.6 && T < 7.6 && Math.floor(T * 6) !== Math.floor(was * 6)) scene.fx.burst('confetti', v.set(f.x - 3 - Math.random() * 9, f.y + 6 + Math.random() * 8, f.z + (Math.random() - 0.5) * 18));
   // Чеширская улыбка: растёт, покачивается, роняет себя на пол.
   const mouth = g.face.mouth.mesh, fall = clamp01((T - FALL) / 0.62), big = 1 + 0.7 * seg(4.6, 6, T), drop = ease.in(fall) * 10.6, over = Math.max(0, T - FALL - 0.62), hop = Math.abs(Math.sin(over * 9)) * 1.5 * Math.exp(-over * 3.4);

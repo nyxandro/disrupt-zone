@@ -141,22 +141,24 @@ guard('x', 9, 15, -5.95, 4); guard('x', 13, 15, -5.95, 4); guard('z', 4, 15, 4, 
 // Через северный поручень (z = 4) влетает четвёртая труба — она проходит на 17 м, поэтому там стенка низкая.
 box('clip', 4, 16.02, 3.94, 12 - T, 16.55, 4.06); rail('x', 18, 15, 4, 12 - T); rail('z', 4, 15, 4, 9); rail('z', 4, 15, 13, 18); for (const z of [9, 13]) rail('x', z, 15, -5.95, 4);
 
-// ───────────────────────── Д. Кабинет: x 12…62, z −11…33, пол 15, потолок 37 ─────────────────────────
-export const OFFICE = { x0: 12, x1: 62, z0: -11, z1: 33, y: 15, h: 37, cx: 37, cz: 11 } as const;
+// ───────────────────────── Д. Кабинет: x 12…62, z −11…33, пол 15, потолок 43 ─────────────────────────
+export const OFFICE = { x0: 12, x1: 62, z0: -11, z1: 33, y: 15, h: 43, cx: 37, cz: 11 } as const;
 const Y = OFFICE.y;
 /** Плиты пола, которые проваливаются в третьей фазе: середина. */
 export const SLABS = [[28.5, 2.5], [28.5, 19.5], [39, -1], [39, 23]] as const;
 export const SLAB = 3.5;
 const holes = SLABS.map(([x, z]) => [x - SLAB, z - SLAB, x + SLAB, z + SLAB] as const);
-deck(['hr:parquet', 12, -11, 62, 33], Y - 0.5, Y, [['hr:royalrun', 12, 8.4, 44, 13.6], ['hr:gold', 12, 8.2, 44, 8.4], ['hr:gold', 12, 13.6, 44, 13.8], ['hr:royal', 44, -2, 62, 24]], holes);
+deck(['hr:parquet', 12, -11, 62, 33], Y - 0.5, Y, [['hr:royalrun', 12, 8.4, 43, 13.6], ['hr:gold', 12, 8.2, 43, 8.4], ['hr:gold', 12, 13.6, 43, 13.8], ['hr:royal', 43, -4.6, 62, 26.6]], holes);
 box('hr:royalceil', 12, OFFICE.h, -11, 62, OFFICE.h + 0.3, 33);
 room('z', 12, -11, 33, Y, 30, ['hr:mintwall', 'hr:royalwall'], [door(8.8, 13.2, Y, 4), view(-8, 5, 20.6, 28, 4), view(17, 30, 20.6, 28, 4)], ['hr:mintwall', 'hr:royalwall']);
 plan.wall('z', 12, -11, 33, { mat: 'hr:royalwall', y0: 30, y1: OFFICE.h });
-for (const z of [-11, 33]) room('x', z, 12, 62, Y, OFFICE.h, 'hr:royalwall', [view(17, 57, 21.4, 34.6, 12)], 'hr:royalwall');
-room('z', 62, -11, 33, Y, OFFICE.h, 'hr:royalwall', [view(-6, 28, 16.4, 35, 10)], 'hr:royalwall');
+for (const z of [-11, 33]) room('x', z, 12, 62, Y, OFFICE.h, 'hr:royalwall', [view(17, 57, 21.4, OFFICE.h - 2.4, 12)], 'hr:royalwall');
+room('z', 62, -11, 33, Y, OFFICE.h, 'hr:royalwall', [view(-6, 28, 16.4, OFFICE.h - 2, 10)], 'hr:royalwall');
 for (const [x, z] of [[23, -4.4], [23, 26.4], [34.2, -7], [34.2, 29]] as const) pillar(x, z, Y, OFFICE.h, 0.8, 'hr:royalpillar');
 /** Тумбы исполинского стола: столешница между ними — ворота desk, она улетает. */
-export const DESK = { x0: 46, x1: 50.4, z0: 1.6, z1: 20.4, y: Y + 3.7, leg: 3.4 } as const;
+export const DESK = { x0: 43.9, x1: 50.5, z0: -3.6, z1: 25.6, y: Y + 5.9, leg: 5.2 } as const;
+/** Где сидит хозяйка и стоит её кресло. */
+export const SEAT_X = 53.6;
 box('hr:deskwood', DESK.x0, Y, DESK.z0, DESK.x1, DESK.y - 0.5, DESK.z0 + DESK.leg); box('hr:deskwood', DESK.x0, Y, DESK.z1 - DESK.leg, DESK.x1, DESK.y - 0.5, DESK.z1);
 // Невидимый потолок над залом: взрывом под ноги не вылететь за люстры и на карнизы.
 box('clip', 12 + T, OFFICE.h - 6, -11 + T, 62 - T, OFFICE.h - 5.7, 33 - T);
@@ -192,7 +194,7 @@ export const PADS: PadDef[] = [
 ];
 export const FLOWS: FlowDef[] = LANES.map((l, i) => ({ id: `c_belt${i}`, kind: 'belt', look: 'belt', min: [BELT.pit0 - 0.4, 0.02, l.z - LANE], max: [BELT.pit1 + 0.4, 1.4, l.z + LANE], v: [l.v, 0, 0] }));
 /** Штампы: на первой ленте редкие, на второй частые, на третьей два против хода. */
-const stamp = (id: string, x: number, z: number, phase: number, rest: number, warn = 0.85): HazardDef => ({ id, look: 'stamp:ОТКАЗ', at: [x, 0.02, z], box: [-1.15, 0, -LANE + 0.1, 1.15, 2, LANE - 0.1], dmg: 26, warn, on: 0.45, rest, phase });
+const stamp = (id: string, x: number, z: number, phase: number, rest: number, warn = 0.85): HazardDef => ({ id, look: 'stamp:ОТКАЗ', at: [x, 0.02, z], box: [-1.15, 0, -LANE + 0.1, 1.15, 2, LANE - 0.1], dmg: 20, warn, on: 0.45, rest, phase });
 export const STAMPS: HazardDef[] = [
   stamp('c_st0', -11.6, LANES[0].z, 0, 1.9), stamp('c_st1', -0.6, LANES[0].z, 1.6, 1.9),
   stamp('c_st2', -13, LANES[1].z, 0, 1.5), stamp('c_st3', -1, LANES[1].z, 0.8, 1.5), stamp('c_st4', 2.4, LANES[1].z, 2.2, 1.5),

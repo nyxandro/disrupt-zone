@@ -48,6 +48,8 @@ export class StoryStage implements Stage {
   private film: Track | null = null;
   private jets = false;
   private waves: WaveRun[] = [];
+  /** Зоны, где сценарий сейчас ждёт отряд. */
+  private readonly awaited: Zone[] = [];
   private chief: MobBody | null = null;
   private snap!: { machines: MachineSnap; hands: HandSnap; jets: boolean; owners: ReadonlySet<string> };
   private readonly sections: readonly Section[];
@@ -68,7 +70,7 @@ export class StoryStage implements Stage {
       few: () => this.waves.flatMap((w) => w.few()),
       all: () => [...this.waves.flatMap((w) => w.alive()), ...(this.chief && this.chief.def.move !== 'script' && this.chief.def.move !== 'fly' ? [this.chief] : [])],
     });
-    this.strays = new Strays(h, this.hands, this.rescue, (text) => this.say('clip', text));
+    this.strays = new Strays(h, this.hands, this.rescue, { hint: (text) => this.say('clip', text), calls: () => this.chief ? [] : this.awaited, base: () => this.sections[this.section].spawn[0] });
     m.onLoot = (at, def) => this.supplies.drop(lootFor(h.squad, def.hp, h.rnd()), at);
     const { story } = h.state;
     story.level = h.level.key; story.hard = h.hard; story.sections = this.sections.length;
@@ -81,6 +83,7 @@ export class StoryStage implements Stage {
   get hard() { return this.h.hard; }
   get size() { return this.h.size; }
   get squad() { return this.h.squad; }
+  get everyone(): readonly Player[] { return [...this.h.state.players.values()].filter((p) => p.alive); }
   get mobs() { return this.m.list; }
   rnd() { return this.h.rnd(); }
   private get story() { return this.h.state.story; }
@@ -142,7 +145,7 @@ export class StoryStage implements Stage {
   private quiet() {
     const { story } = this;
     this.flows.clear();
-    this.waves = [];
+    this.waves = []; this.awaited.length = 0;
     this.guides.clear(); this.strays.reset();
     story.goal = story.hint = story.boss = ''; story.have = story.need = 0; story.until = 0;
   }
@@ -230,6 +233,7 @@ export class StoryStage implements Stage {
   inside(z: Zone): Player[] { return this.squad.filter((p) => inZone(z, p.x, p.y, p.z)); }
   *reach(z: Zone, who: 'all' | 'any' = 'all'): Flow {
     const go = zoneCenter(z), off = this.guides.want(() => ({ go }));
+    this.awaited.push(z);
     try {
       for (let late = 0; ; yield) {
         const here = this.inside(z), { squad } = this;
@@ -239,7 +243,7 @@ export class StoryStage implements Stage {
         for (const p of squad) if (!here.includes(p)) this.place(p, [here[0].x, here[0].y, here[0].z], here[0].yaw);
         return;
       }
-    } finally { off(); }
+    } finally { off(); const i = this.awaited.indexOf(z); if (i >= 0) this.awaited.splice(i, 1); }
   }
   hurt(p: Player, dmg: number, o: Parameters<Stage['hurt']>[2] = {}) {
     if (!p.alive || p.downT > 0 || p.shieldT > 0 || this.paused) return;
@@ -256,7 +260,7 @@ export class StoryStage implements Stage {
     if (v[1] > 0) { p.vy = Math.max(p.vy, v[1]); p.grounded = false; }
     if (p.ride > 0 && Math.hypot(v[0], v[1], v[2]) > 4) p.ride = 0;
   }
-  place(p: Player, at: V3, yaw?: number) { this.rescue.put(p, at, yaw); }
+  place(p: Player, at: V3, yaw?: number) { this.rescue.put(p, at, yaw); this.crew.of(p).safe = [...at]; }
   jetpacks(on: boolean) {
     this.jets = on;
     for (const p of this.h.state.players.values()) {

@@ -40,7 +40,8 @@ const RANGE = 42;
 const BUDGET = 4;
 /** Больше кусков от одного предмета не летит: самая мелочь уходит в крошку. */
 const FLY = 14;
-let warmed = false;
+let left = 16;
+const tried = new Set<string>();
 const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler();
 
 export class Breakage {
@@ -75,7 +76,6 @@ export class Breakage {
       if (textured(source)) this.skin(fold.material, map); else if (map) sampler(map);
     }
     this.group.add(this.puffs.mesh);
-    this.warm();
   }
 
   /** Материал картинки по её сведённому материалу; одинаковые картинки получают один номер. */
@@ -99,17 +99,17 @@ export class Breakage {
     return m;
   }
 
-  /** Первые расколы браузер выполняет ещё не разогнанным кодом, вшестеро медленнее: разминаемся под экраном загрузки, на предметах разных видов. */
-  private warm(): void {
-    if (warmed) return;
-    let left = 16; const seen = new Set<string>();
-    for (const [i, p] of this.o.map.props.entries()) {
-      if (!left || seen.has(p.kind) || !breakable(p.kind)) continue;
-      seen.add(p.kind);
-      const b = this.split(i, [p.x, p.y + 0.3, p.z], false);
-      if (b?.shards.length) { this.bundle(b).geometry.dispose(); left--; }
-    }
-    warmed = left === 0;
+  /**
+   * Первые расколы браузер выполняет ещё не разогнанным кодом, вшестеро медленнее: разминаемся до боя, на предметах разных видов.
+   * За вызов — один раскол; false — размялись.
+   */
+  limber(): boolean {
+    const { props } = this.o.map, i = left > 0 ? props.findIndex((p) => !tried.has(p.kind) && breakable(p.kind)) : -1;
+    if (i < 0) return false;
+    const p = props[i], b = this.split(i, [p.x, p.y + 0.3, p.z], false);
+    tried.add(p.kind);
+    if (b?.shards.length) { this.bundle(b).geometry.dispose(); left--; }
+    return true;
   }
 
   private far(i: number): boolean { const p = this.o.map.props[i]; return this.eye.distanceTo(v.set(p.x, p.y, p.z)) > RANGE; }

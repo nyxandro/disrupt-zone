@@ -133,5 +133,6 @@
 .dz-load-b { width: calc(var(--u) * 400); height: calc(var(--u) * 18); padding: calc(var(--u) * 4); border-radius: calc(var(--u) * 9); background: var(--lid-3); overflow: hidden; }
 .dz-load-b i { display: block; width: 34%; height: 100%; border-radius: calc(var(--u) * 5); background: var(--yellow); animation: dz-slide 1.4s ease-in-out infinite alternate; }
 @keyframes dz-slide { to { transform: translateX(194%); } }
+.dz-load-b.is-known i { width: 100%; animation: none; transform: translateX(var(--k)); transition: transform .5s ease-out; }
 .dz-load-t { font: 400 calc(var(--u) * 20)/1.2 var(--head); }
 .dz-load-j { color: var(--soft); }

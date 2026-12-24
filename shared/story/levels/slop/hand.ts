@@ -3,13 +3,15 @@
  * по этим же формулам клиент крутит кости, поэтому пули попадают туда, где палец нарисован.
  *
  * Ладонь в своей системе: начало — запястье, +Y — к пальцам, ладонная сторона смотрит в -Z.
- * p0 — наклон вперёд, рад (0 — торчит вверх, π/2 — лежит); p1 — высота запястья над ареной, м; p2 — сжатие кулака 0..1;
+ * p0 — наклон вперёд, рад (0 — торчит вверх, π/2 — лежит); p1 — высота запястья над ареной; p2 — сжатие кулака 0..1;
  * p3 — маска загнутых пальцев (бит 0 — большой); p4 — насколько вылез шестой, 0..1; p5 — поворот вокруг своей оси, рад;
  * p6 — крен вбок, рад, а на ходу — фаза шага; p7 — номер горящего кольца 1..5, плюс GAIT, если рука идёт на пальцах.
  */
 import { MOB, type HitPart, type MobPose } from '../../mobs';
 
 type V = readonly [number, number, number];
+/** Во сколько раз рука больше чисел ниже: суставы и позы p0..p7 — в её собственной мерке, в метры переводят здесь и у клиента. */
+export const SIZE = 1.5;
 /** Прибавка к p7: рука ходит на пальцах. */
 export const GAIT = 10;
 export interface Finger { base: V; /** Растопырен вбок и довёрнут внутрь, рад. */ splay: number; turn: number; len: V; r: V }
@@ -71,9 +73,9 @@ const RINGS = ['ring1', 'ring2', 'ring3', 'ring4', 'ring5'] as const;
 /** Зоны попадания: ладонь и предплечье почти не чувствуют, кольцо на очереди — да, ногти — немного, шестой палец — слабое место. */
 export function handParts(m: MobPose, out: HitPart[]): void {
   const open = (m.flags & MOB.OPEN) !== 0, walk = m.p7 >= GAIT, ring = Math.round(m.p7) % GAIT;
-  const put = (x: number, y: number, z: number, r: number, mult: number, name: string, crit?: boolean) => { fromPalm(m, x, y, z, at); out.push({ x: at[0], y: at[1], z: at[2], r, mult, name, crit }); };
+  const put = (x: number, y: number, z: number, r: number, mult: number, name: string, crit?: boolean) => { fromPalm(m, x, y, z, at); out.push({ x: at[0] * SIZE, y: at[1] * SIZE, z: at[2] * SIZE, r: r * SIZE, mult, name, crit }); };
   put(0, 1.5, 0, 2.05, 0.3, 'palm'); put(0, 3.6, 0, 2.15, 0.3, 'palm');
-  if (!walk) { fromPalm(m, 0, 0, 0, at); out.push({ x: at[0] * 0.6, y: Math.max(0.6, at[1] - 1.6), z: at[2] * 0.6 + 0.2, r: 1.5, mult: 0.2, name: 'arm' }); }
+  if (!walk) { fromPalm(m, 0, 0, 0, at); out.push({ x: at[0] * 0.6 * SIZE, y: Math.max(0.6, at[1] - 1.6) * SIZE, z: (at[2] * 0.6 + 0.2) * SIZE, r: 1.5 * SIZE, mult: 0.2, name: 'arm' }); }
   for (let n = 0; n < 5; n++) {
     joints(m, n, J);
     const f = FINGERS[n], hot = ring === n + 1;

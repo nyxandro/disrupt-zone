@@ -8,6 +8,7 @@ import { Spring, clamp01, damp, ease } from '../../../../gfx/kit';
 import { fuse, liveMaterial } from '../../../../world/props/factoryKit';
 import { NOISE, AIR } from '../air';
 import { SEA_Y } from '../sky';
+import { BIG } from '../../../../../shared/story/levels/cloud/spots';
 import { plan, trunk, type WBone } from './body';
 import { hide, rimmed } from './skin';
 import { Spray } from './spray';
@@ -32,7 +33,7 @@ export class WhaleView implements MobView {
   private readonly rest = {} as Record<WBone, THREE.Vector3>;
   private readonly meshes: THREE.SkinnedMesh[] = [];
   private readonly hide = hide(); private readonly iron: THREE.MeshStandardMaterial; private readonly ironFx: ReturnType<typeof rimmed>;
-  private readonly spray = new Spray(); private readonly fount: THREE.Mesh; private readonly fk = { value: 0 };
+  private readonly spray = new Spray(BIG); private readonly fount: THREE.Mesh; private readonly fk = { value: 0 };
   private readonly board: THREE.Mesh; private readonly led: THREE.CanvasTexture; private shown = ''; private bill = 1234567; private due = 0;
   private readonly ropes: THREE.Mesh[]; private readonly hooked: (THREE.Vector3 | null)[] = [null, null]; private readonly snap = [0, 0];
   private act = -1; private at = 0; private dead = -1; private bang = 0; private smokeT = 0; private sunk = false; private wasY = NaN; private flashK = 0;
@@ -47,13 +48,13 @@ export class WhaleView implements MobView {
     const add = (g: THREE.BufferGeometry, m: THREE.Material, shade: boolean) => { const o = new THREE.SkinnedMesh(g, m); o.frustumCulled = false; o.castShadow = shade && !ghost; o.receiveShadow = !ghost; this.inner.add(o); o.bind(sk, new THREE.Matrix4()); this.meshes.push(o); };
     for (const p of parts) { const main = !!p.geometry.getAttribute('aGlow'); add(p.geometry, main ? this.iron : p.material, main); }
     add(body, this.hide.m, true);
-    this.inner.position.y = AXIS_Y; for (const o of this.inner.children) o.position.y -= AXIS_Y; this.root.add(this.inner);
+    this.inner.position.y = AXIS_Y; for (const o of this.inner.children) o.position.y -= AXIS_Y; const big = new THREE.Group(); big.scale.setScalar(BIG); big.add(this.inner); this.root.add(big);
     // Счётчик на лбу: сумма только растёт.
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 176; this.led = new THREE.CanvasTexture(cv); this.led.colorSpace = THREE.SRGBColorSpace;
     this.board = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 1.28).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false })); this.board.position.set(0, 8.02 - 4.6, -11.4 + 5.6); this.board.rotation.set(-0.62, 0, 0); this.board.translateZ(-0.19); this.b.head.add(this.board); this.count(0);
     this.fount = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.42, 6.5, 16, 10, true).translate(0, 3.25, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: { ...AIR, uK: this.fk }, vertexShader: 'uniform float uT, uK; varying vec2 vU; void main(){ vU = uv; vec3 p = position; float h = uv.y; p.y *= uK; p.xz *= 1. + h * h * 1.6 * uK + .1 * sin(uT * 20. + h * 12.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: `uniform float uT, uK; varying vec2 vU; ${NOISE} void main(){ float n = vn(vec2(vU.x * 14., vU.y * 5. - uT * 7.)) * .6 + vn(vec2(vU.x * 30., vU.y * 11. - uT * 11.)) * .4; float a = smoothstep(.2, .75, n + (1. - vU.y) * .3) * smoothstep(1., .55, vU.y) * smoothstep(.02, .2, uK); vec3 c = mix(vec3(.25, .62, .85), vec3(1.1, 1.05, 1.), smoothstep(.45, .9, n)); gl_FragColor = vec4(c, a * .85);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
     this.fount.position.set(BLOWHOLE[0], BLOWHOLE[1] - 4.6, BLOWHOLE[2] + 1.4 + 5.6); this.fount.renderOrder = 8; this.fount.frustumCulled = false; this.b.head.add(this.fount);
-    const rope = new THREE.CylinderGeometry(0.07, 0.07, 1, 6, 14).translate(0, 0.5, 0), hemp = new THREE.MeshStandardMaterial({ color: '#e8d2a4', roughness: 0.9 });
+    const rope = new THREE.CylinderGeometry(0.1, 0.1, 1, 6, 14).translate(0, 0.5, 0), hemp = new THREE.MeshStandardMaterial({ color: '#e8d2a4', roughness: 0.9 });
     this.ropes = [0, 1].map(() => { const o = new THREE.Mesh(rope.clone(), hemp); o.visible = false; o.frustumCulled = false; o.castShadow = true; return o; });
     s.scene.add(this.spray.mesh, ...this.ropes);
   }
@@ -83,7 +84,7 @@ export class WhaleView implements MobView {
     this.tether(dt, moored || act === WH.STUN);
     if ((this.due -= dt) < 0) { this.due = 0.16; this.count(f.hp); }
     // Прошёл сквозь облачное море — взрыв хлопьев.
-    if (!Number.isNaN(this.wasY) && this.dead < 0 && (this.wasY + 4 - SEA_Y) * (f.y + 4 - SEA_Y) < 0) this.splash(f.x, f.z, f.yaw, 1);
+    if (!Number.isNaN(this.wasY) && this.dead < 0 && (this.wasY + 7 - SEA_Y) * (f.y + 7 - SEA_Y) < 0) this.splash(f.x, f.z, f.yaw, 1);
     this.wasY = f.y; this.spray.update(dt);
     if (!this.ghost && this.dead < 0) this.s.audio.loop('machine', 'whale', { at: [f.x, f.y + 5, f.z], vol: 0.6, pitch: 0.42 + speed * 0.12 });
   }
@@ -130,7 +131,7 @@ export class WhaleView implements MobView {
   /** Кольцо облачных хлопьев там, где он прошёл сквозь море. */
   private splash(x: number, z: number, yaw: number, k: number): void {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    for (let i = 0; i < 64; i++) { const a = i * 2.4, q = 3 + Math.random() * 5, l = r(10), px = x + Math.cos(a) * q * 0.5 + s * l, pz = z + Math.sin(a) * q * 0.5 + c * l; this.spray.puff(px, SEA_Y + 2 + Math.random() * 3, pz, Math.cos(a) * (5 + Math.random() * 7) * k, (8 + Math.random() * 13) * k, Math.sin(a) * (5 + Math.random() * 7) * k, 1.6 + Math.random() * 1.8, 1.8 + Math.random() * 1.4, TINT.cloud, 0.85, 11, 2.1); }
+    for (let i = 0; i < 64; i++) { const a = i * 2.4, q = (3 + Math.random() * 5) * BIG, l = r(10) * BIG, px = x + Math.cos(a) * q * 0.5 + s * l, pz = z + Math.sin(a) * q * 0.5 + c * l; this.spray.puff(px, SEA_Y + 2 + Math.random() * 3, pz, Math.cos(a) * (5 + Math.random() * 7) * k, (8 + Math.random() * 13) * k, Math.sin(a) * (5 + Math.random() * 7) * k, 1.6 + Math.random() * 1.8, 1.8 + Math.random() * 1.4, TINT.cloud, 0.85, 11, 2.1); }
     if (!this.ghost) { this.s.audio.play('slam', { at: [x, SEA_Y + 6, z], vol: 0.8, pitch: 0.5 }); this.s.shake([x, 10, z], 0.4); }
   }
   /** Табло: сумма долга, а у оглохшего кита — диагноз. */
@@ -169,13 +170,13 @@ export class WhaleView implements MobView {
 
   die(): number { this.dead = 0; this.bang = 0.2; this.shown = ''; this.s.audio.play('bossRoar', { at: [this.root.position.x, this.root.position.y + 5, this.root.position.z], vol: 1, pitch: 0.6 }); return DEATH; }
   private drown(dt: number): void {
-    const was = this.dead, k = (this.dead += dt), roll = ease.inOut(clamp01((k - 1.4) / 3)), fall = Math.max(0, k - 2.6), y = -1.4 * clamp01(k / 2) - 2.35 * fall * fall, in2 = this.inner;
+    const was = this.dead, k = (this.dead += dt), roll = ease.inOut(clamp01((k - 1.4) / 3)), fall = Math.max(0, k - 2.6), y = -1.4 * clamp01(k / 2) - 1.7 * fall * fall, in2 = this.inner;
     in2.position.set(Math.sin(k * 13) * 0.14 * (1 - roll), AXIS_Y + y, 0); in2.rotation.set(-0.62 * ease.inOut(clamp01((k - 2.4) / 3)) + Math.sin(k * 5) * 0.04, Math.sin(k * 0.7) * 0.2, roll * 2.75 + Math.sin(k * 9) * 0.05 * (1 - roll)); in2.visible = k < 7.4;
     this.bang -= dt;
     if (this.bang <= 0 && k < 5) { this.bang = k < 3 ? 0.17 : 0.3; const q = this.where(this.b.root, r(4), 5 + Math.random() * 11, r(12)), e: V3 = [q.x, q.y, q.z]; this.s.fx.explosion(Math.random() > 0.5 ? 'bomb' : 'rocket', e, [0, 1, 0]); this.s.shake(e, 0.35); for (let i = 0; i < 12; i++) this.spray.puff(e[0], e[1], e[2], r(8), r(8) + 3, r(8), 1 + Math.random(), 1.5, i % 3 ? TINT.fire : i % 2 ? TINT.gold : TINT.smoke, i % 3 ? 2 : 0.7, 0, 2.3); if (Math.random() > 0.6) this.s.audio.play('bomb', { at: e, vol: 0.9, pitch: 0.7 }); }
     // Прощальный фонтан: монеты и чеки обратно людям.
     if (k > 0.8 && k < 4.4 && Math.random() < dt * 40) { const q = this.where(this.b.head, 0, 4.4, -2); this.spray.puff(q.x, q.y, q.z, r(9), 9 + Math.random() * 12, r(9), 0.34, 2.2, Math.random() > 0.4 ? TINT.gold : TINT.cloud, 1.5, 15, 1); }
-    const h = this.root.position.y + AXIS_Y + y; if (was < 9 && h < SEA_Y + 3 && !this.sunk) { this.sunk = true; this.splash(this.root.position.x, this.root.position.z, this.root.rotation.y, 2.1); this.splash(this.root.position.x + 5, this.root.position.z, this.root.rotation.y, 1.5); this.s.audio.play('bossDie', { at: [this.root.position.x, 6, this.root.position.z], vol: 1, pitch: 0.6 }); this.s.shake([0, 27, -110], 1); }
+    const h = this.root.position.y + (AXIS_Y + y) * BIG; if (was < 9 && h < SEA_Y + 3 && !this.sunk) { this.sunk = true; this.splash(this.root.position.x, this.root.position.z, this.root.rotation.y, 2.1); this.splash(this.root.position.x + 5, this.root.position.z, this.root.rotation.y, 1.5); this.s.audio.play('bossDie', { at: [this.root.position.x, 6, this.root.position.z], vol: 1, pitch: 0.6 }); this.s.shake([0, 27, -110], 1); }
   }
 
   dispose(): void { for (const m of this.meshes) m.skeleton.dispose(); this.hide.m.dispose(); this.iron.dispose(); this.spray.dispose(); this.board.geometry.dispose(); (this.board.material as THREE.Material).dispose(); this.led.dispose(); this.fount.geometry.dispose(); (this.fount.material as THREE.Material).dispose(); for (const o of this.ropes) o.geometry.dispose(); (this.ropes[0].material as THREE.Material).dispose(); }

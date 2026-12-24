@@ -73,9 +73,9 @@ export function skinZ(f: Field, x: number, y: number, back = false): number {
 /** Строчка по краю накладки. */
 export const edging = (u: number, v: number, w: number, h: number): number => Math.min(Math.min(u, 1 - u) * w, Math.min(v, 1 - v) * h);
 /** Нашитый карман или заплатка. at — середина, dir — куда прижимать. */
-export function pocket(b: Body, f: Field, at: P3, dir: P3, w: number, h: number, look: Look, o: { bone?: string; weigh?: Weigh; lift?: number; corner?: number; region?: Region; roll?: number; nx?: number; ny?: number; dome?: number; shape?: (x: number, y: number) => readonly [number, number] } = {}): void {
+export function pocket(b: Body, f: Field, at: P3, dir: P3, w: number, h: number, look: Look, o: { bone?: string; weigh?: Weigh; lift?: number; corner?: number; region?: Region; roll?: number; nx?: number; ny?: number; dome?: number; keep?: boolean; shape?: (x: number, y: number) => readonly [number, number] } = {}): void {
   const l = Math.hypot(...dir), far: P3 = [at[0] - (dir[0] / l) * 0.02, at[1] - (dir[1] / l) * 0.02, at[2] - (dir[2] / l) * 0.02];
-  b.s.add(patchOn(f, far, dir, w, h, o.lift ?? 0.004, { corner: o.corner ?? 8, nx: o.nx ?? 5, ny: o.ny ?? 4, shape: o.shape, roll: o.roll, dome: o.dome }), look, { bone: o.bone ?? 'chest', placed: true, weigh: o.weigh ?? b.weighTop, seam: o.region ? undefined : edging, region: o.region });
+  b.s.add(patchOn(f, far, dir, w, h, o.lift ?? 0.004, { corner: o.corner ?? 8, nx: o.nx ?? 5, ny: o.ny ?? 4, shape: o.shape, roll: o.roll, dome: o.dome }), look, { bone: o.bone ?? 'chest', placed: true, weigh: o.weigh ?? b.weighTop, seam: o.region ? undefined : edging, region: o.region, keep: o.keep });
 }
 /** Задний карман: сидит на ягодице, верх под подолом, низ уголком. */
 export function rearPocket(b: Body, side: Side, look: Look): void {

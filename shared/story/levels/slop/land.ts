@@ -92,6 +92,8 @@ function arena(p: Plan): void {
   const { x, z, y, out, hole } = ARENA, ring: readonly Blob[] = [[x, z, out, out]], well: readonly Blob[] = [[x, z, hole, hole]];
   // Бортик колодца: об него тормозят, а не падают внутрь.
   p.raster(ring, 1, y, y + 0.55, (px, pz) => { const d = Math.hypot(px - x, pz - z); return d > hole - 0.2 && d < hole + 1 ? 'slop:stone' : null; });
+  // Стенки колодца отвесные: под нависшим бортиком упавшего прижимало бы потоком снизу, и выбраться он уже не мог.
+  p.raster(ring, 1, y - 12, y, (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < hole + 3 && (d > hole - 0.2 || d > hole * ragged(Math.atan2(pz - z, px - x), ARENA_SEED + 5, 0.6)) ? 'clip' : null; });
   p.clip(x - PALM.half, y + PALM.y - 0.6, z - PALM.half, x + PALM.half, y + PALM.y, z + PALM.half);
   p.raster([[x, z, out * 1.15, out * 1.15]], 1, y, y + 3.4, (px, pz) => { const d = Math.hypot(px - x, pz - z), r = fenceAt(Math.atan2(pz - z, px - x)); return d > r - 0.35 && d < r + 1.1 ? 'clip' : null; });
   p.isle({ y, seed: ARENA_SEED, blobs: ring, cut: well, paint: (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < hole + 1.5 ? 'slop:stone' : d > 12.6 && d < 14.6 ? DIRT : Math.abs(px - x) < 1.6 && pz > z ? DIRT : 'slop:moss'; }, layers: [[1, 0], [2.4, 1.2], [3, 3.6], [3, 6.2]] });

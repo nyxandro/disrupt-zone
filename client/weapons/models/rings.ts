@@ -3,6 +3,7 @@
  * поэтому тонкая фаска сверкает, а вмятина под палец видна даже у клавиши в тридцать точек экрана.
  */
 import * as THREE from 'three';
+import { Path } from './path';
 import type { Contour } from './shapes';
 
 /** Точка ряда: место, нормаль и, если нужно, развёртка. */
@@ -67,7 +68,7 @@ export function wrap(r: number, y0: number, y1: number, wraps: number, lap: numb
  * Гнутая ручка в плоскости XY: сечение — овал, w — вдоль Z, t — в плоскости изгиба, оба могут меняться по длине 0..1.
  */
 export function ear(pts: readonly (readonly [number, number])[], w: (t: number) => number, t: (t: number) => number, seg: number, rad: number): THREE.BufferGeometry {
-  const c = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'), list: Knot[][] = [];
+  const c = new Path(pts.map(([x, y]) => [x, y, 0])), list: Knot[][] = [];
   for (let i = 0; i <= seg; i++) {
     const k = i / seg, p = c.getPointAt(k), d = c.getTangentAt(k), nx = -d.y, ny = d.x, a = w(k), b = t(k);
     list.push(Array.from({ length: rad }, (_, j): Knot => { const q = (j / rad) * Math.PI * 2, u = Math.cos(q), v = Math.sin(q); return [p.x + nx * u * b, p.y + ny * u * b, v * a, (nx * u) / b, (ny * u) / b, v / a]; }));

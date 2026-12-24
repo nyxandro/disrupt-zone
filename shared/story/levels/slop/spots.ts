@@ -40,7 +40,7 @@ export const ARENA = { x: -4, z: -103, y: H.arena, out: 19, hole: 6.4 } as const
 /** Грибы вокруг колодца подбрасывают на ладонь. */
 export const HOPS = [0, 1, 2, 3].map((i) => { const a = Math.PI / 4 + (i * Math.PI) / 2; return { id: `hop${i}`, x: Math.round((ARENA.x + Math.sin(a) * 13.6) * 10) / 10, z: Math.round((ARENA.z + Math.cos(a) * 13.6) * 10) / 10 }; });
 /** Высота раскрытой ладони над ареной и её размер. Держит там невидимый помост: попасть на него можно только с грибов. */
-export const PALM = { y: 3.4, half: 2.8 } as const;
-/** Где рука падает в конце: лежит вдоль кольца, а шестой палец торчит наружу — за него и тянут. */
-export const LAST = { x: ARENA.x + 4.5, z: ARENA.z + 11, yaw: Math.PI / 2 } as const;
-export const RIP = { x: LAST.x - 3.6, z: LAST.z + 4.8 } as const;
+export const PALM = { y: 3.4, half: 3.6 } as const;
+/** Где рука падает в конце: лежит поперёк бортика, а шестой палец торчит наружу — за него и тянут. */
+export const LAST = { x: ARENA.x + 3.5, z: ARENA.z + 8, yaw: Math.PI / 2 } as const;
+export const RIP = { x: LAST.x - 5.4, z: LAST.z + 7.2 } as const;

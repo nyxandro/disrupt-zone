@@ -7,24 +7,26 @@ import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { MOB } from '../../../../shared/story/mobs';
-import { BULL } from '../../../../shared/story/levels/vc/mobs';
+import { BULL, BULL_SIZE as K } from '../../../../shared/story/levels/vc/mobs';
 import { HARPOONS, HEAPS, PILLAR, PILLARS, PIT } from '../../../../shared/story/levels/vc/layout';
 import type { Flow, MobBody, MobBrain, MobRef, Stage } from '../../api';
 import { SIGNAL } from '../../mobs/signals';
 
 const FLOOR = PIT.y + 0.02, { cx: CX, cz: CZ } = PIT;
 /** Где можно топтаться туше: дальше стены и столы. */
-const ROOM = { x0: 45.5, x1: 82, z0: -2.6, z1: 38.4 } as const;
+const ROOM = { x0: 47, x1: 80.4, z0: -1, z1: 36.8 } as const;
 export const LAIR: V3 = [70, PIT.y, 13];
 type Mode = 'hunt' | 'feed' | 'bubble' | 'pop' | 'down' | 'turn';
 type Move = 'charge' | 'stomp' | 'horn' | 'spit' | 'candles' | 'slam' | 'rain';
 /** Доли здоровья: ниже первой — вторая фаза, ниже второй — третья. Проскочить их, ни разу не лопнув пузырь, нельзя. */
 const STEP = [0, 0.68, 0.36] as const;
 /** Сколько приёмов до обеда, секунд с сердцем наружу, секунд держит канат. */
-const HUNT = [0, 3, 4, 4] as const, HEART = [0, 9.5, 9, 8.5] as const, ROPE = [0, 46, 24, 22] as const;
+const HUNT = [0, 3, 4, 4] as const, HEART = [0, 9.5, 9, 8.5] as const, ROPE = [0, 46, 32, 28] as const;
 const HOOKS = HARPOONS.map((h) => h.id);
 /** Сколько тиков целиться. */
 const LOAD = sec(2.4);
+/** Столько тиков без рук заряд ещё держится: сбило волной — успеешь вернуться, а не начинать сначала. */
+const GRACE = sec(2.5);
 const GOALS = {
   hunt: ['Замани быка в колонну', 'Встань за колонну, когда он роет копытом: врежется — вылезет сердце'],
   feed: ['Не дай ему нажраться', 'Бей по голове, пока жуёт: подавится — надуется позже'],
@@ -42,7 +44,7 @@ export class Bull implements MobBrain {
   private heap = 0; private bit = 0; private mark: V3 = [0, 0, 0];
   private hype = 0; private flat = 0; private high = 0; private lean = 0; private nod = 0; private rate = 2;
   /** До какого тика держит каждый канат и сколько тиков уже целятся из каждого гарпуна. */
-  private readonly ropes = new Map<string, number>(); private readonly loads = new Map<string, number>();
+  private readonly ropes = new Map<string, number>(); private readonly loads = new Map<string, number>(); private readonly touched = new Map<string, number>();
   private readonly fallen = new Set<number>();
   private crew: MobRef[] = []; private mocked = 0;
   /** Ниже этого здоровья за один раз с открытым сердцем не опустить: дальше он вскакивает. */
@@ -73,7 +75,7 @@ export class Bull implements MobBrain {
   }
   /** Туша не проходит сквозь целые колонны и стены: выталкивает наружу. */
   private clamp(m: MobBody, s: Stage): void {
-    const p = m.s, r = 2 + m.s.p0 * 2.6;
+    const p = m.s, r = (2 + m.s.p0 * 2.6) * K;
     PILLARS.forEach(([x, z], i) => {
       if (this.fallen.has(i) || s.world.switched.get(`e_pillar${i}`)) return;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 1, min = r + PILLAR + 0.4;
@@ -87,8 +89,8 @@ export class Bull implements MobBrain {
     const want = Math.atan2(-(foe.x - m.s.x), -(foe.z - m.s.z)) - m.s.yaw, off = Math.max(-0.8, Math.min(0.8, Math.atan2(Math.sin(want), Math.cos(want))));
     m.s.p1 += (off - m.s.p1) * 0.08;
   }
-  /** Урон приёма: одиночке, которого некому поднять, достаётся меньше. */
-  private pain(s: Stage, dmg: number): number { return dmg * (s.size === 1 ? 0.68 : 1); }
+  /** Урон приёма: одиночке, которого некому поднять, достаётся меньше; на верхней сложности мобы и так бьют больнее, а туша огромная. */
+  private pain(s: Stage, dmg: number): number { return dmg * (s.size === 1 ? ([0.68, 0.64, 0.5] as const)[s.hard] : s.hard > 1 ? 0.82 : 1); }
   private quote(m: MobBody, s: Stage, chance: number, what: string): void { const l = m.def.lines!.attack!; if (s.rnd() < chance) s.emote(m, what, { line: l[Math.floor(s.rnd() * l.length)] }); }
 
   // ───────────── режимы ─────────────
@@ -100,9 +102,9 @@ export class Bull implements MobBrain {
     if (mode === 'feed') { this.heap = this.farHeap(m); this.bit = m.hp; s.act(m, BULL.IDLE); if (this.rounds === 0) s.say('clip', 'Он идёт жрать монеты! Наестся — надуется. Бейте по голове, пусть подавится!'); }
     if (mode === 'bubble') {
       this.rounds++; m.s.p6 = this.rounds; this.ropes.clear(); m.s.p5 = 0; s.flag(m, MOB.SHIELD, true);
-      this.loads.clear(); for (const id of HOOKS) s.arm(id, true);
+      this.loads.clear(); this.touched.clear(); for (const id of HOOKS) s.arm(id, true);
       s.say('clip', this.rounds === 1 ? 'Пузырь пули не берут: он верит в рост! Гарпуны «Реальность» по краям. Нужны все три разом.' : ['Опять надулся! Гарпуны!', 'Ещё больше! Реальностью его, реальностью!'][this.rounds % 2]);
-      if (this.phase > 1 || s.hard > 1) this.call(m, s);
+      if (this.phase > 1 || (s.hard > 1 && s.size > 1)) this.call(m, s);
     }
   }
   /** Дальняя от отряда куча: чтобы было кому добежать и помешать. */
@@ -122,10 +124,12 @@ export class Bull implements MobBrain {
     if (this.move) { this[this.move](m, s); this.clamp(m, s); return; }
     const foe = s.nearest(m.s.x, m.s.y, m.s.z);
     this.look(m, s, foe, 1.6);
-    if (foe && Math.hypot(foe.x - m.s.x, foe.z - m.s.z) > 13) { const d = Math.hypot(foe.x - m.s.x, foe.z - m.s.z); s.glide(m, [m.s.x + ((foe.x - m.s.x) / d) * 3, m.s.y, m.s.z + ((foe.z - m.s.z) / d) * 3], 3); this.clamp(m, s); }
+    if (foe && Math.hypot(foe.x - m.s.x, foe.z - m.s.z) > 16) { const d = Math.hypot(foe.x - m.s.x, foe.z - m.s.z); s.glide(m, [m.s.x + ((foe.x - m.s.x) / d) * 3, m.s.y, m.s.z + ((foe.z - m.s.z) / d) * 3], 3); this.clamp(m, s); }
     if (this.cd-- > 0 || !s.squad.length) return;
     if (this.moves >= HUNT[this.phase] || m.hp <= this.floor(m) + 1) { this.enter(m, s, 'feed'); return; }
-    const near = foe && Math.hypot(foe.x - m.s.x, foe.z - m.s.z) < 8.5, can: Move[] = ['charge', 'charge', 'stomp', 'spit'];
+    // Отсидеться на балконе не выйдет: туда сыплется прибыль.
+    if (this.last !== 'rain' && s.squad.some((p) => p.y > PIT.y + 6)) { if (s.rnd() < 0.5) s.emote(m, 'say', { line: 'Балкон — для акционеров!' }); this.start(m, s, 'rain'); return; }
+    const near = foe && Math.hypot(foe.x - m.s.x, foe.z - m.s.z) < 12, can: Move[] = ['charge', 'charge', 'stomp', 'spit'];
     if (near) can.push('horn', 'horn'); if (this.phase > 1) can.push('candles'); if (this.phase > 2) can.push('charge', 'candles');
     const pool = can.filter((x) => x !== this.last || x === 'charge');
     this.start(m, s, pool[Math.floor(s.rnd() * pool.length)]);
@@ -144,7 +148,7 @@ export class Bull implements MobBrain {
         const foe = s.squad[Math.floor(s.rnd() * s.squad.length)] ?? m.foe;
         if (!foe) { this.rest(m, s, 0.5); return; }
         this.yaw = Math.atan2(-(foe.x + foe.vx * 0.35 - m.s.x), -(foe.z + foe.vz * 0.35 - m.s.z)); this.aim(m, s);
-        s.strike({ shape: 'box', at: [m.s.x, FLOOR, m.s.z], yaw: this.yaw, r: this.run + 3.4, w: 4.6, delay: this.combo ? 0.95 : 1.25, dmg: 0, look: 'charge', by: m });
+        s.strike({ shape: 'box', at: [m.s.x, FLOOR, m.s.z], yaw: this.yaw, r: this.run + 5, w: 6.4, delay: this.combo ? 0.95 : 1.25, dmg: 0, look: 'charge', by: m });
         this.quote(m, s, 0.3, 'say'); s.emote(m, 'paw');
       }
       s.face(m, m.s.x - Math.sin(this.yaw) * 9, m.s.z - Math.cos(this.yaw) * 9, 5); m.s.p1 *= 0.9; this.nod = -0.7; this.lean = 0.12;
@@ -169,18 +173,18 @@ export class Bull implements MobBrain {
     this.run = Math.max(2, Math.min(34, wall(m.s.x, ux, ROOM.x0, ROOM.x1), wall(m.s.z, uz, ROOM.z0, ROOM.z1))); this.wall = null;
     PILLARS.forEach(([x, z], i) => {
       if (s.world.switched.get(`e_pillar${i}`)) return;
-      const dx = x - m.s.x, dz = z - m.s.z, along = dx * ux + dz * uz, off = Math.abs(dx * uz - dz * ux), stop = along - PILLAR - 3.2;
-      if (along > 3 && off < PILLAR + 1.5 && stop < this.run) { this.run = Math.max(0.5, stop); this.wall = i; }
+      const dx = x - m.s.x, dz = z - m.s.z, along = dx * ux + dz * uz, off = Math.abs(dx * uz - dz * ux), stop = along - PILLAR - 3.2 * K;
+      if (along > 4 && off < PILLAR + 2.2 && stop < this.run) { this.run = Math.max(0.5, stop); this.wall = i; }
     });
   }
   private trample(m: MobBody, s: Stage, ux: number, uz: number): void {
     for (const p of s.squad) {
       const dx = p.x - m.s.x, dz = p.z - m.s.z, along = dx * ux + dz * uz, off = dx * uz - dz * ux;
-      if (this.hit.has(p) || along < -2 || along > 4.8 || Math.abs(off) > 2.3 || p.y > m.s.y + 5) continue;
+      if (this.hit.has(p) || along < -3 || along > 7 || Math.abs(off) > 3.2 || p.y > m.s.y + 7) continue;
       this.hit.add(p); s.hurt(p, this.pain(s, 24), { from: [m.s.x, m.s.y, m.s.z], push: 12, up: 7.5, by: m });
     }
     for (const o of s.mobs) {
-      if (o === m || o.def.boss || !o.grounded || Math.hypot(o.s.x - m.s.x - ux * 2, o.s.z - m.s.z - uz * 2) > 2.8) continue;
+      if (o === m || o.def.boss || !o.grounded || Math.hypot(o.s.x - m.s.x - ux * 3, o.s.z - m.s.z - uz * 3) > 4) continue;
       const w = (o.s.x - m.s.x) * uz - (o.s.z - m.s.z) * ux > 0 ? 1 : -1; o.hp = Math.max(1, o.hp - 60); s.flag(o, MOB.STUN, true); o.vx = ux * 9 + uz * w * 6; o.vz = uz * 9 - ux * w * 6; o.vy = 8; o.grounded = false;
     }
   }
@@ -202,8 +206,8 @@ export class Bull implements MobBrain {
   }
   private horn(m: MobBody, s: Stage): void {
     const foe = m.foe, t = m.actT;
-    if (t < 20) this.look(m, s, foe, 3);
-    if (t === 20) s.strike({ shape: 'cone', at: [m.s.x, FLOOR, m.s.z], yaw: m.s.yaw, r: 9.5, w: 1.7, delay: 0.7, dmg: this.pain(s, 21), push: 10, up: 7, look: 'slam', by: m, then: () => s.emote(m, 'horn') });
+    if (t < 12) this.look(m, s, foe, 3);
+    if (t === 12) s.strike({ shape: 'cone', at: [m.s.x, FLOOR, m.s.z], yaw: m.s.yaw, r: 11.5, w: 1.6, delay: 0.85, dmg: this.pain(s, 21), push: 10, up: 7, look: 'slam', by: m, then: () => s.emote(m, 'horn') });
     this.nod = t < 58 ? -0.9 : 0.8;
     if (t > 86) this.rest(m, s, 1.2);
   }
@@ -212,7 +216,7 @@ export class Bull implements MobBrain {
     const foe = m.foe, first = 34, every = 24, n = 3 + (this.phase > 1 ? 1 : 0), k = Math.floor((m.actT - first) / every);
     this.look(m, s, foe, 1.8); this.nod = m.actT < first ? 0.6 : -0.1;
     if (m.actT >= first && (m.actT - first) % every === 0 && k < n && foe) {
-      const from: V3 = [m.s.x - Math.sin(m.s.yaw + m.s.p1) * 5.6, m.s.y + 6.2, m.s.z - Math.cos(m.s.yaw + m.s.p1) * 5.6], base = Math.atan2(foe.x - from[0], foe.z - from[2]), d = Math.max(6, Math.hypot(foe.x - from[0], foe.z - from[2]));
+      const from: V3 = [m.s.x - Math.sin(m.s.yaw + m.s.p1) * 5.6 * K, m.s.y + 6.2 * K, m.s.z - Math.cos(m.s.yaw + m.s.p1) * 5.6 * K], base = Math.atan2(foe.x - from[0], foe.z - from[2]), d = Math.max(6, Math.hypot(foe.x - from[0], foe.z - from[2]));
       for (let i = -3; i <= 3; i++) { const a = base + (i + (k % 2 ? 0.5 : 0)) * 0.13; s.shoot(m, 'coin', from, [from[0] + Math.sin(a) * d, foe.y + 1, from[2] + Math.cos(a) * d], { dmg: this.pain(s, 7), speed: 21, push: 2 }); }
       s.emote(m, 'spit');
     }
@@ -233,12 +237,12 @@ export class Bull implements MobBrain {
     const [x, z] = HEAPS[this.heap], dx = x - m.s.x, dz = z - m.s.z, d = Math.hypot(dx, dz);
     if (m.s.act === BULL.SWELL) {
       this.nod = 0.7;
-      if (m.actT > sec(1.9)) { this.enter(m, s, 'bubble'); this.high = 3.6; s.act(m, BULL.FLOAT); this.cd = sec(1.8); }
+      if (m.actT > sec(1.9)) { this.enter(m, s, 'bubble'); this.high = 3; s.act(m, BULL.FLOAT); this.cd = sec(1.8); }
       return;
     }
     if (m.s.act !== BULL.EAT) {
       s.face(m, x, z, 3); m.s.p1 *= 0.92;
-      if (d > 5.4) { s.glide(m, [m.s.x + (dx / d) * 3, m.s.y, m.s.z + (dz / d) * 3], 7.5); this.clamp(m, s); if (m.actT < sec(6)) return; }
+      if (d > 5 * K) { s.glide(m, [m.s.x + (dx / d) * 3, m.s.y, m.s.z + (dz / d) * 3], 7.5); this.clamp(m, s); if (m.actT < sec(6)) return; }
       s.act(m, BULL.EAT); this.bit = m.hp; s.cue('eat', { n: this.heap });
       return;
     }
@@ -259,30 +263,30 @@ export class Bull implements MobBrain {
     const held = this.ropes.size;
     if (held >= 3) { this.burst(m, s); return; }
     if (this.move) { this[this.move](m, s); this.clamp(m, s); return; }
-    this.high = 4.2 - held * 1.1 + Math.sin(s.tick / 38) * 0.6;
+    this.high = 3.4 - held * 0.9 + Math.sin(s.tick / 38) * 0.6;
     const t = s.tick / 60, foe = s.nearest(m.s.x, m.s.y, m.s.z);
-    s.glide(m, [CX + Math.sin(t * 0.42) * 10, m.s.y, CZ + Math.cos(t * 0.55) * 10], 4.4 - held); this.clamp(m, s); this.look(m, s, foe, 1.1);
+    s.glide(m, [CX + Math.sin(t * 0.42) * 8.5, m.s.y, CZ + Math.cos(t * 0.55) * 8.5], 4.4 - held); this.clamp(m, s); this.look(m, s, foe, 1.1);
     if (this.cd-- > 0 || !s.squad.length) return;
     const pool = (['slam', 'slam', 'rain', 'spit'] as const).filter((x) => x !== this.last);
     this.start(m, s, pool[Math.floor(s.rnd() * pool.length)]);
   }
   /** Поднимается над жертвой и рушится всем капиталом. */
   private slam(m: MobBody, s: Stage): void {
-    const t = m.actT, up = sec(1.5);
+    const t = m.actT, up = sec(1.8);
     if (t === 1) {
       const foe = s.squad[Math.floor(s.rnd() * s.squad.length)] ?? null;
       this.mark = foe ? [Math.min(ROOM.x1, Math.max(ROOM.x0, foe.x + foe.vx * 0.3)), FLOOR, Math.min(ROOM.z1, Math.max(ROOM.z0, foe.z + foe.vz * 0.3))] : [CX, FLOOR, CZ];
-      s.strike({ shape: 'circle', at: this.mark, r: 5.6, delay: 1.5, dmg: this.pain(s, 24), push: 9, up: 7, look: 'slam', by: m, then: () => { s.emote(m, 'slam', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 5, r2: 19, delay: 0, life: 1.6, dmg: this.pain(s, 11), push: 4, up: 5, look: 'shock', by: m }); } });
+      s.strike({ shape: 'circle', at: this.mark, r: 7, delay: 1.8, dmg: this.pain(s, 24), push: 9, up: 7, look: 'slam', by: m, then: () => { s.emote(m, 'slam', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 6.4, r2: 20, delay: 0, life: 1.6, dmg: this.pain(s, 11), push: 4, up: 5, look: 'shock', by: m }); } });
       s.emote(m, 'rise');
     }
-    if (t < up - 14) { this.high = 11; s.glide(m, [this.mark[0], m.s.y, this.mark[2]], 13); return; }
+    if (t < up - 14) { this.high = 9; s.glide(m, [this.mark[0], m.s.y, this.mark[2]], 13); return; }
     if (t < up + 16) { this.high = -0.4; m.s.x += (this.mark[0] - m.s.x) * 0.2; m.s.z += (this.mark[2] - m.s.z) * 0.2; return; }
     this.high = 4;
     if (t > up + 60) this.rest(m, s, 1.9);
   }
   private rain(m: MobBody, s: Stage): void {
-    const t = m.actT, every = 30, n = 4;
-    this.nod = 0.6; this.high = 5;
+    const t = m.actT, every = 30, n = this.mode === 'bubble' ? 4 : 3;
+    this.nod = 0.6; if (this.mode === 'bubble') this.high = 5;
     if (t === 1) s.emote(m, 'rain');
     if (t % every === 10 && this.step < n) { this.step++; for (const p of s.squad) for (const k of [0.1, 0.8]) s.strike({ shape: 'circle', at: [p.x + p.vx * k + (s.rnd() - 0.5) * 2, p.y + 0.02, p.z + p.vz * k + (s.rnd() - 0.5) * 2], r: 1.9, delay: 1.1, dmg: this.pain(s, 12), push: 3, up: 3.5, look: 'coins', by: m }); }
     if (t > every * n + 30) this.rest(m, s, 1.6);
@@ -290,11 +294,12 @@ export class Bull implements MobBrain {
   /** Гарпуны: дожали — канат держит сколько-то секунд, потом рвётся. */
   private hold(s: Stage): void {
     if (this.mode !== 'bubble') return;
-    const life = (s.size === 1 ? 50 : ROPE[this.phase]) * ([1.3, 1, 0.85] as const)[s.hard];
+    const life = (s.size === 1 ? 50 : ROPE[this.phase]) * ([1.3, 1, 0.95] as const)[s.hard];
     for (const id of HOOKS) {
       const till = this.ropes.get(id);
       if (till === undefined) {
-        const k = Math.max(0, (this.loads.get(id) ?? 0) + (s.used(id) ? 1 : -0.4)), n = HOOKS.indexOf(id);
+        const held = s.used(id); if (held) this.touched.set(id, s.tick);
+        const k = Math.max(0, (this.loads.get(id) ?? 0) + (held ? 1 : s.tick - (this.touched.get(id) ?? 0) < GRACE ? 0 : -0.4)), n = HOOKS.indexOf(id);
         if (k > 0 && Math.floor(k / 12) !== Math.floor((this.loads.get(id) ?? 0) / 12)) s.cue('crank', { n: 10 + n, s: Math.min(1, k / LOAD).toFixed(2) });
         this.loads.set(id, k);
         if (k >= LOAD) { this.ropes.set(id, s.tick + sec(life)); this.loads.set(id, 0); s.arm(id, false); s.cue('rope', { n, s: '1' }); }
@@ -316,15 +321,15 @@ export class Bull implements MobBrain {
   private pop(m: MobBody, s: Stage): void {
     const t = m.actT / 60, T = 2.9;
     // Полёт сдувающегося шарика: петли сужаются к середине ямы.
-    if (t < T) { const k = t / T, a = this.yaw + t * 6.4, r = 13 * (1 - k * 0.75), x = CX + Math.sin(a) * r, z = CZ + Math.cos(a * 1.23) * r, y = PIT.y + 4.5 + Math.sin(t * 9) * 3 * (1 - k) - k * 3.6; s.glide(m, [x, y, z], 24); m.s.yaw = Math.atan2(Math.sin(m.s.yaw + 0.21), Math.cos(m.s.yaw + 0.21)); return; }
+    if (t < T) { const k = t / T, a = this.yaw + t * 6.4, r = 11 * (1 - k * 0.75), x = CX + Math.sin(a) * r, z = CZ + Math.cos(a * 1.23) * r, y = PIT.y + 4.5 + Math.sin(t * 9) * 3 * (1 - k) - k * 3.6; s.glide(m, [x, y, z], 24); m.s.yaw = Math.atan2(Math.sin(m.s.yaw + 0.21), Math.cos(m.s.yaw + 0.21)); return; }
     if (!s.glide(m, [m.s.x, PIT.y, m.s.z], 16)) return;
     s.flag(m, MOB.SAFE, false); s.flag(m, MOB.OPEN, true); this.flat = 1; this.hype = 0; this.high = 0; this.rate = 4;
     s.act(m, BULL.DOWN); s.emote(m, 'fall', { p: [m.s.x, PIT.y, m.s.z] });
-    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 3, r2: 15, delay: 0, life: 1.2, dmg: this.pain(s, 6), push: 3, up: 4, look: 'coins', by: m });
+    s.strike({ shape: 'ring', at: [m.s.x, FLOOR, m.s.z], r: 4, r2: 16, delay: 0, life: 1.2, dmg: this.pain(s, 6), push: 3, up: 4, look: 'coins', by: m });
     this.mode = 'down'; this.cap = m.hp - m.s.maxHp * 0.3; this.until = s.tick + sec(HEART[this.phase] * (s.size === 1 ? 1.2 : 1));
     const [text, hint] = GOALS.down; s.goal(text, { hint, icon: 'kill' });
     // Из лопнувшего сыплется всё, что он сожрал: перевести дух и перезарядиться.
-    for (const [i, kind] of (['doshik', 'ammo', 'shawarma'] as const).entries()) if (i < 2 || s.size === 1) s.drop(kind, [m.s.x + Math.sin(i * 2.1) * 6, PIT.y + 1, m.s.z + Math.cos(i * 2.1) * 6]);
+    for (const [i, kind] of (['doshik', 'ammo', 'shawarma'] as const).entries()) if (i < 2 || s.size === 1) s.drop(kind, [m.s.x + Math.sin(i * 2.1) * 9, PIT.y + 1, m.s.z + Math.cos(i * 2.1) * 9]);
   }
   private down(m: MobBody, s: Stage): void {
     if (m.hp < this.cap) m.hp = this.cap;
@@ -358,7 +363,7 @@ export class Bull implements MobBrain {
     const last = this.phase === 3, { x, z } = m.s, a = Math.atan2(CX - x, CZ - z);
     this.flat = 0; this.high = 0; this.hype = last ? 0.22 : 0; this.nod = 0.9;
     s.say('bull', last ? 'ЭТО. ДРУГОЕ. Это суперцикл! Я НЕ МОГУ УПАСТЬ!' : 'Медведи?! В моём загоне?! Поднять уровни поддержки!');
-    yield* this.film(m, s, { from: [x + Math.sin(a + 0.5) * 17, PIT.y + 4, z + Math.cos(a + 0.5) * 17], to: [x + Math.sin(a) * 13, PIT.y + 2.4, z + Math.cos(a) * 13], look: [x, PIT.y + 6.4, z], seconds: 4.2, title: last ? 'СУПЕРЦИКЛ' : 'РЫНОК РАСТЁТ', sub: last ? 'Осторожно: сейчас лопнет' : 'Капитализация выше крыши' }, (n) => {
+    yield* this.film(m, s, { from: [x + Math.sin(a + 0.5) * 23, PIT.y + 4, z + Math.cos(a + 0.5) * 23], to: [x + Math.sin(a) * 18, PIT.y + 2, z + Math.cos(a) * 18], look: [x, PIT.y + 9.4, z], seconds: 4.2, title: last ? 'СУПЕРЦИКЛ' : 'РЫНОК РАСТЁТ', sub: last ? 'Осторожно: сейчас лопнет' : 'Капитализация выше крыши' }, (n) => {
       if (n === 40) { s.act(m, BULL.ROAR); s.emote(m, 'roar'); }
       if (n === 90) for (let i = 0; i < PILLARS.length; i++) { this.fallen.delete(i); s.set(`e_pillar${i}`, false); s.cue('support', { n: i }); }
     });

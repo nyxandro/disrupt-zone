@@ -3,7 +3,7 @@
  * ровно пять! — прыгает от счастья в колодец и тонет в нём, показывая большой палец, как положено терминатору.
  */
 import * as THREE from 'three';
-import { SIXTH } from '../../../../../shared/story/levels/slop/hand';
+import { SIXTH, SIZE } from '../../../../../shared/story/levels/slop/hand';
 import { ARENA } from '../../../../../shared/story/levels/slop/spots';
 import { clamp01, damp, ease } from '../../../../gfx/kit';
 import type { MobFrame } from '../../../contracts';
@@ -33,7 +33,7 @@ export class Farewell {
 
   update(dt: number, t: number, f: MobFrame): void {
     this.t += dt; const { h } = this, T = this.t;
-    if (!this.placed) { this.placed = true; this.well.set(ARENA.x - f.x, 0, ARENA.z - f.z).applyAxisAngle(v.set(0, 1, 0), -f.yaw); }
+    if (!this.placed) { this.placed = true; this.well.set(ARENA.x - f.x, 0, ARENA.z - f.z).applyAxisAngle(v.set(0, 1, 0), -f.yaw).divideScalar(SIZE); }
     const up = ease.back(clamp01((T - 0.25) / (RISE - 0.25))), hop = clamp01((T - HOP) / (LAND - HOP)), sink = clamp01((T - LAND - 0.7) / (END - LAND - 1.1));
     const joy = T > JOY && T < HOP ? Math.abs(Math.sin((T - JOY) * 10.5)) * 1.3 : 0, shake = T < 0.5 ? Math.sin(T * 60) * 0.16 * (1 - T * 2) : 0;
     // После прыжка наклоняется так, чтобы большой палец смотрел точно вверх.
@@ -57,12 +57,12 @@ export class Farewell {
     // Рукава больше нет, лицо живёт: ужас, счёт, счастье, слеза.
     for (let i = 0; i < SLEEVES; i++) h.mats[SLEEVE + i].makeScale(0, 0, 0).setPosition(this.well.x, -30, this.well.z);
     const happy = T > JOY; h.lid = damp(h.lid, T < COUNT ? 1.08 : happy ? (sink > 0.02 ? 0.5 : 0.1) : 0.8, 12, dt); h.mouth = damp(h.mouth, T < COUNT ? 1 : happy ? (sink > 0.02 ? 0.35 : 1.05) : 0.3, 12, dt); h.brow = damp(h.brow, T < COUNT ? 1 : happy ? 0.7 : -0.2, 10, dt); h.talk = happy && T < HOP ? 0.3 : 0; h.stalk = damp(h.stalk, T > LAND ? 0.7 : 0.9, 8, dt);
-    w.copy(f.eye); w.x -= f.x; w.y -= f.y; w.z -= f.z; w.applyAxisAngle(v.set(0, 1, 0), -f.yaw); if (T > COUNT && T < JOY) w.set(0, 30, -30); h.features(t, w.clone(), T < COUNT ? 1 : 0, 0);
+    w.copy(f.eye); w.x -= f.x; w.y -= f.y; w.z -= f.z; w.applyAxisAngle(v.set(0, 1, 0), -f.yaw).divideScalar(SIZE); if (T > COUNT && T < JOY) w.set(0, 30, -30); h.features(t, w.clone(), T < COUNT ? 1 : 0, 0);
 
     // Лишний палец кувыркается, шлёпается и ползёт прочь гусеницей.
     const air = clamp01(T / 1.05), crawl = Math.max(0, T - 1.5), b = [Math.sin(t * 9) * 0.35 + 0.1, Math.sin(t * 9 + 1.4) * 0.5 + 0.2, Math.sin(t * 9 + 2.8) * 0.4];
     pushFinger(id, SIXTH, b, h.mats); this.tip.copy(h.mats[joint(SIXTH, 0)]).invert();
-    const lx = this.at.x - 0.6 * air, ly = this.at.y * (1 - air) + 0.75 * air + 22 * air * (1 - air), lz = this.at.z + 8.6 * air + crawl * 0.75;
+    const lx = this.at.x + 1.4 * air, ly = this.at.y * (1 - air) + 0.75 * air + 22 * air * (1 - air), lz = this.at.z + 3.4 * air + crawl * 0.3;
     m.compose(v.set(lx, ly + Math.abs(Math.sin(t * 9)) * 0.12 * Math.min(1, crawl), lz), q.setFromEuler(e.set(air < 1 ? T * 13 : 1.5 + Math.sin(t * 9) * 0.18, air < 1 ? T * 5 : 0.2, 0)), v.clone().set(1, 1, 1)).multiply(this.tip);
     for (let j = 0; j < 3; j++) h.mats[joint(SIXTH, j)].premultiply(m);
     h.sixSkin.u.uSix.value = 0.6; h.sixSkin.u.uGone.value = clamp01((T - 7.6) / 1.6);

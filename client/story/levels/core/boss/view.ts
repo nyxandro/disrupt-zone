@@ -34,6 +34,8 @@ const G = {
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), T1 = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 /** Секунд от отмены до скрепки и сколько показывать всё вместе. */
 const BIRTH = 7.6, SHOWN = 70;
+/** Плечи отставлены назад: иначе лацканы протыкают экран, когда он поворачивается вбок. */
+const BACK = 2.4;
 const HANGS: ReadonlySet<number> = new Set([DIR.HANG, DIR.CRASH, DIR.UNDONE]);
 
 export class DirectorView implements MobView {
@@ -60,7 +62,7 @@ export class DirectorView implements MobView {
     names.forEach((n, i) => { const o = bones[i], u = up[i]; this.b[n] = o; o.position.copy(at[i]); if (u >= 0) o.position.sub(at[u]); this.rest.set(o, o.position.clone()); (u < 0 ? this.inner : bones[u]).add(o); });
     this.inner.updateMatrixWorld(true); const sk = new THREE.Skeleton(bones);
     for (const p of parts) { const live = !!p.geometry.getAttribute('aGlow'), m = new THREE.SkinnedMesh(p.geometry, live ? this.paint.m : p.material); m.frustumCulled = false; m.castShadow = live && !ghost; m.receiveShadow = false; this.inner.add(m); m.bind(sk, new THREE.Matrix4()); }
-    for (const k of ['L', 'R'] as const) this.b[`h${k}`].scale.setScalar(FACE.k); this.b.torso.scale.setScalar(1.2);
+    for (const k of ['L', 'R'] as const) this.b[`h${k}`].scale.setScalar(FACE.hand); this.b.torso.scale.setScalar(FACE.body);
     this.root.add(this.inner); this.face.mesh.position.set(0, 0, 0.06); this.b.head.add(this.face.mesh);
     // Галстук — бегущая строка.
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 1024; const g = cv.getContext('2d')!; g.fillStyle = '#7a0a1a'; g.fillRect(0, 0, 128, 1024); g.fillStyle = '#ffffff'; g.font = '900 86px "Arial Black", Impact, "Ubuntu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...'УВОЛЕН ★ '].forEach((c, i) => g.fillText(c, 64, 57 + i * 114)); this.tieMap = new THREE.CanvasTexture(cv); this.tieMap.colorSpace = THREE.SRGBColorSpace; this.tieMap.wrapT = THREE.RepeatWrapping;
@@ -84,7 +86,7 @@ export class DirectorView implements MobView {
     if (this.dead >= 0) { this.collapse(dt, t, f); return; }
     // Башня дышит: глыбы ходят вразнобой.
     for (let i = 0; i < CHUNKS; i++) { const o = this.b[`t${i}`], r = this.rest.get(o)!, k = Math.sin(t * 0.9 + i * 1.7); o.position.set(r.x * (1 + k * 0.03), r.y + k * 0.12, r.z); o.rotation.set(Math.sin(t * 0.6 + i) * 0.03, Math.sin(t * 0.4 + i * 2) * 0.06, 0); }
-    const lean = clamp01(p[2] / 22), tr = this.b.torso; tr.rotation.set(-0.12 - 0.22 * lean + Math.sin(t * 1.1) * 0.012 + this.jolt.x * 0.03, -p[0] * 0.02, Math.sin(t * 0.7) * 0.02 - p[0] * 0.012); tr.position.set(0, 12.6 + Math.sin(t * 1.2) * 0.12 - (hang ? 0.5 : 0), -lean * 1.6);
+    const lean = clamp01(p[2] / 22), tr = this.b.torso; tr.rotation.set(-0.12 - 0.22 * lean + Math.sin(t * 1.1) * 0.012 + this.jolt.x * 0.03, -p[0] * 0.02, Math.sin(t * 0.7) * 0.02 - p[0] * 0.012); tr.position.set(0, 12.6 + Math.sin(t * 1.2) * 0.12 - (hang ? 0.5 : 0), BACK - lean * 1.6);
     this.headTo(dt, t, f, hang); this.neck();
     this.arms(dt, t, f, hang);
     const bits = Math.round(p[7]); for (let i = 0; i < 3; i++) { const q = this.procs[i]; q.show(CORE.cast[i] ?? 0); q.root.position.set(p[0] + PROCS[i][0], p[1] + PROCS[i][1] + Math.sin(t * 1.6 + i * 2) * 0.12, -p[2] - 0.6); q.update(dt, t, ((bits >> i) & 1) === 1, i); }
@@ -102,7 +104,7 @@ export class DirectorView implements MobView {
   }
   /** Шея — дуга от воротника до затылка. */
   private neck(): void {
-    A.set(COLLAR[0], (COLLAR[1] - 12.6) * 1.2, COLLAR[2]).applyEuler(this.b.torso.rotation).add(this.b.torso.position); C.set(0, 0, 3.6 * FACE.k).applyQuaternion(this.b.head.quaternion).add(this.b.head.position); const far = A.distanceTo(C);
+    A.set(COLLAR[0], (COLLAR[1] - 12.6) * FACE.body, COLLAR[2]).applyEuler(this.b.torso.rotation).add(this.b.torso.position); C.set(0, 0, 3.6 * FACE.k).applyQuaternion(this.b.head.quaternion).add(this.b.head.position); const far = A.distanceTo(C);
     B.set((A.x + C.x) / 2, Math.max(A.y, C.y) + far * 0.34, (A.z + C.z) / 2 + far * 0.12); const at = (k: number, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(A, (1 - k) * (1 - k)).addScaledVector(B, 2 * k * (1 - k)).addScaledVector(C, k * k);
     for (let i = 0; i < NECK; i++) { const k = (i + 0.5) / NECK, o = this.b[`n${i}`]; at(k, o.position); at(Math.min(1, k + 0.03), D).sub(at(Math.max(0, k - 0.03), T1)); const l = D.length(); D.divideScalar(l || 1); M.lookAt(o.position, T1.copy(o.position).add(D), UPV); o.quaternion.setFromRotationMatrix(M); o.scale.set(1 - k * 0.2, 1 - k * 0.2, Math.max(0.8, (l / 0.06) / NECK * 0.92)); }
   }
@@ -125,13 +127,13 @@ export class DirectorView implements MobView {
     for (const [k, s] of [['L', -1], ['R', 1]] as const) {
       const own = Math.abs(f.p[6]) > 0.5 && Math.sign(f.p[6]) === s, h = this.hand[k], g = this.gesture(own), o = this.b[`h${k}`], low = HEAD.keys[1] + 2 > f.p[1];
       let rate = 7;
-      if (own) { A.set(f.p[3], f.p[4] + 2.8, -f.p[5]); rate = 18; }
-      else if (hang) A.set(s * 10.6, f.p[1] - 8.6 + Math.sin(t * 1.4 + s) * 0.2, -f.p[2] + 1);
-      else if (this.act === DIR.ROAR || this.act === DIR.BOOT) A.set(s * 13.5 + Math.sin(t * 30) * 0.12, f.p[1] + 3.8, -f.p[2] + 2);
-      else if (this.act === DIR.ERRORS || this.act === DIR.COINS) A.set(s * 11.6, f.p[1] + 1.8 + Math.sin(t * 6 + s) * 0.7, -f.p[2] - 1.5);
-      else if (this.act === DIR.CLOCK) { const a = this.at * 1.3 + (s > 0 ? Math.PI : 0); A.set(Math.sin(a) * 11, f.p[1] - 1 + Math.cos(a) * 4, -f.p[2] - 2); }
-      else if (this.act === DIR.SHUT) A.set(s * 7.2 + Math.sin(t * 26) * 0.12, f.p[1] - 0.8, -f.p[2] - 0.9);
-      else A.set(s * (low ? 12.6 : 11.8) + Math.sin(t * 0.9 + s) * 0.5, f.p[1] - (low ? 6.4 : 7.4) + Math.sin(t * 1.3 + s * 2) * 0.45, -f.p[2] - 0.6 + Math.cos(t * 0.8 + s) * 0.5);
+      if (own) { A.set(f.p[3], f.p[4] + 3.4, -f.p[5]); rate = 18; }
+      else if (hang) A.set(s * 14.6, f.p[1] - 8 + Math.sin(t * 1.4 + s) * 0.2, -f.p[2] + 1);
+      else if (this.act === DIR.ROAR || this.act === DIR.BOOT) A.set(s * 17 + Math.sin(t * 30) * 0.12, f.p[1] + 5, -f.p[2] + 2);
+      else if (this.act === DIR.ERRORS || this.act === DIR.COINS) A.set(s * 15.6, f.p[1] + 2.4 + Math.sin(t * 6 + s) * 0.7, -f.p[2] - 1.5);
+      else if (this.act === DIR.CLOCK) { const a = this.at * 1.3 + (s > 0 ? Math.PI : 0); A.set(Math.sin(a) * 11, f.p[1] - 1 + Math.cos(a) * 6, -f.p[2] - 2); }
+      else if (this.act === DIR.SHUT) A.set(s * 10.6 + Math.sin(t * 26) * 0.12, f.p[1] - 1, -f.p[2] - 0.9);
+      else A.set(s * (low ? 16.4 : 15.4) + Math.sin(t * 0.9 + s) * 0.5, f.p[1] - (low ? 7.6 : 7.2) + Math.sin(t * 1.3 + s * 2) * 0.45, -f.p[2] - 0.6 + Math.cos(t * 0.8 + s) * 0.5);
       h.x = damp(h.x, A.x, rate, dt); h.y = damp(h.y, A.y, rate, dt); h.z = damp(h.z, A.z, rate, dt); o.position.copy(h);
       const c = this.curl[k], quick = 1 - Math.exp(-dt * 12), tap = own && this.act === DIR.TYPE ? Math.sin(this.at * 15) * 0.25 : 0; for (let i = 0; i < 5; i++) for (const n of [0, 1] as const) c[i * 2 + n] += (g.curl[i][n] + (hang ? 0 : Math.sin(t * 1.7 + i + s) * 0.04) - c[i * 2 + n]) * quick; c[10] += (g.tilt + tap - c[10]) * quick; c[11] += ((own ? 0 : s * 0.24) - c[11]) * quick;
       o.rotation.set(c[10], s * -0.12, c[11], 'YXZ'); for (let i = 0; i < 5; i++) { const fl = this.b[`f${k}${i}`], tp = this.b[`g${k}${i}`]; fl.rotation.set(c[i * 2], 0, i === 4 ? s * 0.9 : s * (FINGER[i][0] * 0.12)); tp.rotation.x = c[i * 2 + 1]; }
@@ -189,9 +191,9 @@ export class DirectorView implements MobView {
     const d0 = this.dead, d = (this.dead += dt), { fx, audio } = this.scene, { b } = this, s = this.face.s; if (d0 > BIRTH + 2.5) return;
     const crossed = (x: number) => d0 < x && d >= x, world = (x: number, y: number, z: number): V3 => [HOME[0] - x, HOME[1] + y, HOME[2] - z];
     for (let i = 0; i < CHUNKS; i++) { const o = b[`t${i}`], r = this.rest.get(o)!, from = 0.9 + (CHUNKS - 1 - i) * 0.3, k = clamp01((d - from) / 2.2); if (crossed(from)) { const w = world(r.x, r.y, r.z - 1); fx.explosion('chunk', w, [0, 1, 0]); fx.burst('keys', A.set(w[0], w[1], w[2]), i % 2 ? '#ffffff' : '#ff2138'); if (i % 2) audio.play('propBreak', { at: w, vol: 1, pitch: 0.5 + i * 0.05 }); this.scene.shake(w, 0.4); } o.position.set(r.x * (1 + k * 2.4), r.y + 7 * k - 3 * k * k, r.z - k * 5); o.rotation.set(k * 5, k * (i % 2 ? 4 : -4), k * 3); o.scale.setScalar(Math.max(0.0001, 1 - ease.in(k))); }
-    for (const [k, at] of [['L', 1.4], ['R', 2.1]] as const) { const o = b[`h${k}`]; if (crossed(at)) { const w = this.spot(o); fx.explosion('rocket', w, [0, 1, 0]); fx.burst('confetti', A.set(w[0], w[1], w[2])); audio.play('mugBreak', { at: w, vol: 1, pitch: 0.6 }); } o.scale.setScalar(d < at ? FACE.k + 0.3 * Math.max(0, 1 - (at - d)) * Math.abs(Math.sin(t * 30)) : 0.0001); }
+    for (const [k, at] of [['L', 1.4], ['R', 2.1]] as const) { const o = b[`h${k}`]; if (crossed(at)) { const w = this.spot(o); fx.explosion('rocket', w, [0, 1, 0]); fx.burst('confetti', A.set(w[0], w[1], w[2])); audio.play('mugBreak', { at: w, vol: 1, pitch: 0.6 }); } o.scale.setScalar(d < at ? FACE.hand + 0.3 * Math.max(0, 1 - (at - d)) * Math.abs(Math.sin(t * 30)) : 0.0001); }
     for (const p of this.procs) p.root.visible = false;
-    const tk = clamp01((d - 3.8) / 1.8); b.torso.position.set(0, 12.6 - ease.in(tk) * 26, 0); b.torso.rotation.set(-tk * 0.8, tk, tk * 0.6); b.torso.scale.setScalar(Math.max(0.0001, 1.2 * (1 - tk))); if (crossed(4.2)) audio.play('slam', { at: world(0, 6, 0), vol: 1, pitch: 0.6 });
+    const tk = clamp01((d - 3.8) / 1.8); b.torso.position.set(0, 12.6 - ease.in(tk) * 26, BACK); b.torso.rotation.set(-tk * 0.8, tk, tk * 0.6); b.torso.scale.setScalar(Math.max(0.0001, FACE.body * (1 - tk))); if (crossed(4.2)) audio.play('slam', { at: world(0, 6, 0), vol: 1, pitch: 0.6 });
     // Голова: дёргается, роняется на клавиатуру, складывается.
     const [kx, , kz] = keyAt(1, 5), hk = clamp01((d - 4.6) / 1.5), sk = clamp01((d - 6.4) / 1.1), h = b.head, tx = HOME[0] - kx, ty = Y.keys - HOME[1] + FACE.h * FACE.k * (1 - sk * 0.86) + 0.4, tz = HOME[2] - kz; A.set(f.p[0], f.p[1], -f.p[2]); B.set(tx, ty, tz); h.position.lerpVectors(A, B, ease.in(hk)); h.position.x += Math.sin(t * 60) * 0.18 * (1 - hk); if (crossed(6.1)) { const w: V3 = [kx, Y.keys, kz]; fx.explosion('rocket', w, [0, 1, 0]); audio.play('slam', { at: w, vol: 1, pitch: 0.5 }); this.scene.shake(w, 1); this.scene.physics.debris('key', [kx, Y.keys + 1, kz], [0, 7, 0], 16); }
     h.scale.setScalar(Math.max(0.0001, FACE.k * (1 - ease.inOut(sk)))); h.rotation.set(-0.1 * hk, 0, Math.sin(t * 50) * 0.04 * (1 - hk)); if (d < 4.6) this.neck(); else for (let i = 0; i < NECK; i++) { const o = b[`n${i}`]; o.scale.setScalar(Math.max(0.0001, 1 - clamp01((d - 4.6 - i * 0.06) / 0.5))); o.position.y -= dt * 9; }

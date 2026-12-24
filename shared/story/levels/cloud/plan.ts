@@ -2,7 +2,7 @@
 import type { MapBox, SurfaceMat } from '../../../maps/types';
 import { Plan, type Hole } from '../../../maps/factoryKit';
 import { FIXED, strips } from './isles';
-import { ARC, ARC_Z, BILL, DECK, DOCK, DOOR_IN, DOOR_OUT, HOLE, STORM_Z } from './spots';
+import { ARC, ARC_Z, BIG, BILL, DECK, DOCK, DOOR_IN, DOOR_OUT, HOLE, STORM_Z } from './spots';
 
 const plan = new Plan();
 const box = plan.box.bind(plan), wall = plan.wall.bind(plan);
@@ -64,8 +64,8 @@ sky(ARC_Z - THICK / 2, ARC.x0, ARC.x1, 18.9, ARC.y1);
 // ───────────────────────── Кит у стоянки ─────────────────────────
 // Невидимые полы и бока: сам кит — моб, столкновений у него нет. Палуба закрыта заслоном «deck», пока он не причален.
 box('clip', DECK.x0, DECK.y - 0.6, DOCK.z - DECK.half, DECK.x1, DECK.y, DOCK.z + DECK.half);
-box('clip', -9.8, 17, DOCK.z - 3.2, 9, DECK.y - 0.4, DOCK.z + 3.2);
-box('clip', DECK.x0 - 2, DECK.y + 4.6, DOCK.z - 3.4, DECK.x1 + 2, SKY, DOCK.z + 3.4);
+box('clip', DECK.x0 - 2, DOCK.y + 4 * BIG, DOCK.z - 3.2 * BIG, DECK.x1 + 2, DECK.y - 0.4, DOCK.z + 3.2 * BIG);
+box('clip', DECK.x0 - 2, DECK.y + 5, DOCK.z - 3.4 * BIG, DECK.x1 + 2, SKY, DOCK.z + 3.4 * BIG);
 
 plan.merge();
 export const CLOUD_BOXES: MapBox[] = plan.boxes;

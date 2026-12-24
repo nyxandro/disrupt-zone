@@ -98,15 +98,18 @@ export class Forge {
     const layer = tex.layer + (o.clear ? CLEAR : 0), loc = tex.layer ? g.getAttribute('loc') : undefined, per = (o.texS ?? 1) * tex.tile, axis = g.userData.axis as number;
     const wrap = loc ? Math.max(1, Math.round(((g.userData.around as number) * Math.abs(o.sx ?? 1)) / per)) / (g.userData.around as number) : 0, k0 = loc && axis === 0 ? wrap : 1 / per, k1 = loc && axis === 1 ? wrap : 1 / per;
     const order = tex.layer && !loc ? longest(g, o) : AXES[0];
+    // Массивы читаем напрямую: вершин десятки тысяч, и обёртки three съедали бы половину сборки.
+    const pa = p.array, na = nn.array, m = M.elements, w = N.elements, sx = o.sx ?? 1, sy = o.sy ?? 1, sz = o.sz ?? 1;
     for (let i = 0; i < p.count; i++) {
-      V.fromBufferAttribute(p, i).applyMatrix4(M);
+      const x0 = pa[i * 3], y0 = pa[i * 3 + 1], z0 = pa[i * 3 + 2], a0 = na[i * 3], b0 = na[i * 3 + 1], c0 = na[i * 3 + 2];
+      V.set(m[0] * x0 + m[4] * y0 + m[8] * z0 + m[12], m[1] * x0 + m[5] * y0 + m[9] * z0 + m[13], m[2] * x0 + m[6] * y0 + m[10] * z0 + m[14]);
       this.pos.push(V.x, V.y, V.z);
       if (loc) this.loc.push(loc.getX(i) * k0, loc.getY(i) * k1, 0);
-      else { L[0] = p.getX(i) * (o.sx ?? 1); L[1] = p.getY(i) * (o.sy ?? 1); L[2] = p.getZ(i) * (o.sz ?? 1); this.loc.push(L[order[0]] / per, L[order[1]] / per, L[order[2]] / per); }
+      else { L[0] = x0 * sx; L[1] = y0 * sy; L[2] = z0 * sz; this.loc.push(L[order[0]] / per, L[order[1]] / per, L[order[2]] / per); }
       this.surf.push(layer, power, wear, o.shade ? o.shade(V) : shade);
       this.mat.push(o.phase ? o.phase(V) : rough, metal, glow);
-      V.fromBufferAttribute(nn, i).applyMatrix3(N).normalize();
-      this.nor.push(V.x, V.y, V.z);
+      const nx = w[0] * a0 + w[3] * b0 + w[6] * c0, ny = w[1] * a0 + w[4] * b0 + w[7] * c0, nz = w[2] * a0 + w[5] * b0 + w[8] * c0, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      this.nor.push(nx / l, ny / l, nz / l);
       if (o.rawUv && t && t.getX(i) >= 0) this.uv.push(t.getX(i), t.getY(i));
       else if (rect && t) this.uv.push(rect[0] + (rect[2] - rect[0]) * t.getX(i), rect[1] + (rect[3] - rect[1]) * t.getY(i));
       else this.uv.push(BLANK_UV[0], BLANK_UV[1]);

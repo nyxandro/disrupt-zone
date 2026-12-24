@@ -37,9 +37,21 @@ export function loudness(b: AudioBuffer): number {
   return best > 0 ? -0.691 + 10 * Math.log10(best) : -Infinity;
 }
 
+/** Пик отрезка from..to, не ниже p; NaN внутри даёт NaN. */
+function peakIn(d: Float32Array, from: number, to: number, p: number): number {
+  for (let i = from; i < to; i++) { const a = Math.abs(d[i]); if (!(a <= p)) p = a; }
+  return p;
+}
 export function peakOf(b: AudioBuffer): number {
   let p = 0;
-  for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)) { const a = Math.abs(v); if (!(a <= p)) p = a; }
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); p = peakIn(d, 0, d.length, p); }
+  return p;
+}
+/** Сколько отсчётов длинной записи просматривать за раз: музыка сочиняется прямо во время боя, и кадр ждать не должен. */
+const GULP = 600_000;
+async function calmPeak(b: AudioBuffer): Promise<number> {
+  let p = 0;
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i += GULP) { p = peakIn(d, i, Math.min(d.length, i + GULP), p); await breathe(); } }
   return p;
 }
 
@@ -54,9 +66,8 @@ const soft = (x: number) => {
 const LONG = 4;
 
 async function finish(raw: AudioBuffer, db: number, id: string, trim: boolean): Promise<AudioBuffer> {
-  const long = raw.duration > LONG, peak = peakOf(raw);
+  const long = raw.duration > LONG, peak = long ? await calmPeak(raw) : peakOf(raw);
   if (!(peak > 1e-5) || !Number.isFinite(peak)) throw new Error(`AUDIO_BAD_RENDER: звук «${id}» получился пустым или с ошибкой расчёта (пик ${peak})`);
-  if (long) await breathe();
   const gain = 10 ** ((db - loudness(raw)) / 20);
   let len = raw.length;
   if (trim) {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../../../../../shared/protocol';
 import { MOB } from '../../../../../shared/story/mobs';
-import { BULL, bullShape, type BullShape } from '../../../../../shared/story/levels/vc/mobs';
+import { BULL, BULL_SIZE, bullShape, type BullShape } from '../../../../../shared/story/levels/vc/mobs';
 import { HARPOONS, PIT } from '../../../../../shared/story/levels/vc/layout';
 import type { LevelScene, MobFrame, MobView } from '../../../contracts';
 import { Spring, clamp01, damp, ease } from '../../../../gfx/kit';
@@ -47,7 +47,7 @@ export class BullView implements MobView {
     names.forEach((n, i) => { const o = bones[i]!, u = up[i]!; this.b[n] = o; o.position.copy(at[i]!); if (u >= 0) o.position.sub(at[u]!); this.rest.set(o, o.position.clone()); (u < 0 ? this.inner : bones[u]!).add(o); }); this.inner.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(bones);
     for (const p of parts) { const own = !!p.geometry.getAttribute('aGlow'), m = new THREE.SkinnedMesh(p.geometry, own ? this.paint.m : p.material); m.frustumCulled = false; m.castShadow = own; m.receiveShadow = true; this.inner.add(m); m.bind(sk, new THREE.Matrix4()); this.meshes.push(m); }
-    this.hide = hideMaterial(map); this.body = new THREE.Mesh(hide, this.hide.paint); this.body.customDepthMaterial = this.hide.depth; this.body.castShadow = this.body.receiveShadow = true; this.body.frustumCulled = false; this.inner.add(this.body); this.root.add(this.inner);
+    this.hide = hideMaterial(map); this.body = new THREE.Mesh(hide, this.hide.paint); this.body.customDepthMaterial = this.hide.depth; this.body.castShadow = this.body.receiveShadow = true; this.body.frustumCulled = false; this.inner.add(this.body); this.inner.scale.setScalar(BULL_SIZE); this.root.add(this.inner);
     const cord = new THREE.CylinderGeometry(0.09, 0.09, 1, 7).translate(0, 0.5, 0); this.ropes = new THREE.InstancedMesh(cord, new THREE.MeshStandardMaterial({ color: '#ff4a3a', emissive: '#ff2a1a', emissiveIntensity: 1.6 }), 3); this.tips = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1.5, 8), new THREE.MeshStandardMaterial({ color: '#d8dcec', metalness: 0.7, roughness: 0.25 }), 3);
     this.stars = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: '#ffe26a', emissive: '#ffb020', emissiveIntensity: 1.8 }), 7);
     for (const m of [this.ropes, this.tips, this.stars]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; }
@@ -67,7 +67,7 @@ export class BullView implements MobView {
     // Туша: дышит, дрожит, плющится о пол.
     const breath = Math.sin(t * 1.7) * 0.022 * (1 - clamp01(hype)), sq = this.squash.update(1, dt), jit = act === BULL.SWELL || act === BULL.BURST ? Math.sin(t * 46) * 0.05 * clamp01(a) : 0;
     u.uT.value = t; u.uK.value = clamp01(hype * 1.05); u.uR.value.set(S.rx * (1 + breath) * (2 - sq), S.ry * (1 - breath) * sq, S.rz * (1 + breath * 0.5) * (2 - sq)); u.uWob.value = 0.012 + 0.03 * clamp01(hype) + Math.abs(this.wob.update(0, dt)) * 0.12 + (act === BULL.POP ? 0.16 : 0) + jit; u.uFlash.value = damp(u.uFlash.value, 0, 13, dt); this.paint.flash.value = damp(this.paint.flash.value, 0, 13, dt); u.uHot.value = damp(u.uHot.value, f.flags & MOB.RAGE ? 0.5 + 0.25 * Math.sin(t * 6) : act === BULL.AIM || act === BULL.CHARGE ? 0.35 : act === BULL.BURST ? clamp01(a / 3) : 0, 5, dt);
-    this.roll = damp(this.roll, act === BULL.POP ? 1 : 0, 6, dt); this.inner.rotation.set(-lean * 0.55, 0, this.roll * Math.sin(t * 8) * 0.7); this.inner.position.set(jit * 2, Math.max(0, Math.sin(this.way * 2)) * Math.min(0.5, f.speed * 0.03) * (1 - air), jit);
+    this.roll = damp(this.roll, act === BULL.POP ? 1 : 0, 6, dt); this.inner.rotation.set(-lean * 0.55, 0, this.roll * Math.sin(t * 8) * 0.7); this.inner.position.set(jit * 2, Math.max(0, Math.sin(this.way * 2)) * Math.min(0.7, f.speed * 0.04) * (1 - air), jit);
     this.body.position.set(0, S.y, 0);
     this.face(dt, t, f, turn, tilt, act, a); this.legs(dt, t, f, air, flat, act, a); this.back(dt, t, f, act, hype);
     this.shine(t, f); this.sounds(t, f, act);
@@ -88,7 +88,7 @@ export class BullView implements MobView {
   }
 
   private legs(dt: number, t: number, f: MobFrame, air: number, flat: number, act: number, a: number): void {
-    const { S, b } = this; this.way += f.speed * dt * 0.62; const gait = Math.min(1, f.speed / 3) * (1 - air), stride = Math.min(1.7, f.speed * 0.16), run = f.speed > 9 ? 1 : 0;
+    const { S, b } = this; this.way += (f.speed / BULL_SIZE) * dt * 0.62; const gait = Math.min(1, f.speed / 3) * (1 - air), stride = Math.min(1.7, (f.speed / BULL_SIZE) * 0.16), run = f.speed > 9 ? 1 : 0;
     FEET.forEach(([sx, sz], i) => {
       const hip = A.set(sx * S.rx * 0.62, S.y - S.ry * 0.4, sz < 0 ? -S.rz * 0.5 : S.rz * 0.58), ph = this.way * 2 + (run ? (sz < 0 ? 0 : Math.PI * 0.85) + (sx < 0 ? 0 : 0.5) : (sx * sz > 0 ? 0 : Math.PI)), T = W;
       if (air) T.set(hip.x + sx * 0.35 + Math.sin(t * 2.1 + i * 1.7) * 0.4, hip.y - 3.0 + Math.sin(t * 2.7 + i) * 0.35, hip.z + Math.cos(t * 1.9 + i * 2) * 0.7);
@@ -124,7 +124,7 @@ export class BullView implements MobView {
     if (this.ghost) return; const { stars, ropes, tips, S } = this, bits = Math.round(f.p[5]), dizzy = this.dizzy > 0.05;
     stars.visible = dizzy; if (dizzy) { const h = this.b.head.position; for (let i = 0; i < 7; i++) { const a = t * 2.6 + i * 0.9; stars.setMatrixAt(i, M4.compose(A.set(h.x + Math.sin(a) * 2.2, h.y + 3.0 + Math.sin(t * 3 + i) * 0.25, h.z + Math.cos(a) * 2.2), Q.setFromAxisAngle(UP, a * 2), SC.setScalar(this.dizzy))); } stars.instanceMatrix.needsUpdate = true; }
     ropes.visible = tips.visible = bits > 0; if (!bits) return;
-    HARPOONS.forEach((h, i) => { const on = (bits >> i) & 1; A.set(h.x, PIT.y + ROPE_H, h.z); B.set(f.x, f.y + S.y, f.z); D.copy(B).sub(A); const d = D.length(), L = on ? Math.max(1, d - Math.min(S.rx, S.ry) * 0.92) : 0.001; D.divideScalar(d); Q.setFromUnitVectors(UP, D); const shake = Math.sin(t * 40 + i) * 0.03; A.x += shake; ropes.setMatrixAt(i, M4.compose(A, Q, SC.set(on ? 1 : 0, L, on ? 1 : 0))); tips.setMatrixAt(i, M4.compose(B.copy(A).addScaledVector(D, L), Q, SC.setScalar(on ? 1 : 0.0001))); }); ropes.instanceMatrix.needsUpdate = tips.instanceMatrix.needsUpdate = true;
+    HARPOONS.forEach((h, i) => { const on = (bits >> i) & 1; A.set(h.x, PIT.y + ROPE_H, h.z); B.set(f.x, f.y + S.y * BULL_SIZE, f.z); D.copy(B).sub(A); const d = D.length(), L = on ? Math.max(1, d - Math.min(S.rx, S.ry) * BULL_SIZE * 0.92) : 0.001; D.divideScalar(d); Q.setFromUnitVectors(UP, D); const shake = Math.sin(t * 40 + i) * 0.03; A.x += shake; ropes.setMatrixAt(i, M4.compose(A, Q, SC.set(on ? 1 : 0, L, on ? 1 : 0))); tips.setMatrixAt(i, M4.compose(B.copy(A).addScaledVector(D, L), Q, SC.setScalar(on ? 1 : 0.0001))); }); ropes.instanceMatrix.needsUpdate = tips.instanceMatrix.needsUpdate = true;
   }
   private spot(o: THREE.Object3D, x = 0, y = 0, z = 0): V3 { o.updateWorldMatrix(true, false); K.set(x, y, z).applyMatrix4(o.matrixWorld); return [K.x, K.y, K.z]; }
   private sounds(t: number, f: MobFrame, act: number): void {
@@ -138,7 +138,7 @@ export class BullView implements MobView {
       case 'hurt': case 'crit': this.nod.kick(what === 'crit' ? 5 : 2); this.wob.kick(1.2); return;
       case 'shield': this.wob.kick(2.2); if (p) audio.play('shieldHit', { at: p, vol: 0.5, pitch: 0.55 }); return;
       case 'paw': audio.play('charge', { at: c, vol: 0.9, pitch: 0.6 }); for (let i = 0; i < 3; i++) fx.trail('chunk', K.set(...this.spot(b.shin1, 0, -SHIN, 0)), 0.1); return;
-      case 'charge': audio.play('bossRoar', { at: h, vol: 0.9, pitch: 1.15 }); shake(c, 0.4); return; case 'skid': audio.play('slam', { at: c, vol: 0.6, pitch: 0.9 }); this.squash.kick(-3); for (let i = 0; i < 4; i++) fx.trail('chunk', K.set(c[0] + i - 2, c[1] - 4.6, c[2]), 0.12); return;
+      case 'charge': audio.play('bossRoar', { at: h, vol: 0.9, pitch: 1.15 }); shake(c, 0.4); return; case 'skid': audio.play('slam', { at: c, vol: 0.6, pitch: 0.9 }); this.squash.kick(-3); for (let i = 0; i < 4; i++) fx.trail('chunk', K.set(c[0] + i - 2, c[1] - 4.6 * BULL_SIZE, c[2]), 0.12); return;
       case 'crash': audio.play('slam', { at: c, vol: 1, pitch: 0.55 }); audio.play('propBreak', { at: p ?? c, vol: 1, pitch: 0.5 }); shake(c, 1); this.squash.kick(-9); this.nod.kick(-12); if (p) fx.explosion('chunk', p, [0, 1, 0]); return;
       case 'stomp': audio.play('slam', { at: c, vol: 0.9, pitch: 0.75 }); shake(c, 0.6); this.squash.kick(-4); this.coins.burst([c[0], PIT.y + 0.5, c[2]], 26, 6, 7); return;
       case 'horn': audio.play('swingHeavy', { at: h, vol: 1, pitch: 0.5 }); shake(h, 0.4); return; case 'spit': audio.play('coin', { at: h, vol: 1, pitch: 0.7 }); this.nod.kick(6); return;
@@ -168,7 +168,7 @@ export class BullView implements MobView {
       const toss = (n: BullBone, r: number, vy: number, v: number) => { const o = b[n], a = Math.random() * 6.283; this.fly.push({ b: o, v: new THREE.Vector3(Math.sin(a) * v, vy, Math.cos(a) * v), w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(9), r }); }; toss('head', 1.2, 17, 2.4); for (const i of [0, 1, 2, 3] as const) { toss(`thigh${i}`, 0.6, 9 + Math.random() * 5, 8); toss(`shin${i}`, 0.5, 8 + Math.random() * 7, 9); } toss('bow', 0.5, 14, 4); toss('medal', 0.3, 11, 5); toss('hatch', 0.4, 15, 7); toss('tail0', 0.4, 12, 6); toss('heart', 1.2, 12, 1); b.heart.scale.setScalar(1);
     }
     const q = clamp01((k - 0.5) / 0.55); this.boom.scale.setScalar(2 + ease.out(q) * 17); (this.boom.material as THREE.MeshBasicMaterial).opacity = 0.95 * (1 - q) ** 1.5; const r = clamp01((k - 0.5) / 1.5); this.wave.scale.setScalar(3 + ease.out(r) * 34); (this.wave.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - r); if (q >= 1) this.boom.visible = false; if (r >= 1) this.wave.visible = false;
-    const floor = PIT.y - this.root.position.y; for (const o of this.fly) { o.v.y -= 15 * dt; o.b.position.addScaledVector(o.v, dt); o.b.rotation.x += o.w.x * dt; o.b.rotation.y += o.w.y * dt; o.b.rotation.z += o.w.z * dt; if (o.b.position.y < floor + o.r) { o.b.position.y = floor + o.r; if (o.v.y < -3) scene.audio.play('land', { at: this.spot(o.b), vol: 0.6, pitch: 0.6 }); o.v.y *= -0.38; o.v.x *= 0.62; o.v.z *= 0.62; o.w.multiplyScalar(0.45); } }
+    const floor = (PIT.y - this.root.position.y) / BULL_SIZE; for (const o of this.fly) { o.v.y -= 15 * dt; o.b.position.addScaledVector(o.v, dt); o.b.rotation.x += o.w.x * dt; o.b.rotation.y += o.w.y * dt; o.b.rotation.z += o.w.z * dt; if (o.b.position.y < floor + o.r) { o.b.position.y = floor + o.r; if (o.v.y < -3) scene.audio.play('land', { at: this.spot(o.b), vol: 0.6, pitch: 0.6 }); o.v.y *= -0.38; o.v.x *= 0.62; o.v.z *= 0.62; o.w.multiplyScalar(0.45); } }
   }
 
   dispose(): void {

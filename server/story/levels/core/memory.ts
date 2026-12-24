@@ -2,10 +2,13 @@
 import type { V3 } from '../../../../shared/protocol';
 import { HR, TRAIN, Y } from '../../../../shared/story/levels/core/layout';
 import type { Section, Stage } from '../../api';
-import { chatter } from './kit';
+import { chatter, pass, strays } from './kit';
 
 const GROVE: readonly V3[] = [[36, Y.slop + 0.8, -6], [27, Y.slop, 2.6], [36.4, Y.slop, 0.4], [31, Y.slop, -5.6]];
 const CLOUD: readonly V3[] = [[-34.6, Y.cloudC, -12], [-27.4, Y.cloudC, -11], [-34, Y.cloudC, -16]];
+
+/** Застрял на первых двух облаках. */
+export const onClouds = (p: { x: number; y: number; z: number }): boolean => p.x > -25 && p.y > Y.cloudC + 1 && p.z > -23;
 
 export const memory: Section = {
   title: 'Коридор воспоминаний',
@@ -16,7 +19,7 @@ export const memory: Section = {
     s.cue('memory', { n: 0 });
     s.say('clip', 'О, это же этаж эйчаров! Он хранит всё, что у вас забрал. Даже это.');
     s.goal('Проскочите под штампами', { hint: 'Лента тащит назад. Ударил — бегите, пока поднимается', at: [HR.x1 + 1.6, Y.boot, 42] });
-    yield* s.reach({ box: [37, -1, 38, 42.4, 4, 46] }, 'all');
+    yield* pass(s, { box: [37, -1, 38, 42.4, 4, 46] }, [HR.x1 + 1.6, Y.boot, 42], (p) => p.z < 36.5);
 
     s.cue('memory', { n: 1 });
     s.go(chatter(s, 5.5, 7, [['director', 'Это воспоминание заняло четыре мегабайта. Удаляю.']]));
@@ -49,9 +52,11 @@ export const memory: Section = {
     s.mood('fight');
     const guard = s.wave([{ kind: 'core:cursor', at: CLOUD.map(([x, y, z]): V3 => [x, y + 3.4, z]), n: 2 }, { kind: 'drone', at: [[-31, Y.cloudC + 4, -8]], n: 1 }, { kind: 'core:window', at: CLOUD, n: 1 }], { every: 1.2 });
     s.goal('Очистите облако', { icon: 'kill', at: [-31, Y.cloudC, -14] });
-    yield* s.reach({ box: [-36, Y.cloudC - 0.4, -18, -26, Y.cloudC + 5, -9.6] }, 'all');
+    yield* pass(s, { box: [-36, Y.cloudC - 0.4, -18, -26, Y.cloudC + 5, -9.6] }, [-31, Y.cloudC, -13], (p) => p.z < -18 && p.x < -27);
     yield* guard.cleared();
     s.jetpacks(false);
+    // Без ранца с дальних облаков дороги уже нет.
+    s.go(strays(s, onClouds, [-31, Y.cloudC, -13]));
     s.mood('explore');
     s.goal('Вниз по лестнице, к файрволу', { at: [-31, Y.wall, -22.4] });
     yield* s.reach({ box: [-34, Y.wall - 0.4, -23.6, -28, Y.cloudC, -20.6] }, 'any');

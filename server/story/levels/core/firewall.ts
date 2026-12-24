@@ -4,7 +4,8 @@ import type { V3 } from '../../../../shared/protocol';
 import { GEAR } from '../../../../shared/sim/step';
 import { CAGE, FIRES, PORT, RULES, WALL, Y } from '../../../../shared/story/levels/core/layout';
 import type { Section, Stage, WaveItem } from '../../api';
-import { chatter, first, keep, save, saved } from './kit';
+import { chatter, first, keep, save, saved, strays } from './kit';
+import { onClouds } from './memory';
 
 const y = Y.wall;
 const SANDBOX: readonly V3[] = [[-40.6, y, -24.6], [-19.4, y, -24.2], [-30, y, -28]];
@@ -23,6 +24,7 @@ export const firewall: Section = {
     const again = saved(s, 'rules') > 0, lit = new Set<number>(again ? RULES.map((_, i) => i) : []);
     s.go(keep(s, 'rules', () => ({ n: [...lit].reduce((b, i) => b | (1 << i), 0) })));
     s.jetpacks(false);
+    s.go(strays(s, onClouds, [-31, y, -23.6]));
     s.mood('explore');
     if (first(s, 'firewall')) yield* s.cinema({ from: [-30, y + 9.5, -23], to: [-30, y + 7, -33], look: [-30, y + 1, -46], seconds: 4.8, title: 'ФАЙРВОЛ', sub: 'Правило 1: никого. Правило 2: ни за что. Правило 3: см. правило 1' });
     if (!again) s.say('clip', 'Видите клетку за огнём? В карантине — клавиша Z. Он её выломал, чтобы никто ничего не отменил!');

@@ -1,9 +1,9 @@
 /** Хранилище: лазеры по ритму, люстры над пропастью и сейф с кодом, который видно только из дальней комнаты. */
 import type { V3 } from '../../../../shared/protocol';
-import { BOARD, CODE, LASERS, SAFE, SHAFT, SIGNS, SIGN_NAMES } from '../../../../shared/story/levels/vc/layout';
+import { BOARD, CODE, LASERS, PIT, SAFE, SHAFT, SIGNS, SIGN_NAMES } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, Section, Stage } from '../../api';
-import { botsOnly, keep, mop, shuffled } from './kit';
+import { botsOnly, gather, keep, mop, shuffled } from './kit';
 
 const Y = SAFE.y, UP = SHAFT.up;
 const KEYS = SIGNS.map((_, i) => `d_key${i}`);
@@ -29,7 +29,7 @@ export const vault: Section = {
     yield* s.cinema({ from: [24, Y + 3, 37], to: [32.6, Y + 2.6, 37], look: [60, -1, 24], seconds: 5.2, title: 'БИРЖЕВАЯ ЯМА', sub: 'Не кормите быка. Он и так верит в рост' });
     s.say('clip', 'Вот куда ушёл наш декабрь! Он его… ест. Берите патроны, дальше будет громко.');
     s.goal('Выходи к яме', { at: [38.6, Y + 1.4, 37] });
-    yield* s.reach({ box: [36.6, Y - 0.2, 30, 42, Y + 4, 44] });
+    yield* gather(s, { box: [36.6, Y - 0.2, 30, 42, Y + 4, 44] }, { box: [PIT.x0, PIT.y - 0.3, PIT.z0, PIT.x1, Y + 4, PIT.z1] });
   },
 };
 

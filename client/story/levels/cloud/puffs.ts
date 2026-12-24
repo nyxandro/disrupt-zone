@@ -108,6 +108,8 @@ export function puffCloud(list: readonly Puff[], cuts: readonly number[]): THREE
   const g = new THREE.Group(), m = MAT(), piles = new Map<string, Puff[]>(), r = dice(5), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   for (const [i, p] of list.entries()) { const key = `${cuts.filter((c) => p.z > c).length}|${p.kind}|${i % (p.kind === 'bulk' ? 1 : 2)}|${p.lod ?? 0}`; let l = piles.get(key); if (!l) piles.set(key, (l = [])); l.push(p); }
   for (const [key, l] of piles) {
+    // Летят на север: ближние куски рисуем первыми, заслонённые ими пиксели видеокарта уже не считает.
+    l.sort((a, b) => b.z - a.z);
     const [, kind, n, lod] = key.split('|'), base = shape(kind as Kind, Number(n), Number(lod)), geo = new THREE.BufferGeometry(); geo.setAttribute('position', base.getAttribute('position')); geo.setAttribute('normal', base.getAttribute('normal')); geo.setIndex(base.index);
     const own = new Float32Array(l.length * 3), o = new THREE.InstancedMesh(geo, m, l.length);
     l.forEach((p, i) => { own[i * 3] = p.dark ?? 0; own[i * 3 + 1] = r(); own[i * 3 + 2] = p.s; o.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.s, p.s * (p.sy ?? 1), p.s * (p.sz ?? 1)))); });

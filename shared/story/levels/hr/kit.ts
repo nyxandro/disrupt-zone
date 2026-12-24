@@ -46,9 +46,10 @@ export class Floors extends Plan {
   flight(along: Axis, edge: number, dir: 1 | -1, lo: number, hi: number, y: number, to: number, sides: readonly ('lo' | 'hi')[]) {
     this.stairs(along, edge, dir, lo, hi, y, { to, mat: 'hr:white', solid: false });
     const n = Math.round((y - to) / 0.3);
-    for (const s of sides) for (let i = 0; i < n - 1; i += 3) {
-      const j = Math.min(n - 1, i + 3), p = edge + dir * RUN * i, q = edge + dir * RUN * j, [l, h] = s === 'lo' ? [lo - 0.08, lo] : [hi, hi + 0.08];
-      this.bar('hr:pink', along, Math.min(p, q), Math.max(p, q), Math.max(to, y - 0.3 * (j + 1)), y - 0.3 * (i + 1) + 0.92, l, h);
+    // Борт повторяет ступени; сверху белый поручень, как у ограждений.
+    for (const s of sides) for (let i = 0; i < n - 1; i++) {
+      const p = edge + dir * RUN * i, q = edge + dir * RUN * (i + 1), a = Math.min(p, q), b = Math.max(p, q), top = y - 0.3 * (i + 1), [l, h] = s === 'lo' ? [lo - 0.08, lo] : [hi, hi + 0.08];
+      this.bar('hr:pink', along, a, b, Math.max(to, top - 0.4), top + 0.82, l, h); this.bar('hr:white', along, a, b, top + 0.82, top + 0.92, l - 0.03, h + 0.03);
     }
   }
 

@@ -1,10 +1,10 @@
 /** Арена перед локомотивом: бой с Дедлайном и стрелка в следующий квартал. */
 import type { V3 } from '../../../../shared/protocol';
 import { BX, RAILTOP, SKY } from '../../../../shared/story/levels/train/layout';
-import { DL, YAW } from '../../../../shared/story/levels/train/deadline';
-import { MOB } from '../../../../shared/story/mobs';
+import { BIG, DL, YAW, valveAt } from '../../../../shared/story/levels/train/deadline';
+import { MOB, mobPoint } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage } from '../../api';
-import { mindOf } from './deadline';
+import { mindOf, resumed } from './deadline';
 import { fling, light } from './knock';
 import { rally } from './roofs';
 
@@ -16,19 +16,23 @@ function* deadline(s: Stage): Flow {
   // Соседний состав сейчас уйдёт: кто остался в нём, того забираем.
   rally(s, (x) => x > SKY.x[0], SPAWN);
   s.set('skyA', false); s.set('skyB', false);
-  s.mood('explore');
-  s.goal('Осмотритесь: впереди локомотив', { hint: 'Патроны справа у борта. Рядом стоит пушка' });
-  s.say('clip', 'Локомотив! Осталось дойти, забрать ведомость и… вы тоже слышите тиканье?');
-  yield* s.wait(4.5);
+  // На повторе вступление уже видели: сразу к делу.
+  const again = resumed(s);
+  if (!again) {
+    s.mood('explore');
+    s.goal('Осмотритесь: впереди локомотив', { hint: 'Патроны справа у борта. Рядом стоит пушка' });
+    s.say('clip', 'Локомотив! Осталось дойти, забрать ведомость и… вы тоже слышите тиканье?');
+    yield* s.wait(4.5);
+  }
   s.mood('boss');
   // Волной, а не просто мобом: добить неуязвимого, когда переведут стрелку, умеет только она.
   const last = s.wave([{ kind: 'train:deadline', at: [BX, RAILTOP, 44], yaw: YAW, how: 'none' }], { exact: true });
   let m: MobBody | undefined;
   while (!(m = s.mobs.find((o) => o.def.key === 'train:deadline'))) yield;
   const body = m, end = s.go(s.boss({ m: body, get alive() { return body.alive; } }));
-  s.say('deadline', 'Кто-то… просил… СРОЧНО?!');
+  if (!again) s.say('deadline', 'Кто-то… просил… СРОЧНО?!');
   while (!mindOf(body)?.here) yield;
-  yield* s.cinema({ from: [3.6, 2.2, -64], to: [2.4, 1.7, -90], look: [BX + 3, 6.4, -82], seconds: 5, title: 'ДЕДЛАЙН', sub: 'Он всегда ближе, чем кажется' });
+  if (!again) yield* s.cinema({ from: [3.6, 2.2, -64], to: [2.4, 1.7, -90], look: [BX + 3, 7.6, -82], seconds: 5, title: 'ДЕДЛАЙН', sub: 'Он всегда ближе, чем кажется' });
   const mind = mindOf(body)!;
   mind.started = true;
   s.go(coach(s, body)); s.go(adds(s, body));
@@ -38,7 +42,7 @@ function* deadline(s: Stage): Flow {
   s.goal('', {});
   last.stop(); end();
   const z = Math.max(-100, body.s.z - 20);
-  yield* s.cinema({ from: [2.8, 2.6, z], to: [3.6, 4.8, z + 6], look: [BX - 3, 5.5, body.s.z + 5], seconds: 7, title: 'СТРЕЛКА ПЕРЕВЕДЕНА', sub: 'Дедлайн уехал в следующий квартал' });
+  yield* s.cinema({ from: [2.8, 2.6, z], to: [3.6, 4.8, z + 6], look: [BX - 3, 6.6, body.s.z + 5], seconds: 7, title: 'СТРЕЛКА ПЕРЕВЕДЕНА', sub: 'Дедлайн уехал в следующий квартал' });
   s.mood('win');
   // Без Дедлайна попутчикам тут делать нечего: увольняются все разом.
   for (const q of s.mobs) if (light(q)) fling(s, q, [q.s.x < 0 ? -7 : 7, 6, 3]);
@@ -69,11 +73,15 @@ function* coach(s: Stage, m: MobBody): Flow {
       mind.struck();
     }
     const act = m.s.act, key = open ? 'face' : safe ? 'safe' : act === DL.PRESSURE ? 'valve' : mind.phase >= 2 ? 'gun' : act === DL.SWEEP ? 'hands' : 'dodge';
-    if (key === 'valve') s.progress(3 - [0, 1, 2].reduce((n, b) => n + ((Math.round(m.s.p7) >> b) & 1), 0));
+    if (key === 'valve') {
+      // Метки висят на самих клапанах и гаснут вместе с ними: видно, куда ещё стрелять.
+      const left = [0, 1, 2].filter((n) => (Math.round(m.s.p7) >> n) & 1), k = `valve${left.join('')}`;
+      if (k !== now && left.length) { now = k; s.goal('Отстрелите три клапана', { hint: 'Не успеете — будет выхлоп: перепрыгните волну. Вода и моча сбивают пар', need: 3, have: 3 - left.length, icon: 'kill', at: left.map((n) => { const v = valveAt(n, 0, { x: 0, y: 0, z: 0 }); return mobPoint(m.s, v.x * BIG, (v.y + 0.9) * BIG, v.z * BIG); }) }); }
+      continue;
+    }
     if (key === now) continue;
     now = key;
     if (key === 'face') s.goal('Бейте в циферблат!', { hint: 'Стекло скоро вставят обратно', icon: 'kill' });
-    else if (key === 'valve') s.goal('Отстрелите три клапана', { hint: 'Не успеете — будет выхлоп: перепрыгните волну. Вода и моча сбивают пар', need: 3, have: 0, icon: 'kill' });
     else if (key === 'gun') { s.goal('Зарядите пушку фичей', { hint: 'Фича лежит у ящиков справа: взять на E и донести до пушки', icon: 'item' }); if (!told) { told = true; s.say('clip', 'Клапаны он закрыл. Но рядом пушка, а в ящиках — фичи, которых никто не просил. Заряжайте!'); } }
     else if (key === 'hands') s.goal('Голубая стрелка — присядь, красная — прыгай', { hint: 'Минутная метёт на уровне головы, часовая — по ногам' });
     else if (key === 'dodge') s.goal('Держитесь: стекло пулями не взять', { hint: 'Уходите с разметки. Скоро он наберёт пар' });

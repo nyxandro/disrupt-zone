@@ -74,35 +74,52 @@ export function loft(rings: readonly Ring[], o: LoftOptions = {}): THREE.BufferG
   return grid(pos, uv, cols, rs.length, true);
 }
 
+/** Гладкие нормали: у вершины — сумма нормалей соседних граней с весом их площади. */
+export function relight(g: THREE.BufferGeometry): void {
+  const p = g.getAttribute('position').array, ix = g.index?.array, n = new Float32Array(p.length); if (!ix) throw new Error('HERO_GRID_INDEX: у сетки нет списка граней');
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, x = p[b], y = p[b + 1], z = p[b + 2], ax = p[c] - x, ay = p[c + 1] - y, az = p[c + 2] - z, bx = p[a] - x, by = p[a + 1] - y, bz = p[a + 2] - z, nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; n[c] += nx; n[c + 1] += ny; n[c + 2] += nz;
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+}
 /** Собирает сетку cols×rows в геометрию с гладкими нормалями; wrap сшивает крайние столбцы. */
 export function grid(pos: Float32Array, uv: Float32Array, cols: number, rows: number, wrap: boolean): THREE.BufferGeometry {
-  const index: number[] = [];
+  const index = new Uint16Array((rows - 1) * (cols - 1) * 6); let o = 0;
   for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
     const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
-    index.push(a, b, d, a, d, c);
+    index[o++] = a; index[o++] = b; index[o++] = d; index[o++] = a; index[o++] = d; index[o++] = c;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(index);
-  g.computeVertexNormals();
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  relight(g);
   if (wrap) {
-    const n = g.getAttribute('normal') as THREE.BufferAttribute;
-    const v = new THREE.Vector3(), w = new THREE.Vector3();
+    const n = g.getAttribute('normal').array;
     for (let j = 0; j < rows; j++) {
-      const a = j * cols, b = a + cols - 1;
-      v.fromBufferAttribute(n, a).add(w.fromBufferAttribute(n, b)).normalize();
-      n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z);
+      const a = j * cols * 3, b = a + (cols - 1) * 3, x = n[a] + n[b], y = n[a + 1] + n[b + 1], z = n[a + 2] + n[b + 2], l = Math.sqrt(x * x + y * y + z * z) || 1;
+      n[a] = n[b] = x / l; n[a + 1] = n[b + 1] = y / l; n[a + 2] = n[b + 2] = z / l;
     }
   }
   return g;
 }
 
+/** Вывернуть обход граней: зеркальную сетку — лицом наружу, а вместе с нормалями (whole) — любую наизнанку. */
+export function evert(g: THREE.BufferGeometry, whole = false): THREE.BufferGeometry {
+  const ix = g.index?.array, n = g.getAttribute('normal').array; if (ix) for (let i = 0; i < ix.length; i += 3) { const b = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = b; }
+  if (whole) for (let i = 0; i < n.length; i++) n[i] = -n[i];
+  return g;
+}
+/** Плавная линия по точкам. Длину меряем в 48 местах вместо двухсот: на вещах в ладонь разницы нет. */
+export function curveOf(points: readonly P3[], closed = false): THREE.CatmullRomCurve3 { const c = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed); c.arcLengthDivisions = 48; return c; }
+
 export interface TubeOptions { seg?: number; steps?: number; closed?: boolean; flat?: number; caps?: boolean | 'end' }
 /** Трубка вдоль плавной линии: провода, пальцы, брови, пряди. r — толщина или функция от 0..1. flat сплющивает. */
 export function tube(points: readonly P3[], r: number | ((t: number) => number), o: TubeOptions = {}): THREE.BufferGeometry {
   const seg = o.seg ?? 6, steps = o.steps ?? points.length * 2, closed = o.closed ?? false, flat = o.flat ?? 1;
-  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), closed);
+  const curve = curveOf(points, closed);
   const fr = curve.computeFrenetFrames(steps, closed);
   const rad = typeof r === 'number' ? () => r : r;
   const rows: { c: THREE.Vector3; n: THREE.Vector3; b: THREE.Vector3; r: number }[] = [];
@@ -172,10 +189,10 @@ export class HeadShape {
   /** Полуширина на высоте y. */
   side(y: number): number { return this.pr.at(y).rx; }
   back(y: number): number { const p = this.pr.at(y); return p.z + p.zb; }
-  /** Снять слепок с готового лица: поле симметрично, поэтому хватает половины. */
-  bake(face: (x: number, y: number) => number): void {
+  /** Снять слепок с готового лица: поле симметрично, поэтому хватает половины. near — глубина у соседней точки. */
+  bake(face: (x: number, y: number, near?: number) => number): void {
     const { NX, NY } = HeadShape, t = new Float64Array((NX + 1) * (NY + 1)); this.y0 = this.pr.y0; this.h = this.pr.y1 - this.pr.y0; this.w = Math.max(...this.rings.map((r) => r.rx));
-    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) t[j * (NX + 1) + i] = face((i / NX) * this.w, this.y0 + (j / NY) * this.h);
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) t[j * (NX + 1) + i] = face((i / NX) * this.w, this.y0 + (j / NY) * this.h, i ? t[j * (NX + 1) + i - 1] : undefined);
     this.skin = t;
   }
 }

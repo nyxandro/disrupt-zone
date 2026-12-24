@@ -29,15 +29,20 @@ function lowBeam(n: number): THREE.Group {
   });
 }
 const ICE = new THREE.ConeGeometry(0.05, 0.26, 5).rotateX(Math.PI);
-function sideSign(n: number): THREE.Group {
-  return heap((b) => {
-    const { x0, x1, low, high, deep } = SIGNS, W = x1 - x0, x = (x0 + x1) / 2, top = 6.3;
-    gallows(b, top, x1 + 0.1, '#7d88d0');
+/** Щит на петлях: над цистернами висит на уровне головы, а над остальными крышами откинут, раз уж там он никого не бьёт. */
+const HINGE = 6.3, FOLD = [CARS.tankA[1] + 0.2, CARS.tankA[1] + 8] as const;
+const folded = (z: number) => { const k = Math.min(1, Math.max(0, (z - FOLD[0]) / (FOLD[1] - FOLD[0]))); return k * k * (3 - 2 * k) * 1.62; };
+function sideSign(n: number): { root: THREE.Group; board: THREE.Group } {
+  const root = new THREE.Group(), board = new THREE.Group(), plate = heap((b) => {
+    const { x0, x1, low, high, deep } = SIGNS, W = x1 - x0, x = (x0 + x1) / 2, top = HINGE;
     for (const k of [-0.8, 0.8]) raw(b, 0.12, top - high + 0.1, 0.12, '#7d88d0', x + k, (top + high) / 2, 0);
     b.box(W, high - low, deep * 2, '#eef3ff', x, (low + high) / 2, 0, { c: 0.05 });
     for (const s of [1, -1]) tag(b, n % 2 ? 'sign1' : 'sign0', W - 0.12, x, (low + high) / 2, s * (deep + 0.012), [0, s > 0 ? 0 : Math.PI, 0]);
     for (const k of [x0 + 0.05, x1 - 0.05]) bar(b, 0.1, high - low, 0.1, '#ff2a30', 4.5, k, (low + high) / 2, deep); bar(b, W, 0.1, 0.1, '#ff2a30', 4.5, x, low + 0.03, deep);
   });
+  board.position.y = HINGE; plate.position.y = -HINGE; board.add(plate);
+  root.add(heap((b) => gallows(b, HINGE, SIGNS.x1 + 0.1, '#7d88d0')), board);
+  return { root, board };
 }
 
 /** Огоньки вдоль кромок крыш. */
@@ -51,7 +56,7 @@ const LAMPS: readonly (readonly [number, number, number])[] = (() => {
 export interface Passing { group: THREE.Group; update(clock: number, t: number, off: boolean): void; dispose(): void }
 export function createPassing(): Passing {
   const group = new THREE.Group(), beams = BEAMS.at.map((_, n) => lowBeam(n)), signs = SIGNS.at.map((_, n) => sideSign(n));
-  group.add(...beams, ...signs); group.name = 'train-passing';
+  group.add(...beams, ...signs.map((o) => o.root)); group.name = 'train-passing';
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.12, 0.3), new THREE.MeshBasicMaterial({ toneMapped: false }), LAMPS.length), m = new THREE.Matrix4(), hot = new THREE.Color('#ff2028').multiplyScalar(2.6), calm = new THREE.Color('#35d6ff').multiplyScalar(0.9), dark = new THREE.Color('#3a0a16');
   LAMPS.forEach(([x, y, z], i) => { lamps.setMatrixAt(i, m.makeTranslation(x, y + 0.06, z)); lamps.setColorAt(i, calm); });
   lamps.frustumCulled = false; group.add(lamps);
@@ -60,7 +65,7 @@ export function createPassing(): Passing {
     group,
     update(clock, t, off) {
       const sec = clock / TICK_RATE;
-      beams.forEach((g, n) => { g.position.z = passZ(BEAMS, n, sec); g.visible = !off; }); signs.forEach((g, n) => { g.position.z = passZ(SIGNS, n, sec); g.visible = !off; });
+      beams.forEach((g, n) => { g.position.z = passZ(BEAMS, n, sec); g.visible = !off; }); signs.forEach(({ root, board }, n) => { const z = root.position.z = passZ(SIGNS, n, sec); root.visible = !off; board.rotation.x = folded(z); });
       let moved = false;
       for (let i = 0; i < LAMPS.length; i++) {
         const near = off ? 9 : passIn(BEAMS, LAMPS[i][2], clock), s = near < 2.2 ? (Math.sin(t * 26) > -0.2 ? 2 : 1) : 0;

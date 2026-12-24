@@ -212,3 +212,11 @@ export function skinMaterial(s: SkinId): THREE.Material {
   cache.set(s, m);
   return m;
 }
+/** Уровень пройден: его покрытия другим картам не нужны, а каждое — четыре мегабайта холста и столько же в видеокарте. */
+export function dropSkins(level: string): void {
+  for (const [id, m] of cache) {
+    if (!id.startsWith(`${level}:`)) continue;
+    const { map, emissiveMap } = m as THREE.MeshStandardMaterial;
+    map?.dispose(); emissiveMap?.dispose(); m.dispose(); cache.delete(id);
+  }
+}

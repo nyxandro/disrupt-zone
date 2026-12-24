@@ -3,7 +3,7 @@ import type { MapBox, PickupSpot } from '../../../maps/types';
 import type { FlowDef, HazardDef, Machines } from '../../../sim/machines';
 import type { UseSpot } from '../../types';
 import { DOOMED, strips } from './isles';
-import { ARC, ARC_Z, BILL, BOLTS, DECK, DOCK, DOOR_IN, DOOR_OUT, HARPOONS, HOLE, LOCKS, PAYWALL_Z, PILLARS, PILLAR_TALL, STORM_Z, VALVES, VENTS } from './spots';
+import { ABOVE, ARC, ARC_Z, BILL, BOLTS, DECK, DOCK, DOOR_IN, DOOR_OUT, HARPOONS, HOLE, LOCKS, PAYWALL_Z, PILLARS, PILLAR_TALL, STORM_Z, VALVES, VENTS } from './spots';
 
 const b = (mat: MapBox['mat'], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): MapBox => ({ mat, min: [x0, y0, z0], max: [x1, y1, z1] });
 const { f, f2, z0, z1 } = BILL;
@@ -19,13 +19,13 @@ export const CLOUD_GEAR: Machines = {
     { id: 'pay', look: 'paywall', boxes: [b('clip', -150, -30, PAYWALL_Z - 0.2, 150, 75, PAYWALL_Z + 0.2)] },
     { id: 'front', look: 'front', boxes: [b('clip', HOLE.x0, HOLE.y0, STORM_Z - 0.3, HOLE.x1, HOLE.y1, STORM_Z + 0.3)] },
     { id: 'arc', look: 'arc', boxes: [b('clip', ARC.x0, 20, ARC_Z - 0.2, ARC.x1, ARC.y1, ARC_Z + 0.2)] },
-    { id: 'billIn', look: 'slide:БИЛИНГ · ВХОД 0 ₽*', boxes: [b('metal', -DOOR_IN.x, f, z1 - 0.1, DOOR_IN.x, f + DOOR_IN.high, z1 + 0.1)] },
+    { id: 'billIn', look: 'slide:БИЛЛИНГ · ВХОД 0 ₽*', boxes: [b('metal', -DOOR_IN.x, f, z1 - 0.1, DOOR_IN.x, f + DOOR_IN.high, z1 + 0.1)] },
     ...LOCKS.map((l) => ({ id: l.id, look: 'lock', boxes: [b('clip' as const, -DOOR_OUT.x, f, l.z - 0.08, DOOR_OUT.x, f + DOOR_OUT.high, l.z + 0.08)] })),
     { id: 'billOut', look: 'slide:ВЫХОД НЕ ПРЕДУСМОТРЕН', boxes: [b('metal', -DOOR_OUT.x, f, z0 - 0.1, DOOR_OUT.x, f + DOOR_OUT.high, z0 + 0.1)] },
     // Обречённые острова: открыть — значит кит их снёс.
     ...Object.values(DOOMED).map((i) => ({ id: `isle:${i.id}`, look: 'isle', boxes: strips(i, 'cloud:isle') })),
     // Воздух над палубой: пока кит не причален, туда не попасть.
-    { id: 'deck', look: 'none', boxes: [b('clip', -15, 27, DOCK.z - 5, 13, 75, DOCK.z + 5)] },
+    { id: 'deck', look: 'none', boxes: [b('clip', ABOVE.x0, ABOVE.y0, ABOVE.z0, ABOVE.x1, 75, ABOVE.z1)] },
   ],
   pads: [
     { id: 'up', look: 'puff', x: -5.6, y: 0, z: 83.4, hx: 1, hz: 1, to: [-11.2, 5, 70], apex: 2.6, off: true },
@@ -34,9 +34,9 @@ export const CLOUD_GEAR: Machines = {
     { id: 'fromGoogle', look: 'puff', x: 28.6, y: 17, z: 19.2, hx: 1, hz: 1, to: [9.6, 14, 28.8], apex: 3.6 },
   ],
   flows: [
-    wind('tail', 'wind', [-5, 8, -7.5], [13, 32, 11], [0, 0.6, -5]),
-    wind('gust', 'wind', [-22, 13, -29], [8, 34, -22.6], [6.5, 0, 0]),
-    wind('gulp', 'gulp', [-27, 21, -129], [27, 46, -89], [0, 1.2, -7.6]),
+    wind('tail', 'breeze', [-5, 8, -7.5], [13, 32, 11], [0, 0.6, -5]),
+    wind('gust', 'breeze', [-22, 13, -29], [8, 34, -22.6], [6.5, 0, 0]),
+    wind('gulp', 'gulp', [-27, 21, -119], [27, 46, -89], [0, 1.2, -7.6]),
   ],
   hazards: [
     ...BOLTS.map((o) => bolt(o, 3.4, 20)), ...PILLARS.map((o) => bolt(o, PILLAR_TALL, 16)),

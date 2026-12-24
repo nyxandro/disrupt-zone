@@ -5,17 +5,30 @@ import { BOSS_YAW, CTRL, HOME, KEYS, WKEY, Y, ZKEY, keyAt } from '../../../../sh
 import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage, Wave } from '../../api';
 import { SHUT_SEC, mindOf, type Director } from './director';
-import { keep } from './kit';
+import { first, keep, saved, strays } from './kit';
 
 const TOP: readonly V3[] = [[-15.2, Y.desk, -79.6], [15.2, Y.desk, -79.6], [-15.4, Y.desk, -95.4], [15.4, Y.desk, -95.4]];
 const LOW: readonly V3[] = [keyAt(0, 1), keyAt(0, 9), keyAt(4, 3), keyAt(4, 7), keyAt(1, 0)];
 /** Секунд держать последние Ctrl+Z. */
-const LAST = [0, 1.3, 2.4, 2.4] as const;
+const LAST = 2.4;
+/** Одиночке между Ctrl и Z бежать 26 метров под огнём: к шести секундам, что клавиша держится у движка, она залипает ещё на столько. */
+const STUCK = 7;
+type Key = 'ctrl' | 'undo';
 
-/** Кто сорвался с лифта и вернулся в переговорную, догоняет переносом: лифт уже наверху. */
-function* stragglers(s: Stage): Flow { for (; ; yield* s.wait(1)) for (const p of s.squad) if (p.y < Y.desk - 2 && p.z > -77 && p.grounded) s.place(p, [0, Y.desk, -79.6], 0); }
-/** Сорвался с клавиш раньше, чем встал на них твёрдо, — движок вернёт на стол, а оттуда хода уже нет: спускаем к своим. */
-function* fallen(s: Stage, mind: Director): Flow { for (; ; yield* s.wait(1)) if (mind.landed) for (const p of s.squad) if (p.grounded && p.y > Y.desk - 1.5) { const [x, y, z] = keyAt(3, 6); s.place(p, [x, y + 0.1, z], 0); } }
+/** Нажаты ли Ctrl и Z. */
+class Keys {
+  private readonly till = { ctrl: 0, undo: 0 };
+  constructor(private readonly s: Stage) {}
+  held(id: Key): boolean {
+    const { s, till } = this, on = s.used(id);
+    if (on) till[id] = s.size === 1 ? s.tick + sec(STUCK) : 0;
+    return on || s.tick < till[id];
+  }
+  get both(): boolean { const a = this.held('ctrl'), b = this.held('undo'); return a && b; }
+  /** Картинке: какая клавиша держится без человека и сколько ей ещё. */
+  show(): void { const { s, till } = this; if (s.size === 1 && s.tick % 15 === 0) for (const id of ['ctrl', 'undo'] as const) if (this.held(id)) s.cue('stuck', { s: id, n: Math.ceil((till[id] - s.tick) / 60) }); }
+  clear(): void { this.till.ctrl = this.till.undo = 0; }
+}
 /** Стража подтягивается понемногу, пока он не открыт. */
 function* helpers(s: Stage, m: MobBody, mind: Director, keepWave: (w: Wave) => void): Flow {
   for (let n = 0; m.alive && mind.phase < 4; n++) {
@@ -53,17 +66,18 @@ function* prompts(s: Stage, m: MobBody, mind: Director): Flow {
   for (const id of ['promptL', 'promptR']) s.arm(id, false);
 }
 /** Ctrl и Z: включены, пока он закрыт. В одиночку Ctrl ненадолго залипает, поэтому успеть можно. */
-function* chord(s: Stage, m: MobBody, mind: Director, clean: () => void): Flow {
+function* chord(s: Stage, m: MobBody, mind: Director, keys: Keys, clean: () => void): Flow {
   yield* s.until(() => mind.landed && (m.s.flags & MOB.SAFE) === 0);
   let armed = false;
-  const arm = (on: boolean) => { if (on === armed) return; armed = on; s.arm('ctrl', on); s.arm('undo', on); if (!on) s.guide(null); };
+  const arm = (on: boolean) => { if (on === armed) return; armed = on; s.arm('ctrl', on); s.arm('undo', on); keys.clear(); if (!on) s.guide(null); };
   for (let ready = s.tick + sec(5); m.alive && mind.phase === 3; yield) {
     const open = (m.s.flags & MOB.OPEN) !== 0;
     if (open) ready = s.tick + sec(6);
     arm(!open && s.tick > ready);
     if (!armed) continue;
-    if (s.tick % 20 === 0 && s.size === 1) s.guide({ use: s.used('ctrl') ? 'undo' : 'ctrl' });
-    if (s.used('ctrl') && s.used('undo')) { arm(false); clean(); mind.undo(); yield* s.until(() => (m.s.flags & MOB.OPEN) !== 0 || mind.phase !== 3, 2); }
+    keys.show();
+    if (s.tick % 20 === 0 && s.size === 1) s.guide({ use: keys.held('ctrl') ? 'undo' : 'ctrl' });
+    if (keys.both) { arm(false); clean(); mind.undo(); yield* s.until(() => (m.s.flags & MOB.OPEN) !== 0 || mind.phase !== 3, 2); }
   }
   if (mind.phase < 4) arm(false); else s.guide(null);
 }
@@ -82,20 +96,24 @@ function* doubleU(s: Stage, mind: Director): Flow {
   }
 }
 /** Что сейчас делать: одна ясная цель на каждое состояние. */
-function* coach(s: Stage, m: MobBody, mind: Director): Flow {
+function* coach(s: Stage, m: MobBody, mind: Director, keys: Keys): Flow {
   const told = new Set<string>(), tell = (id: string, text: string) => { if (!told.has(id)) { told.add(id); s.say('clip', text); } };
   let now = '';
   for (; m.alive && mind.phase < 4; yield) {
     const open = (m.s.flags & MOB.OPEN) !== 0, safe = (m.s.flags & MOB.SAFE) !== 0;
-    const key = open ? 'face' : safe ? 'safe' : mind.phase === 1 ? 'prompt' : mind.phase === 2 ? 'proc' : s.used('ctrl') || s.used('undo') ? 'half' : 'keys';
+    const key = open ? 'face' : safe ? 'safe' : mind.phase === 1 ? 'prompt' : mind.phase === 2 ? 'proc' : keys.held('ctrl') ? 'ctrl' : keys.held('undo') ? 'undo' : 'keys';
     if (key === now) continue;
     now = key;
     if (key === 'face') s.goal('Бейте в экран!', { hint: 'Скоро он отвиснет', icon: 'kill', seconds: 10 });
     else if (key === 'safe') s.goal('Директор недоволен', { hint: 'Сейчас его не ранить. Осмотритесь' });
-    else if (key === 'prompt') { s.goal('Подвесьте его длинным промптом', { hint: 'Два терминала по краям стола, держите E. Капча тоже его озадачит', icon: 'use', at: [[-15.4, Y.desk, -87.6], [15.4, Y.desk, -87.6]] }); tell('prompt', 'Экран пули не берут. Но у него лимит контекста! Вставьте слишком длинный промпт с двух терминалов.'); }
+    else if (key === 'prompt') { s.goal('Подвесьте его длинным промптом', { hint: s.size > 1 ? 'Два терминала по краям стола, держите E. Капча тоже его озадачит' : 'Терминал с краю стола, держите E. Хватит одного. Капча тоже его озадачит', icon: 'use', at: [[-15.4, Y.desk, -87.6], [15.4, Y.desk, -87.6]] }); tell('prompt', `Экран пули не берут. Но у него лимит контекста! Вставьте слишком длинный промпт ${s.size > 1 ? 'с двух терминалов сразу' : 'с ближайшего терминала'}.`); }
     else if (key === 'proc') { s.goal('Снимите три задачи', { hint: 'Стреляйте в окна вокруг головы. Нет окна — нет и приёма', icon: 'kill', need: 3, have: 3 - mind.running }); tell('proc', 'Он запустил ваших бывших начальников отдельными окнами. Диспетчер задач — это вы. Снимайте!'); }
-    else if (key === 'keys') { s.goal('Нажмите вместе Ctrl и Z', { hint: 'Левый Ctrl он выломал, остался правый. На W не наступать', icon: 'use', at: [CTRL, ZKEY] }); tell('keys', 'Клавиатура! Один на Ctrl, другой на Z, разом! А на W не наступайте. Просто поверьте.'); }
-    else s.goal('Одна клавиша держится, жмите вторую!', { hint: 'Нужны обе одновременно', icon: 'use', at: [CTRL, ZKEY] });
+    else if (key === 'keys') { s.goal('Нажмите вместе Ctrl и Z', { hint: s.size > 1 ? 'Левый Ctrl он выломал, остался правый. На W не наступать' : 'Нажатая клавиша залипает секунд на десять: успеете добежать до второй', icon: 'use', at: [CTRL, ZKEY] }); tell('keys', s.size > 1 ? 'Клавиатура! Один на Ctrl, другой на Z, разом! А на W не наступайте. Просто поверьте.' : 'Клавиатура! Она липкая от кофе: наступите на Ctrl, он подержится сам, и бегом на Z. А на W не наступайте. Просто поверьте.'); }
+    else {
+      const at = key === 'ctrl' ? ZKEY : CTRL, name = key === 'ctrl' ? 'Z' : 'Ctrl';
+      if (s.size === 1) s.goal(`Залипла! Бегом на ${name}`, { hint: 'Пролитый кофе держит клавишу, но недолго', icon: 'use', seconds: STUCK + 6, at });
+      else s.goal(`Клавишу держат. Жмите ${name}!`, { hint: 'Нужны обе одновременно', icon: 'use', at });
+    }
   }
 }
 
@@ -105,23 +123,29 @@ export const office: Section = {
   on: { load0: true, load1: true, load2: true, load3: true, eula: true, shroomA: true, shroomB: true, shroomC: true, cage: true, curtain: true, wallOut: true, meetOut: true, fireA0: false, fireA1: false, fireA2: false, fireB0: false, fireB1: false, fireB2: false },
   movers: { lift: 1 },
   *run(s: Stage) {
-    s.go(keep(s, 'office', () => ({ n: 1 }))); s.go(stragglers(s));
+    // Кто сорвался с лифта и вернулся в переговорную, догоняет переносом: лифт уже наверху.
+    s.go(keep(s, 'office', () => ({ n: 1 }))); s.go(strays(s, (p) => p.y < Y.desk - 2 && p.z > -77, [0, Y.desk, -79.6]));
+    const again = saved(s, 'boss') > 1;
     s.mood('explore');
     s.goal('Осмотрите рабочий стол', { hint: 'Патроны по углам. Под ногами — файлы: он может удалить их вместе с вами' });
-    s.say('clip', 'Его рабочий стол. Обои стандартные. Личности тоже нет.');
-    yield* s.wait(3.4);
+    s.say('clip', again ? 'Я нажал «Сохранить»! Вы как новые, а он — побитый. Продолжаем с того же места.' : 'Его рабочий стол. Обои стандартные. Личности тоже нет.');
+    yield* s.wait(again ? 1.2 : 3.4);
     s.mood('boss');
     // Волной, а не просто мобом: добить неуязвимого, когда Ctrl+Z удержали, умеет только она.
     const last = s.wave([{ kind: 'core:director', at: HOME, yaw: BOSS_YAW, how: 'none' }], { exact: true });
     let m: MobBody | undefined;
     while (!(m = s.mobs.find((o) => o.def.key === 'core:director')) || !mindOf(m)) yield;
     const body = m, mind = mindOf(body)!, bar = s.go(s.boss({ m: body, get alive() { return body.alive; } }));
-    s.say('director', 'Входите. Садиться не предлагаю: стулья уволены.');
-    yield* s.cinema({ from: [13, Y.desk + 3, -76], to: [5, Y.desk + 1.4, -92], look: [0, Y.desk + 7.5, -110], seconds: 6, title: 'ДИРЕКТОР.EXE', sub: 'Отменить нельзя' });
+    s.say('director', again ? 'Опять вы. Я же нажимал «Больше не показывать».' : 'Входите. Садиться не предлагаю: стулья уволены.');
+    if (first(s, 'office')) yield* s.cinema({ from: [13, Y.desk + 3, -73], to: [2.4, Y.desk + 1.2, -85], look: [0, Y.desk + 9, -110], seconds: 6, title: 'ДИРЕКТОР.EXE', sub: 'Отменить нельзя' });
     mind.started = true;
-    let adds: Wave | null = null;
+    while (!mind.begun) yield;
+    let adds: Wave | null = null; const keys = new Keys(s), [fx, fy, fz] = keyAt(3, 6);
     const clean = () => { adds?.stop(); };
-    s.go(coach(s, body, mind)); s.go(prompts(s, body, mind)); s.go(chord(s, body, mind, clean)); s.go(doubleU(s, mind)); s.go(fallen(s, mind)); s.go(helpers(s, body, mind, (w) => { adds = w; }));
+    s.go(coach(s, body, mind, keys)); s.go(prompts(s, body, mind)); s.go(chord(s, body, mind, keys, clean)); s.go(doubleU(s, mind));
+    // Сорвался с клавиш раньше, чем встал на них твёрдо, — движок вернёт на стол, а оттуда хода уже нет: спускаем к своим.
+    s.go(strays(s, (p) => mind.landed && p.y > Y.desk - 1.5, [fx, fy + 0.1, fz]));
+    s.go(helpers(s, body, mind, (w) => { adds = w; }));
     while (mind.phase < 4) yield;
 
     // ── Завершение работы: последнее нажатие ──
@@ -134,9 +158,9 @@ export const office: Section = {
       if (mind.left > from) shown = -1;
       from = mind.left;
       s.arm('ctrl', true); s.arm('undo', true);
-      const both = s.used('ctrl') && s.used('undo');
-      if (s.size === 1 && s.tick % 20 === 0) s.guide({ use: s.used('ctrl') ? 'undo' : 'ctrl' });
-      k = Math.max(0, k + (both ? 1 : -0.3) / sec(LAST[Math.max(1, s.size)]));
+      const both = keys.both; keys.show();
+      if (s.size === 1 && s.tick % 20 === 0) s.guide({ use: keys.held('ctrl') ? 'undo' : 'ctrl' });
+      k = Math.max(0, k + (both ? 1 : -0.3) / sec(LAST));
       const pct = Math.floor(k * 100);
       if (shown < 0) s.goal('Держите Ctrl и Z, пока он не отменится', { hint: 'Обе клавиши разом', need: 100, have: 0, seconds: Math.max(1, Math.min(SHUT_SEC, mind.left)), at: [CTRL, ZKEY], icon: 'use' });
       if (pct !== shown) { shown = pct; s.progress(pct); if (pct % 10 === 0) s.cue('final', { n: pct }); }

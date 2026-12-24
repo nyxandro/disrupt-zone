@@ -7,10 +7,10 @@ import type { Body, Look, Side } from './body';
 import { GRIP, suf } from './body';
 import { panel, settle } from './cloth';
 import type { Field } from './field';
-import { Profile, bone, column, join } from './field';
+import { Profile, bone, column, join, shifted } from './field';
 import { smooth } from './sculpt';
 import type { P3 } from './shapes';
-import { tube } from './shapes';
+import { evert, tube } from './shapes';
 
 export interface HandOptions { scale?: number; nail?: Look; fingers?: 3 | 4; finger?: Look; /** Полнота пальцев. */ fat?: number; /** Кисть без румянца на костяшках. */ plain?: boolean; /** Голое предплечье: запястье сливается с ним. */ arm?: Field }
 
@@ -31,13 +31,10 @@ function shape(n: 3 | 4, fat: number): Shape {
     paths.push({ pts: [at(0.012, -0.056, 1), at(0.0255, -0.082, 1), at(0.0325, -0.104, 1), at(0.0315, -0.126, 0.99), at(0.017, -0.146, 0.98), at(-0.006, -0.1515, 0.97), at(-0.026, -0.142, 0.95), at(-0.0355, -0.12, 0.94)], r: (t) => r * (1 + 0.13 * peak(t, 0.2, 0.08) + 0.13 * peak(t, 0.47, 0.07) + 0.07 * peak(t, 0.75, 0.06) - 0.02 - 0.12 * smooth(0.8, 1, t)) });
   }
   paths.push({ pts: [[0.004, -0.014, -0.022], [-0.003, -0.038, -0.047], [-0.015, -0.062, -0.064], [-0.03, -0.087, -0.0675], [-0.0425, -0.107, -0.059]], r: (t) => r0 * (1.2 - 0.12 * t + 0.1 * peak(t, 0.62, 0.1) - 0.1 * smooth(0.82, 1, t)) });
-  const strands = paths.map(({ pts, r }): Field => { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), k = 9, at = Array.from({ length: k + 1 }, (_, i) => c.getPointAt(i / k).toArray() as unknown as P3); return at.slice(1).map((p, i) => bone(at[i], p, r(i / k), r((i + 1) / k))).reduce((f, g) => (x, y, z) => Math.min(f(x, y, z), g(x, y, z))); }).map((f, i): Field => {
-    // Палец лежит в своей полосе по Z: дальние точки не перебирают его косточки.
-    const zs = paths[i].pts.map((p) => p[2]), lo = Math.min(...zs) - r0 * 1.3, hi = Math.max(...zs) + r0 * 1.3; return (x, y, z) => { const d = Math.max(lo - z, z - hi); return d > 0.02 ? d : f(x, y, z); };
-  });
+  const strands = paths.map(({ pts, r }): Field => { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), k = 9, at = Array.from({ length: k + 1 }, (_, i) => c.getPointAt(i / k).toArray() as unknown as P3), [first, ...rest] = at.slice(1).map((p, i) => bone(at[i], p, r(i / k), r((i + 1) / k))); return join(0, first, ...rest); });
   const tendons = Array.from({ length: n }, (_, i) => bone([0.016, -0.012, (i - (n - 1) / 2) * 0.012], [0.027, -0.074, (i - (n - 1) / 2) * gap], 0.0085, 0.0135));
   const palm = join(0.012, column(PALM), ...tendons, bone([-0.006, -0.032, 0.026], [-0.002, -0.072, 0.034], 0.019, 0.0185), bone([-0.002, -0.026, -0.022], [-0.008, -0.05, -0.044], 0.02, 0.0215));
-  const field = join(0.0095, palm, strands.slice(0, n).reduce((f, g) => join(0.0035, f, g)), strands[n]);
+  const field = join(0.0095, palm, join(0.0035, strands[0], ...strands.slice(1, n)), strands[n]);
   const s: Shape = {
     field,
     palm: settle(panel(PALM, [-0.098, -0.088, -0.072, -0.055, -0.037, -0.018, 0.002, 0.026, 0.058], { seg: 14, from: -Math.PI / 2 }), { field, deep: 0.012 }),
@@ -48,8 +45,6 @@ function shape(n: 3 | 4, fat: number): Shape {
 }
 const peak = (t: number, at: number, w: number) => Math.exp(-(((t - at) / w) ** 2));
 
-/** Зеркальная сетка вывернута: возвращаем обход лицом наружу. */
-function mirror(g: THREE.BufferGeometry): void { const ix = g.index; if (!ix) return; for (let i = 0; i < ix.count; i += 3) { const b = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, b); } }
 const nailCap = new THREE.SphereGeometry(1, 6, 3, 0, Math.PI * 2, 0, 1.45).rotateZ(Math.PI / 2);
 const red = new THREE.Color();
 export function hand(b: Body, side: Side, look: Look, o: HandOptions = {}): Field {
@@ -64,10 +59,11 @@ export function hand(b: Body, side: Side, look: Look, o: HandOptions = {}): Fiel
   const inv = s.toBind(name).multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)).invert().elements;
   const c = new THREE.Vector3(at.x, at.y, at.z).applyMatrix4(s.toBind(name));
   let field: Field = (x, y, z) => k * q.field(((inv[0] * x + inv[4] * y + inv[8] * z + inv[12]) * side) / k, (inv[1] * x + inv[5] * y + inv[9] * z + inv[13]) / k, (inv[2] * x + inv[6] * y + inv[10] * z + inv[14]) / k);
+  field.ball = shifted(q.field.ball, s.toBind(name).multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)).multiply(new THREE.Matrix4().makeScale(...scale)), k);
   const axis = new THREE.Vector3(0, -1, 0).transformDirection(s.toBind(name)); s.solid(field, new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(0.5, 0.5, 0.2)));
   if (o.arm) {
     field = join(0.02, field, o.arm);
-    const m = b.s.toBind(name).multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)).multiply(new THREE.Matrix4().makeScale(...scale)), g = q.palm.clone().applyMatrix4(m); if (side < 0) mirror(g);
+    const m = b.s.toBind(name).multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)).multiply(new THREE.Matrix4().makeScale(...scale)), g = q.palm.clone().applyMatrix4(m); if (side < 0) evert(g);
     s.add(settle(g, { field, deep: 0.05 }), warm, { bone: name, placed: true, weigh: (p) => { const w = smooth(0.028, -0.022, (p.x - c.x) * axis.x + (p.y - c.y) * axis.y + 0.026); return [name, 1 - w, elbow, w]; } });
   } else s.add(q.palm, warm, { bone: name, scale, skin });
   return field;

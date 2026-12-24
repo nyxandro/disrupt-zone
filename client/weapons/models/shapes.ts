@@ -4,6 +4,7 @@
  * Необязательный атрибут loc — развёртка под фактуру: [вокруг, вдоль, 0] у точёных тел, [вдоль, вокруг, 0] у шлангов.
  */
 import * as THREE from 'three';
+import { Path } from './path';
 
 type Pt = readonly number[];
 export type Contour = number[][];
@@ -208,7 +209,7 @@ export function latheZ(profile: number[][], seg: number): THREE.BufferGeometry {
 // ───────── Протяжки ─────────
 
 export interface HoseOpt {
-  seg?: number; rad?: number; closed?: boolean; caps?: boolean; tension?: number;
+  seg?: number; rad?: number; closed?: boolean; caps?: boolean;
   /** Где по длине 0..1 стоят сечения: сгустить их на изгибе и сэкономить на прямой. По умолчанию — поровну. */
   pace?: (t: number) => number;
 }
@@ -220,7 +221,7 @@ function paced(c: THREE.Curve<THREE.Vector3>, seg: number, pace: (t: number) => 
 }
 /** Шланг, провод, гнутая трубка по точкам. r — радиус или функция от доли длины 0..1 (гофра, сужение). */
 export function hose(pts: readonly Pt[], r: number | ((t: number) => number), o: HoseOpt = {}): THREE.BufferGeometry {
-  const f = new Buf(), seg = o.seg ?? 20, rad = o.rad ?? 8, c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2])), o.closed ?? false, 'centripetal', o.tension);
+  const f = new Buf(), seg = o.seg ?? 20, rad = o.rad ?? 8, c = new Path(pts, o.closed ?? false);
   c.arcLengthDivisions = Math.max(60, seg * 3);
   const F = o.pace ? paced(c, seg, o.pace) : c.computeFrenetFrames(seg, o.closed ?? false), L = c.getLength(), R = typeof r === 'number' ? () => r : r, rm = Math.max(...Array.from({ length: seg + 1 }, (_, i) => R(i / seg)));
   for (let i = 0; i <= seg; i++) {
@@ -237,7 +238,7 @@ export function hose(pts: readonly Pt[], r: number | ((t: number) => number), o:
  * spread — во сколько раз пучок раздаётся по ходу, twist — на сколько доворачивается, slack — вольность отдельных жил.
  */
 export function bundle(path: readonly Pt[], offsets: readonly Pt[], across: Pt, o: { n?: number; spread?: (t: number) => number; twist?: number; slack?: number } = {}): number[][][] {
-  const n = o.n ?? 12, c = new THREE.CatmullRomCurve3(path.map((q) => new THREE.Vector3(q[0], q[1], q[2])), false, 'centripetal'), F = c.computeFrenetFrames(n, false);
+  const n = o.n ?? 12, c = new Path(path), F = c.computeFrenetFrames(n, false);
   const a0 = new THREE.Vector3(across[0], across[1], across[2]), turn = Math.atan2(a0.dot(F.binormals[0]), a0.dot(F.normals[0]));
   const p = Array.from({ length: n + 1 }, (_, i) => c.getPointAt(i / n));
   return offsets.map(([u, v], k) => p.map((q, i) => {

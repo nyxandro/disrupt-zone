@@ -4,6 +4,8 @@ import type { Flow, Section, Stage } from '../../api';
 import { herd } from './herd';
 
 const ISLAND = { box: [-14, 4.5, 26, 4, 11, 42] } as const, SHORE = { box: [52, 1.5, 28, 66, 6, 42] } as const;
+/** Весь низ башни вместе с уступами: кто убежал вперёд, того не дёргают назад. Середина ящика — на плавучей стойке, по ней судят, есть ли дорога. */
+const TOWER = { box: [52, 1.5, 8, 84, 10.4, 60] } as const;
 const WEST = ['west0', 'west1', 'west2'], EAST = ['east0', 'east1', 'east1b', 'east2'];
 
 /** Кто первым проедет мимо, тому и показывают. */
@@ -44,6 +46,7 @@ export const canyon: Section = {
     s.go(passing(s, 12, () => s.say('director', 'Уважаемые процессы, кабель номер два обслуживается. Уже девять лет.')));
     yield* s.reach(SHORE, 'any');
     s.goal('Башня вентиляторов', { hint: 'Дождись своих', at: spot(58, Y.base, 34) });
-    yield* s.reach(SHORE);
+    s.guide({ go: spot(58, Y.base, 34) });
+    yield* s.reach(TOWER);
   },
 };

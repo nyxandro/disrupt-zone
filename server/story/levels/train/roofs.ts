@@ -13,6 +13,8 @@ export function* mop(s: Stage, text: string, ...waves: Wave[]): Flow {
   if (waves.some((w) => w.left)) s.goal(text, { icon: 'kill' });
   for (const w of waves) yield* w.cleared();
 }
+/** Кто-то дошёл сюда или уже проскочил дальше: убежавшего вперёд не ждём обратно, дороги назад у него может не быть. */
+export function* arrive(s: Stage, here: Zone, ahead: Zone): Flow { yield* s.race(s.reach(here, 'any'), s.until(() => s.inside(ahead).length > 0)); }
 /** Кто встал на ноги уже по ту сторону закрытого пути, тому обратно хода нет: переносим к своим. */
 export function rally(s: Stage, lost: (x: number, z: number) => boolean, spots: readonly { x: number; y: number; z: number; yaw: number }[]): void {
   s.squad.forEach((p, i) => { if (lost(p.x, p.z)) { const q = spots[i % spots.length]; s.place(p, [q.x, q.y, q.z], q.yaw); } });
@@ -50,15 +52,18 @@ function* stowaways(s: Stage): Flow {
   const first = s.wave([{ kind: 'intern', at: TAIL, n: 3 }], { every: 0.8 });
   // Кто уже убежал на крышу, тому важнее услышать про балки.
   s.go((function* (): Flow { yield* s.wait(6); if (!s.inside(slice(75, 92.6, 2)).length) s.say('clip', 'Сзади на рельсах огонёк. Это не фонарь. Главное — не оглядывайтесь.'); })());
-  yield* s.reach(slice(93, 100, 2), 'any');
-  yield* mop(s, 'Сначала снимите с хвоста стажёров', first);
+  yield* arrive(s, slice(93, 100, 2), slice(57, 92.9));
+  // Убежали вперёд — и ладно: недобитые догонят сами, назад на хвост никого не гоним.
+  yield* s.race(mop(s, 'Сначала снимите с хвоста стажёров', first), s.until(() => s.inside(slice(57, 88)).length > 0));
   s.say('director', 'Внимание, пассажиры. Безбилетники подлежат депремированию. Премии у вас нет, поэтому просто подлежат.');
   s.goal('По крыше рефрижератора', { hint: 'Гудок и красные огни — летит балка. Присядьте: C', at: [0, LAND, 76.2] });
-  yield* s.reach(slice(88, 91, 2), 'any');
-  s.say('clip', 'Гудок! Балка на уровне зубов. Присядьте на C — или переждите на площадке в торце.');
-  const roof = s.wave([{ kind: 'intern', at: [[0.4, ROOF, 79.4], [-0.6, ROOF, 81]], n: 1 }, { kind: 'train:freeze', at: LEDGE, n: 1 }], { exact: true, every: 1 });
-  yield* s.reach(slice(58, 77.4, -0.5), 'any');
-  yield* s.reach(slice(57, 73, -0.5, 3));
+  yield* arrive(s, slice(88, 91, 2), slice(57, 88));
+  // Кто уже спрыгнул к логам, наверх не вернётся: встречаем его там, где он есть.
+  const below = s.inside(slice(57, 74, -0.5, 3)).length > 0;
+  if (!below) s.say('clip', 'Гудок! Балка на уровне зубов. Присядьте на C — или переждите на площадке в торце.');
+  const roof = s.wave([{ kind: 'intern', at: below ? LOGS : [[0.4, ROOF, 79.4], [-0.6, ROOF, 81]], n: 1 }, { kind: 'train:freeze', at: LEDGE, n: 1 }], { exact: true, every: 1 });
+  yield* arrive(s, slice(58, 77.4, -0.5), slice(55.7, 58, -0.5));
+  yield* s.reach(slice(55.7, 73, -0.5, 3));
   s.mood('fight');
   s.say('clip', 'Это логи. Их пишут, возят, но никто никогда не читал. За ними удобно прятаться.');
   s.goal('Отбейтесь от стажёров', { icon: 'kill' });
@@ -75,7 +80,8 @@ function* stowaways(s: Stage): Flow {
   s.go(winch(s, false));
   yield* s.wait(2.4);
   s.goal('На цистерны', { at: [0, LAND, 54.6] });
-  yield* s.reach(slice(43, 55.7, 2));
+  // До самого конца второй цистерны: кто уже там, того обратно не тащим.
+  yield* s.reach(slice(27.8, 61, 2));
 }
 
 // ───────────────────────── 2. Цистерны ─────────────────────────
@@ -127,9 +133,9 @@ function* tanks(s: Stage): Flow {
   yield* s.reach(slice(14, 22.6, -0.5));
   s.goal('Очистите тамбур', { icon: 'kill' });
   yield* guard.cleared();
-  s.goal('Вагон-ресторан открыт', { at: [0, 0, 13] });
+  s.goal('Вагон-ресторан открыт', { hint: 'Заходите внутрь', at: [0, 0, 13] });
   s.set('diner', true);
-  yield* s.reach(slice(12.2, 18.2, -0.5, 3));
+  yield* s.reach(slice(-4.6, 18.2, -0.5, 3));
 }
 
 export const ROOFS: readonly Section[] = [

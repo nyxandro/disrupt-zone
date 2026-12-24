@@ -12,6 +12,12 @@ export const round = (id: string, n: number, a: number, k: number, up = 0): V3[]
 /** Воздух вокруг острова: отсюда налетают счета и дроны. */
 export const air = (id: string, n = 5, high = 6, out = 1.9): V3[] => round(id, n, 0.6, out, high);
 
+/** Кто-то сел на первый остров или уже проскочил дальше: спешащего не разворачиваем к пропущенной кочке. */
+export function* landed(s: Stage, id: string, ...further: string[]): Flow {
+  const past = function* (): Flow { while (!further.some((o) => s.inside(isle(o)).some((p) => p.grounded))) yield; };
+  yield* s.race(s.reach(isle(id), 'any'), past());
+}
+
 /** Сколько бот может стоять столбом, прежде чем позовём его к точке заново, с. */
 const IDLE = 5;
 /**

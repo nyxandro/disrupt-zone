@@ -86,8 +86,9 @@ const mega: Make = ({ scene }) => {
     for (let i = 0; i < 11; i++) { const a = i * 0.572, s = 0.3 + (i % 3) * 0.14; b.puff(s, 0.13, s, '#fff0d8', Math.cos(a) * 2.45, 0.52, Math.sin(a) * 2.45, { p: 2.4, seg: 3 }); } b.add(new THREE.TorusGeometry(1.0, 0.06, 6, 30), '#ffd0dc', 0, 0.05, 0, { r: X90 }); b.pic(1.5, 1.5, words('mega', 256, 256, ['СИД', '42'], '#ff3f7a', '#fff0d8'), 0, 0.045, 0, { r: [-Math.PI / 2, 0, 0] });
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; shroom(b, Math.cos(a) * 2.7, 0, Math.sin(a) * 2.7, 0.7 + (i % 3) * 0.3, 0.32, i, 0.3, 10); } for (const q of [-0.35, 0.35]) eye(b, q, 0.12, 2.94, 0.2, C.teal);
   }), s = new Spring(0, 70, 5.5);
-  let first = true;
-  return { root: g, update(dt, _t, k) { if (first) { s.x = k; first = false; } const y = s.update(k > 0.05 ? 1 : 0, dt); g.visible = y > 0.02; g.scale.set(Math.max(0.01, y), Math.max(0.01, y * (2 - y)), Math.max(0.01, y)); g.rotation.y = (1 - clamp01(y)) * 3; void scene; } };
+  const st = stateOf(scene); let first = true;
+  // Посаженный дрожит бутоном, пока вокруг дерутся.
+  return { root: g, update(dt, t, k) { if (first) { s.x = k; first = false; } const y = s.update(k > 0.05 ? 1 : st.bud ? 0.3 + Math.sin(t * 17) * 0.012 : 0, dt); g.visible = y > 0.02; g.scale.set(Math.max(0.01, y), Math.max(0.01, y * (2 - y)), Math.max(0.01, y)); g.rotation.y = (1 - clamp01(y)) * 3; } };
 };
 
 /** Гейзер: кольцо губ и столб пикселей, пока открыт кран. */

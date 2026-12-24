@@ -55,10 +55,10 @@ export class SoftMesh extends THREE.SkinnedMesh {
   soft: SoftSkeleton | null = null;
   override updateMatrixWorld(force?: boolean): void { super.updateMatrixWorld(force); this.soft?.relax(); }
   /** Вдали берём прореженную сетку. Решение принимается при отрисовке, а в силу вступает со следующего кадра. */
-  lod(near: THREE.BufferGeometry, far: THREE.BufferGeometry): void {
+  lod(near: () => THREE.BufferGeometry, distant: () => THREE.BufferGeometry | null): void {
     this.onBeforeRender = (_r, _s, camera) => {
-      const e = this.matrixWorld.elements, d = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(center.set(e[12], e[13] + 1, e[14])) / camera.projectionMatrix.elements[5];
-      const want = d > (this.geometry === far ? FAR * 0.92 : FAR) ? far : near;
+      const e = this.matrixWorld.elements, d = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(center.set(e[12], e[13] + 1, e[14])) / camera.projectionMatrix.elements[5], far = distant();
+      const want = far && d > (this.geometry === far ? FAR * 0.92 : FAR) ? far : near();
       if (want !== this.geometry) this.geometry = want;
     };
   }

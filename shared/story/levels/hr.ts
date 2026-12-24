@@ -13,7 +13,7 @@ export const HR: StoryLevel = {
   perks: ['Пневмопочта для людей', 'Штампы «ОТКАЗ»', 'Очередь на 9 999 999'],
   map: {
     id: 'story-hr', name: 'Мы вам перезвоним', desc: 'Пастельная цитадель эйчаров: турникеты, вечная приёмная, конвейер резюме и кабинет, из которого не перезванивают.',
-    bounds: { min: [-68, -12, -39], max: [63, 38, 39] },
+    bounds: { min: [-68, -12, -39], max: [63, 44, 39] },
     boxes: BOXES, props: PLACED, spawns: [[], []], pickups: PICKUPS, lights: LIGHTS,
     menuPath: [[-49, 5, 30], [-49, 4, 2], [-20, 6, -24], [-12, 9, 18], [-2, 18, 11], [24, 20, 11]],
     gates: GATES, movers: MOVERS, pads: PADS, flows: FLOWS, hazards: STAMPS,

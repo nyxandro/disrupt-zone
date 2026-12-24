@@ -49,6 +49,9 @@ export class Guide {
     const orders = this.wants.map((w) => w()).filter((o) => o !== null);
     // Сначала — точка, которой ещё никто не занят: пока один держит рычаг, второй идёт к следующему.
     const uses = orders.filter((o) => o.use).map((o) => this.fetch(this.hands.spot(o.use!)));
+    // Шкалу уже крутят, а свободных рук нет: пусть докрутят, иначе приказ скачет между точками и не сделана ни одна.
+    const busy = new Set([...this.hands.spots.values()].flatMap((s) => s.by.map((p) => p.id))), half = uses.find((s) => s.def.kind === 'hold' && s.by.length > 0);
+    if (half && this.h.squad.every((p) => busy.has(p.id))) return { use: half.def.id };
     const idle = uses.find((s) => !s.active && s.by.length === 0) ?? [...this.hands.spots.values()].find((s) => s.lure && held(s) && !s.active && s.by.length === 0);
     if (idle) return { use: idle.def.id };
     const go = orders.findLast((o) => !o.use);

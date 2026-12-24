@@ -60,10 +60,10 @@ export const klod: MakePlan = (hero) => {
   b.slacks({ rings: [{ y: 0.725, rx: 0.155, zf: 0.108, zb: 0.12, p: 2.4 }, { y: 0.78, rx: 0.184, zf: 0.133, zb: 0.134, p: 2.5 }, { y: 0.85, rx: 0.182, zf: 0.132, zb: 0.128, p: 2.5 }], look: trousers, leg: LEG, end: 0.63, crumple: 0.7, fan: 1, tuck: 0.802 });
   for (const side of SIDES) {
     const k = suf(side);
-    pocket(b, top, elbowAt(b, side), [0, 0, -1], 0.078, 0.108, tan, { bone: `shoulder${k}`, corner: 2.4, roll: side * 0.95, lift: 0.0045 });
+    pocket(b, top, elbowAt(b, side), [0, 0, -1], 0.078, 0.108, tan, { bone: `shoulder${k}`, corner: 2.4, roll: side * 0.95, keep: true, lift: 0.0045 });
     b.cuff(side, false, arm, 0.476, fold(0.034, 0.004, 0.03), cream, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.062) }); disc(b, `elbow${k}`, [side * 0.05, -0.208, -0.052], 0.0085, 0.007, gold, 10);
     b.armband(side, 0.098, arm);
-    hand(b, side, clay, { plain: true, fat: 1.06 });
+    hand(b, side, clay, { plain: true, fat: 1.07 });
     b.cuff(side, true, LEG, 0.626, fold(0.034, 0.004, 0.05), trousers, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.078) });
     b.ankle(side, rib('#2f6f8f'), 1.12);
     sneaker(b, side, { scale: 1.12, upper: dark, sole: rubbery('#2a1610', 0.55), toe: leather('#6b3622', 0.16), trim: leather('#3a1b11', 0.3), heel: leather('#6b3622', 0.2), lace: { color: '#f1e9dc', rough: 0.8 } });

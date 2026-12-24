@@ -37,6 +37,8 @@ const DECIDE = 6;
 /** Насколько можно убежать вперёд живого человека по приказу. */
 const LEAD = 9;
 const LEASH = 20;
+/** Столько ищем дорогу к своей точке, прежде чем отступиться. */
+const NO_WAY = sec(5);
 
 export class BuddyBrain {
   readonly walker: Walker;
@@ -53,7 +55,11 @@ export class BuddyBrain {
   private lx = 0; private ly = 0; private lz = 0;
   private job: Job | null = null;
   private patient: Player | null = null;
-  private meal: Pickup | null = null; private noMealUntil = 0;
+  private meal: Pickup | null = null; private noMealUntil = 0; private mealUntil = 0;
+  /** Припасы, до которых не дошли: до какого тика о них не думаем. */
+  private readonly inedible = new Map<Pickup, number>();
+  /** С какого тика не найти дороги к своей точке. */
+  private strandedAt = 0;
   private fightFrom = 0; private pushUntil = 0;
   private hop: Hop | null = null;
   /** Приказ ехать, который уже выполнен: дважды одним тросом не катаемся. */
@@ -119,6 +125,7 @@ export class BuddyBrain {
     const job = jobs.of.get(self.id) ?? null;
     if (job?.spot !== this.job?.spot && job?.held && chance(0.25) && humans.length) team.say(self, 'hold');
     this.job = job;
+    this.stranded(self, t);
     const next = this.pick(self, t);
     if (next === 'fight' && was !== 'fight') { this.fightFrom = this.fightFrom || t; }
     if (!foe && t - gun.sawAt > sec(2)) this.fightFrom = 0;
@@ -128,6 +135,17 @@ export class BuddyBrain {
     }
     if (next === 'fight' && foe) { const { s } = foe.m; this.direct = foe.gap < 2 || team.ground.trace(self.x, self.y, self.z, self.x + (s.x - self.x) * Math.min(1, 8 / (foe.gap + 1)), self.z + (s.z - self.z) * Math.min(1, 8 / (foe.gap + 1)), 1.2); }
     if (alone && order?.go && next === 'rest') this.task = 'go';
+  }
+
+  /** Дороги к точке нет и нет: отдаём её другому, а сами возвращаемся к отряду. */
+  private stranded(self: Player, t: number): void {
+    // Одному отдавать некому: ищет дорогу, пока не откроется.
+    if (!this.job || this.task !== 'use' || this.walker.state !== 'lost' || this.t.host.squad.length < 2) { this.strandedAt = 0; return; }
+    this.strandedAt ||= t;
+    if (t - this.strandedAt < NO_WAY) return;
+    this.strandedAt = 0;
+    this.t.jobs.decline(self.id, this.job.spot, t + sec(8));
+    this.job = null;
   }
 
   private pick(self: Player, t: number): Task {
@@ -230,9 +248,9 @@ export class BuddyBrain {
   /** Поесть и подобрать патроны, если близко и есть нужда. */
   private hungry(self: Player, t: number, seen: boolean, near: Player | null): boolean {
     const { meal } = this;
-    // Дошёл, а взять не вышло или уже не нужно — хватит топтаться.
-    if (meal?.active && this.task === 'food' && this.walker.state !== 'lost' && this.walker.state !== 'here' && this.walker.stuckRow < 4 && (meal.kind === 'ammo' || self.hp < PLAYER.maxHp)) return true;
-    if (this.task === 'food') this.noMealUntil = t + sec(4);
+    // Дошёл, а взять не вышло или уже не нужно — хватит топтаться. Не дошёл за положенное время — и подавно.
+    if (meal?.active && this.task === 'food' && t < this.mealUntil && this.walker.state !== 'lost' && this.walker.state !== 'here' && this.walker.stuckRow < 4 && (meal.kind === 'ammo' || self.hp < PLAYER.maxHp)) return true;
+    if (this.task === 'food') { this.noMealUntil = t + sec(4); if (meal?.active) this.inedible.set(meal, t + sec(30)); }
     this.meal = null;
     if (t < this.noMealUntil || self.gear & GEAR.CARRY) return false;
     const hurt = self.hp < (seen ? 38 : 72), dry = (stock(self, W.TOKEN) + stock(self, W.HALLU) + stock(self, W.RAIL)) / 3 < 0.4;
@@ -242,11 +260,17 @@ export class BuddyBrain {
     // Здоровому живому соседу еда не нужна, а раненому — нужнее: не вырываем изо рта.
     this.t.host.state.pickups.forEach((k: Pickup) => {
       const heals = k.kind === 'doshik' || k.kind === 'shawarma' || k.kind === 'coffee';
-      if (!k.active || !(hurt && heals) && !(dry && k.kind === 'ammo')) return;
+      if (!k.active || !(hurt && heals) && !(dry && k.kind === 'ammo') || t < (this.inedible.get(k) ?? 0)) return;
       const d = Math.hypot(k.x - self.x, (k.y - self.y) * 3, k.z - self.z), rival = heals && near && near.hp < self.hp && Math.hypot(k.x - near.x, k.z - near.z) < 10;
       if (d < bd && !rival) { bd = d; this.meal = k; }
     });
-    return this.meal !== null;
+    if (!this.meal) return false;
+    // Близко — не значит, что туда можно дойти: за щелью и на неотправленной площадке припасы не для нас. Очередь на поиск занята — спросим в другой раз.
+    const { x, y, z } = this.meal, road = this.t.take() ? this.walker.stroll(self, x, y, z) : NaN;
+    if (road < Infinity) { this.mealUntil = t + sec(3 + road / 3); return true; }
+    if (road === Infinity) this.inedible.set(this.meal, t + sec(15));
+    this.meal = null;
+    return false;
   }
 
   // ───────────── ноги ─────────────
@@ -265,7 +289,7 @@ export class BuddyBrain {
         break;
       }
       case 'use': this.work(self, t); break;
-      case 'food': { const k = this.meal!; walker.go(k.x, k.y, k.z, 0.3); walker.update(self, t); this.sprint = true; break; }
+      case 'food': { const k = this.meal!; walker.go(k.x, k.y, k.z, 0.3, true); walker.update(self, t); this.sprint = true; break; }
       case 'go': {
         const p = this.behind(self) ?? this.orderPoint() ?? this.goal;
         if (!p) { this.task = 'rest'; break; }

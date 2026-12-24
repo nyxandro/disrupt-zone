@@ -62,7 +62,8 @@ export class Folder {
       if (y + h > SHEET) continue; // не влезло — останется со своим материалом
       i.x = x + PAD; i.y = y + PAD; x += w; row = Math.max(row, h); placed.push(i);
     }
-    const H = THREE.MathUtils.ceilPowerOfTwo(y + row), canvas = document.createElement('canvas');
+    // Высота по содержимому: округление до степени двойки заливало бы в видеокарту до половины пустого листа.
+    const H = Math.ceil((y + row) / 64) * 64, canvas = document.createElement('canvas');
     canvas.width = SHEET; canvas.height = H;
     const g = canvas.getContext('2d');
     if (!g) throw new Error('CANVAS_2D_UNAVAILABLE: браузер не дал 2D-холст для листа картинок');

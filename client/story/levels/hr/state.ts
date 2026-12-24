@@ -2,11 +2,9 @@
 export const STATE = {
   /** Когда треснула каждая плита пола; −1 — цела. */
   crack: [-1, -1, -1, -1] as number[],
-  /** Личное дело уже снимали с постамента: на нём пусто, даже если папку уронили по дороге. */
-  taken: false,
   /** Насколько кресло Генеральной отвёрнуто от гостей, рад: π — смотрит в окно, 0 — на дверь. Она крутится вместе с ним. */
   spin: 0,
   /** Что с креслом по позе самой Генеральной: 0 — ещё не знакомились, 1 — сидит к гостям, 2 — встала. Вошедший посреди боя событий кресла не слышал. */
   seat: 0 as 0 | 1 | 2,
 };
-export function resetState(): void { STATE.crack.fill(-1); STATE.taken = false; STATE.spin = Math.PI; STATE.seat = 0; }
+export function resetState(): void { STATE.crack.fill(-1); STATE.spin = Math.PI; STATE.seat = 0; }

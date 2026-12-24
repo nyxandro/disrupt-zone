@@ -1,13 +1,14 @@
 /** Свои механизмы этажей HR: трубы пневмопочты, исполинский стол, плиты паркета, телефоны, личное дело и сканер. */
 import * as THREE from 'three';
 import { MOVE } from '../../../../shared/config';
-import { DESK, SLAB } from '../../../../shared/story/levels/hr/plan';
+import { DESK, OFFICE, SLAB } from '../../../../shared/story/levels/hr/plan';
 import { canvasTexture, clamp01, damp } from '../../../gfx/kit';
 import { Builder, glass, instantiate } from '../../../world/props/build';
 import * as F from '../../../world/props/forms';
 import { skinMaterial, skinScale } from '../../../world/surfaces';
 import type { LevelClient } from '../../contracts';
 import { BACK, C, UP, X90, Z90, neonSmile, raw, ringForm, tag } from './props/kit';
+import { GROWN } from './boss/paint';
 import { STATE } from './state';
 
 type Make = NonNullable<LevelClient['machines']>[string];
@@ -49,9 +50,10 @@ function windTexture(): THREE.CanvasTexture {
 }
 
 // ───────────────────────── Стол ─────────────────────────
-/** Столешница со всем хозяйством; когда ворота «открываются», улетает через зал и застревает в стене над дверью. */
+/** Столешница со всем хозяйством; когда ворота «открываются», улетает через зал и застревает в стене высоко над дверью. */
 const desk: Make = ({ scene }) => {
-  const root = new THREE.Group(), body = new THREE.Group(), W = DESK.x1 - DESK.x0 + 1.2, L = DESK.z1 - DESK.z0 + 0.8; root.add(body); body.position.y = 0.25;
+  // Мелочь на столе расставлена для стола 19×4,4 м; сам он вырос вместе с хозяйкой.
+  const root = new THREE.Group(), body = new THREE.Group(), W = (DESK.x1 - DESK.x0 + 1.2) / GROWN, L = (DESK.z1 - DESK.z0 + 0.8) / GROWN, Y0 = 0.5 - 0.25 * GROWN; root.add(body); body.scale.setScalar(GROWN); body.position.y = Y0;
   body.add(model(6, 0.8, (b) => {
     b.plate(L, 0.5, W, 0.9, '#8c2443', 0, 0, 0, { r: [0, Math.PI / 2, 0], c: 0.08, f: 'gloss' }); b.plate(L - 0.7, 0.03, W - 0.7, 0.7, '#a83556', 0, 0.255, 0, { r: [0, Math.PI / 2, 0], f: 'gloss' }); b.plate(L - 1.6, 0.03, W - 1.6, 0.5, '#3f6f5c', 0, 0.27, 0, { r: [0, Math.PI / 2, 0], f: 'soft' });
     b.lamp(F.box(0.05, 0.07, L - 2, 0), '#ffb45a', 2.2, -W / 2 - 0.01, -0.02, 0); for (const s of [-1, 1]) b.box(W * 0.96, 0.1, 0.1, C.gold, 0, -0.1, s * (L / 2 + 0.01), { c: 0.03, f: 'metal' });
@@ -67,10 +69,10 @@ const desk: Make = ({ scene }) => {
   }));
   let T = -1; const spin = new THREE.Euler();
   return { root, update(dt, _t, k) {
-    if (k <= 0) { T = -1; body.position.set(0, 0.25, 0); body.rotation.set(0, 0, 0); return; }
+    if (k <= 0) { T = -1; body.position.set(0, Y0, 0); body.rotation.set(0, 0, 0); return; }
     if (T < 0) { T = k > 0.99 ? 9 : 0; }
-    const was = T; T += dt; const q = clamp01(T / 1.55), x = -(DESK.x0 + 2.2 - 14.6) * q, y = 0.25 + Math.sin(q * Math.PI) * 7 + q * 5.4;
-    body.position.set(x, y, -q * 1.5); spin.set(q * 0.5, q * 0.35, q * (Math.PI * 2 + 1.2)); if (T > 1.55) { const w = Math.exp(-(T - 1.55) * 4) * Math.sin((T - 1.55) * 30) * 0.08; spin.z += w; } body.rotation.copy(spin);
+    const was = T; T += dt; const q = clamp01(T / 1.55), x = -((DESK.x0 + DESK.x1) / 2 - OFFICE.x0 - 1.5) * q, y = Y0 + Math.sin(q * Math.PI) * 6 + q * 13.5;
+    body.position.set(x, y, -q * 1.5); spin.set(q * 0.16, q * 0.1, q * (Math.PI * 2 + 1.2)); if (T > 1.55) { const w = Math.exp(-(T - 1.55) * 4) * Math.sin((T - 1.55) * 30) * 0.08; spin.z += w; } body.rotation.copy(spin);
     if (was < 1.55 && T >= 1.55 && was < 5) { root.updateWorldMatrix(true, false); const p = body.getWorldPosition(V); scene.shake([p.x, p.y, p.z], 1); scene.audio.play('slam', { at: [p.x, p.y, p.z], vol: 1, pitch: 0.7 }); scene.physics.debris('paper', [p.x + 2, p.y, p.z], [6, 2, 0], 14); for (let i = -2; i < 3; i++) scene.fx.burst('land', new THREE.Vector3(p.x + 1.5, p.y - 1, p.z + i * 3), '#ffd6e2'); }
   } };
 };
@@ -119,7 +121,8 @@ const dossier: Make = () => {
   return { root, update(dt, t, k) {
     // Для рук носильщика модель ставят один раз, с dt = 0: там она видна всегда и без кольца.
     if (dt === 0) { ring.visible = false; return; }
-    root.visible = k > 0.01 && k < 0.99 && !STATE.taken; m.position.y = 0.12 + Math.sin(t * 2) * 0.05; m.rotation.y = t * 0.9; ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08); } };
+    // Лежит на постаменте с самого начала, у ног упавшего носильщика — тоже; пропадает, только пока её несут или сдали. Светится, когда можно брать.
+    root.visible = k < 0.99; ring.visible = k > 0.01; m.position.y = 0.12 + Math.sin(t * 2) * 0.05; m.rotation.y = t * 0.9; ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08); } };
 };
 const scanner: Make = () => {
   const root = new THREE.Group(), eye = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff4f96').multiplyScalar(2.4), toneMapped: false })), inside = dossierModel(); inside.scale.setScalar(0.8); inside.position.set(0, 1.0, 0.02);

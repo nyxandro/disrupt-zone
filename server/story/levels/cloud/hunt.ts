@@ -5,7 +5,7 @@ import type { Flow, MobBody, Section, Stage } from '../../api';
 import { air, round } from './kit';
 import { mindOf } from './whale';
 
-const DECK_AIR: readonly V3[] = [[-7, 31, -124.6], [6, 31, -124.6], [0, 31.4, -123.6]];
+const DECK_AIR: readonly V3[] = [[-9, 31, -122], [8, 31, -122], [0, 31.4, -121.4]];
 
 function* hunt(s: Stage): Flow {
   s.jetpacks(true);
@@ -14,10 +14,10 @@ function* hunt(s: Stage): Flow {
   s.say('clip', 'Небо. Острова. Гарпуны. Похоже, кто-то уже пытался оплатить этот счёт. Помочь не повторить его судьбу?');
   yield* s.wait(4);
   s.mood('boss');
-  const ref = s.spawn('cloud:bill', [0, -34, -146], { yaw: Math.PI, how: 'none' }), body = ref.m, end = s.go(s.boss(ref));
+  const ref = s.spawn('cloud:bill', [0, -48, -160], { yaw: Math.PI, how: 'none' }), body = ref.m, end = s.go(s.boss(ref));
   s.say('bill', 'Здравствуйте. У вас… задолженность.');
   while (!mindOf(body)?.here) yield;
-  yield* s.cinema({ from: [10, 31, -90], to: [5, 28.4, -101], look: [0, 29.5, -130], seconds: 5.6, title: 'СЧЁТ ЗА ОБЛАКО', sub: 'Тридцать метров мелкого шрифта' });
+  yield* s.cinema({ from: [10, 31, -90], to: [5, 28.4, -101], look: [0, 29.5, -130], seconds: 5.6, title: 'СЧЁТ ЗА ОБЛАКО', sub: 'Пятьдесят метров мелкого шрифта' });
   const mind = mindOf(body)!;
   mind.started = true;
   const stop = [s.go(coach(s, body)), s.go(adds(s, body))];
@@ -28,7 +28,7 @@ function* hunt(s: Stage): Flow {
   s.set('gulp', false); s.set('vent0', false); s.set('vent1', false);
   s.goal('', {});
   s.cue('fall');
-  yield* s.cinema({ from: [7, 30, -99], to: [3.4, 36, -96], look: [0, 20, -133], seconds: 8.4, title: 'СЧЁТ ОПЛАЧЕН', sub: 'Сдачи не будет' });
+  yield* s.cinema({ from: [8, 33, -97], to: [2, 47, -109], look: [0, 6, -133], seconds: 8.4, title: 'СЧЁТ ОПЛАЧЕН', sub: 'Сдачи не будет' });
   s.mood('win');
   yield* s.talk('clip', 'Кит закрыт. Дебет упал, кредит всплыл. Я даже немного… нет, показалось, это конденсат.');
   yield* s.talk('director', 'Поздравляю. Облако отключено за неуплату. Ваши зарплаты перенесены в ядро. Ко мне. Лично.');
@@ -48,7 +48,7 @@ function* coach(s: Stage, m: MobBody): Flow {
       case 'gulp': s.goal('Кит втягивает воздух!', { hint: 'Бегите от пасти и не прыгайте: в воздухе утащит. Стрелять можно прямо в глотку', icon: 'defend' }); break;
       case 'harpoon': s.goal(mind.phase === 2 ? 'Наведите оба гарпуна' : 'Загарпуньте его ещё раз', { hint: mind.phase === 2 ? 'Гарпуны на двух северных островах, держать E. Можно по очереди' : 'Хватит одного из двух. Остальные прикрывают', at: HARPOONS.map((h): V3 => [h.x, 27, h.z]), icon: 'use' }); break;
       case 'valves': s.goal('На спину! Откройте три клапана', { hint: 'Пар бьёт полосами, от удара спиной бежит волна — перепрыгните', need: 3, have: mind.opened, at: VALVES.map((v): V3 => [v.x, DECK.y + 1, DOCK.z]), icon: 'use' }); break;
-      case 'jump': s.goal('Прочь с кита!', { hint: 'Бак рванёт через четыре секунды', seconds: 5, at: [-13, 27, -115.4], icon: 'defend' }); break;
+      case 'jump': s.goal('Прочь с кита!', { hint: 'Бак рванёт через пять секунд. Прыгайте за борт: ранец донесёт до островов', seconds: 5, at: [-13, 27, -115.4], icon: 'defend' }); break;
       case 'dodge': s.goal('Кит пикирует: уходите с огненной полосы', { hint: 'Полоса загорается ровно под брюхом. После нырка он выдохнется' }); break;
       case 'eye': s.goal('Стреляйте в глаз!', { hint: 'Он висит на гарпуне у северного края', icon: 'kill' }); break;
       case 'safe': s.goal('Кит в ярости', { hint: 'Остров с красным кругом сейчас снесут. Ранить кита пока нельзя', icon: 'defend' }); break;

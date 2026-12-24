@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../../../../../shared/protocol';
 import { ARENA } from '../../../../../shared/story/levels/cables/spots';
-import { PATH, PLUGS, WORM, wormBelly, wormPoint, type WormPose } from '../../../../../shared/story/levels/cables/worm';
+import { BULK, PATH, PLUGS, WORM, wormBelly, wormPoint, type WormPose } from '../../../../../shared/story/levels/cables/worm';
 import { MOB } from '../../../../../shared/story/mobs';
 import type { LevelScene, MobFrame, MobView } from '../../../contracts';
 import { Spring, canvasTexture, clamp01, damp } from '../../../../gfx/kit';
@@ -13,7 +13,7 @@ import type { WormCell } from './art';
 
 /** Сколько длится гибель и когда рвётся первое звено. */
 const DEATH = 7.6, SNAP = 1.5, EACH = 0.17;
-const V = new THREE.Vector3(), L = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(1, 1, 1);
+const V = new THREE.Vector3(), L = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(BULK, BULK, BULK);
 let halo: THREE.CanvasTexture | undefined;
 const haloMap = () => (halo ??= canvasTexture(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(255,220,150,.75)'); r.addColorStop(0.5, 'rgba(255,150,40,.22)'); r.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
 interface Loose { at: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3 }
@@ -57,7 +57,7 @@ export class WormView implements MobView, WormPath {
     const gulp = this.act === WORM.SPIT || this.act === WORM.ROAR ? 0.07 : 0.028; body.lay(this, (i, d) => 1 + Math.sin(t * 3.4 - d * 0.7) * gulp * (1 - this.chill) + (i === 0 ? this.hurt * 0.03 : 0));
     this.face(dt, t, f, p[4], hot);
     this.lids.forEach((s, i) => { const bit = (Math.round(p[6]) >> i) & 1; s.update(bit && this.open > 0.05 ? 1 : 0, dt); body.turn(`lid${i}`, -Math.max(-0.05, s.x) * 2.35, 0, 0); });
-    this.halos.forEach((h, i) => { const k = this.open * Math.max(0, Math.min(1, this.lids[i]!.x)); h.visible = k > 0.03; if (!h.visible) return; const q = body.where(body.spine[1 + PLUGS[i]!], 0, -1.95, 0); this.root.worldToLocal(q); h.position.copy(q); h.scale.setScalar(3.4 + Math.sin(t * 7) * 0.5); (h.material as THREE.SpriteMaterial).opacity = k * 0.9; });
+    this.halos.forEach((h, i) => { const k = this.open * Math.max(0, Math.min(1, this.lids[i]!.x)); h.visible = k > 0.03; if (!h.visible) return; const q = body.where(body.spine[1 + PLUGS[i]!], 0, -1.95, 0); this.root.worldToLocal(q); h.position.copy(q); h.scale.setScalar((3.4 + Math.sin(t * 7) * 0.5) * BULK); (h.material as THREE.SpriteMaterial).opacity = k * 0.9; });
     this.drip(dt, f, hot);
   }
 

@@ -170,9 +170,9 @@ export function screenMat(t: THREE.Texture, k = 1): THREE.MeshStandardMaterial {
 export const whole = (m: THREE.Material): Region => ({ mat: m, u0: 0, v0: 0, u1: 1, v1: 1 });
 
 const pictures = new Map<string, THREE.CanvasTexture>();
-export function picture(key: string, w: number, h: number, draw: (g: G, w: number, h: number) => void): THREE.CanvasTexture {
+export function picture(key: string, w: number, h: number, draw: (g: G, w: number, h: number) => void, read = false): THREE.CanvasTexture {
   let t = pictures.get(key);
-  if (!t) { t = canvasTexture(w, h, draw); pictures.set(key, t); }
+  if (!t) { t = canvasTexture(w, h, draw, read); pictures.set(key, t); }
   return t;
 }
 

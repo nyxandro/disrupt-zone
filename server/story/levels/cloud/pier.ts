@@ -1,7 +1,7 @@
 /** Причал: регистрация, облако-батут, выдача джетпаков и первый полёт через пропасть. */
 import type { V3 } from '../../../../shared/protocol';
 import type { Flow, Section, Stage } from '../../api';
-import { air, isle, mid, press } from './kit';
+import { air, isle, landed, mid, press } from './kit';
 
 const GATE: readonly V3[] = [[-3.4, 0, 84.4], [3, 0, 84.8], [0.4, 0, 82.4], [-6.6, 0, 88.8], [6.9, 0, 86.4]];
 const HALL: readonly V3[] = [[-20.6, 5, 69.6], [-12.4, 5, 62.2], [-18, 5, 60.2], [-8.6, 5, 65], [-21, 5, 62.4]];
@@ -37,9 +37,9 @@ function* boarding(s: Stage): Flow {
   s.announce('Джетпак выдан', 'Держите ПРОБЕЛ в воздухе', 'win');
   s.say('clip', 'Прыгайте и держите пробел — потянет вверх. На земле ранец заправляется сам за секунду. Договор читать не советую.');
   s.goal('Долетите до первой кочки', { hint: 'Прыжок и держать ПРОБЕЛ. Не жмите до упора: топлива на две секунды', at: mid('i1', 1) });
-  yield* s.reach(isle('i1'), 'any');
+  yield* landed(s, 'i1', 'i2', 'terrace');
   s.goal('Дальше — через пропасть', { hint: 'Постойте секунду: на земле ранец заправляется', at: mid('i2', 1) });
-  yield* s.reach(isle('i2'), 'any');
+  yield* landed(s, 'i2', 'terrace');
   s.goal('На террасу', { hint: 'Разбег, прыжок, тяга — и чуть-чуть планирования', at: mid('terrace', 1) });
   s.mood('fight');
   const sky = s.wave([{ kind: 'cloud:invoice', at: air('i2', 4, 7, 3), n: 2 }, { kind: 'drone', at: air('terrace', 3, 7, 1.6), n: 1 }], { every: 1.4 });

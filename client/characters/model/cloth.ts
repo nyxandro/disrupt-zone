@@ -6,7 +6,7 @@ import { PERIOD } from './fabric';
 import type { Field } from './field';
 import { Profile, cast, settle, slope } from './field';
 import type { P3 } from './shapes';
-import { grid } from './shapes';
+import { curveOf, grid, relight } from './shapes';
 
 export const TAU = Math.PI * 2;
 /** Квадрат скругления: радиус среза в направлении a. */
@@ -81,7 +81,7 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(),
 
 /** Лямка, шов, лампас, резинка: полоса вдоль пути, прижатая к поверхности. Края уходят в ткань — видна толщина. */
 export function tape(field: Field, path: readonly P3[], width: number | ((t: number) => number), lift: number, o: { steps?: number; closed?: boolean; across?: number; shape?: (s: number) => number; ends?: boolean } = {}): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), o.closed ?? false), n0 = o.steps ?? path.length * 3, across = o.across ?? 4, cols = across + 3, cut = !o.closed && o.ends !== false;
+  const curve = curveOf(path, o.closed), n0 = o.steps ?? path.length * 3, across = o.across ?? 4, cols = across + 3, cut = !o.closed && o.ends !== false;
   // Торцы — те же крайние ряды, но утопленные: край отрезан прямо, а не «ласточкиным хвостом».
   const steps = n0 + (cut ? 2 : 0), pos = new Float32Array((steps + 1) * cols * 3), uv = new Float32Array((steps + 1) * cols * 2);
   for (let j = 0; j <= steps; j++) {
@@ -129,7 +129,7 @@ function press(g: THREE.BufferGeometry, field: Field, lift: (i: number, u: numbe
     for (let k = 0; k < 4; k++) { const m = Math.max(0.35, slope(field, b.x, b.y, b.z, n)), d = THREE.MathUtils.clamp((field(b.x, b.y, b.z) - l) / m, -0.03, 0.03); b.addScaledVector(n, -d); if (Math.abs(d) < 3e-5) break; }
     p.setXYZ(i, b.x, b.y, b.z);
   }
-  g.computeVertexNormals();
+  relight(g);
   return g;
 }
 export { settle };

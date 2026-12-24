@@ -3,7 +3,7 @@ import type { V3 } from '../../../../shared/protocol';
 import { BED, H, HOUSES, LAIRS as ALL, ODD, atHouse } from '../../../../shared/story/levels/slop/spots';
 import { GEAR } from '../../../../shared/sim/step';
 import type { Section, Stage } from '../../api';
-import { botsOnly, keep, shuffled, stray } from './kit';
+import { botsOnly, gather, keep, shuffled, stray } from './kit';
 
 const Y = H.houses, LAIRS = ALL.houses;
 /** Чем подделка себя выдала: говорит директор, когда ошиблись. */
@@ -67,7 +67,7 @@ export const houses: Section = {
     s.goal('Заберите сид из домика', { at: [hx, Y, hz], icon: 'item' });
     // Банку могут уронить: своя модель груза узнаёт, где она лежит, только от нас.
     let lies: V3 | undefined;
-    s.go((function* () { for (;;) { const c = s.squad.find((p) => p.gear & GEAR.CARRY); if (c) lies = [c.x, c.y, c.z]; yield; } })());
+    s.go((function* () { for (;;) { const c = s.squad.find((p) => p.gear & GEAR.CARRY); if (c?.grounded) lies = [c.x, c.y, c.z]; yield; } })());
     s.go(keep(s, 'seed', () => ({ p: lies })));
     yield* s.use(`seed${right}`);
 
@@ -76,13 +76,18 @@ export const houses: Section = {
     s.say('clip', 'Креветка-проповедник! Лечит всех, кто поставил лайк. Начните с неё.');
     const w = s.wave([{ kind: 'slop:shrimp', at: LAIRS, n: 1 }, { kind: 'slop:cat', at: LAIRS, n: 3 }, { kind: 'chatbot', at: LAIRS, n: 1 }], { every: 1.6 });
     yield* s.use('bed');
-    s.cue('plant', { p: BED });
-    s.say('clip', 'Растёт! Отойдите, а то вырастете вместе с ним.');
-    yield* s.wait(1.4);
-    s.set('mega', true);
+    s.cue('plant', { p: BED, n: 1 });
+    // Гриб раскрывается, только когда на поляне тихо: иначе самый быстрый улетает один, а остальные добивают волну без него.
+    if (w.left) {
+      s.goal('Отбейтесь, пока гриб собирается с духом', { hint: 'Он стеснительный: при посторонних не растёт', icon: 'kill' });
+      s.say('clip', 'Проклюнулся! Но при чужих расти стесняется. Разгоните зрителей.');
+    }
     yield* w.cleared();
+    yield* s.wait(1);
+    s.set('mega', true); s.cue('plant', { p: BED, n: 2 });
+    s.say('clip', 'Растёт! Отойдите, а то вырастете вместе с ним.');
     s.mood('explore');
     s.goal('Оседлайте гриб-переросток', { hint: 'Он закинет на высокий берег', at: BED });
-    yield* s.reach({ at: [-27, H.bank, -4.4], r: 9.4 }, 'all');
+    yield* gather(s, [-27, H.bank, -4.4], (p) => p.z < 3 && p.y > H.rockA - 1);
   },
 };

@@ -4,7 +4,7 @@ import type { Body, Look, Side } from './body';
 import { suf, teamLook } from './body';
 import { panel, patchOn, settle, tape } from './cloth';
 import type { Field } from './field';
-import { Profile, blob, bone, column, join } from './field';
+import { Profile, blob, bone, column, join, shifted } from './field';
 import type { P3, Ring } from './shapes';
 import { loft, tube } from './shapes';
 
@@ -58,5 +58,5 @@ export function sneaker(b: Body, side: Side, o: ShoeOptions): void {
 /** Ступня отбрасывает угловую тень на штанину. */
 export function footSolid(b: Body, side: Side, at: P3, rot: P3, k: number, field: Field): void {
   const name = `foot${suf(side)}`, w = b.s.world(name), m = b.s.toBind(name).multiply(new THREE.Matrix4().makeTranslation(w.x, w.y, w.z)).multiply(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(k, k, k))), e = m.clone().invert().elements;
-  b.s.solid((x, y, z) => k * field(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]), new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, 0.08, -0.04).applyMatrix4(m), new THREE.Vector3(0.26, 0.26, 0.36)));
+  b.s.solid(Object.assign((x: number, y: number, z: number) => k * field(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]), { ball: shifted(field.ball, m, k) }), new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(0, 0.08, -0.04).applyMatrix4(m), new THREE.Vector3(0.26, 0.26, 0.36)));
 }

@@ -7,7 +7,7 @@ import { panel, settle } from './cloth';
 import type { FaceSpec } from './face';
 import { jawSkin } from './face';
 import type { Field } from './field';
-import { Profile, blob, bone, carve, cast, column, join, slope } from './field';
+import { Profile, blob, bone, carve, cast, column, join, moved, slope } from './field';
 import { smooth } from './sculpt';
 import type { HeadShape, P3 } from './shapes';
 import { ball, grid } from './shapes';
@@ -39,7 +39,12 @@ export function skull(b: Body, o: HeadSpec): Field {
   if (chin) bumps.push(blob([0, y0 + 0.028, shape.raw(0, y0 + 0.028) + 0.022], [0.052, 0.03, 0.029 * chin]), blob([0, m, shape.raw(0, m) + 0.052], [0.075, 0.045, 0.057]));
   let face = join(0.045, base, ...bumps, ...(o.extra ?? []));
   if (dip) for (const k of SIDES) face = carve(face, blob([k * e.x, e.y, ez], [e.r * 1.1 * (e.sx ?? 1), e.r * 1.1 * (e.sy ?? 1), e.r * 1.1 * dip]), 0.026);
-  shape.bake((x, y) => { const z = shape.raw(x, y); a.set(x, y, z - 0.09); c.set(x, y, z + 0.09); return cast(face, a, c, hit)?.z ?? z; });
+  shape.bake((x, y, near) => {
+    const z = shape.raw(x, y); a.set(x, y, z - 0.09); c.set(x, y, z + 0.09);
+    // Соседняя точка подсказывает глубину: начинаем чуть перед ней, а не издалека.
+    if (near !== undefined && near - 0.014 > a.z && face(x, y, near - 0.014) > 0) a.z = near - 0.014;
+    return cast(face, a, c, hit)?.z ?? z;
+  });
   let all = face;
   if (o.nose) {
     const q = o.nose, z = shape.raw(0, q.y), parts = [blob([0, q.y, z - q.d * 0.42], [q.w, q.h * 0.86, q.d * 1.02], [q.droop ?? 0.25, 0, 0]), bone([0, e.y + 0.012, shape.raw(0, e.y) + 0.008], [0, q.y + q.h * 0.25, z - q.d * 0.55], 0.0125, q.w * (q.bridge ?? 0.58))];
@@ -62,7 +67,7 @@ export function skull(b: Body, o: HeadSpec): Field {
   const g = grid(pos, uv, cols, count, true), p = g.getAttribute('position'), nr = g.getAttribute('normal') as THREE.BufferAttribute;
   for (let i = cols * ends.length; i < cols * (ys.length + ends.length); i++) { slope(all, p.getX(i), p.getY(i), p.getZ(i), n, 0.004); if (n.lengthSq() > 0.5) nr.setXYZ(i, n.x, n.y, n.z); }
   s.add(g, { ...skinned(paint(o, head)), ...o.look }, { bone: 'head', skin: jawSkin(head.y, o.mouthY), region: o.region });
-  const world: Field = (x, y, z) => all(x - head.x, y - head.y, z - head.z);
+  const world = moved(all, new THREE.Matrix4().makeTranslation(head.x, head.y, head.z));
   s.solid(world, new THREE.Box3(new THREE.Vector3(-0.3, head.y + y0 - 0.01, -0.33), new THREE.Vector3(0.3, head.y + y1 + 0.01, 0.3)));
   return world;
 }

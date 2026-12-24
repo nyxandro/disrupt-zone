@@ -6,7 +6,7 @@ import { Atlas } from './atlas';
 import { around, hem, panel, rows, settle, tape, windowPrint, wrapPrint } from './cloth';
 import type { FaceSpec } from './face';
 import type { Field } from './field';
-import { Profile, blob, bone, cast, column, join, moved, slope } from './field';
+import { Profile, blob, bone, cast, column, join, memo, moved, slope } from './field';
 import type { JiggleSpec } from './jiggle';
 import type { Look, Side } from './looks';
 import { SIDES, suf, teamLook } from './looks';
@@ -54,7 +54,13 @@ export interface HeroPlan {
 export type Tube = readonly (readonly [number, number, number?] | Ring)[];
 const cut = (e: Tube[number], p: number): Ring => ('rx' in e ? e : { y: e[0], rx: e[1], zf: e[1], z: e[2] ?? 0, p });
 /** Начало конечности заходит внутрь тела: там её подхватывает общее поле. */
-const tubeProfile = (list: Tube, p = 2): Profile => { const rs = list.map((e) => cut(e, p)), [q] = rs, thin = (y: number, k: number): Ring => ({ ...q, y, rx: q.rx * k, zf: q.zf * k, zb: (q.zb ?? q.zf) * k }); return new Profile([thin(0.075, 0.72), thin(0.035, 0.92), ...rs]); };
+const tubeProfile = (list: Tube, p = 2): Profile => {
+  const was = tubes.get(list)?.get(p); if (was) return was;
+  const rs = list.map((e) => cut(e, p)), [q] = rs, thin = (y: number, k: number): Ring => ({ ...q, y, rx: q.rx * k, zf: q.zf * k, zb: (q.zb ?? q.zf) * k }), pr = new Profile([thin(0.075, 0.72), thin(0.035, 0.92), ...rs]);
+  let own = tubes.get(list); if (!own) tubes.set(list, (own = new Map())); own.set(p, pr); return pr;
+};
+/** Одну и ту же руку спрашивают рукав, манжета и повязка. */
+const tubes = new WeakMap<Tube, Map<number, Profile>>();
 
 export interface TopSpec {
   rings: readonly Ring[]; look: Look; sleeves: Look; arm: Tube;
@@ -136,7 +142,7 @@ export class Body {
   }
   private axis(side: Side, leg: boolean): { x: number; y: number; dx: number; dy: number } { const f = this.f, q = leg ? SPREAD : LIFT; return { x: side * (leg ? f.hipX : f.shoulderX), y: leg ? f.hipY : f.shoulderY, dx: side * Math.sin(q), dy: -Math.cos(q) }; }
   /** Вдоль оси руки и поперёк неё — в позе манекена. */
-  private limb(side: Side, leg: boolean, p: { x: number; y: number; z: number }): [number, number] { const q = this.axis(side, leg), x = p.x - q.x, y = p.y - q.y, a = x * q.dx + y * q.dy; return [a, Math.hypot(x - a * q.dx, y - a * q.dy, p.z)]; }
+  private limb(side: Side, leg: boolean, p: { x: number; y: number; z: number }): [number, number] { const q = this.axis(side, leg), x = p.x - q.x, y = p.y - q.y, a = x * q.dx + y * q.dy, u = x - a * q.dx, w = y - a * q.dy; return [a, Math.sqrt(u * u + w * w + p.z * p.z)]; }
 
   /** Твёрдая мелочь на ткани: вся едет как одна её точка. at — в осях фигурки. */
   pinned(at: P3, weigh: Weigh = this.weighTop): Weigh { const w = weigh(new THREE.Vector3(...at)); return () => [...w]; }
@@ -177,7 +183,7 @@ export class Body {
     const bind = this.s.toBind(`${leg ? 'hip' : 'shoulder'}${suf(side)}`), f = this.f;
     const far = leg ? -0.13 : -0.07, f0 = moved(column(pr, mod), bind.multiply(new THREE.Matrix4().makeTranslation(side * (leg ? f.hipX : f.shoulderX), leg ? f.hipY : f.shoulderY, 0)));
     // Чужая половина тела: точное расстояние не нужно, лишь бы не влиять на слияние.
-    return (x, y, z) => (side * x < far ? 0.3 : f0(x, y, z));
+    return Object.assign((x: number, y: number, z: number) => (side * x < far ? 0.3 : f0(x, y, z)), { ball: f0.ball });
   }
   /** Сетка из осей конечности — в позу манекена. */
   private hang(g: THREE.BufferGeometry, side: Side, leg: boolean): THREE.BufferGeometry {
@@ -190,8 +196,8 @@ export class Body {
   /** Верх одежды: перёд, спинка и рукава на общей поверхности. Возвращает поле — на него шьются мелочи. */
   sew(o: TopSpec): Field {
     this.wave = o.mod;
-    const f = this.f, pr = new Profile(o.rings), hole = o.hole ?? -0.07, soft = o.soft ?? 0.06, yoke = o.yoke ?? 0.062, arm = tubeProfile(o.arm), trunk = column(pr, o.mod), torso: Field = (x, y, z) => (Math.abs(x) > 0.4 ? Math.abs(x) - 0.25 : trunk(x, y, z)), y0 = pr.y0, y1 = pr.y1;
-    const limbs = SIDES.map((k) => this.limbField(k, false, arm, o.armMod)), r0 = arm.at(0).rx;
+    const f = this.f, pr = new Profile(o.rings), hole = o.hole ?? -0.07, soft = o.soft ?? 0.06, yoke = o.yoke ?? 0.062, arm = tubeProfile(o.arm), trunk = column(pr, o.mod), torso = memo((x, y, z) => (Math.abs(x) > 0.4 ? Math.abs(x) - 0.25 : trunk(x, y, z))), y0 = pr.y0, y1 = pr.y1;
+    const limbs = SIDES.map((k) => memo(this.limbField(k, false, arm, o.armMod))), r0 = arm.at(0).rx;
     const skirts = SIDES.map((k) => bone([k * 0.07, y1 - yoke - 0.012, 0.004], [k * (f.shoulderX - 0.03), f.shoulderY + 0.012, 0.002], yoke, r0 * 0.8));
     const field = (this.top = join(soft, join(0.05, torso, ...skirts), ...limbs));
     // Сверху граница рукава — плоскость проймы, в подмышке — складка, где рука и бок одинаково близко.
@@ -226,7 +232,9 @@ export class Body {
     const q = this.axis(side, false), from = new THREE.Vector3(), to = new THREE.Vector3(), hit = new THREE.Vector3();
     return Array.from({ length: 14 }, (_, i): P3 => {
       const a = (i / 14) * Math.PI * 2, u = Math.cos(a), w = Math.sin(a), at = (d: number): boolean => { to.set(q.x + q.dx * d, q.y + q.dy * d, 0); from.set(to.x - q.dy * u * 0.24 * side, to.y + q.dx * u * 0.24 * side, w * 0.24); return cast(field, from, to, hit) !== null && gap(hit.x, hit.y, hit.z) >= 0; };
-      let d = hole; while (d < 0.12 && !at(d)) d += 0.004;
+      // Крупным шагом до бока, потом мелким назад по последнему отрезку.
+      let d = hole; while (d < 0.12 && !at(d)) d += 0.016;
+      for (d = Math.max(hole, d - 0.012); d < 0.12 && !at(d);) d += 0.004;
       return [hit.x, hit.y, hit.z];
     });
   }
@@ -254,7 +262,7 @@ export class Body {
 
   /** Штаны: таз и две штанины одним полем; колени и пах гнутся через посредников. */
   slacks(o: PantsSpec): Field {
-    const f = this.f, pr = new Profile(o.rings), leg = tubeProfile(o.leg, o.p), pelvis = column(pr), limbs = SIDES.map((k) => this.limbField(k, true, leg, o.legMod)), soft = o.soft ?? 0.055, cut = 0.045;
+    const f = this.f, pr = new Profile(o.rings), leg = tubeProfile(o.leg, o.p), pelvis = memo(column(pr)), limbs = SIDES.map((k) => memo(this.limbField(k, true, leg, o.legMod))), soft = o.soft ?? 0.055, cut = 0.045;
     const field = (this.pants = join(soft, pelvis, ...limbs, ...(o.extra ?? glutes(f)))), y0 = pr.y0, y1 = pr.y1, seams = o.seams !== false;
     const own = SIDES.map((k, i): Field => { const q = this.axis(k, true); return (x, y, z) => { const a = (x - q.x) * q.dx + (y - q.y) * q.dy - cut; return a < -0.06 ? a : Math.min(a, (pelvis(x, y, z) - limbs[i](x, y, z)) * 0.7 + 0.012); }; }), hub: Field = (x, y, z) => 0.03 - Math.max(own[0](x, y, z), own[1](x, y, z));
     const trunk = panel(pr, rows([y0, 4], [y1, 1]), { seg: 24, from: -Math.PI / 2, kind: o.look.kind, zeroA: Math.PI / 2, zeroY: y0, crumple: () => (o.crumple ?? 0) * 0.8, seam: (u, _y, w) => (seams ? Math.max(0.0005, Math.min(Math.abs(u - 0.5), Math.abs(u - 0.25), Math.abs(u - 0.75)) * w) : 1) });
@@ -290,23 +298,32 @@ export class Body {
     return g;
   }
 
-  /** Кант на рукаве или штанине: y — вниз от плеча (бедра). */
-  cuff(side: Side, leg: boolean, list: Tube, y: number, section: readonly (readonly [number, number])[], look: Look, o: { seg?: number; mod?: (a: number) => number; p?: number; seam?: (u: number, v: number, w: number, h: number) => number } = {}): void {
+  /** Кант на рукаве или штанине: y — вниз от плеча (бедра). Командный цвет не прореживаем: по нему издали узнают своих. */
+  cuff(side: Side, leg: boolean, list: Tube, y: number, section: readonly (readonly [number, number])[], look: Look, o: { seg?: number; mod?: (a: number) => number; p?: number; /** Поверх этой поверхности: кант нигде не тонет в складках. */ over?: Field; seam?: (u: number, v: number, w: number, h: number) => number } = {}): void {
     const g = this.hang(hem(tubeProfile(list, o.p), -y, section, o.seg ?? 16, { mod: o.mod, from: leg ? Math.PI / 2 : -Math.PI / 2 }), side, leg);
-    this.s.add(g, look, { bone: `${leg ? 'hip' : 'shoulder'}${suf(side)}`, placed: true, weigh: leg ? this.weighPants : this.weighTop, seam: o.seam });
+    if (o.over) this.lift(g, o.over, section);
+    this.s.add(g, look, { bone: `${leg ? 'hip' : 'shoulder'}${suf(side)}`, placed: true, weigh: leg ? this.weighPants : this.weighTop, seam: o.seam, keep: look.kind === 'team' });
+  }
+  /** Поднять кант над тканью ровно на толщину его сечения; подвёрнутые края остаются внутри. */
+  private lift(g: THREE.BufferGeometry, field: Field, section: readonly (readonly [number, number])[]): void {
+    const p = g.getAttribute('position').array, cols = p.length / 3 / section.length, n = new THREE.Vector3();
+    for (let i = 0; i < p.length; i += 3) {
+      const [out] = section[section.length - 1 - Math.floor(i / 3 / cols)]; if (out <= 0) continue;
+      for (let k = 0; k < 3; k++) { const d = out - field(p[i], p[i + 1], p[i + 2]); if (d < 3e-4) break; slope(field, p[i], p[i + 1], p[i + 2], n); p[i] += n.x * d; p[i + 1] += n.y * d; p[i + 2] += n.z * d; }
+    }
   }
   /** Кант по туловищу на высоте y. */
   belt(rings: readonly Ring[], y: number, section: readonly (readonly [number, number])[], look: Look, o: { seg?: number; weigh?: Weigh; region?: ReturnType<Atlas['add']>; mod?: (a: number) => number; seam?: (u: number, v: number, w: number, h: number) => number } = {}): void {
-    this.s.add(hem(new Profile(rings), y, section, o.seg ?? 26, { mod: o.mod, wave: this.wave }), look, { bone: 'hips', placed: true, weigh: o.weigh ?? this.weighTop, region: o.region, seam: o.seam });
+    this.s.add(hem(new Profile(rings), y, section, o.seg ?? 26, { mod: o.mod, wave: this.wave }), look, { bone: 'hips', placed: true, weigh: o.weigh ?? this.weighTop, region: o.region, seam: o.seam, keep: look.kind === 'team' });
   }
 
   /** Командный кант по подолу: виден со спины, когда повязки закрыты корпусом. */
   trim(rings: readonly Ring[], y: number, weigh?: Weigh, seg = 26): void { this.belt(rings, y, [[-0.003, 0.0135], [0.0042, 0.0105], [0.0046, 0], [0.0042, -0.0105], [-0.003, -0.0135]], teamLook, { weigh, seg }); }
 
-  /** Повязка команды на плече: ткань с узлом и хвостиками, туго перехватывает рукав. */
-  armband(side: Side, y: number, list: Tube): this {
-    this.cuff(side, false, list, y, [[-0.005, 0.034], [0.005, 0.029], [0.0048, 0.004], [0.0066, -0.014], [0.0045, -0.03], [-0.005, -0.034]], { ...teamLook, crumple: 0.5 }, { seg: 14 });
-    const r = tubeProfile(list).at(-y).rx, bone = `shoulder${suf(side)}`, at: P3 = [side * (r + 0.006), -y, 0.012];
+  /** Повязка команды на плече: ткань с узлом и хвостиками, туго перехватывает рукав. puff — запас над широким или бугристым рукавом. */
+  armband(side: Side, y: number, list: Tube, puff = 0): this {
+    this.cuff(side, false, list, y, [[-0.005, 0.034 - puff], [0.005 + puff, 0.029 - puff], [0.0048 + puff * 0.7, 0.004], [0.0066 + puff * 0.5, -0.014], [0.0045 + puff * 0.4, -0.03], [-0.005, -0.034]], { ...teamLook, crumple: 0.5 }, { over: this.top });
+    const r = tubeProfile(list).at(-y).rx, bone = `shoulder${suf(side)}`, at: P3 = [side * (r + 0.006 + puff * 0.8), -y, 0.012];
     this.s.add(knot, teamLook, { bone, at, scale: [0.013, 0.02, 0.018], rot: [0.2, 0, 0] });
     for (const a of [-1, 1]) this.s.add(flag(side, a), teamLook, { bone, at });
     return this;

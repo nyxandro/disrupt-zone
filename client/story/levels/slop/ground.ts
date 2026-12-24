@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { World } from '../../../../shared/sim/world';
 import type { Quality } from '../../../contracts';
 import { ISLES } from '../../../../shared/story/levels/slop/land';
-import { ARENA, H } from '../../../../shared/story/levels/slop/spots';
+import { ARENA, H, HOUSE, HOUSES } from '../../../../shared/story/levels/slop/spots';
 import { NOISE, SLOP_TIME } from './sky';
 import { seeded } from './flesh';
 
@@ -28,7 +28,8 @@ export function grass(world: World, quality: Quality): { mesh: THREE.InstancedMe
     const w = b.max[0] - b.min[0], d = b.max[2] - b.min[2], n = w * d * MANY[quality], y = b.max[1];
     for (let i = 0; i < n || (n < 1 && r() < n && i < 1); i++) {
       const x = b.min[0] + r() * w, z = b.min[2] + r() * d, h = world.ray(x, y + 1.4, z, 0, -1, 0, 2);
-      if (!h || Math.abs(y + 1.4 - h.t - y) > 0.02) continue;
+      // В домиках ковёр, а не лужайка.
+      if (!h || Math.abs(y + 1.4 - h.t - y) > 0.02 || HOUSES.some((q) => Math.abs(x - q.x) < HOUSE.half && Math.abs(z - q.z) < HOUSE.half)) continue;
       const k = `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`, list = spots.get(k) ?? []; spots.set(k, list); list.push([x, y, z]);
     }
   }

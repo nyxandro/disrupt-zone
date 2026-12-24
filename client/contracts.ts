@@ -12,6 +12,7 @@ import type { ProjectileKind } from '../shared/sim/projectile';
 import type { TeamId } from '../shared/config';
 import type { StoryResult } from '../shared/protocol';
 import type { SpeakerKey } from '../shared/story/speakers';
+import type { BlockMesh } from './world/blocks';
 import type { StoryHud } from './story/contracts';
 
 export type Quality = 'low' | 'medium' | 'high';
@@ -29,6 +30,8 @@ export type BuildProp = (kind: AnyProp, variant: number, placement?: PropPlaceme
 
 export interface WorldView {
   group: THREE.Group;
+  /** Стены на месте. Пока свет на них считается в фоновом потоке, мир стоит без стен. */
+  readonly ready: Promise<void>;
   /** Фоновый гул этого места. */
   readonly ambience: LoopId;
   /** Направление на солнце. */
@@ -38,11 +41,14 @@ export interface WorldView {
   /** Предмет карты: 0 — цел, 1 — побит, 2 — исчез (его место заняли обломки). */
   setProp(index: number, stage: 0 | 1 | 2): void;
   resetGlass(broken: ReadonlySet<number>): void;
+  /** Размять раскол мебели до боя, по одному предмету за вызов; false — готово. */
+  limber(): boolean;
   setPickup(index: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void;
   setQuality(q: Quality): void;
   dispose(): void;
 }
-export type CreateWorldView = (map: MapDef, world: World, scene: THREE.Scene, quality: Quality) => WorldView;
+/** walls — стены, посчитанные заранее в фоновом потоке (bakeWalls из client/world); без них считаются на месте. */
+export type CreateWorldView = (map: MapDef, world: World, scene: THREE.Scene, quality: Quality, walls?: Promise<BlockMesh[]>) => WorldView;
 
 // ───────────────────────── Герои: client/characters ─────────────────────────
 
@@ -369,6 +375,7 @@ export interface UI {
   results(r: { winner: number; myTeam: number; scoreA: number; scoreB: number; awards: Award[]; players: PlayerRow[] } | null): void;
   /** Плашка ошибки: короткий код и понятный текст. */
   error(code: string, text: string): void;
-  loading(text: string | null): void;
+  /** k — какая доля работы сделана, 0..1; без неё полоса просто бегает. */
+  loading(text: string | null, k?: number): void;
 }
 export type CreateUI = (root: HTMLElement, actions: UiActions) => UI;

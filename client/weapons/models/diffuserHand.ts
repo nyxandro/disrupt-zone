@@ -9,6 +9,7 @@ import { ABS, ALU, GRAPH, INK, IVORY, JOINT, RING, SATIN, SCREEN, SHEET, TONER, 
 import { ANOD, fillet, type Forge, GOLD, ownUber, roundRect, RUBBER, SOFT, STEEL, type UberMaterial, VOID } from './forge';
 import { screw } from './hardware';
 import { onArt, sticker } from './officeArt';
+import { Path } from './path';
 
 const LEFT = -Math.PI / 2, RIGHT = Math.PI / 2, TAU = Math.PI * 2;
 const hash = (i: number) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
@@ -68,15 +69,18 @@ const STATIONS = { fine: [0, 0.14, 0.27, 0.37, 0.46, 0.58, 0.68, 0.78, 0.88, 0.9
 
 /** Палец в плоскости XZ: ось гнётся по точкам, сечение — овал, спинка чуть площе. Заодно говорит, где сидит ноготь. */
 function finger(path: number[][], R: number, fp: boolean) {
-  const c = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'), ts = fp ? STATIONS.fine : STATIONS.rough, m = fp ? 8 : 5, TIPT = 0.87;
+  const c = new Path(path.map((p) => [p[0], 0, p[1]])), ts = fp ? STATIONS.fine : STATIONS.rough, m = fp ? 8 : 5, TIPT = 0.87;
   const rad = (t: number) => { const b = R * (1.0 - 0.17 * t + 0.3 * Math.max(0, 1 - t / 0.16) ** 2 + 0.1 * bead(t, 0.37, 0.08) + 0.085 * bead(t, 0.68, 0.07) - 0.045 * bead(t, 0.52, 0.06) + 0.06 * bead(t, 0.86, 0.09)); return t < TIPT ? b : b * Math.sqrt(Math.max(0, 1 - ((t - TIPT) / (1 - TIPT)) ** 2)); };
-  const at = (q: number, a: number, out: THREE.Vector3) => { const t = Math.min(1, Math.max(0, q)), p = c.getPointAt(t), g = c.getTangentAt(t), u = Math.cos(a), v = Math.sin(a), r = u < 0 ? rad(t) * (1 + u * 0.24 * Math.max(0, 1 - t / 0.16)) : rad(t); return out.set(p.x - g.z * u * r * (u > 0 ? 0.92 : 1), v * r * 1.03, p.z + g.x * u * r * (u > 0 ? 0.92 : 1)); };
+  // Вокруг одного сечения точка и касательная одни и те же
+  const known = new Map<number, { p: THREE.Vector3; g: THREE.Vector3 }>();
+  const frame = (t: number) => { let s = known.get(t); if (!s) { s = { p: c.getPointAt(t), g: c.getTangentAt(t) }; known.set(t, s); } return s; };
+  const at = (q: number, a: number, out: THREE.Vector3) => { const t = Math.min(1, Math.max(0, q)), { p, g } = frame(t), u = Math.cos(a), v = Math.sin(a), r = u < 0 ? rad(t) * (1 + u * 0.24 * Math.max(0, 1 - t / 0.16)) : rad(t); return out.set(p.x - g.z * u * r * (u > 0 ? 0.92 : 1), v * r * 1.03, p.z + g.x * u * r * (u > 0 ? 0.92 : 1)); };
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), e = 0.004;
   ts.forEach((t, k) => { for (let j = 0; j <= m; j++) { const a = (j / m) * TAU; at(t, a, P); pos.push(P.x, P.y, P.z); at(t, a + 0.05, A); at(t, a - 0.05, B); N.subVectors(A, B); at(t + e, a, A); at(t - e, a, B); A.sub(B); N.cross(A).normalize(); nor.push(-N.x, -N.y, -N.z); uv.push(t, j / m); if (k && j) { const q = (k - 1) * (m + 1) + j - 1, w = k * (m + 1) + j - 1; idx.push(q, w, q + 1, q + 1, w, w + 1); } } });
   const end = c.getPointAt(1), g = c.getTangentAt(1), last = (ts.length - 1) * (m + 1), top = pos.length / 3; pos.push(end.x, 0, end.z); nor.push(g.x, 0, g.z); uv.push(1, 0); for (let j = 0; j < m; j++) idx.push(last + j, top, last + j + 1);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const n0 = c.getPointAt(0.895), n1 = c.getTangentAt(0.885), r = rad(0.885);
-  return { geo, along: (x: number, z: number) => { let best = 9, t = 0; for (let i = 0; i <= 40; i++) { c.getPointAt(i / 40, P); const d = Math.hypot(P.x - x, P.z - z); if (d < best) { best = d; t = i / 40; } } return t; }, nail: { x: n0.x - n1.z * r * 0.5, z: n0.z + n1.x * r * 0.5, turn: Math.atan2(-n1.x, -n1.z), r } };
+  const probe = Array.from({ length: 41 }, (_, i) => c.getPointAt(i / 40)), n0 = c.getPointAt(0.895), n1 = c.getTangentAt(0.885), r = rad(0.885);
+  return { geo, along: (x: number, z: number) => { let best = 9, t = 0; probe.forEach((q, i) => { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < best) { best = d; t = i / 40; } }); return t; }, nail: { x: n0.x - n1.z * r * 0.5, z: n0.z + n1.x * r * 0.5, turn: Math.atan2(-n1.x, -n1.z), r } };
 }
 /** Рука-дульный срез: ладонь кольцом вокруг ствола и шесть пальцев вперёд. Ось — X=0, Y=0, вдоль −Z. */
 export function crown(f: Forge, fp: boolean) {

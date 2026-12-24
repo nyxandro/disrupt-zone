@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { DUST } from '../../shared/maps/dust';
 import { createBaker } from './bake';
+import { solidsOf } from './occlude';
 import { Forge, hash, Site, wave, type Edge } from './dustForge';
 import { DUST_BAKE } from './dustLight';
 import { marks } from './dustMarks';
@@ -64,7 +65,7 @@ function drifts(site: Site, sand: Forge) {
 
 export function dustDecor(): Decor {
   const site = new Site(); prepareShade(site.world); dressDustSkins();
-  const edges = site.edges(), baker = createBaker(DUST, site.world, RAYS, DUST_BAKE);
+  const edges = site.edges(), baker = createBaker(DUST, solidsOf(site.world), RAYS, DUST_BAKE);
   const stone = new Forge('sandstone', baker), plaster = new Forge('sandPlaster', baker), wood = new Forge('oldWood', baker), sand = new Forge('sandGround', baker);
   crowns(site, edges, stone, plaster, wood); drifts(site, sand);
   const extra: THREE.Object3D[] = [stone.build('merlons', true), plaster.build('parapets', true), wood.build('logs', true), sand.build('drifts', false), ropes(site, edges), marks(site, baker)];

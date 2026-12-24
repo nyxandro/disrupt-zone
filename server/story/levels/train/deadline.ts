@@ -17,14 +17,21 @@ import { fling, light } from './knock';
 const MID = (CARS.aft[1] + CARS.fore[0]) / 2, Z0 = CARS.fore[0], Z1 = CARS.aft[1];
 /** Прочность клапана в долях здоровья и сколько секунд на все. */
 const VALVE_HP = 0.021, VALVE_TIME = 11;
-const OPEN_TIME = 9, FINAL_TIME = 26;
+/** Не успели — в следующий раз клапаны слабее во столько раз: в первой фазе другого хода нет, застрять на ней нельзя. */
+const LOOSE = 0.6;
+const OPEN_TIME = 9, OPEN_ALONE = 12, FINAL_TIME = 26;
 /** Сколько секунд держать обе стрелки разом и где на пути они бьют Дедлайну под колёса. */
 const RAILS_TIME = 2, SWITCH_Z = Z1 - 4;
 /** Честный срок на циферблате: истёк — бьёт по всем и переносит. */
 const TERM = 170, MORE = 60;
+const AGAIN = ['Опять вы? Продолжим с того же места. Спринт не закрыт.', 'Перенос не согласован. Продолжаем!', 'Я подождал. Больше не буду.', 'Вернулись? А циферблат мне так и не починили!'] as const;
 const EASE = [1.2, 1, 0.85] as const;
 type Phase = 1 | 2 | 3 | 4;
 
+/** Докуда отряд уже добрался: после гибели бой продолжается с этой фазы и с этого здоровья. hp — доля; на «Сеньоре» он успевает подлататься. */
+const HEAL = 0.06;
+const reached = new WeakMap<Stage, { phase: Phase; hp: number }>();
+export const resumed = (s: Stage): boolean => reached.has(s);
 const minds = new WeakMap<MobBody, Deadline>();
 export const mindOf = (m: MobBody): Deadline | undefined => minds.get(m);
 
@@ -37,6 +44,8 @@ export class Deadline implements MobBrain {
   private cut: '' | 'broken' | 'phase' = '';
   private readonly valve = [0, 0, 0];
   private term = 0; private look = true;
+  /** Сколько раз подряд не успели сбить клапаны. */
+  private misses = 0;
   /** Когда снова можно пошутить про своих. */
   private friendlyAt = 0;
   /** Доехал до арены; started — сценарий дал знак начинать. */
@@ -85,6 +94,13 @@ export class Deadline implements MobBrain {
     s.act(m, DL.ROAR); m.s.p5 = TERM; this.here = true;
     while (!this.started) yield;
     this.term = s.tick + sec(TERM);
+    const back = reached.get(s);
+    if (back) {
+      this.phase = back.phase; m.hp = Math.min((4 - back.phase) / 3, back.hp + (s.hard === 2 ? HEAL : 0)) * m.s.maxHp;
+      if (back.phase >= 2) s.set('spare', true);
+      if (back.phase === 3) { s.set('burnA', true); s.set('burnB', true); s.cue('burn'); }
+      s.say('deadline', AGAIN[Math.floor(s.rnd() * AGAIN.length)]);
+    }
     s.flag(m, MOB.SAFE, false); s.act(m, DL.IDLE);
     for (let n = 0; ; n++) {
       const list = this.plan(n);
@@ -203,11 +219,12 @@ export class Deadline implements MobBrain {
   /** Набирает пар: три клапана наружу. Не сбили — выхлоп через всю арену. */
   private *pressure(m: MobBody, s: Stage): Flow {
     yield* this.go(m, s, Math.max(Z0 + 7, Math.min(Z1 - 9, this.crowd(s))), 11);
-    this.valve.fill(VALVE_HP * m.s.maxHp);
+    this.valve.fill(VALVE_HP * LOOSE ** this.misses * m.s.maxHp);
     s.act(m, DL.PRESSURE); m.s.p7 = 7; m.s.p6 = 0;
     s.emote(m, 'steam', { line: 'Сейчас ка-а-ак сорвёт!' });
     while (m.s.p6 < 1) { m.s.p6 = Math.min(1, m.s.p6 + 1 / sec(VALVE_TIME * EASE[s.hard])); yield; }
     m.s.p7 = 0;
+    if (++this.misses === 1) s.say('clip', 'Клапаны расшатались. В следующий раз отлетят легче — бейте в красные колёса.');
     s.act(m, DL.BLAST); s.emote(m, 'blast');
     s.strike({ shape: 'ring', at: [-HALF_A - 1, 0.02, m.s.z], r: 0.5, r2: 17, delay: 0.7, life: 1.5, dmg: 20, up: 5, push: 5, look: 'fire', by: m });
     yield* this.hold(2.4);
@@ -218,11 +235,12 @@ export class Deadline implements MobBrain {
   private *broken(m: MobBody, s: Stage): Flow {
     m.s.p6 = 0; m.s.p7 = 0; this.look = false;
     const z = Math.max(Z0 + 5, Math.min(Z1 - 8, m.s.z));
-    s.act(m, DL.BROKEN); s.emote(m, 'crack', { line: 'Моё стекло! Оно в лизинге!' });
+    s.act(m, DL.BROKEN); this.misses = 0; s.emote(m, 'crack', { line: 'Моё стекло! Оно в лизинге!' });
     s.flag(m, MOB.SHIELD, false); s.flag(m, MOB.OPEN, true);
     s.announce('Стекло разбито!', 'Бейте прямо в циферблат', 'streak');
-    for (let k = 0, n = sec(OPEN_TIME); k < n && this.cut !== 'phase'; k++) { s.glide(m, [BX, RAILTOP, z], 8); m.s.p1 = Math.min(1, m.s.p1 + 1 / 32); yield; }
+    for (let k = 0, n = sec(s.size === 1 ? OPEN_ALONE : OPEN_TIME); k < n && this.cut !== 'phase'; k++) { s.glide(m, [BX, RAILTOP, z], 8); m.s.p1 = Math.min(1, m.s.p1 + 1 / 32); yield; }
     if (this.cut === 'broken') this.cut = '';
+    if (!this.cut) reached.set(s, { phase: this.phase, hp: m.hp / m.s.maxHp });
     s.flag(m, MOB.OPEN, false); s.flag(m, MOB.SHIELD, true); s.act(m, DL.ROAR); s.emote(m, 'mend');
     this.look = true;
     for (let k = 32; k >= 0; k--) { m.s.p1 = Math.min(m.s.p1, k / 32); yield; }
@@ -246,6 +264,7 @@ export class Deadline implements MobBrain {
 
   private *next(m: MobBody, s: Stage): Flow {
     this.phase = (this.phase + 1) as Phase;
+    if (this.phase < 4) reached.set(s, { phase: this.phase, hp: m.hp / m.s.maxHp });
     s.flag(m, MOB.SAFE, true); s.flag(m, MOB.OPEN, false); s.flag(m, MOB.SHIELD, true);
     m.s.p1 = m.s.p2 = m.s.p3 = m.s.p6 = m.s.p7 = 0;
     if (this.phase === 2) {
@@ -257,6 +276,7 @@ export class Deadline implements MobBrain {
       s.set('spare', true); s.cue('bite');
       yield* this.hold(1.4);
       yield* this.go(m, s, MID, 15);
+      s.announce('Дедлайн сдвинулся', 'Клапаны он спрятал. Заряжайте пушку фичами', 'warn');
       s.act(m, DL.IDLE);
     } else if (this.phase === 3) {
       s.act(m, DL.ROAR); s.say('deadline', 'Горят сроки! Горит квартал! ВСЁ ГОРИТ!');
@@ -264,6 +284,7 @@ export class Deadline implements MobBrain {
       s.strike({ shape: 'box', at: [0, 0.02, Z1], yaw: 0, r: 7, w: 9, delay: 1.7, dmg: 20, push: 9, up: 4, look: 'fire', by: m });
       yield* this.hold(1.8);
       s.set('burnA', true); s.set('burnB', true); s.cue('burn');
+      s.announce('Горят все сроки', 'Клапаны или пушка: что успеете первым. На корму не ходите', 'warn');
       yield* this.hold(0.8);
       s.act(m, DL.IDLE);
     } else { yield* this.final(m, s); return; }

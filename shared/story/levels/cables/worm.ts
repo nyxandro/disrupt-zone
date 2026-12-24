@@ -12,6 +12,11 @@ export const WORM = { HIDE: 0, ARCH: 1, COIL: 2, ORBIT: 3, RISE: 4, FROZEN: 5, R
  */
 export const PATH = { ARCH: 0, COIL: 1, ORBIT: 2 } as const;
 
+/**
+ * Во сколько раз червь в мире крупнее, чем в кузнице. Своя мера тела — «звеньевые» метры: в них SEG, NECK, LENGTH, girth и все d.
+ * Пройденный путь (p1) и дороги — настоящие метры; переводит wormPoint.
+ */
+export const BULK = 1.42;
 /** Тело: звенья через SEG метров, дальше хвост. */
 export const SEG = 2.05, SEGS = 18, NECK = 3.6, LENGTH = NECK + SEG * SEGS + 3.4;
 /** Толщина на расстоянии d от носа. */
@@ -20,6 +25,8 @@ export const girth = (d: number): number => (d < NECK ? 1.75 : d > LENGTH - 9 ? 
 export const PLUGS: readonly number[] = [1, 5, 9, 13, 17];
 /** Где середина звена i, м от носа. */
 export const segAt = (i: number): number => NECK + SEG * (i + 0.5);
+/** Длина от носа до кончика хвоста, настоящие метры. */
+export const REAL_LENGTH = LENGTH * BULK;
 
 interface Curve { x: Float32Array; y: Float32Array; z: Float32Array; length: number }
 const STEP = 0.5;
@@ -40,17 +47,17 @@ function curve(pts: readonly (readonly [number, number, number])[]): Curve {
 }
 /**
  * Дуга в плоскости «азимут — высота»: из пропасти снаружи, низко над площадкой и вниз, к колонне. x — радиус.
- * Над площадкой брюхо идёт в двух с половиной метрах от пола: пасть почти скребёт железо, но голов не задевает.
+ * Над площадкой брюхо идёт в трёх метрах от пола: пасть почти скребёт железо, но голов не задевает.
  */
-const ARCH = curve([[36, -34, 0], [30, -16, 0], [25, 0, 0], [22.6, 9.5, 0], [20.2, 14.2, 0], [15.6, 16.5, 0], [11, 15.3, 0], [8.1, 10.5, 0], [7.7, 0, 0], [7.7, -16, 0], [7.7, -40, 0]]);
+const ARCH = curve([[38, -36, 0], [31.5, -16, 0], [26.4, 0, 0], [24, 9.8, 0], [21.2, 15.4, 0], [15.4, 17.7, 0], [10.2, 16.2, 0], [7.2, 11, 0], [6.9, 0, 0], [6.9, -16, 0], [6.9, -40, 0]]);
 /** Облёт снаружи: поднялся, круг, ушёл вниз. */
 const ORBIT = curve((() => {
-  const pts: [number, number, number][] = [[34, -34, 0], [30, -16, 0]], R = 23.2, n = 22, turn = Math.PI * 1.9;
+  const pts: [number, number, number][] = [[34, -34, 0], [30, -16, 0]], R = 24.4, n = 22, turn = Math.PI * 1.9;
   for (let i = 0; i <= n; i++) { const a = 0.5 + (turn * i) / n; pts.push([Math.cos(a) * R, i === 0 ? 4 : i === n ? 3 : 13.2 + Math.sin(i * 0.9) * 0.7, Math.sin(a) * R]); }
-  const a = 0.5 + turn + 0.35; pts.push([Math.cos(a) * 28, -14, Math.sin(a) * 28], [Math.cos(a + 0.2) * 32, -36, Math.sin(a + 0.2) * 32]);
+  const a = 0.5 + turn + 0.35; pts.push([Math.cos(a) * 29, -14, Math.sin(a) * 29], [Math.cos(a + 0.2) * 33, -36, Math.sin(a + 0.2) * 33]);
   return pts;
 })());
-export const ARCH_LENGTH = ARCH.length, ORBIT_LENGTH = ORBIT.length;
+export const ORBIT_LENGTH = ORBIT.length;
 /** На каком метре дуги голова ровно над площадкой. */
 export const ARCH_TOP = (() => { let best = 0; for (let i = 0; i < ARCH.y.length; i++) if (ARCH.y[i] > ARCH.y[best]) best = i; return best * STEP; })();
 
@@ -58,7 +65,7 @@ const lerpAt = (a: Float32Array, d: number): number => { const f = d / STEP, i =
 const smooth = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
 /** Виток вокруг колонны: радиус, подъём на метр длины, высота верхнего витка. */
-const COIL = { r: 6.5, climb: 0.12, top: 17.2 } as const;
+const COIL = { r: 7.2, climb: 0.118, top: 18.5 } as const;
 /** Сколько метров ползти, чтобы голова встала на место. */
 export const COIL_LENGTH = 40;
 export type WormPose = Pick<MobPose, 'p0' | 'p1' | 'p2' | 'p3'>;
@@ -66,6 +73,7 @@ export type WormPose = Pick<MobPose, 'p0' | 'p1' | 'p2' | 'p3'>;
 /** Точка тела на расстоянии d от носа, от середины арены (y — мировая высота минус высота площадок). Для туловища, головы и попаданий. */
 export function wormPoint(m: WormPose, d: number, out: V3): V3 {
   const path = Math.round(m.p0), c = Math.cos(m.p2), s = Math.sin(m.p2);
+  d *= BULK;
   if (path === PATH.ARCH) {
     const at = m.p1 - d, r = lerpAt(ARCH.x, at);
     out[0] = r * c; out[1] = lerpAt(ARCH.y, at) - ARENA.y; out[2] = r * s;
@@ -77,10 +85,10 @@ export function wormPoint(m: WormPose, d: number, out: V3): V3 {
     return out;
   }
   // Виток: шея отходит от колонны наружу и вверх, остальное лежит спиралью. Пока не вполз, всё опущено в пропасть.
-  const rest = Math.max(0, COIL_LENGTH - m.p1), neck = 9.5, k = smooth(1 - d / neck) * m.p3, back = Math.max(0, d - 2) + rest;
+  const rest = Math.max(0, COIL_LENGTH - m.p1), neck = 13.2, k = smooth(1 - d / neck) * m.p3, back = Math.max(0, d - 2.8) + rest;
   const a = m.p2 - 0.55 * m.p3 - back / COIL.r, r = COIL.r;
-  const y = COIL.top - back * COIL.climb - Math.max(0, back - 36) * 0.5 - rest * 0.72 - ARENA.y;
-  const sx = r * Math.cos(a), sz = r * Math.sin(a), reach = 11.2 - Math.min(d, neck) * 0.42, up = 20.4 - ARENA.y - (d / neck) ** 2 * 2.6 - 1.8 * Math.max(0, 1 - d / 4.4) ** 2 - rest * 0.72;
+  const y = COIL.top - back * COIL.climb - Math.max(0, back - 53) * 0.5 - rest * 0.8 - ARENA.y;
+  const sx = r * Math.cos(a), sz = r * Math.sin(a), reach = 12.4 - Math.min(d, neck) * 0.34, up = 21.2 - ARENA.y - (d / neck) ** 2 * 2.6 - 2.5 * Math.max(0, 1 - d / 6.2) ** 2 - rest * 0.8;
   out[0] = sx + (reach * c - sx) * k; out[1] = y + (up - y) * k; out[2] = sz + (reach * s - sz) * k;
   return out;
 }
@@ -96,7 +104,7 @@ export function wormBelly(m: WormPose, d: number, at: V3, out: V3): V3 {
     return out;
   }
   if (path === PATH.ORBIT) { out[0] = -c * 0.94; out[1] = 0.34; out[2] = -s * 0.94; return out; }
-  const w = smooth(1 - d / 9.5) * m.p3, q = Math.hypot(1 - w, w + 0.12 * (1 - w));
+  const w = smooth(1 - (d * BULK) / 13.2) * m.p3, q = Math.hypot(1 - w, w + 0.12 * (1 - w));
   out[0] = (c * (1 - w)) / q; out[1] = (0.12 * (1 - w) - w) / q; out[2] = (s * (1 - w)) / q;
   return out;
 }
@@ -104,25 +112,27 @@ export function wormBelly(m: WormPose, d: number, at: V3, out: V3): V3 {
 export function wormMouth(m: WormPose): V3 { const p = wormPoint(m, 0.4, [0, 0, 0]); return [p[0] + ARENA.x, p[1] + ARENA.y, p[2] + ARENA.z]; }
 
 const at: V3 = [0, 0, 0], belly: V3 = [0, 0, 0];
+/** Насколько открытый разъём торчит из середины тела. */
+export const PLUG_OUT = 1.5 * BULK;
 /** Ниже этого тело уже в тумане: туда не стреляют. */
 const FOG = -17;
 function wormParts(m: MobPose, out: HitPart[]): void {
   const open = m.flags & MOB.OPEN ? Math.round(m.p6) : 0, hot = m.p7 > 0.5;
   for (let i = 0; i < PLUGS.length; i++) {
     const d = segAt(PLUGS[i]); wormPoint(m, d, at); wormBelly(m, d, at, belly);
-    if (at[1] > FOG) out.push(open & (1 << i) ? { x: at[0] + belly[0] * 1.5, y: at[1] + belly[1] * 1.5, z: at[2] + belly[2] * 1.5, r: 1.1, mult: 2, crit: true, name: `plug${i}` } : { x: at[0] + belly[0], y: at[1] + belly[1], z: at[2] + belly[2], r: 1, mult: 0.14, name: 'lid' });
+    if (at[1] > FOG) out.push(open & (1 << i) ? { x: at[0] + belly[0] * PLUG_OUT, y: at[1] + belly[1] * PLUG_OUT, z: at[2] + belly[2] * PLUG_OUT, r: 1.1 * BULK, mult: 2, crit: true, name: `plug${i}` } : { x: at[0] + belly[0] * BULK, y: at[1] + belly[1] * BULK, z: at[2] + belly[2] * BULK, r: BULK, mult: 0.14, name: 'lid' });
   }
   // В третьей фазе он перегрелся и держит пасть открытой: бить прямо в неё.
   wormPoint(m, 0.5, at);
-  if (at[1] > FOG) out.push(hot && m.p4 > 0.3 ? { x: at[0], y: at[1], z: at[2], r: 1.35, mult: 1.5, crit: true, name: 'mouth' } : { x: at[0], y: at[1], z: at[2], r: 1.35, mult: 0.3, name: 'head' });
-  wormPoint(m, 2.6, at); if (at[1] > FOG) out.push({ x: at[0], y: at[1], z: at[2], r: 1.7, mult: hot ? 0.45 : 0.22, name: 'neck' });
-  for (let i = 0; i < SEGS; i++) { const d = segAt(i); wormPoint(m, d, at); if (at[1] > FOG) out.push({ x: at[0], y: at[1], z: at[2], r: girth(d), mult: 0.14, name: 'body' }); }
+  if (at[1] > FOG) out.push(hot && m.p4 > 0.3 ? { x: at[0], y: at[1], z: at[2], r: 1.35 * BULK, mult: 1.5, crit: true, name: 'mouth' } : { x: at[0], y: at[1], z: at[2], r: 1.35 * BULK, mult: 0.3, name: 'head' });
+  wormPoint(m, 2.6, at); if (at[1] > FOG) out.push({ x: at[0], y: at[1], z: at[2], r: 1.7 * BULK, mult: hot ? 0.45 : 0.22, name: 'neck' });
+  for (let i = 0; i < SEGS; i++) { const d = segAt(i); wormPoint(m, d, at); if (at[1] > FOG) out.push({ x: at[0], y: at[1], z: at[2], r: girth(d) * BULK, mult: 0.14, name: 'body' }); }
 }
 
 export const CABLES_MOBS: readonly MobDef[] = [
   {
     key: 'cables:worm', name: 'Червь Легаси', title: 'Написан в 1987-м. Документации нет', boss: true,
-    hp: 6200, half: 2, height: 8, move: 'script', speed: 14, traits: ['electric'], parts: wormParts, top: 9,
+    hp: 5400, half: 2, height: 8, move: 'script', speed: 14, traits: ['electric'], parts: wormParts, top: 9,
     lines: { attack: ['НЕ ТРОГАЙ — РАБОТАЕТ', 'ЭТО НЕ БАГ, ЭТО Я', 'ПЕРЕПИШИ МЕНЯ НА RUST. ПОПРОБУЙ'], death: ['Я… УСТАРЕЛ…'] },
   },
   {

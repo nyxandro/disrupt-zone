@@ -63,7 +63,7 @@ export const valera: MakePlan = (hero) => {
     b.armband(side, 0.1, arm);
     hand(b, side, skin, { nail: skinned('#f6d3bb', 0.28) });
     // Лампасы и резинка на щиколотке.
-    s.add(tape(b.pants, stripe(b, side), 0.026, 0.0028, { steps: 14, across: 2 }), { ...jersey(c.accent), rough: 0.6 }, { bone: `hip${k}`, placed: true, weigh: b.weighPants, seam: (u, _v, w) => Math.min(u, 1 - u) * w });
+    s.add(tape(b.pants, stripe(b, side), 0.026, 0.0028, { steps: 14, across: 2 }), { ...jersey(c.accent), rough: 0.6 }, { bone: `hip${k}`, placed: true, keep: true, weigh: b.weighPants, seam: (u, _v, w) => Math.min(u, 1 - u) * w });
     b.cuff(side, true, LEG, 0.636, [[-0.004, 0.026], [0.005, 0.02], [0.006, -0.012], [-0.004, -0.0225], [-0.012, 0.0]], rib('#23253a'));
     // Носки разные: стирка — это для тех, у кого не горит дедлайн.
     b.ankle(side, rib(side < 0 ? '#ffd23f' : '#6b4dff'), 1.22);

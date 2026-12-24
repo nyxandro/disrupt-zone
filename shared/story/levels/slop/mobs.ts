@@ -23,7 +23,7 @@ export const SLOP_MOBS: readonly MobDef[] = [
     lines: { spawn: ['Покайтесь и поставьте лайк!', 'Дети мои, я сгенерирован для вас', 'Напишите «аминь» в комментариях'], attack: ['Благодать входит!', 'Один репост — одна молитва!'], death: ['В океан… к отцу…', 'Простите их… они бета-тестеры…'] },
   },
   {
-    key: 'slop:hand', name: 'Шестипалый', title: 'Да нормально всё с пальцами', boss: true, hp: 6800, half: 3, height: 13, move: 'script', speed: 6, traits: ['ai', 'shy'], top: 15.5,
+    key: 'slop:hand', name: 'Шестипалый', title: 'Да нормально всё с пальцами', boss: true, hp: 6800, half: 4, height: 19, move: 'script', speed: 6, traits: ['ai', 'shy'], top: 22,
     parts: handParts,
   },
 ];

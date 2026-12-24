@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { damp } from '../../gfx/kit';
 import { FX, forged, GOLD, STEEL, turned, uber } from './forge';
+import { Path } from './path';
 import { ART, PIC } from './tokenArt';
 
 export const DRUM = { y: -0.008, z: -0.185, r: 0.094, half: 0.038 } as const;
@@ -22,7 +23,7 @@ const linkGeo = () => forged('token/link', (f) => {
 
 const PITCH = 0.0225, ROWS = 48;
 /** Путь ленты: из барабана вверх по левому боку и дугой в приёмник. */
-const PATH = new THREE.CatmullRomCurve3([[-0.03, 0.02, -0.106], [-0.052, 0.05, -0.11], [-0.0735, 0.088, -0.123], [-0.0745, 0.119, -0.141], [-0.061, 0.1325, -0.1605], [-0.028, 0.1265, -0.176]].map((p) => new THREE.Vector3(...(p as [number, number, number]))), false, 'centripetal');
+const PATH = new Path([[-0.03, 0.02, -0.106], [-0.052, 0.05, -0.11], [-0.0735, 0.088, -0.123], [-0.0745, 0.119, -0.141], [-0.061, 0.1325, -0.1605], [-0.028, 0.1265, -0.176]]);
 const LEN = PATH.getLength(), LINKS = Math.floor(LEN / PITCH);
 /** Готовые места вдоль ленты: в бою выбираем ближайшее, а не считаем кривую заново. */
 let rows: THREE.Matrix4[] | undefined;

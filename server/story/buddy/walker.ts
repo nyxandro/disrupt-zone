@@ -9,12 +9,18 @@ import { chance, rint } from '../../bots/skill';
 import { DROP, HOP, JUMP, newRoute, WALK, type Atlas, type Goal } from './atlas';
 import type { Ground } from './ground';
 import { HopRun } from './hops';
-import { show, widest, type Hop } from './links';
+import { parked, show, widest, type Hop } from './links';
 
 const EIGHTH = Math.PI / 4;
 /** Восемь направлений клавиш против часовой стрелки от «вперёд». */
 const KEYS = [BTN.FWD, BTN.FWD | BTN.LEFT, BTN.LEFT, BTN.LEFT | BTN.BACK, BTN.BACK, BTN.BACK | BTN.RIGHT, BTN.RIGHT, BTN.FWD | BTN.RIGHT];
 const LOOKAHEAD = 20;
+/** Во сколько раз дорога может быть длиннее прямой, чтобы идти по ней за припасом, и сколько метров прощаем сверх. */
+const DETOUR = 1.8, SPARE = 11;
+/** С замершей площадки спрыгиваем не глубже этого и запрыгиваем не выше. */
+const OFF_DOWN = 4.5, OFF_UP = 0.85;
+/** Ждать, пока площадку пошлют, дороже, чем обойти: метров дороги. */
+const IDLE_COST = 14;
 
 export interface Turns { /** Поиск дороги дорогой: за тик — не больше одного на весь отряд. */ take(): boolean; trouble(text: string): void }
 
@@ -52,6 +58,9 @@ export class Walker {
   private near = 0.4;
   private readonly route = newRoute();
   private at = 0;
+  /** Идём только своими силами: за припасом на площадку не садимся. */
+  private foot = false;
+  private readonly trial = newRoute();
   private dirty = false;
   private nextPlan = 0;
   private lostSteps = 0;
@@ -85,9 +94,23 @@ export class Walker {
   }
   stop(): void { this.goal = null; this.route.n = 0; this.at = 0; this.run.stop(); this.state = 'idle'; this.why = ''; this.last = null; this.stay = false; this.dirty = false; this.stale = 0; }
 
-  /** Идти к точке; near — с какого расстояния считать, что пришёл. */
-  go(x: number, y: number, z: number, near: number): void {
-    this.near = near;
+  /** Сколько метров до места своими силами; Infinity — не дойти или не вернуться. Поиск дорогой: сперва спросите очередь (Turns.take). */
+  stroll(self: Player, x: number, y: number, z: number): number {
+    const { atlas, trial } = this, { nav } = atlas, a = atlas.near(self.x, self.y, self.z), b = atlas.near(x, y, z, 2), far = Math.hypot(x - self.x, y - self.y, z - self.z) * DETOUR + SPARE;
+    if (a < 0 || b < 0) return Infinity;
+    const walks = (from: number, to: number) => {
+      atlas.search(this.ground.world, [{ node: from, cost: 0 }], { node: to, mover: -1, x: nav.x[to], y: nav.y[to], z: nav.z[to] }, { jet: (self.gear & GEAR.JET) !== 0, seed: this.seed, grudge: this.grudge, avoid: -1, foot: true, far }, trial);
+      return trial.complete;
+    };
+    // Спрыгнуть легко, а обратно не запрыгнешь: с другого острова проверяем и дорогу домой.
+    if (!walks(a, b)) return Infinity;
+    const road = trial.n * 0.55;
+    return atlas.isle[a] === atlas.isle[b] || walks(b, a) ? road : Infinity;
+  }
+
+  /** Идти к точке; near — с какого расстояния считать, что пришёл; foot — только своими силами. */
+  go(x: number, y: number, z: number, near: number, foot = false): void {
+    this.near = near; this.foot = foot;
     const g = this.goal;
     if (!g) { this.goal = { node: -1, mover: -1, x, y, z }; this.dirty = true; this.nextPlan = 0; this.state = 'go'; return; }
     g.x = x; g.y = y; g.z = z;
@@ -184,12 +207,17 @@ export class Walker {
     // С большой площадки до берега дальше: ищем за её краем.
     const deck = on >= 0 ? widest(ground.world.movers[on].def.boxes) : null;
     atlas.around(self.x, self.y, self.z, deck ? Math.max(deck[3] - deck[0], deck[5] - deck[2]) + 1.5 : 2.2, this.list);
+    // Площадка стоит, и ждать на ней, может быть, нечего: ищем, куда с неё сойти, а «дождаться отправки» — на крайний случай.
+    const idle = on >= 0 && parked(ground.world.movers[on], self.clock), m = on >= 0 ? ground.world.movers[on].pos(self.clock, this.q) : null;
+    const under = (n: number) => !!deck && !!m && nav.x[n] > m[0] + deck[0] && nav.x[n] < m[0] + deck[3] && nav.z[n] > m[2] + deck[2] && nav.z[n] < m[2] + deck[5] && nav.y[n] < self.y - 0.3;
     let tries = 0;
     for (const n of this.list) {
+      if (under(n)) continue;
       if (tries++ > (deck ? 40 : 10) || starts.length > 1) break;
       if (ground.trace(self.x, self.y, self.z, nav.x[n], nav.z[n], 1.2) && Math.abs(ground.endY - nav.y[n]) < 0.5) starts.push({ node: n, cost: Math.hypot(nav.x[n] - self.x, nav.z[n] - self.z) });
     }
-    if (on >= 0) for (const h of atlas.hops) if (h.mover === on) starts.push({ node: atlas.count + h.n, cost: 1 });
+    const leap = idle && !starts.length ? this.overboard(self, starts) : false;
+    if (on >= 0 && !this.foot) for (const h of atlas.hops) if (h.mover === on) starts.push({ node: atlas.count + h.n, cost: idle && Math.hypot(h.to[0] - self.x, (h.to[1] - self.y) * 2, h.to[2] - self.z) > 6 ? IDLE_COST : 1 });
     if (!starts.length && on < 0) {
       const n = this.list[0] ?? atlas.near(self.x, self.y, self.z, 8);
       if (n >= 0) starts.push({ node: n, cost: 0 });
@@ -202,7 +230,7 @@ export class Walker {
     // Дороги не было, и с тех пор ничего не открылось: полный перебор карты раз в секунду ничего не изменит.
     const key = `${g.node}|${g.mover}|${this.deadEnd.stand(self)}|${[...ground.world.switched].filter(([, on]) => on).map(([id]) => id).join()}`;
     if (key === this.deadEnd.key && tick < this.deadEnd.until) { this.nextPlan = tick + 60; this.dirty = true; this.fail(this.reason); return; }
-    const ok = atlas.search(ground.world, starts, g, { jet: !!(self.gear & GEAR.JET), seed: this.seed, grudge: this.grudge, avoid: this.avoid }, this.route);
+    const ok = atlas.search(ground.world, starts, g, { jet: !!(self.gear & GEAR.JET), seed: this.seed, grudge: this.grudge, avoid: this.avoid, foot: this.foot }, this.route);
     this.avoid = -1;
     if (!ok || !this.route.complete) {
       // С джетпаком долетим и там, где дороги нет, — но с ближнего к цели места.
@@ -211,10 +239,34 @@ export class Walker {
       this.deadEnd.key = key; this.deadEnd.until = tick + 360;
       this.fail(`нет дороги от ${show([self.x, self.y, self.z])} до ${show([g.x, g.y, g.z])}${this.shut()}`);
       if (!ok) return;
+      // Дороги нет и отсюда. С замершей площадки наугад не прыгаем и «едущим» себя не считаем: ждём, свободные для других дел.
+      if (idle && (leap || this.route.kind[0] === HOP)) { this.route.n = 0; return; }
     } else { this.state = 'go'; this.why = ''; }
+    if (leap && this.route.kind[0] !== HOP) {
+      const n = atlas.inland(this.route.node[0]), from: V3 = [self.x, self.y, self.z], to: V3 = [nav.x[n], nav.y[n], nav.z[n]];
+      this.last = { n: -1, by: 'jump', name: `прыжок с площадки «${ground.world.movers[on].def.id}» ${show(from)} → ${show(to)}`, from, to, entry: -1, exit: n, rail: -1, pad: -1, mover: -1, flow: -1, cost: 0, auto: true, chain: [] };
+      this.run.begin(this.last, tick);
+      return;
+    }
     // Начало пути — площадка, на которой уже стоим.
     if (this.route.kind[0] === HOP) { this.run.begin(atlas.hops[this.route.node[0] - atlas.count], tick, true); return; }
     this.extend(self);
+  }
+
+  /** Куда спрыгнуть или запрыгнуть с замершей площадки, когда шагнуть некуда: по одному месту на остров. */
+  private overboard(self: Player, starts: { node: number; cost: number }[]): boolean {
+    const { atlas, ground } = this, { nav } = atlas, found = new Set<number>(), list: number[] = [], far = (n: number) => Math.hypot(nav.x[n] - self.x, nav.z[n] - self.z);
+    atlas.each(self.x - 9, self.z - 9, self.x + 9, self.z + 9, (n) => { const dy = nav.y[n] - self.y; if (dy > -OFF_DOWN && dy < OFF_UP && atlas.rim[n] === 0 && atlas.isleSize[atlas.isle[n]] > 12) list.push(n); });
+    list.sort((a, b) => far(a) - far(b));
+    let tries = 0;
+    for (const n of list) {
+      if (tries > 60 || found.size > 2) break;
+      if (found.has(atlas.isle[n])) continue;
+      tries++;
+      if (!ground.trace(self.x, self.y, self.z, nav.x[n], nav.z[n], OFF_DOWN) && !this.run.canLeap(self, nav.x[n], nav.y[n], nav.z[n])) continue;
+      found.add(atlas.isle[n]); starts.push({ node: n, cost: far(n) + 4 });
+    }
+    return found.size > 0;
   }
 
   /** Где на самом деле цель: на полу, на площадке или где-то рядом. */

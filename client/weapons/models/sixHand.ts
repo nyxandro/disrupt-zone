@@ -7,6 +7,7 @@ import { text } from './atlas';
 import { deskForged, deskPart, dress, ink, inkRect } from './deskArt';
 import { forged, type Forge, FX, loft, uber } from './forge';
 import { type Knot, limb, rows } from './rings';
+import { Path } from './path';
 
 const SKIN = '#dc8c68', FLUSH = new THREE.Color('#c65a4e'), TIP = new THREE.Color('#f0a48c'), CREASE = new THREE.Color('#8c3b38'), INKS = ['#19b7d6', '#ff3d97', '#ffc400'] as const;
 const NAILS = ['#19b7d6', '#ff3d97', '#ffc400', '#15161f', '#62d63a', '#ff3d97'];
@@ -23,7 +24,7 @@ const bead = (t: number, c: number, w: number) => Math.exp(-(((t - c) / w) ** 2)
 /** Палец из точки [x, y] на краю ладони: идёт наружу под углом a и загибается вперёд. cut — где палец обрывается недорисованным. */
 function finger(f: Forge, x: number, y: number, a: number, len: number, R: number, nail: string, cut = 1) {
   f.at(x, y, 0, { rz: a }, () => {
-    const all = [[-0.026, 0, 0.012], [-0.004, 0, 0.006], [0.018, 0, -0.002], [0.043, 0, -0.022], [0.056, 0, -0.05], [0.0545, 0, -0.083]].map(([p, , z]) => [p * len, 0, z * len]), path = new THREE.CatmullRomCurve3(all.map((p) => new THREE.Vector3(p[0], 0, p[2])), false, 'centripetal'), n = cut < 1 ? 11 : 18;
+    const all = [[-0.026, 0, 0.012], [-0.004, 0, 0.006], [0.018, 0, -0.002], [0.043, 0, -0.022], [0.056, 0, -0.05], [0.0545, 0, -0.083]].map(([p, , z]) => [p * len, 0, z * len]), path = new Path(all), n = cut < 1 ? 11 : 18;
     // Валик у каждого сустава, перетяжки между ними, круглая подушечка на конце
     const J = [0.42, 0.7], tip = 0.925, rad = (t: number) => { const b = R * (1.06 - 0.24 * t + 0.1 * bead(t, J[0], 0.07) + 0.085 * bead(t, J[1], 0.06) - 0.05 * bead(t, 0.56, 0.06) + 0.06 * bead(t, 0.86, 0.09)); return t < tip ? b : b * Math.sqrt(Math.max(0.0004, 1 - ((t - tip) / (1 - tip)) ** 2)); };
     const inv = f.pre!.clone().invert(), v = new THREE.Vector3(), probe = Array.from({ length: 41 }, (_, i) => path.getPointAt(i / 40));

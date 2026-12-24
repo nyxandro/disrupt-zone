@@ -61,7 +61,7 @@ export const palych: MakePlan = (hero) => {
   for (const side of SIDES) {
     b.cuff(side, false, arm, 0.472, fold(0.056, 0.0045, 0.03), red); b.armband(side, 0.098, arm);
     hand(b, side, skin, { scale: GRIP * 1.05, fat: 1.07, nail: skinned('#efc9a8', 0.4) });
-    pocket(b, top, elbowPoint(b, side), [0, 0, -1], 0.084, 0.115, leather('#7d5333', 0.85), { bone: `shoulder${suf(side)}`, corner: 2.4, roll: side * 0.95, lift: 0.005 });
+    pocket(b, top, elbowPoint(b, side), [0, 0, -1], 0.074, 0.098, leather('#7d5333', 0.85), { bone: `shoulder${suf(side)}`, corner: 2.4, roll: side * 0.95, keep: true, lift: 0.005 });
     b.cuff(side, true, LEG, 0.63, fold(0.024, 0.0035, 0.05), { ...velvet, crumple: 0.4 }, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.066) });
     rearPocket(b, side, velvet);
     sandal(b, side, sock, leather('#5a3823', 0.5), side < 0);

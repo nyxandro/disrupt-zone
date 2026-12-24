@@ -1,10 +1,10 @@
 import { getMap } from '../shared/maps';
-import { HEROES } from '../shared/heroes';
+import type { HeroId } from '../shared/heroes';
 import { TIPS } from '../shared/phrases';
 import { World } from '../shared/sim/world';
 import type { LevelKey } from '../shared/maps/types';
 import type { StoryResult } from '../shared/protocol';
-import type { AudioEngine, RoomRow, Settings, UI, UiActions } from './contracts';
+import type { AudioEngine, RoomRow, Settings, UI, UiActions, ViewModel } from './contracts';
 import { createAudio } from './audio';
 import { createCharacter } from './characters';
 import { createFx } from './fx';
@@ -17,23 +17,21 @@ import { Input } from './game/input';
 import { MenuScene } from './game/menu';
 import type { Parts } from './game/parts';
 import { Renderer } from './game/render';
+import { pause } from './game/shaders';
+import { STORY_MAP, Stage, levelKey } from './game/stage';
 import { load, record, save } from './game/store';
-import { warmUp } from './game/warmup';
+import { warmView } from './game/warmup';
 import { GameError, NO_ROOMS, Session, explain, watchLobby, type OpenKind } from './net/session';
 import { createPhysics } from './physics';
-import { StoryKit } from './story/kit';
 import { loadLevel } from './story/levels';
 import { createUI } from './ui';
 import { createViewModel } from './weapons/viewmodel';
-import { createWorldView } from './world';
+import { bakeWalls, createWorldView } from './world';
 
 /** Арена, на фоне которой открывается меню; дальше меню показывает последнюю сыгранную. */
 const FIRST_MAP = 'office';
 const MODE_ID = 'deathmatch';
 const STORY_MODE = 'story';
-/** Карты уровней прохождения называются по их ключам. */
-const STORY_MAP = 'story-';
-const levelKey = (map: string) => (map.startsWith(STORY_MAP) ? map.slice(STORY_MAP.length) as LevelKey : null);
 /** Дать порадоваться последнему взрыву, прежде чем закрыть его итогами, с. */
 const FINISH_WAIT = 1.6;
 
@@ -46,15 +44,13 @@ const el = <T extends HTMLElement>(id: string) => {
   return e as T;
 };
 
-/** Дать браузеру нарисовать надпись загрузки перед тяжёлым куском работы. */
-const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-
 class App {
   private readonly saved = load();
   private readonly audio: AudioEngine = createAudio();
   private readonly ui: UI = createUI(el('ui'), this.actions());
   private parts!: Parts;
   private menu!: MenuScene;
+  private stage!: Stage;
   private arena: Arena | null = null;
   private stopLobby: (() => void) | null = null;
   private lobbyTry = 0;
@@ -66,21 +62,30 @@ class App {
   private visit = 0;
   private lockFails = 0;
   private quality: Settings['quality'] | null = null;
+  /** Идёт стройка под экраном загрузки: кадров не рисуем. */
+  private building = true;
 
   async start() {
-    this.ui.loading('Обучаем модель офиса…');
+    const { ui } = this;
+    ui.loading('Обучаем модель офиса…', 0.03);
     this.audio.setVolume(this.saved.settings);
-    await nextFrame();
+    await pause();
     const canvas = el<HTMLCanvasElement>('game');
     const renderer = new Renderer(canvas);
     const world = new World(getMap(FIRST_MAP));
     const q = this.saved.settings.quality;
-    const worldView = createWorldView(world.map, world, renderer.scene, q);
-    this.ui.loading('Раздаём клавиатуры…');
-    const physics = await createPhysics(renderer.scene, world);
-    const vm = createViewModel();
-    vm.group.visible = false;
-    renderer.frontCamera.add(vm.group);
+    renderer.setQuality(q);
+    // Свет на стенах считается в фоновом потоке, а здесь тем временем строится всё остальное.
+    const walls = bakeWalls(world.map, world, q);
+    const [physics] = await Promise.all([createPhysics(renderer.scene, world), pause()]);
+    ui.loading('Раздаём клавиатуры…', 0.12);
+    await pause();
+    // Руки с оружием в меню не нужны: лепим их, когда впервые понадобятся.
+    let hands: ViewModel | null = null;
+    const vm = () => {
+      if (!hands) { hands = createViewModel(); hands.group.visible = false; renderer.frontCamera.add(hands.group); }
+      return hands;
+    };
     const input = new Input(canvas, {
       chat: () => this.openChat(),
       score: (open) => { if (this.arena) this.ui.scoreboard(open); },
@@ -91,25 +96,32 @@ class App {
       },
       wheelMove: (dx, dy) => { this.wheel = this.ui.tauntMove(dx, dy); },
       locked: (on) => this.onLock(on),
-      inspect: () => vm.play({ k: 'inspect' }),
+      inspect: () => vm().play({ k: 'inspect' }),
       lockFailed: () => {
         if (!this.arena) return;
         this.arena.paused = true; this.ui.setPaused(true);
         if (++this.lockFails > 1) this.ui.error('MOUSE_LOCK_DENIED', 'Браузер не отдаёт мышь. Открой игру в обычной вкладке и нажми «Продолжить» ещё раз.');
       },
     });
+    const fx = createFx(renderer.scene, world, q), worldView = createWorldView(world.map, world, renderer.scene, q, walls);
+    renderer.prime();
+    renderer.upload(worldView.group);
+    void worldView.ready.then(() => renderer.upload(worldView.group), () => {});
+    ui.loading('Лепим сотрудников…', 0.4);
+    await pause();
     this.parts = {
-      renderer, world, worldView, physics, vm, input, createCharacter, audio: this.audio, ui: this.ui,
-      fx: createFx(renderer.scene, world, q), screen: createScreenFx(el('screen')), settings: this.saved.settings, kit: null,
+      renderer, world, worldView, physics, get vm() { return vm(); }, input, createCharacter, audio: this.audio, ui,
+      fx, screen: createScreenFx(el('screen')), settings: this.saved.settings, kit: null,
     };
-    // Все герои лепятся заранее: первая сборка дорогая и в бою дёрнула бы кадр.
-    this.ui.loading('Лепим сотрудников…');
-    await nextFrame();
-    for (const h of HEROES) for (const team of [0, 1] as const) createCharacter(h.id, team).dispose();
+    this.stage = new Stage(this.parts, (key) => this.fetchLevel(key), () => this.saved.hero as HeroId);
     this.menu = new MenuScene(this.parts);
-    this.ui.loading('Греем видеокарту…');
-    await nextFrame();
+    // Остальных героев и оружие лепим уже в меню, по одному: ждать их не нужно.
+    this.menu.setHero(this.saved.hero);
+    this.quality = q;
     this.applySettings(this.saved.settings);
+    await worldView.ready;
+    this.menu.frame(0.001);
+    await warmView(this.parts, (k) => ui.loading('Греем видеокарту…', 0.55 + 0.45 * k));
     canvas.addEventListener('mousedown', () => { if (this.arena && !input.locked) this.resume(); });
     const unlock = () => { this.audio.unlock(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
     addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
@@ -122,9 +134,10 @@ class App {
     // именно click: на нажатии кнопка уехала бы из-под мыши, и щелчок по ней пропал бы.
     if (isInstalled) addEventListener('click', () => { if (this.saved.settings.fullscreen) void enterFullscreen(true); }, { once: true });
 
+    this.building = false;
     this.toMenu();
-    this.ui.setProgress(this.saved.story);
-    this.ui.loading(null);
+    ui.setProgress(this.saved.story);
+    ui.loading(null);
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -132,7 +145,8 @@ class App {
     requestAnimationFrame((t) => this.loop(t));
     const dt = Math.min(0.1, Math.max(0.0001, (now - this.last) / 1000));
     this.last = now;
-    if (this.arena) { this.arena.frame(now, dt); this.parts.renderer.adapt(dt); } else this.menu.frame(dt);
+    if (this.building) { this.audio.update(dt); return; }
+    if (this.arena) { this.arena.frame(now, dt); this.parts.renderer.adapt(dt); } else { this.menu.frame(dt); this.stage.idle(now); }
     this.parts.renderer.draw();
   }
 
@@ -169,32 +183,6 @@ class App {
 
   // ───────────── бой ─────────────
 
-  /** Перейти на другую арену: мир собирается заново, эффекты и физика переезжают. Прежний остаётся, если карта та же. */
-  private async stage(id: string): Promise<World> {
-    const p = this.parts, key = levelKey(id);
-    if (p.world.map.id !== id) {
-      const map = getMap(id);
-      this.ui.loading(key ? `Едем на уровень «${map.name}»…` : `Строим арену «${map.name}»…`);
-      await nextFrame();
-      // Свет, покрытия и предметы уровня приходят отдельным куском; без них мир не собрать.
-      if (key) await this.fetchLevel(key);
-      p.kit?.dispose();
-      p.fx.clear(); p.physics.clear();
-      p.worldView.dispose();
-      p.world = new World(map);
-      p.worldView = createWorldView(map, p.world, p.renderer.scene, p.settings.quality);
-      p.fx.setWorld(p.world); p.physics.setWorld(p.world);
-      this.menu.follow();
-    } else if (!key || (p.kit && !p.kit.used)) return p.world;
-    if (key) {
-      this.ui.loading('Нанимаем врагов…');
-      await nextFrame();
-      p.kit?.dispose();
-      p.kit = new StoryKit(p, await this.fetchLevel(key));
-      p.kit.warm(() => warmUp(p));
-    } else warmUp(p);
-    return p.world;
-  }
   private async fetchLevel(key: LevelKey) {
     try { return await loadLevel(key); } catch (e) { throw new GameError('LEVEL_LOAD_FAILED', 'Уровень не загрузился: связь прервалась или игра обновилась. Обнови страницу и попробуй ещё раз.', e); }
   }
@@ -203,7 +191,7 @@ class App {
   private async enter(kind: OpenKind, extra: Entry = {}, moved = false) {
     if (this.busy || this.arena) return;
     if (this.saved.name.trim().length < 2) throw new GameError('NAME_TOO_SHORT', 'Сначала придумай ник — хотя бы две буквы.');
-    this.busy = true;
+    this.busy = this.building = true;
     const visit = ++this.visit, here = () => visit === this.visit;
     this.ui.loading(TIPS[Math.floor(Math.random() * TIPS.length)]);
     // Мышь и полный экран просим сразу, пока браузер считает это ответом на клик: арена может строиться дольше, чем он готов ждать.
@@ -213,12 +201,12 @@ class App {
     try {
       // Известную арену строим до входа: иначе герой стоял бы под огнём, пока грузится картинка.
       const known = extra.map ?? this.guessMap(kind);
-      if (known) await this.stage(known);
+      if (known) await this.build(known);
       let arena: Arena | null = null;
       const early: (() => void)[] = [];
       // До создания боя события копятся и проигрываются сразу после него.
       const when = (f: (a: Arena) => void) => { if (!here()) return; if (arena) f(arena); else early.push(() => f(arena!)); };
-      session = await Session.open(kind, { name: this.saved.name, hero: this.saved.hero, mode: MODE_ID, ...extra }, (map) => this.stage(map), {
+      session = await Session.open(kind, { name: this.saved.name, hero: this.saved.hero, mode: MODE_ID, ...extra }, (map) => this.build(map), {
         onFinish: (m) => when((a) => this.finish(a, m)),
         onTravel: (m) => when((a) => { this.travel(a, m.roomId); }),
         onProp: (i, stage) => when((a) => a.setProp(i, stage)),
@@ -251,6 +239,7 @@ class App {
       this.parts.input.enabled = true;
       this.onLock(this.parts.input.locked);
       if (!sure && !moved) this.grab();
+      await this.firstFrame(arena);
     } catch (e) {
       this.visit++;
       // Впустили, а показать не вышло: не оставляем в комнате пустого игрока.
@@ -260,9 +249,22 @@ class App {
       if (x !== e) console.error(`${x.code}: не удалось войти в комнату`, x.cause ?? e);
       throw x;
     } finally {
-      this.busy = false;
+      this.busy = this.building = false;
       this.ui.loading(null);
     }
+  }
+
+  private build(map: string): Promise<World> { return this.stage.to(map, () => this.menu.follow()); }
+
+  /** Первый кадр боя рисуем под экраном загрузки: в нём появляются бойцы и мобы именно этой комнаты. */
+  private async firstFrame(a: Arena) {
+    const { renderer } = this.parts, { shaders } = renderer;
+    a.frame(performance.now(), 1 / 60);
+    renderer.order();
+    while (shaders.ready < 1) await pause(8);
+    if (this.arena !== a) return;
+    renderer.draw();
+    await shaders.settle();
   }
 
   /** Карта комнаты по списку из лобби; для быстрой игры — той, куда сервер скорее всего и отправит. */
@@ -347,7 +349,7 @@ class App {
   private openChat() { this.ui.chatOpen(true); this.parts.input.unlock(); }
 
   private applySettings(s: Settings) {
-    const { input, renderer, worldView, fx, settings } = this.parts;
+    const { input, settings } = this.parts;
     // Настройка про бой: в меню весь экран переключает своя кнопка.
     if (this.arena && settings.fullscreen && !s.fullscreen) leaveFullscreen();
     Object.assign(settings, s);
@@ -355,10 +357,19 @@ class App {
     // Ползунки шлют настройки на каждое движение, а смена качества пересобирает буферы.
     if (s.quality !== this.quality) {
       this.quality = s.quality;
-      renderer.setQuality(s.quality); worldView.setQuality(s.quality); fx.setQuality(s.quality);
-      warmUp(this.parts);
+      void this.repaint(s.quality);
     }
     this.audio.setVolume(s);
+  }
+
+  /** Сменить качество картинки: шейдеры другие, поэтому под экраном загрузки. */
+  private async repaint(q: Settings['quality']) {
+    if (this.busy) return;
+    this.busy = this.building = true;
+    try { await this.stage.quality(q); } catch (e) {
+      console.error('QUALITY_CHANGE_FAILED: не удалось сменить качество', e);
+      this.ui.error('QUALITY_CHANGE_FAILED', 'Не получилось сменить качество картинки. Обнови страницу.');
+    } finally { this.busy = this.building = false; this.ui.loading(null); }
   }
 
   private actions(): UiActions {

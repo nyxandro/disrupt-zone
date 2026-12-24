@@ -21,7 +21,7 @@ export const pit: Section = {
     yield* s.until(() => Bull.knows(m));
     const brain = Bull.of(m), { x, z } = m.s;
     s.mood('boss');
-    yield* brain.film(m, s, { from: [x - 17, PIT.y + 1.6, z + 8], to: [x - 11, PIT.y + 2.6, z - 9], look: [x, PIT.y + 6.2, z], seconds: 6.4, title: 'БЫК-ПУЗЫРЬ', sub: 'Капитализация — всё. Прибыли — нет' }, (n) => {
+    yield* brain.film(m, s, { from: [x - 23, PIT.y + 1.6, z + 10], to: [x - 15, PIT.y + 2.2, z - 11], look: [x, PIT.y + 9, z], seconds: 6.4, title: 'БЫК-ПУЗЫРЬ', sub: 'Капитализация — всё. Прибыли — нет' }, (n) => {
       if (n === 40) s.say('bull', 'А-а, портфель пришёл сам! Я съел ваш декабрь. И январь. И знаете что? Я ВСЁ ЕЩЁ РАСТУ!');
       if (n === 210) { s.act(m, BULL.ROAR); s.emote(m, 'roar'); }
     });
@@ -33,7 +33,7 @@ export const pit: Section = {
       s.say('bull', 'Я слишком… большой… чтобы упа-а-а-а…');
       for (const o of s.mobs) if (o !== m) o.hp = 1;
       yield* s.wait(3.6);
-      s.strike({ shape: 'ring', at: [m.s.x, PIT.y + 0.02, m.s.z], r: 4, r2: 36, delay: 0, life: 1.6, dmg: 0, push: 4, up: 5, look: 'coins' });
+      s.strike({ shape: 'ring', at: [m.s.x, PIT.y + 0.02, m.s.z], r: 6, r2: 38, delay: 0, life: 1.6, dmg: 0, push: 4, up: 5, look: 'coins' });
       brain.over = true; w.stop();
     })());
     yield* s.boss(ref);

@@ -2,7 +2,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import { BILL, LOCKS } from '../../../../shared/story/levels/cloud/spots';
 import type { Flow, Section, Stage, Wave } from '../../api';
-import { box, useAll } from './kit';
+import { box, isle, useAll } from './kit';
 
 const { f, f2, top } = BILL;
 const HALL: readonly V3[] = [[-3, f, -73], [3.6, f, -73.4], [-4.4, f, -64], [4.6, f, -64.4], [0, f, -61]];
@@ -24,7 +24,7 @@ function* billing(s: Stage): Flow {
   s.mood('explore'); s.cue('storm', { n: 0 });
   s.set('billIn', true);
   s.say('clip', 'Центр выставления счетов. Выход держат три подписки, которых вы не оформляли. Похоже, вы хотите их отменить. Ха. Ха.');
-  s.goal('Войдите в билинг', { at: [0, f + 1, -59] });
+  s.goal('Войдите в биллинг', { at: [0, f + 1, -59] });
   yield* s.reach(inside, 'any');
   s.mood('fight');
   s.say('director', 'Ваше обращение очень важно для нас. Оставайтесь на линии огня.');
@@ -60,7 +60,9 @@ function* billing(s: Stage): Flow {
   s.set('billOut', true); s.cue('whale', { n: 3 });
   s.say('clip', 'Выход свободен. А что это за тень на террасе? Туча? Тучи не гудят.');
   s.goal('На террасу и к островам впереди', { hint: 'Пропасть широкая: разбег и полный бак', at: [[0, 25.4, -79.6], [0, 28, -101]] });
-  yield* s.reach(box(-9, 26.4, -110, 9, 34, -92));
+  // Спешащий мог сесть и на соседний остров арены: годится любой.
+  const isles = ['a0', 'a1', 'a2', 'a3', 'a4'].map((id) => isle(id));
+  yield* s.race(s.reach(box(-9, 26.4, -110, 9, 34, -92)), s.until(() => s.squad.length > 0 && s.squad.every((p) => p.grounded && isles.some((z) => s.inside(z).includes(p)))));
 }
 
 export const BILLING: Section = {

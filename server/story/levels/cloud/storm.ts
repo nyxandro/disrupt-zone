@@ -2,7 +2,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 import { ARC_Z } from '../../../../shared/story/levels/cloud/spots';
-import { air, box, isle, mid, unstick } from './kit';
+import { air, box, landed, mid, unstick } from './kit';
 
 const T1: readonly V3[] = [[6.8, 15, -15.4], [1.4, 15, -13.4], [7.4, 15, -10.6]];
 const T3: readonly V3[] = [[-7.8, 20, -36.8], [-1.2, 20, -38.8], [-6.4, 20, -42], [1.2, 20, -42]];
@@ -37,7 +37,7 @@ function* storm(s: Stage): Flow {
   const one = s.wave([{ kind: 'chatbot', at: T1, n: 2 }, { kind: 'drone', at: air('t1', 3, 6, 1.6), n: 2 }], { every: 1.4 });
   yield* one.cleared();
   s.goal('Летите сквозь молнии', { hint: 'Столб посреди пролёта сперва мигает. Переждите и летите', at: mid('t2', 1) });
-  yield* s.reach(isle('t2'), 'any');
+  yield* landed(s, 't2', 't3');
   s.say('director', 'Облачность повышенная. Ответственность пониженная.');
   s.goal('К большому камню, ветер слева', { hint: 'Берите левее: порыв снесёт вправо', at: [-6, 21, -30.4] });
   const two = s.wave([{ kind: 'cloud:invoice', at: air('t2', 4, 6, 2.4), n: 3 }, { kind: 'chatbot', at: FRONT, n: 1 }, { kind: 'spammer', at: [FRONT[1]], n: 1 }], { every: 1.4 });

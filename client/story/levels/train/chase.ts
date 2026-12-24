@@ -2,22 +2,24 @@
 import type * as THREE from 'three';
 import type { LevelScene, MobFrame } from '../../contracts';
 import { BX, CUT_Z, RAILTOP } from '../../../../shared/story/levels/train/layout';
-import { DL, YAW } from '../../../../shared/story/levels/train/deadline';
+import { BIG, DL, YAW, headAt } from '../../../../shared/story/levels/train/deadline';
 import { DeadlineView } from './deadline/view';
 
 /** Проезд: [секунда, z, наклон, действие]. Между ключами едет ровно. */
 type Key = readonly [t: number, z: number, lean: number, act: number];
+/** Насколько наклоняется к окнам ресторана: ещё чуть — и циферблат пройдёт сквозь стену. */
+const CHEEK = 0.62;
 const RUNS: Record<number, readonly Key[]> = {
   // Начало уровня: догоняет издали и отстаёт — пока.
   1: [[0, 250, 0, DL.ARRIVE], [6, 190, 0, DL.ARRIVE], [13, 142, 0, DL.ARRIVE], [18, 136, 0, DL.ROAR], [26, 250, 0, DL.IDLE]],
   // Ресторан: подъезжает к левым окнам, прижимается циферблатом, орёт и уходит назад.
-  2: [[0, 60, 0.4, DL.ARRIVE], [2.6, 9, 0.9, DL.IDLE], [4, 5, 0.9, DL.ROAR], [6.8, 1, 0.9, DL.ROAR], [9, 20, 0.6, DL.IDLE], [13, 130, 0, DL.IDLE]],
+  2: [[0, 60, 0.4, DL.ARRIVE], [2.6, 9, CHEEK, DL.IDLE], [4, 5, CHEEK, DL.ROAR], [6.8, 1, CHEEK, DL.ROAR], [9, 20, 0.4, DL.IDLE], [13, 130, 0, DL.IDLE]],
   // Расцепка: висит над хвостом, жуёт его и рвётся вслед.
   3: [[0, 58, 0, DL.ARRIVE], [2.4, 20, 0.3, DL.ROAR], [4, 26, 1, DL.RAM], [7, 44, 0.6, DL.RAM], [12, 90, 0, DL.ROAR], [18, 230, 0, DL.IDLE]],
 };
 
 /** Окна ресторана низкие, а он высокий: на втором проезде рельсы опускаем, чтобы в стекло смотрело лицо, а не ремень. */
-const SINK: Record<number, number> = { 2: 3.9 };
+const SINK: Record<number, number> = { 2: headAt(CHEEK, 0, { x: 0, y: 0, z: 0 }).y * BIG + RAILTOP - 1.2 };
 
 export class Chase {
   private view: DeadlineView | null = null;

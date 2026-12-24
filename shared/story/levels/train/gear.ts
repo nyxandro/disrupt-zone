@@ -36,7 +36,8 @@ export const TRAIN_GEAR: Machines = {
   hazards: [
     ...passHazards('beamA', BEAMS, 'none', -3.1, 3.1, CARS.reefer[0] + 2.2 - ROOM, CARS.reefer[1] - 2.2 + ROOM, 16, [0, 1.5, 5]),
     ...passHazards('beamB', BEAMS, 'none', -3.1, 3.1, CARS.tankB[0] + 2.4, CARS.tankA[1] - 2.4, 16, [0, 1.5, 5]),
-    ...passHazards('sign', SIGNS, 'none', SIGNS.x0, SIGNS.x1, CARS.tankB[0] + 2.6, CARS.tankA[1] - 2.6, 16, [-3, 1.5, 3]),
+    // Знаки бьют везде, где их видно на уровне головы: от лестницы тамбура до лебёдки. Дальше щит откидывается вверх (client/story/levels/train/passing.ts).
+    ...passHazards('sign', SIGNS, 'none', SIGNS.x0, SIGNS.x1, CARS.step[1] - 3.6, CARS.tankA[1] - 0.2, 16, [-3, 1.5, 3]),
     // Корма арены в третьей фазе: горит, пока сценарий не потушит.
     { id: 'burnA', look: 'blaze', at: [-2.3, 0, -66.2], box: [-2, 0, -2.9, 2, 1.8, 2.9], dmg: 14, push: [0, 3, -7], off: true },
     { id: 'burnB', look: 'blaze', at: [2.2, 0, -66.2], box: [-2, 0, -2.9, 2, 1.8, 2.9], dmg: 14, push: [0, 3, -7], off: true },

@@ -33,8 +33,8 @@ const lights: MapLight[] = [
 const pickups: PickupSpot[] = [
   { kind: 'ammo', x: -87.4, y: Y.fork, z: 18.4 }, { kind: 'doshik', x: -96.4, y: 13.4, z: 26.6 }, { kind: 'coffee', x: -80, y: Y.fork, z: 40.4 },
   { kind: 'ammo', x: -11.6, y: Y.desk, z: 38.2 }, { kind: 'shawarma', x: -6.2, y: 8, z: 28 }, { kind: 'doshik', x: -9.2, y: Y.desk, z: 38.6 }, { kind: 'energy', x: 2.6, y: Y.desk, z: 27.6 },
-  { kind: 'ammo', x: 63.6, y: Y.base, z: 40.4 }, { kind: 'doshik', x: 81.4, y: Y.south, z: 40.6 }, { kind: 'coffee', x: 58, y: Y.top, z: 15.6 }, { kind: 'ammo', x: 74.6, y: Y.ring, z: 23 }, { kind: 'doshik', x: 59.6, y: Y.ring, z: 9.4 },
-  { kind: 'ammo', x: 72.6, y: Y.cold, z: -22.4 }, { kind: 'shawarma', x: 58.6, y: Y.cold, z: -22.6 }, { kind: 'doshik', x: 22, y: Y.mezz, z: -34.6 }, { kind: 'ammo', x: 46.6, y: Y.cold, z: -10 }, { kind: 'energy', x: 11.4, y: Y.cold, z: -16.8 },
+  { kind: 'ammo', x: 63.6, y: Y.base, z: 40.4 }, { kind: 'doshik', x: 81.4, y: Y.south, z: 40.6 }, { kind: 'coffee', x: 58, y: Y.top, z: 15.6 }, { kind: 'ammo', x: 74.6, y: Y.ring, z: 23 }, { kind: 'doshik', x: 59.6, y: Y.ring, z: 9.4 }, { kind: 'doshik', x: 60, y: Y.base, z: 23.6 }, { kind: 'shawarma', x: 72.8, y: Y.ring, z: 32.8 },
+  { kind: 'ammo', x: 72.6, y: Y.cold, z: -22.4 }, { kind: 'shawarma', x: 58.6, y: Y.cold, z: -22.6 }, { kind: 'doshik', x: 22, y: Y.mezz, z: -34.6 }, { kind: 'ammo', x: 46.6, y: Y.cold, z: -10 }, { kind: 'doshik', x: 48.2, y: Y.cold, z: -10 }, { kind: 'doshik', x: 24, y: Y.cold, z: -24.6 }, { kind: 'energy', x: 11.4, y: Y.cold, z: -16.8 },
   { kind: 'ammo', x: -41.6, y: Y.arena, z: -2.4 }, { kind: 'ammo', x: -62.4, y: Y.arena, z: -34 }, { kind: 'doshik', x: -69.8, y: Y.arena, z: -20.8 }, { kind: 'shawarma', x: -47.4, y: Y.arena, z: -34.2 }, { kind: 'coffee', x: -34, y: Y.arena, z: -15 },
 ];
 

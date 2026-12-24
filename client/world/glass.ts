@@ -36,6 +36,7 @@ function shards(): THREE.BufferGeometry {
 
 export function createGlass(world: World): GlassView {
   const group = new THREE.Group();
+  group.name = 'glass';
   const n = world.glassBoxes.length;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   const whole: THREE.Matrix4[] = [], bits: THREE.Matrix4[] = [], tall: boolean[] = [];
@@ -64,6 +65,8 @@ export function createGlass(world: World): GlassView {
       sets[0].setMatrixAt(i, !off && !tall[i] ? whole[i] : HIDDEN); sets[1].setMatrixAt(i, !off && tall[i] ? whole[i] : HIDDEN);
       broken.setMatrixAt(i, off ? bits[i] : HIDDEN);
     }
+    // Наборов два — низкие и высокие панели; пустой не рисуем.
+    for (const [k, x] of sets.entries()) x.visible = tall.some((high, i) => high === (k === 1) && !gone.has(i));
     broken.visible = gone.size > 0;
     for (const x of [...sets, broken]) x.instanceMatrix.needsUpdate = true;
   };

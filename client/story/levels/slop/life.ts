@@ -29,8 +29,8 @@ export function slopLife(s: LevelScene): LevelLife {
         case 'captcha': st.pics = o.s ? o.s.split(',').map(Number) : []; st.round = (o.n ?? 0) >> 9; st.good = (o.n ?? 0) & 511; return;
         case 'nope': if ((o.n ?? 0) >= 100) { const i = o.n! - 100; st.bad.set(i, st.t + 1.1); s.audio.play('tilt', { at: [PLATES[i].x, H.temple, PLATES[i].z], vol: 0.7 }); } else s.audio.play('sad', { vol: 0.5 }); return;
         case 'right': s.audio.play('clap', { vol: 0.6 }); for (let i = 0; i < 9; i++) if (st.good >> i & 1) s.fx.burst('confetti', v.set(PLATES[i].x, H.temple + 1, PLATES[i].z)); return;
-        case 'seed': st.seedAt = o.p ?? null; return;
-        case 'plant': if (o.p) { s.audio.play('launch', { at: o.p, pitch: 0.6 }); s.fx.burst('spawn', v.set(o.p[0], o.p[1] + 1, o.p[2]), '#c8ff5a'); s.shake(o.p, 0.5); } return;
+        case 'seed': st.seedAt = o.p ?? null; if (!o.p) st.bud = false; return;
+        case 'plant': st.bud = true; if (o.p) { s.audio.play('launch', { at: o.p, pitch: o.n === 1 ? 1.1 : 0.6 }); s.fx.burst('spawn', v.set(o.p[0], o.p[1] + 1, o.p[2]), '#c8ff5a'); s.shake(o.p, 0.5); } return;
         case 'grown': s.audio.play('lift', { at: [9, H.far, -46] }); s.fx.burst('spawn', v.set(9, H.far + 1, -44), '#ffd23f'); return;
         case 'gulp': s.audio.play('gate', { at: [9, H.temple, -72], pitch: 0.6 }); s.shake([9, H.temple, -72], 0.6); return;
         case 'hand': st.far = (o.n ?? 1) > 0; return;

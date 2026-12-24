@@ -9,20 +9,25 @@ import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { clamp, wrapAngle } from '../../../../shared/sim/math';
-import { GAIT } from '../../../../shared/story/levels/slop/hand';
+import { GAIT, SIZE } from '../../../../shared/story/levels/slop/hand';
 import { HAND } from '../../../../shared/story/levels/slop/mobs';
-import { ARENA, H, HOPS, LAST, PALM } from '../../../../shared/story/levels/slop/spots';
+import { ARENA, H, HOPS, LAST, PALM, RIP } from '../../../../shared/story/levels/slop/spots';
 import { MOB, mobPoint } from '../../../../shared/story/mobs';
 import type { MobBody, MobBrain, Stage, StrikeOpt } from '../../api';
+import { standAt } from '../../mobs/kit';
 import { SIGNAL } from '../../mobs/signals';
 
-const Y = H.arena, UP = 3.4, ALL = 31;
+/** UP — высота запястья в покое, в мерке руки (см. SIZE). */
+const Y = H.arena, UP = 2.7, ALL = 31;
 /** Доли здоровья, на которых рука меняет повадки. */
 const STEPS = [2 / 3, 1 / 3, 0] as const;
 /** Сколько урона держит одно кольцо и сколько секунд открыт шестой палец. */
 const RING_HP = 62, OPEN_SEC = 8.5;
 /** Поправка к здоровью по размеру отряда: одиночке отвлечь руку некому, а трое снимают быстрее, чем прибавляет движок. */
-const CREW = [0.8, 0.95, 1.05] as const;
+const CREW = [0.74, 0.95, 1.05] as const;
+/** Одиночке между ударами — лишние полсекунды: отдышаться и перезарядиться за него некому. */
+const ALONE_SEC = 0.5;
+const breath = (s: Stage) => (s.size === 1 ? ALONE_SEC : 0);
 const COUNT = ['Раз!', 'Два!', 'Три!', 'Четыре!', 'Пять!'] as const;
 const OOPS = ['Шесть?! Кто шесть? Где шесть?!', 'Пять! То есть… погодите-ка…', 'Один палец лишний. Это ракурс. ЭТО РАКУРС!'] as const;
 const REST_SEC = [1.7, 1.25, 0.95] as const;
@@ -123,7 +128,8 @@ export class HandBrain implements MobBrain {
     const { act } = m.s, wob = Math.sin(m.actT * 0.35) * 0.07;
     if (act === HAND.STUCK) this.pose(m, { p0: 1.62 + wob, p1: 2.1, p2: 0.25 + wob * 2, p4: 1, p5: Math.PI, p6: wob }, 0.14);
     else if (this.phase === 3) { this.pose(m, { p0: 1.15, p1: 4.4 + wob * 3, p4: 1, p5: 0 }, 0.14); m.s.p6 += 0.02; }
-    else { this.home(m, s, 6); this.pose(m, { p0: act === HAND.TICKLED ? 0.25 + wob * 3 : -0.1 + wob, p1: UP + 0.6, p2: 0.15, p4: 1, p5: 0, p6: wob * 2 }, 0.14); this.watch(m, s, 1.2); }
+    // Присел от растерянности: шестой палец опускается туда, где его видно не задирая головы.
+    else { this.home(m, s, 6); this.pose(m, { p0: act === HAND.TICKLED ? 0.25 + wob * 3 : -0.1 + wob, p1: UP - 0.5, p2: 0.15, p4: 1, p5: 0, p6: wob * 2 }, 0.14); this.watch(m, s, 1.2); }
     if (m.actT < sec(OPEN_SEC)) return;
     s.flag(m, MOB.OPEN, false); m.s.p3 = 0;
     s.emote(m, 'hide');
@@ -141,7 +147,7 @@ export class HandBrain implements MobBrain {
     const t = m.age / 60;
     this.home(m, s, 5); this.watch(m, s, 1.6);
     this.pose(m, { p0: 0.12 + Math.sin(t * 1.3) * 0.1, p1: UP + Math.sin(t * 1.9) * 0.25, p2: 0.12 + Math.sin(t * 0.9) * 0.08, p4: 0, p5: Math.sin(t * 0.7) * 0.3, p6: Math.sin(t * 1.1) * 0.12 }, 0.08);
-    if (m.actT < sec(REST_SEC[s.hard]) || !m.foe) return;
+    if (m.actT < sec(REST_SEC[s.hard] + breath(s)) || !m.foe) return;
     if (this.phase === 2 && this.moves >= 2) { this.moves = 0; this.offer(m, s); return; }
     const deck = DECK[this.phase - 1].filter((x) => x !== this.last && !(x === 'draw' && s.mobs.length > 2 + s.size));
     const pick = this.last = deck[Math.floor(s.rnd() * deck.length)];
@@ -153,13 +159,13 @@ export class HandBrain implements MobBrain {
 
   /** Замахивается, помечает круг и шлёпает ладонью. Полежит — успеешь прострелить кольцо. */
   private slam(m: MobBody, s: Stage): void {
-    const t = m.actT, hit = sec(1.25);
+    const t = m.actT, hit = sec(1.4);
     if (t === 1 && m.foe) {
       const f = m.foe, [x, z] = onRing(f.x + f.vx * 0.3, f.z + f.vz * 0.3, clamp(Math.hypot(f.x - ARENA.x, f.z - ARENA.z), 9, 15.5));
       this.goal = [x, Y, z]; s.emote(m, 'windup');
-      this.mark(s, m, { shape: 'circle', at: [x, Y + 0.03, z], r: 4.3, delay: 1.25, dmg: 24, push: 9, up: 5.5, look: 'slam', then: () => { s.emote(m, 'slam', { p: [x, Y, z] }); if (this.phase > 1) this.mark(s, m, { shape: 'ring', at: [x, Y + 0.03, z], r: 4, r2: 13, delay: 0.05, life: 1.1, dmg: 10, push: 4, up: 4, look: 'shock' }); } });
+      this.mark(s, m, { shape: 'circle', at: [x, Y + 0.03, z], r: 5, delay: 1.4, dmg: 24, push: 9, up: 5.5, look: 'slam', then: () => { s.emote(m, 'slam', { p: [x, Y, z] }); if (this.phase > 1) this.mark(s, m, { shape: 'ring', at: [x, Y + 0.03, z], r: 4.6, r2: 14, delay: 0.05, life: 1.1, dmg: 10, push: 4, up: 4, look: 'shock' }); } });
     }
-    const yaw = Math.atan2(-(this.goal[0] - ARENA.x), -(this.goal[2] - ARENA.z)), [fx, fz] = fwd(yaw), far = Math.hypot(this.goal[0] - ARENA.x, this.goal[2] - ARENA.z) - 4.4;
+    const yaw = Math.atan2(-(this.goal[0] - ARENA.x), -(this.goal[2] - ARENA.z)), [fx, fz] = fwd(yaw), far = Math.hypot(this.goal[0] - ARENA.x, this.goal[2] - ARENA.z) - 4.4 * SIZE;
     s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, 6);
     if (t < hit - 9) { this.pose(m, { p0: -0.42, p1: UP + 1.6, p2: 0.05, p5: 0, p6: 0 }, 0.1); return; }
     s.glide(m, [ARENA.x + fx * far, Y, ARENA.z + fz * far], 60);
@@ -178,7 +184,7 @@ export class HandBrain implements MobBrain {
     const k = clamp((t - start) / len, 0, 1), yaw = this.goal[0] + this.n * (-1.45 + 2.9 * k);
     const [fx, fz] = fwd(yaw);
     s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, t < start ? 4 : 9);
-    s.glide(m, [ARENA.x + fx * 3.6, Y, ARENA.z + fz * 3.6], 8);
+    s.glide(m, [ARENA.x + fx * 0.5, Y, ARENA.z + fz * 0.5], 8);
     this.pose(m, { p0: 1.42, p1: t < start - 8 ? 3.4 : 2.3, p2: 0.12, p5: this.n * 1.25, p6: 0 }, 0.16);
     if (t > start + len + sec(0.5)) this.rest(m, s);
   }
@@ -206,7 +212,7 @@ export class HandBrain implements MobBrain {
       this.mark(s, m, { shape: 'circle', at: [x, Y + 0.03, z], r: 1.9, delay: 0.8, dmg: 15, push: 5, up: 5, look: 'slam', then: () => s.emote(m, 'poke', { p: [x, Y, z] }) });
     }
     const yaw = Math.atan2(-(this.goal[0] - ARENA.x), -(this.goal[2] - ARENA.z)), [fx, fz] = fwd(yaw), d = Math.hypot(this.goal[0] - ARENA.x, this.goal[2] - ARENA.z);
-    if (i >= 0) { s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, 7); s.glide(m, [ARENA.x + fx * Math.max(0, d - 8.6), Y, ARENA.z + fz * Math.max(0, d - 8.6)], 14); }
+    if (i >= 0) { s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, 7); const far = Math.max(-4.5, d - 8.6 * SIZE); s.glide(m, [ARENA.x + fx * far, Y, ARENA.z + fz * far], 14); }
     const down = i >= 1 && (t - first) % gap > gap - 22 + sec(0.18);
     this.pose(m, { p0: down ? 1.35 : 0.95, p1: down ? 1.9 : UP + 0.9, p2: 0.72, p5: 0, p6: 0 }, 0.22);
     if (t > first + gap * n + sec(1)) this.rest(m, s);
@@ -220,7 +226,7 @@ export class HandBrain implements MobBrain {
       this.goal = [x, Y, z]; s.emote(m, 'windup');
       this.mark(s, m, { shape: 'circle', at: [x, Y + 0.03, z], r: 2.4, delay: 1.1, dmg: 12, push: 0.5, up: 13, look: 'shock', then: () => s.emote(m, 'pinch', { p: [x, Y + 1, z] }) });
     }
-    const [fx, fz] = fwd(Math.atan2(-(this.goal[0] - ARENA.x), -(this.goal[2] - ARENA.z))), far = Math.max(0, Math.hypot(this.goal[0] - ARENA.x, this.goal[2] - ARENA.z) - 7.4);
+    const [fx, fz] = fwd(Math.atan2(-(this.goal[0] - ARENA.x), -(this.goal[2] - ARENA.z))), far = Math.max(-4.5, Math.hypot(this.goal[0] - ARENA.x, this.goal[2] - ARENA.z) - 7.4 * SIZE);
     s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, 6);
     const go = t > hit - 14 && t < hit + 14;
     if (t < hit + 14) s.glide(m, [ARENA.x + fx * far, Y, ARENA.z + fz * far], 12);
@@ -236,7 +242,7 @@ export class HandBrain implements MobBrain {
     this.pose(m, { p0: -0.1, p1: UP + 1.4, p2: 1, p5: Math.PI, p6: Math.sin(t * 0.2) * 0.1 }, 0.14);
     const n = 4 + this.phase + s.hard, i = t - sec(0.9);
     if (i >= 0 && i % 11 === 0 && i / 11 < n && s.squad.length) {
-      const p = s.squad[(i / 11) % s.squad.length], a = (i / 11 - (n - 1) / 2) * 0.35, from = mobPoint(m.s, Math.sin(a) * 2.5, 12, -1);
+      const p = s.squad[(i / 11) % s.squad.length], a = (i / 11 - (n - 1) / 2) * 0.35, from = mobPoint(m.s, Math.sin(a) * 3, 16.5, -1.5);
       s.shoot(m, 'orb', from, [p.x + Math.sin(a) * 5, p.y + 1.2, p.z + Math.cos(a) * 2], { dmg: 9, speed: 9, home: 0.75, push: 3, also: 'tilt' });
     }
     if (t > sec(0.9) + n * 11 + sec(0.8)) this.rest(m, s);
@@ -250,7 +256,9 @@ export class HandBrain implements MobBrain {
     this.pose(m, { p0: 0.75 + Math.sin(t * 0.12) * 0.25, p1: UP + 0.8, p2: 0.75, p5: Math.cos(t * 0.12) * 0.5, p6: 0 }, 0.18);
     const n = 1 + s.size, i = t - sec(0.8);
     if (i >= 0 && i % 26 === 0 && i / 26 < n) {
-      const a = m.s.yaw + (i / 26 - (n - 1) / 2) * 0.9, [fx, fz] = fwd(a), at: V3 = [ARENA.x + fx * 9.4, Y, ARENA.z + fz * 9.4];
+      const a = m.s.yaw + (i / 26 - (n - 1) / 2) * 0.9, [fx, fz] = fwd(a);
+      // Вокруг колодца стоят камни: рисуем там, где есть место, ближе или дальше.
+      const r = [9.4, 8.6, 12.4].find((d) => standAt(s.world, ARENA.x + fx * d, Y, ARENA.z + fz * d, 2, 0.5) !== null) ?? 9.4, at: V3 = [ARENA.x + fx * r, Y, ARENA.z + fz * r];
       s.spawn(i === 0 && s.size > 1 ? 'slop:shrimp' : 'slop:cat', at);
     }
     if (t > sec(0.8) + n * 26 + sec(0.3)) this.rest(m, s);
@@ -267,9 +275,9 @@ export class HandBrain implements MobBrain {
     // Ладонью вверх, серединой — над колодцем.
     const yaw = Math.PI, [fx, fz] = fwd(yaw), wob = Math.sin(t * 0.09) * 0.04;
     s.face(m, m.s.x + fx * 9, m.s.z + fz * 9, 4);
-    s.glide(m, [ARENA.x - fx * 2.7, Y, ARENA.z - fz * 2.7], 9);
-    this.pose(m, { p0: Math.PI / 2, p1: PALM.y - 1.12, p2: 0.12 + wob, p4: 0, p5: Math.PI, p6: 0 }, 0.1);
-    const top = Y + PALM.y, onPalm = s.squad.filter((p) => Math.hypot(p.x - ARENA.x, p.z - ARENA.z) < 3.6 && p.y > top - 1 && p.y < top + 3);
+    s.glide(m, [ARENA.x - fx * 2.7 * SIZE, Y, ARENA.z - fz * 2.7 * SIZE], 9);
+    this.pose(m, { p0: Math.PI / 2, p1: PALM.y / SIZE - 1.12, p2: 0.12 + wob, p4: 0, p5: Math.PI, p6: 0 }, 0.1);
+    const top = Y + PALM.y, onPalm = s.squad.filter((p) => Math.hypot(p.x - ARENA.x, p.z - ARENA.z) < 4.8 && p.y > top - 1 && p.y < top + 3);
     if (t === sec(1.6)) {
       for (const h of HOPS) s.set(h.id, true);
       s.reset('tickle'); s.arm('tickle', true);
@@ -312,7 +320,7 @@ export class HandBrain implements MobBrain {
     // Идёт по кольцу: середина ладони — на радиусе, где стоят люди.
     const [gx, gz] = onRing(f.x, f.z, 12.6), yaw = yawAt(m, gx, gz), d = Math.hypot(gx - m.s.x, gz - m.s.z), v = 3.1 + s.hard * 0.4;
     s.face(m, gx, gz, 1.9);
-    const [fx, fz] = fwd(m.s.yaw), off = Math.abs(wrapAngle(yaw - m.s.yaw)), go = d > 6.2 && off < 0.9 ? v : 0;
+    const [fx, fz] = fwd(m.s.yaw), off = Math.abs(wrapAngle(yaw - m.s.yaw)), go = d > 6.2 * SIZE && off < 0.9 ? v : 0;
     if (go) {
       const [nx, nz] = onRing(m.s.x + fx * 2, m.s.z + fz * 2, clamp(Math.hypot(m.s.x + fx * 2 - ARENA.x, m.s.z + fz * 2 - ARENA.z), 9.5, 14.5));
       s.glide(m, [nx, Y, nz], v);
@@ -321,29 +329,29 @@ export class HandBrain implements MobBrain {
     // Пальцы — как каблуки: под каждый шаг лучше не попадать.
     if (t > this.stepAt) {
       this.stepAt = t + 27; this.n++;
-      const side = this.n % 2 ? 1.4 : -1.4, at = mobPoint(m.s, side, 0.03, -(6.2 + (this.n % 3) * 0.8));
-      if (Math.hypot(at[0] - ARENA.x, at[2] - ARENA.z) < 19) this.mark(s, m, { shape: 'circle', at, r: 1.35, delay: 0.42, dmg: 9, push: 5, up: 3.5, look: 'slam', then: () => s.emote(m, 'step', { p: at }) });
+      const side = (this.n % 2 ? 1.4 : -1.4) * SIZE, at = mobPoint(m.s, side, 0.03, -(6.2 + (this.n % 3) * 0.8) * SIZE);
+      if (Math.hypot(at[0] - ARENA.x, at[2] - ARENA.z) < 19) this.mark(s, m, { shape: 'circle', at, r: 1.75, delay: 0.55, dmg: 8, push: 5, up: 3.5, look: 'slam', then: () => s.emote(m, 'step', { p: at }) });
     }
-    if (t < sec(5.2 - s.hard * 0.6)) return;
+    if (t < sec(5.2 - s.hard * 0.6 + breath(s))) return;
     // Прыжок: туда, где цель стоит сейчас.
     this.leaps++; this.counted = 0;
     const [tx, tz] = onRing(f.x, f.z, clamp(Math.hypot(f.x - ARENA.x, f.z - ARENA.z), 10.5, 14.5));
     this.goal = [tx, Y, tz];
     s.act(m, HAND.LEAP); s.emote(m, 'crouch');
     if (this.leaps % 3 === 1) s.say('hand', 'Ловлю! Стойте где стояли!');
-    this.mark(s, m, { shape: 'circle', at: [tx, Y + 0.03, tz], r: 4.6, delay: 1.95, dmg: 28, push: 10, up: 6, look: 'slam', then: () => {
+    this.mark(s, m, { shape: 'circle', at: [tx, Y + 0.03, tz], r: 5, delay: 1.95, dmg: 26, push: 10, up: 6, look: 'slam', then: () => {
       s.emote(m, 'slam', { p: [tx, Y, tz] });
-      this.mark(s, m, { shape: 'ring', at: [tx, Y + 0.03, tz], r: 4.6, r2: 13, delay: 0.05, life: 1, dmg: 10, push: 4, up: 4, look: 'shock' });
+      this.mark(s, m, { shape: 'ring', at: [tx, Y + 0.03, tz], r: 5, r2: 14, delay: 0.05, life: 1, dmg: 10, push: 4, up: 4, look: 'shock' });
     } });
   }
   private leap(m: MobBody, s: Stage): void {
     const t = m.actT, up = sec(1.1), down = sec(1.95), [gx, , gz] = this.goal;
     if (t < up) { s.face(m, gx, gz, 5); this.pose(m, { p0: 1.45, p1: 2.7, p2: 0 }, 0.13); this.from = [m.s.x, Y, m.s.z]; return; }
-    const [fx, fz] = fwd(m.s.yaw), k = clamp((t - up) / (down - up), 0, 1), bx = gx - fx * 4.2, bz = gz - fz * 4.2;
+    const [fx, fz] = fwd(m.s.yaw), k = clamp((t - up) / (down - up), 0, 1), bx = gx - fx * 4.2 * SIZE, bz = gz - fz * 4.2 * SIZE;
     m.s.x = this.from[0] + (bx - this.from[0]) * k; m.s.z = this.from[2] + (bz - this.from[2]) * k;
     m.s.p1 = k < 1 ? 2.8 + 26 * k * (1 - k) + 1.4 * k : m.s.p1;
     if (t < down + 2) return;
-    const trap = HOPS.find((h) => Math.hypot(h.x - gx, h.z - gz) < 3.4);
+    const trap = HOPS.find((h) => Math.hypot(h.x - gx, h.z - gz) < 4);
     if (trap || this.counted) {
       s.cue('boing', { p: [gx, Y, gz] });
       if (trap) { s.say('hand', 'Кто поставил гриб?! Переверните меня! ПЕРЕВЕРНИТЕ!'); s.announce('НА ЛОПАТКАХ', 'Гриб своё дело знает', 'win'); }
@@ -367,8 +375,11 @@ export class HandBrain implements MobBrain {
       s.act(m, HAND.FIST); return;
     }
     s.flag(m, MOB.SAFE, true); s.act(m, HAND.TEAR); s.emote(m, 'tear');
-    s.go(s.cinema({ from: [ARENA.x + 12, Y + 3, ARENA.z + 13], to: [ARENA.x + 15, Y + 6.5, ARENA.z + 8], look: [ARENA.x, Y + 5, ARENA.z], seconds: 3.4, title: 'ПОШЁЛ ПО РУКАМ', sub: 'Предплечье уволено по собственному желанию' }));
+    s.go(s.cinema({ from: [ARENA.x + 12, Y + 3, ARENA.z + 13], to: [ARENA.x + 15, Y + 6.5, ARENA.z + 8], look: [ARENA.x, Y + 8, ARENA.z], seconds: 3.4, title: 'ПОШЁЛ ПО РУКАМ', sub: 'Предплечье уволено по собственному желанию' }));
     s.say('hand', 'Рука руку моет! А вторую — уволили!');
+    // Из оторванного рукава высыпается заначка: перед последней фазой всем пора поесть.
+    for (const [kind, a] of [['shawarma', 0.3], ['doshik', 2.4], ['ammo', 4.5]] as const) s.drop(kind, [ARENA.x + Math.sin(a) * 12.2, Y, ARENA.z + Math.cos(a) * 12.2]);
+    s.go((function* () { yield* s.wait(4); s.say('clip', 'Из рукава посыпалась заначка. Поешьте: дальше он бегает.'); })());
   }
   /** Толчок всем при смене фазы: дыхание и место для манёвра. */
   private shake(s: Stage, m: MobBody): void { for (const p of s.squad) { const a = Math.atan2(p.x - m.s.x, p.z - m.s.z); if (p.grounded) s.shove(p, [Math.sin(a) * 2.5, 3.6, Math.cos(a) * 2.5]); } s.emote(m, 'roar'); }
@@ -383,7 +394,7 @@ export class HandBrain implements MobBrain {
     this.from = [m.s.x, Y, m.s.z];
     s.act(m, HAND.FALLEN); s.emote(m, 'fall');
     s.say('hand', 'Ладно… Их шесть… Только никому… не показывайте…');
-    s.goal('Оторвите лишний палец', { hint: 'Держите E все вместе. Он крепкий', at: [LAST.x - 3.6, Y + 1.4, LAST.z + 4.8], icon: 'use' });
+    s.goal('Оторвите лишний палец', { hint: 'Держите E все вместе. Он крепкий', at: [RIP.x, Y + 1.4, RIP.z], icon: 'use' });
     return true;
   }
   private fallen(m: MobBody, s: Stage): void {

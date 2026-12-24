@@ -33,9 +33,16 @@ export class StoryKit {
     };
     this.machines = new Machines(this.scene, this.level, client);
     this.life = client.life?.(this.scene, worldView) ?? null;
-    // Каждую модель лепим заранее: первая сборка и первый показ дорогие и в бою дёрнули бы кадр.
-    for (const kind of [...Object.keys(COMMON_VIEWS), ...Object.keys(client.mobs ?? {})]) {
-      try { this.samples.set(kind, this.build(kind)); } catch (e) { console.error(`MOB_VIEW_FAILED: не удалось слепить моба «${kind}»`, e); }
+  }
+
+  /** Вылепить всех мобов уровня по одному: первая сборка и первый показ дорогие и в бою дёрнули бы кадр. Отдаёт корни, чтобы видеокарта собрала их шейдеры заранее. */
+  *sculpt(): Generator<THREE.Object3D[]> {
+    for (const kind of new Set([...Object.keys(COMMON_VIEWS), ...Object.keys(this.client.mobs ?? {})])) {
+      if (this.samples.has(kind)) continue;
+      let m: Made;
+      try { m = this.build(kind); } catch (e) { console.error(`MOB_VIEW_FAILED: не удалось слепить моба «${kind}»`, e); continue; }
+      this.samples.set(kind, m);
+      yield [m.view.root, ...m.extras];
     }
   }
 
@@ -60,14 +67,6 @@ export class StoryKit {
     m.view.dispose();
     m.view.root.removeFromParent();
     for (const o of m.extras) o.removeFromParent();
-  }
-
-  /** Показать разом все образцы, пока draw рисует кадр: видеокарта соберёт шейдеры заранее. */
-  warm(draw: () => void): void {
-    const { scene } = this.scene, all = [...this.samples.values()];
-    for (const m of all) scene.add(m.view.root, ...m.extras);
-    draw();
-    for (const m of all) scene.remove(m.view.root, ...m.extras);
   }
 
   dispose(): void {

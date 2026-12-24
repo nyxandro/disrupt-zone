@@ -158,7 +158,7 @@ export const COIL = [[FLASK.x, FLASK.y + 0.0615, FLASK.z], [FLASK.x + 0.0005, FL
 /** Радужная жижа внутри трубок. */
 export function goo(f: Forge, fp: boolean) {
   TUBES(fp).forEach((p, k) => f.hose(p, fp ? 0.0052 : 0.0068, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.z * 3.4 + k * 0.33, rad: fp ? 5 : 4 }, fp ? 15 : 9));
-  f.hose(COIL, 0.0032, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.y * 5, rad: fp ? 6 : 3 }, fp ? 18 : 8);
+  f.hose(COIL, 0.0032, '#fff', { glow: FX.rainbow + 0.95, phase: (q) => q.y * 5, rad: fp ? 6 : 3 }, fp ? 18 : 12);
 }
 /** Арматура стекла: кронштейн с кольцом, пробка, хомуты трубок, оправы ампул. */
 export function fittings(f: Forge, tc: string, fp: boolean) {

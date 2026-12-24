@@ -108,7 +108,7 @@ const SIGNS: readonly Sign[] = [
   { name: 'jump', x: -64.6, y: 12.8, z: 25.1, w: 3.4, yaw: 0 }, { name: 'duck', x: -48.6, y: 11.4, z: 24.1, w: 3.4, yaw: 0 }, { name: 'swap', x: -34.6, y: 11.2, z: 42.1, w: 3.8, yaw: N }, { name: 'jump', x: -63.4, y: 12.6, z: 42.3, w: 3.2, yaw: N }, { name: 'duck', x: -44.4, y: 11, z: 42.1, w: 3.2, yaw: N },
   { name: 'support', x: -5, y: 11.6, z: 41.9, w: 9, yaw: N, bad: 1 }, { name: 'days', x: -11.4, y: 7.9, z: 41.9, w: 3, yaw: N },
   { name: 'duck', x: 13, y: 11.4, z: 25.7, w: 3.2, yaw: 0 }, { name: 'gap', x: 17.6, y: 11.6, z: 43.1, w: 3.8, yaw: N }, { name: 'jump', x: 36.4, y: 9.4, z: 24.7, w: 3.2, yaw: 0 }, { name: 'swap', x: 34, y: 9.6, z: 42.3, w: 3.4, yaw: N },
-  { name: 'fans', x: 59.5, y: 6.4, z: 41.9, w: 6.6, yaw: N }, { name: 'phase1', x: 53.1, y: 10.4, z: 8.05, w: 2.2, yaw: 0 }, { name: 'phase2', x: 82.9, y: 6.6, z: 38.4, w: 2.4, yaw: W }, { name: 'phase3', x: 82.9, y: 8.6, z: 16.6, w: 2.4, yaw: W }, { name: 'phase1', x: 60.95, y: 4.6, z: 27.9, w: 1.8, yaw: 0 },
+  { name: 'fans', x: 59.5, y: 6.4, z: 41.9, w: 6.6, yaw: N }, { name: 'phase1', x: 53.1, y: 10.4, z: 8.05, w: 2.2, yaw: 0 }, { name: 'phase2', x: 82.9, y: 6.8, z: 39.1, w: 2.4, yaw: W }, { name: 'phase3', x: 82.9, y: 9, z: 11.4, w: 2.4, yaw: W }, { name: 'phase1', x: 60.95, y: 4.6, z: 27.9, w: 1.8, yaw: 0 },
   { name: 'cold', x: 67, y: 24.8, z: -7.55, w: 8.2, yaw: 0, bad: 1 }, { name: 'cold', x: 30, y: 25.8, z: -7.55, w: 12, yaw: 0 }, { name: 'account', x: 73.95, y: 21.9, z: -16, w: 3, yaw: W },
   ...([[3.05, 0, E], [0, 3.05, 0], [-3.05, 0, W], [0, -3.05, N]] as const).map(([x, z, yaw]): Sign => ({ name: 'dontoff', x: ARENA.x + x, y: 16.4, z: ARENA.z + z, w: 4.4, yaw })),
   // На полу: куда идти, где стоять и чей это склеп.

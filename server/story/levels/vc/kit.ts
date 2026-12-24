@@ -1,7 +1,7 @@
 /** Общие приёмы сценария казино-банка. */
 import type { V3 } from '../../../../shared/protocol';
 import type { SpeakerKey } from '../../../../shared/story/speakers';
-import type { Flow, Stage, Wave } from '../../api';
+import type { Flow, Stage, Wave, Zone } from '../../api';
 
 /** Повторять событие своей картинки: вошедший посреди дела тоже должен увидеть, что происходит. */
 export function* keep(s: Stage, what: string, o: () => { n?: number; s?: string; p?: V3 }, every = 2): Flow { for (;;) { s.cue(what, o()); yield* s.wait(every); } }
@@ -26,6 +26,13 @@ export function* crank(s: Stage, id: string, seconds: number, show: (k: number) 
     yield;
   }
   s.arm(id, false);
+}
+/** Собрать отряд у двери. Кто уже убежал за неё, тоже пришёл: назад его не тянем и отставшим он не мешает. */
+export function* gather(s: Stage, door: Zone, beyond: Zone): Flow {
+  yield* s.race(s.reach(door), s.until(() => {
+    const here = s.inside(door), far = s.inside(beyond);
+    return far.length > 0 && s.squad.every((p) => here.includes(p) || far.includes(p));
+  }));
 }
 /** Дождаться, пока волну добьют; застрявших на балконах через patience секунд списывают. */
 export function* mop(s: Stage, w: Wave, patience: number): Flow { yield* s.until(() => w.left <= 0, patience); w.stop(); }

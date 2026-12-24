@@ -9,7 +9,7 @@ import { heap } from './land';
 /** Как часто, с; откуда показывается и где прячется относительно начала мира, м. */
 const PERIOD = 96, FROM = -380, STEP = 8, COUNT = 17, LONG = STEP * COUNT;
 /** Стены по X, пол, где стена переходит в свод, верх свода. */
-const L = -23.4, R = 17.4, FLOOR = -3.5, SPRING = 18.5, TOP = 24.5;
+const L = -23.4, R = 17.4, FLOOR = -3.5, SPRING = 22.5, TOP = 28.5;
 const MID = (L + R) / 2, WIDE = R - L;
 const WALL = '#2a2f66', RIB = '#3a4186', DARK = '#1b1f48';
 

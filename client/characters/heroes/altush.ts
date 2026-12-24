@@ -42,7 +42,7 @@ export const altush: MakePlan = (hero) => {
 
   for (const side of SIDES) {
     // Замшевая заплатка на локте — академический шик.
-    pocket(b, top, elbowAt(b, side), [0, 0, -1], 0.082, 0.112, suede, { bone: `shoulder${suf(side)}`, corner: 2.4, roll: side * 0.95, lift: 0.0045 });
+    pocket(b, top, elbowAt(b, side), [0, 0, -1], 0.082, 0.112, suede, { bone: `shoulder${suf(side)}`, corner: 2.4, roll: side * 0.95, keep: true, lift: 0.0045 });
     b.cuff(side, false, arm, 0.467, fold(0.046, 0.0045, 0.03), cuff); b.cuff(side, false, arm, 0.488, [[-0.016, 0.01], [-0.01, 0.004], [-0.01, -0.008], [-0.017, -0.009]], oxford);
     b.armband(side, 0.095, arm);
     hand(b, side, skin, { nail: skinned('#f8dcc8', 0.28) });

@@ -1,7 +1,7 @@
 /** Шестипалый на экране: кости по серверной позе, мимика, жесты, кольца-мишени. Гибель — в death.ts. */
 import * as THREE from 'three';
 import type { V3 } from '../../../../../shared/protocol';
-import { FINGERS, GAIT, SIXTH, bends } from '../../../../../shared/story/levels/slop/hand';
+import { FINGERS, GAIT, SIXTH, SIZE, bends } from '../../../../../shared/story/levels/slop/hand';
 import { HAND } from '../../../../../shared/story/levels/slop/mobs';
 import { ARENA } from '../../../../../shared/story/levels/slop/spots';
 import { MOB, type MobPose } from '../../../../../shared/story/mobs';
@@ -68,7 +68,7 @@ export class HandView implements MobView {
     rm.customProgramCacheKey = () => 'dz-slop-ring';
     this.rings = new THREE.InstancedMesh(g, rm, 5); this.rings.frustumCulled = false; for (let i = 0; i < 5; i++) this.rings.setColorAt(i, c.set('#ffb83a')); this.inner.add(this.rings);
     this.tag = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); this.tag.renderOrder = 20; this.tag.visible = false; this.inner.add(this.tag);
-    this.inner.add(...this.bones); this.root.add(this.inner); this.root.name = 'slop-hand';
+    this.inner.add(...this.bones); this.inner.scale.setScalar(SIZE); this.root.add(this.inner); this.root.name = 'slop-hand';
     this.gear.u.uBlock.value = 3.2; this.gear.u.uAccent.value.set('#19d8c8');
   }
 
@@ -81,7 +81,7 @@ export class HandView implements MobView {
     const p = this.pose, a = this.act, T = this.at, open = (f.flags & MOB.OPEN) !== 0;
     [p.p0, p.p1, p.p2, p.p3, p.p4, p.p5, p.p6, p.p7] = f.p; p.flags = f.flags; p.act = a;
     const gait = p.p7 >= GAIT - 0.5, loose = LOOSE.includes(a) || gait;
-    this.well.set(ARENA.x - f.x, 0, ARENA.z - f.z).applyAxisAngle(v.set(0, 1, 0), -f.yaw);
+    this.well.set(ARENA.x - f.x, 0, ARENA.z - f.z).applyAxisAngle(v.set(0, 1, 0), -f.yaw).divideScalar(SIZE);
     this.rage = damp(this.rage, a === HAND.SLAM || a === HAND.SWEEP || a === HAND.TEAR || a === HAND.LEAP ? 1 : 0, 5, dt);
     this.drop = damp(this.drop, loose ? (a === HAND.TEAR ? clamp01((T - 0.25) / 0.6) : 1) : 0, loose ? 9 : 30, dt);
 
@@ -153,14 +153,14 @@ export class HandView implements MobView {
     // Глаза на ножках: на бегу смотрят вперёд, а из кулака выглядывают поверх костяшек.
     const peek = !loose && (a === HAND.COUNTED || a === HAND.TICKLED || a === HAND.FIST && this.at < 0.3); this.perk = damp(this.perk, loose ? 0 : 1, 10, dt);
     this.stalk = damp(this.stalk, peek ? 1.25 : loose && a !== HAND.FALLEN ? (a === HAND.TEAR ? ease.back(clamp01((this.at - 0.4) / 0.5)) : a === HAND.STUCK ? 0 : 1) : loose ? 0.8 : 0, 12, dt);
-    w.copy(f.eye); w.x -= f.x; w.y -= f.y; w.z -= f.z; w.applyAxisAngle(v.set(0, 1, 0), -f.yaw);
+    w.copy(f.eye); w.x -= f.x; w.y -= f.y; w.z -= f.z; w.applyAxisAngle(v.set(0, 1, 0), -f.yaw).divideScalar(SIZE);
     if (a === HAND.FALLEN) w.set(-4, 6, -4);
     this.features(t, w.clone(), open || a === HAND.STUCK ? 1 : 0, a === HAND.PALM ? clamp01(this.at / 0.8) : 0);
   }
 
   /** Кольца: погашенное, горящее, посчитанное; над горящим — его номер. */
   private targets(t: number, f: MobFrame, open: boolean): void {
-    const lit = Math.round(f.p[7]) % GAIT, eye = w.copy(f.eye); eye.x -= f.x; eye.y -= f.y; eye.z -= f.z; eye.applyAxisAngle(v.set(0, 1, 0), -f.yaw);
+    const lit = Math.round(f.p[7]) % GAIT, eye = w.copy(f.eye); eye.x -= f.x; eye.y -= f.y; eye.z -= f.z; eye.applyAxisAngle(v.set(0, 1, 0), -f.yaw).divideScalar(SIZE);
     for (let i = 0; i < 5; i++) {
       const hot = lit === i + 1, done = open || (lit > i + 1), pulse = hot ? 1.1 + Math.sin(t * 9) * 0.07 : 1; this.ring(i, pulse);
       this.rings.setColorAt(i, hot ? c.set('#ff2f8a').lerp(PALE, 0.5 + 0.5 * Math.sin(t * 12)) : c.set(done ? '#3fff86' : '#ffb02e')); this.glow.setX(i, hot ? 1.9 : done ? 0.7 : 0);
@@ -168,7 +168,7 @@ export class HandView implements MobView {
     this.rings.instanceColor!.needsUpdate = true; this.glow.needsUpdate = true;
     const n = open ? SIXTH : lit - 1; this.tag.visible = n >= 0 && !this.far; if (!this.tag.visible) return;
     v.set(0, FINGERS[n].len[0] * (open ? 1.6 : 0.5), 0).applyMatrix4(this.mats[joint(n, 0)]); u.copy(eye).sub(v); const d = u.length(); u.divideScalar(d); v.addScaledVector(u, Math.min(1.7, d * 0.35));
-    const s = Math.min(2.6, 0.85 + d * 0.045, d * 0.13) * (1 + Math.sin(t * 9) * 0.06); w.crossVectors(UP, u).normalize(); m.makeBasis(w, side.crossVectors(u, w), u).setPosition(v); this.tag.matrixAutoUpdate = false; this.tag.matrix.copy(m).scale(one.set(s, s, s)); one.set(1, 1, 1); this.tag.matrixWorldNeedsUpdate = true;
+    const s = Math.min(1.9, 0.62 + d * 0.05, d * 0.13) * (1 + Math.sin(t * 9) * 0.06); w.crossVectors(UP, u).normalize(); m.makeBasis(w, side.crossVectors(u, w), u).setPosition(v); this.tag.matrixAutoUpdate = false; this.tag.matrix.copy(m).scale(one.set(s, s, s)); one.set(1, 1, 1); this.tag.matrixWorldNeedsUpdate = true;
     const uv = this.tag.geometry.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setX(i, (n + (i % 2)) / 6); uv.needsUpdate = true;
   }
   ring(i: number, k: number): void { const f = FINGERS[i], r = f.r[0] * 1.17 * k; this.rings.setMatrixAt(i, m.copy(this.mats[joint(i, 0)]).multiply(m2.makeTranslation(0, f.len[0] * 0.5, 0)).scale(one.set(r, r, r))); one.set(1, 1, 1); this.rings.instanceMatrix.needsUpdate = true; }

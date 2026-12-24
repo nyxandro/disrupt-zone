@@ -8,6 +8,8 @@ const CY = '#22e2f5', PK = '#ff3fa0', LM = '#8dff4a', AM = '#ffb04a', WH = '#f3f
 interface Art { w: number; h: number; draw(g: G, w: number, h: number): void }
 /** Неоновая трубка: ореол и светлая сердцевина. */
 const neon = (g: G, s: string, x: number, y: number, size: number, c: string, max: number) => {
+  // Белая подпись мелкая: с ореолом она расплывается в пятно, поэтому просто чёткая.
+  if (c === WH) { text(g, s, x, y, { size: size * 0.92, color: c, max }); return; }
   g.save(); g.shadowColor = c; g.shadowBlur = size * 0.42; text(g, s, x, y, { size, color: c, max }); g.shadowBlur = size * 0.12; text(g, s, x, y, { size, color: c, max });
   // Светлая сердцевина — тонкая: иначе буквы слипаются в пятно.
   g.shadowBlur = 0; g.globalAlpha = 0.5; text(g, s, x, y, { size, color: '#ffffff', max, weight: 800 }); g.restore();
@@ -26,7 +28,7 @@ const ART = {
   gap: warn(620, 220, 'ОБРЫВ', 'чинят с 2017-го', skull, RD),
   support: plate(1100, 270, [['ТЕХПОДДЕРЖКА', CY], ['ваш номер в очереди: 9 999', LM]], CY),
   fans: plate(900, 230, [['ВЕНТИЛЯТОРНАЯ', LM], ['держите парик', WH]], LM),
-  phase1: plate(330, 200, [['ФАЗА 1', CY], ['↑ сюда', WH]], CY), phase2: plate(330, 200, [['ФАЗА 2', PK], ['прыг-скок', WH]], PK), phase3: plate(330, 200, [['ФАЗА 3', LM], ['на кабеле', WH]], LM),
+  phase1: plate(560, 340, [['ФАЗА 1', CY], ['↑ сюда', WH]], CY), phase2: plate(560, 340, [['ФАЗА 2', PK], ['прыг-скок', WH]], PK), phase3: plate(560, 340, [['ФАЗА 3', LM], ['на кабеле', WH]], LM),
   cold: { w: 1300, h: 300, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 40, 'rgba(8,22,60,.92)'); frame(g, w, h, '#bff2ff', 34); neon(g, 'ХОЛОДНЫЙ ЗАЛ', w / 2, 118, 150, '#bff2ff', w - 120); neon(g, 'лизать железо запрещено (Виталий!)', w / 2, 226, 62, CY, w - 160); } } as Art,
   prod: { w: 640, h: 640, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 40, 'rgba(38,10,16,.9)'); frame(g, w, h, RD, 34); neon(g, 'ПРОД', w / 2, 180, 230, RD, w - 80); neon(g, 'не будить', w / 2, 330, 96, AM, w - 90); neon(g, 'UPTIME', w / 2, 450, 74, WH, w - 200); neon(g, '13 870 ДНЕЙ', w / 2, 544, 92, LM, w - 80); } } as Art,
   dontoff: { w: 640, h: 330, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 20, '#f1e3b8', '#6b2f1c', 10); block(g, ['НЕ ВЫКЛЮЧАТЬ!', 'НА НЁМ ЗАРПЛАТА'], 34, 26, w - 68, 150, { color: '#c3202e', font: FAT }); block(g, ['и ещё что-то,', 'но Вася уволился'], 34, 184, w - 68, 116, { color: '#3a1c10', font: FAT }); } } as Art,

@@ -35,6 +35,8 @@ export interface AddOptions {
   turn?: boolean;
   /** Доля угловой тени: веки и глаза в глазнице темнить нельзя. */
   shade?: number;
+  /** Не прореживать: тонкая накладка на сгибе, иначе ткань под ней вылезет наружу. */
+  keep?: boolean;
 }
 export interface BoneDef { name: string; parent: string | null; at: THREE.Vector3; world: THREE.Vector3; turn: THREE.Quaternion; bind: THREE.Matrix4 }
 /** Косточка-посредник: не в сцене, считается из настоящих суставов перед самым кадром. */
@@ -42,6 +44,7 @@ export interface HelperDef { name: string; joint: string; parent: string; mode: 
 
 interface Piece { g: THREE.BufferGeometry; look: Look; o: AddOptions; m: THREE.Matrix4; glass: boolean }
 interface Solid { f: Field; box: THREE.Box3 }
+interface Joint { i: number; e: ArrayLike<number> }
 
 export const smooth = (a: number, b: number, v: number) => { const t = THREE.MathUtils.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -63,6 +66,7 @@ export class Sculpt {
   private readonly aides = new Map<string, number>();
   private readonly pieces: Piece[] = [];
   private readonly solids: Solid[] = [];
+  private readonly joints = new Map<string, Joint>();
   /** Какие вершины собранной сетки нельзя трогать при прореживании. */
   pins = new Uint8Array(0);
 
@@ -103,78 +107,92 @@ export class Sculpt {
     return new THREE.Matrix4().compose(new THREE.Vector3(...(o.at ?? [0, 0, 0])), q, new THREE.Vector3(sx, sy, sz)).premultiply(this.def(o.bone).bind);
   }
 
+  /** Косточка для привязки: её номер и матрица из позы манекена в исходную стойку. */
+  private joint(name: string): Joint {
+    let j = this.joints.get(name);
+    if (!j) { const h = this.helpers.find((x) => x.name === name); j = { i: this.index(name), e: this.toBind(h ? h.joint : name).invert().elements }; this.joints.set(name, j); }
+    return j;
+  }
+
+  /** Склеить детали. Угловую тень отдельно считает occlude. */
   build(glass = false): THREE.BufferGeometry | null {
     const list = this.pieces.filter((p) => p.glass === glass);
     if (!list.length) return null;
     let nv = 0, ni = 0;
     for (const { g } of list) { const c = g.getAttribute('position').count; nv += c; ni += g.index ? g.index.count : c; }
-    const a = Object.fromEntries(ATTRS.map(([n, k]) => [n, n === 'skinIndex' ? new Uint16Array(nv * k) : new Float32Array(nv * k)])) as Record<(typeof ATTRS)[number][0], Float32Array>;
-    const idx = new Uint32Array(ni), v = new THREE.Vector3(), n = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3();
-    const unbind = new Map<string, THREE.Matrix4>(), back = (name: string) => { let m = unbind.get(name); if (!m) { const h = this.helpers.find((x) => x.name === name); m = this.toBind(h ? h.joint : name).invert(); unbind.set(name, m); } return m; };
-    const pins = new Uint8Array(nv); let bv = 0, bi = 0;
+    const out = new THREE.BufferGeometry(), make = (name: (typeof ATTRS)[number][0]) => { const k = ATTRS.find((x) => x[0] === name)![1], a = name === 'skinIndex' ? new Uint16Array(nv * k) : new Float32Array(nv * k); out.setAttribute(name, new THREE.BufferAttribute(a, k)); return a; };
+    const [pos, nor, uv, col, surf, fab, aux, rest, ski, skw] = ATTRS.map(([n]) => make(n)), idx = new Uint32Array(ni), pins = new Uint8Array(nv), v = new THREE.Vector3(), r = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3(), one = new THREE.Matrix4();
+    let bv = 0, bi = 0;
     for (const { g, look, o, m } of list) {
-      const p = g.getAttribute('position'), pn = g.getAttribute('normal'), pu = g.getAttribute('uv'), pf = g.getAttribute('fab'), pa = g.getAttribute('fan'), hold = g.getAttribute('pin'), count = p.count;
-      nm.getNormalMatrix(m);
-      const flat = typeof look.color === 'string' ? c.set(look.color).clone() : null, kind = look.kind ?? 'plain', [W, H] = pf ? [1, 1] : metric(g, m, kind, o.turn ?? false);
-      const surf = [look.rough ?? 0.5, look.metal ?? 0, look.glow ?? 0, KIND[kind]];
-      for (let i = 0; i < count; i++) {
-        const k = bv + i; if (hold) pins[k] = hold.getX(i);
-        v.fromBufferAttribute(p, i).applyMatrix4(m); v.toArray(a.position, k * 3);
-        n.fromBufferAttribute(pn, i).applyMatrix3(nm).normalize().toArray(a.normal, k * 3);
-        a.surf.set(surf, k * 4); a.aux[k * 2] = this.shade(v, n) * (o.shade ?? 1); a.aux[k * 2 + 1] = pa ? pa.getX(i) : 0;
-        const w: Weights = o.weigh ? o.weigh(v) : o.skin ? pair(o.skin(r.copy(v).applyMatrix4(back(o.bone)))) : [o.bone, 1];
-        r.set(0, 0, 0); let sum = 0;
-        while (w.length > 8) { let low = 1; for (let j = 3; j < w.length; j += 2) if (w[j] < w[low]) low = j; w.splice(low - 1, 2); }
-        for (let j = 1; j < w.length; j += 2) sum += w[j] as number;
-        for (let j = 0; j < w.length; j += 2) { const name = w[j] as string, q = (w[j + 1] as number) / sum; a.skinIndex[k * 4 + j / 2] = this.index(name); a.skinWeight[k * 4 + j / 2] = q; if (q > 0) r.addScaledVector(t.copy(v).applyMatrix4(back(name)), q); }
-        r.toArray(a.rest, k * 3);
-        if (flat) flat.toArray(a.color, k * 3); else { (look.color as (p: THREE.Vector3, out: THREE.Color) => void)(r, c); c.toArray(a.color, k * 3); }
-        const uu = pu ? pu.getX(i) : 0, vv = pu ? pu.getY(i) : 0;
-        if (pf) a.fab.set([pf.getX(i), pf.getY(i), pf.getZ(i), pf.getW(i)], k * 4);
-        else a.fab.set([o.turn ? vv * H : uu * W, o.turn ? uu * W : vv * H, o.seam ? o.seam(uu, vv, W, H) : 1, look.crumple ?? 0], k * 4);
-        const at = g.getAttribute('print');
-        if (at) a.uv.set([at.getX(i), at.getY(i)], k * 2);
-        else if (o.region) { const q = o.region; a.uv.set([q.u0 + (q.u1 - q.u0) * uu, q.v0 + (q.v1 - q.v0) * vv], k * 2); } else a.uv.set(WHITE, k * 2);
+      const arr = (n: string) => g.getAttribute(n)?.array as ArrayLike<number> | undefined, P = arr('position')!, N = arr('normal')!, U = arr('uv'), F = arr('fab'), A = arr('fan'), hold = arr('pin'), print = arr('print'), ix = g.index?.array, count = P.length / 3, ic = ix ? ix.length : count;
+      const e = m.elements, q = nm.getNormalMatrix(m).elements, home = this.joint(o.bone), rigid = !o.weigh && !o.skin, h = rigid ? one.fromArray(home.e).multiply(m).elements : home.e, flip = m.determinant() < 0;
+      const paint = typeof look.color === 'string' ? null : look.color, kind = look.kind ?? 'plain', num = KIND[kind], rough = look.rough ?? 0.5, metal = look.metal ?? 0, glow = look.glow ?? 0, shade = o.shade ?? 1, crumple = look.crumple ?? 0; if (!paint) c.set(look.color as string);
+      for (let i = 0; i < ic; i += 3) { const x = ix ? ix[i] : i, y = ix ? ix[i + 1] : i + 1, z = ix ? ix[i + 2] : i + 2; idx[bi + i] = bv + x; idx[bi + i + 1] = bv + (flip ? z : y); idx[bi + i + 2] = bv + (flip ? y : z); }
+      for (let i = 0, k = bv * 3; i < count * 3; i += 3, k += 3) {
+        const x = P[i], y = P[i + 1], z = P[i + 2], a = N[i], b = N[i + 1], d = N[i + 2], nx = q[0] * a + q[3] * b + q[6] * d, ny = q[1] * a + q[4] * b + q[7] * d, nz = q[2] * a + q[5] * b + q[8] * d, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        pos[k] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[k + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[k + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; nor[k] = nx / l; nor[k + 1] = ny / l; nor[k + 2] = nz / l;
+        if (rigid) { rest[k] = h[0] * x + h[4] * y + h[8] * z + h[12]; rest[k + 1] = h[1] * x + h[5] * y + h[9] * z + h[13]; rest[k + 2] = h[2] * x + h[6] * y + h[10] * z + h[14]; }
       }
-      const flip = m.determinant() < 0, ic = g.index ? g.index.count : count;
-      for (let i = 0; i < ic; i += 3) {
-        const x = g.index ? g.index.getX(i) : i, y = g.index ? g.index.getX(i + 1) : i + 1, z = g.index ? g.index.getX(i + 2) : i + 2;
-        idx[bi + i] = bv + x; idx[bi + i + 1] = bv + (flip ? z : y); idx[bi + i + 2] = bv + (flip ? y : z);
+      const [W, H] = F ? ONE : metric(pos, idx, bi, ic, bv, U, kind, o.turn ?? false), reg = o.region;
+      for (let i = 0; i < count; i++) {
+        const k = bv + i, k2 = k * 2, k3 = k * 3, k4 = k * 4; if (hold) pins[k] = hold[i]; else if (o.keep) pins[k] = 1;
+        surf[k4] = rough; surf[k4 + 1] = metal; surf[k4 + 2] = glow; surf[k4 + 3] = num; aux[k2] = shade; aux[k2 + 1] = A ? A[i] : 0;
+        if (rigid) { ski[k4] = home.i; skw[k4] = 1; if (paint) r.fromArray(rest, k3); } else {
+          v.fromArray(pos, k3); const w = o.weigh ? o.weigh(v) : pair(o.skin!(at(home.e, v, r))); let sum = 0, x = 0, y = 0, z = 0;
+          while (w.length > 8) { let low = 1; for (let j = 3; j < w.length; j += 2) if (w[j] < w[low]) low = j; w.splice(low - 1, 2); }
+          for (let j = 1; j < w.length; j += 2) sum += w[j] as number;
+          for (let j = 0, t = k4; j < w.length; j += 2, t++) { const b = this.joint(w[j] as string), p = (w[j + 1] as number) / sum; ski[t] = b.i; skw[t] = p; if (p > 0) { at(b.e, v, r); x += r.x * p; y += r.y * p; z += r.z * p; } }
+          rest[k3] = x; rest[k3 + 1] = y; rest[k3 + 2] = z; r.set(x, y, z);
+        }
+        if (paint) paint(r, c); col[k3] = c.r; col[k3 + 1] = c.g; col[k3 + 2] = c.b;
+        const uu = U ? U[i * 2] : 0, vv = U ? U[i * 2 + 1] : 0;
+        if (F) { fab[k4] = F[i * 4]; fab[k4 + 1] = F[i * 4 + 1]; fab[k4 + 2] = F[i * 4 + 2]; fab[k4 + 3] = F[i * 4 + 3]; }
+        else { fab[k4] = o.turn ? vv * H : uu * W; fab[k4 + 1] = o.turn ? uu * W : vv * H; fab[k4 + 2] = o.seam ? o.seam(uu, vv, W, H) : 1; fab[k4 + 3] = crumple; }
+        if (print) { uv[k2] = print[i * 2]; uv[k2 + 1] = print[i * 2 + 1]; } else if (reg) { uv[k2] = reg.u0 + (reg.u1 - reg.u0) * uu; uv[k2 + 1] = reg.v0 + (reg.v1 - reg.v0) * vv; } else { uv[k2] = WHITE[0]; uv[k2 + 1] = WHITE[1]; }
       }
       bv += count; bi += ic;
     }
-    const out = new THREE.BufferGeometry();
-    for (const [name, k] of ATTRS) out.setAttribute(name, new THREE.BufferAttribute(a[name], k));
     out.setIndex(new THREE.BufferAttribute(idx, 1)); if (!glass) this.pins = pins;
     return out;
   }
 
-  /** Насколько точку теснят соседние объёмы: 0 — открыта, 1 — в глубокой щели. */
-  private shade(p: THREE.Vector3, n: THREE.Vector3): number {
-    let k = 0;
-    for (const [h, w] of SHADE_STEPS) {
-      const x = p.x + n.x * h, y = p.y + n.y * h, z = p.z + n.z * h; let d: number = h;
-      for (const s of this.solids) { const b = s.box; if (x < b.min.x - h || x > b.max.x + h || y < b.min.y - h || y > b.max.y + h || z < b.min.z - h || z > b.max.z + h) continue; d = Math.min(d, s.f(x, y, z)); }
-      k += (1 - Math.max(-0.2, d) / h) * w;
+  /** Угловая тень: насколько каждую точку теснят соседние объёмы (0 — открыта, 1 — в глубокой щели). */
+  occlude(g: THREE.BufferGeometry): THREE.BufferGeometry {
+    const p = g.getAttribute('position').array, n = g.getAttribute('normal').array, aux = g.getAttribute('aux').array as Float32Array, list = this.solids, m = list.length, c = new Float64Array(m * 11);
+    list.forEach(({ f: { ball: b }, box }, i) => c.set([box.min.x, box.max.x, box.min.y, box.max.y, box.min.z, box.max.z, ...(b ? [b.x, b.y, b.z, b.k * b.k, b.r] : [0, 0, 0, 0, Infinity])], i * 11));
+    const used = new Uint8Array(p.length / 3), ix = g.index?.array; if (ix) for (let i = 0; i < ix.length; i++) used[ix[i]] = 1;
+    for (let i = 0, k = 0; i < p.length; i += 3, k += 2) {
+      let sum = 0; if (aux[k] === 0 || !used[k / 2]) continue;
+      for (const [h, w] of SHADE_STEPS) {
+        const x = p[i] + n[i] * h, y = p[i + 1] + n[i + 1] * h, z = p[i + 2] + n[i + 2] * h; let d: number = h;
+        for (let j = 0, o = 0; j < m; j++, o += 11) {
+          if (x < c[o] - h || x > c[o + 1] + h || y < c[o + 2] - h || y > c[o + 3] + h || z < c[o + 4] - h || z > c[o + 5] + h) continue;
+          const far = d + c[o + 10], a = x - c[o + 6], b = y - c[o + 7], e = z - c[o + 8]; if (far <= 0 || (a * a + b * b + e * e) * c[o + 9] >= far * far) continue;
+          const q = list[j].f(x, y, z); if (q < d) d = q;
+        }
+        if (h === 0.09 && d > 0.089) break;
+        sum += (1 - Math.max(-0.2, d) / h) * w;
+      }
+      aux[k] *= Math.min(0.92, Math.max(0, sum));
     }
-    return Math.min(0.92, Math.max(0, k));
+    return g;
   }
 }
-const SHADE_STEPS = [[0.012, 0.3], [0.035, 0.36], [0.09, 0.42]] as const;
+const ONE = [1, 1] as const;
+/** Точка p под матрицей e (жёсткой, без перспективы). */
+const at = (e: ArrayLike<number>, p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 => { const { x, y, z } = p; return out.set(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]); };
+/** Замеры тени: расстояние от поверхности и доля. От дальнего к ближнему: если на девяти сантиметрах пусто, вблизи и подавно. */
+const SHADE_STEPS = [[0.09, 0.42], [0.035, 0.36], [0.012, 0.3]] as const;
 const pair = ([a, b, w]: readonly [string, string, number]): Weights => (w <= 0 ? [a, 1] : w >= 1 ? [b, 1] : [a, 1 - w, b, w]);
 
-/** Размер развёртки детали в метрах: по нему фактура не растягивается. */
-function metric(g: THREE.BufferGeometry, m: THREE.Matrix4, kind: Kind, turn: boolean): [number, number] {
-  const p = g.getAttribute('position'), uv = g.getAttribute('uv'), n = g.index ? g.index.count : p.count;
+/** Размер развёртки детали в метрах: по нему фактура не растягивается. pos и idx — общая сетка, деталь начинается с bi и bv. */
+function metric(pos: ArrayLike<number>, idx: ArrayLike<number>, bi: number, ic: number, bv: number, uv: ArrayLike<number> | undefined, kind: Kind, turn: boolean): readonly [number, number] {
   if (!uv) return [0.1, 0.1];
-  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = v[1], e2 = v[2], q = new THREE.Vector3();
   let W = 0, H = 0, A = 0;
-  for (let i = 0; i < n; i += 3) {
-    const [a, b, c] = [0, 1, 2].map((j) => (g.index ? g.index.getX(i + j) : i + j));
-    [a, b, c].forEach((k, j) => v[j].fromBufferAttribute(p, k).applyMatrix4(m)); e1.sub(v[0]); e2.sub(v[0]);
-    const u1 = uv.getX(b) - uv.getX(a), v1 = uv.getY(b) - uv.getY(a), u2 = uv.getX(c) - uv.getX(a), v2 = uv.getY(c) - uv.getY(a), det = u1 * v2 - u2 * v1, area = q.crossVectors(e1, e2).length();
-    if (Math.abs(det) < 1e-9 || area < 1e-10) continue;
-    W += (q.copy(e1).multiplyScalar(v2).addScaledVector(e2, -v1).length() / Math.abs(det)) * area; H += (q.copy(e2).multiplyScalar(u1).addScaledVector(e1, -u2).length() / Math.abs(det)) * area; A += area;
+  for (let i = bi; i < bi + ic; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2], ua = (a - bv) * 2, ub = (b - bv) * 2, uc = (c - bv) * 2, u1 = uv[ub] - uv[ua], v1 = uv[ub + 1] - uv[ua + 1], u2 = uv[uc] - uv[ua], v2 = uv[uc + 1] - uv[ua + 1], det = Math.abs(u1 * v2 - u2 * v1); if (det < 1e-9) continue;
+    const x = pos[a * 3], y = pos[a * 3 + 1], z = pos[a * 3 + 2], ax = pos[b * 3] - x, ay = pos[b * 3 + 1] - y, az = pos[b * 3 + 2] - z, bx = pos[c * 3] - x, by = pos[c * 3 + 1] - y, bz = pos[c * 3 + 2] - z, area = len(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx); if (area < 1e-10) continue;
+    W += (len(ax * v2 - bx * v1, ay * v2 - by * v1, az * v2 - bz * v1) / det) * area; H += (len(bx * u1 - ax * u2, by * u1 - ay * u2, bz * u1 - az * u2) / det) * area; A += area;
   }
   if (A === 0) return [0.1, 0.1];
   W /= A; H /= A;
@@ -182,6 +200,7 @@ function metric(g: THREE.BufferGeometry, m: THREE.Matrix4, kind: Kind, turn: boo
   if (s) { if (turn) H = Math.max(1, Math.round(H / s)) * s; else W = Math.max(1, Math.round(W / s)) * s; }
   return [W, H];
 }
+const len = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
 
 export const JOINTS: readonly JointName[] = [
   'hips', 'spine', 'chest', 'neck', 'head', 'shoulderL', 'elbowL', 'handL', 'shoulderR', 'elbowR', 'handR',

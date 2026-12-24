@@ -6,6 +6,8 @@ import { canvasTexture, clamp01, ease, gBox, gCyl, gSphere, gTorus } from '../gf
 
 type G = CanvasRenderingContext2D;
 const MAX = PICKUP_PLACES, S = 256;
+/** Дальше этого припасы не рисуем: на таком расстоянии от них видно одно зернышко света, м. */
+const FAR = 46;
 const KINDS: readonly PickupKind[] = ['doshik', 'shawarma', 'energy', 'coffee', 'ammo', 'jet'];
 const GLOW: Record<PickupKind, THREE.Color> = { doshik: new THREE.Color('#ffb02e'), shawarma: new THREE.Color('#7cff5b'), energy: new THREE.Color('#22d3ee'), coffee: new THREE.Color('#ff8a4f'), ammo: new THREE.Color('#ffd23f'), jet: new THREE.Color('#ff4fa3') };
 
@@ -139,19 +141,22 @@ const haloTexture = () => canvasTexture(256, 128, (g) => {
   const d = g.getImageData(128, 0, 128, 128);
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const k = Math.sin((x / 127) * Math.PI) ** 2 * (y / 127) ** 1.7 * 95, o = (y * 128 + x) * 4; d.data[o] = d.data[o + 1] = d.data[o + 2] = k; d.data[o + 3] = 255; }
   g.putImageData(d, 128, 0);
-});
+}, true);
 
-export interface Pickups { group: THREE.Group; set(i: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void; update(dt: number, t: number): void; dispose(): void }
+export interface Pickups { group: THREE.Group; set(i: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void; update(dt: number, t: number, camera: THREE.Camera): void; dispose(): void }
 interface Slot { kind: PickupKind; x: number; y: number; z: number; active: boolean; /** 0..1 появление или исчезновение. */ k: number; phase: number }
 
 export function createPickups(): Pickups {
-  const group = new THREE.Group(), map = labels(), light = haloTexture();
+  const group = new THREE.Group(), map = labels(), light = haloTexture(), eye = new THREE.Vector3();
+  group.name = 'pickups';
   const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.38, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12, side: THREE.FrontSide });
   const sets = {} as Record<PickupKind, THREE.InstancedMesh>;
   for (const k of KINDS) { const m = new THREE.InstancedMesh(MODELS[k](), mat, MAX); m.count = 0; m.frustumCulled = false; m.castShadow = false; sets[k] = m; group.add(m); }
   const beams = new THREE.InstancedMesh(halo(), new THREE.MeshBasicMaterial({ map: light, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), MAX);
   beams.count = 0; beams.frustumCulled = false; beams.renderOrder = 6; group.add(beams);
   const slots: (Slot | undefined)[] = [];
+  // Цвет заводим сразу: появись он позже, понадобился бы другой шейдер.
+  beams.setColorAt(0, new THREE.Color());
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   return {
     group,
@@ -163,12 +168,14 @@ export function createPickups(): Pickups {
       o.kind = kind; o.x = x; o.y = y; o.z = z;
       if (o.active !== active) { o.active = active; o.k = 0; }
     },
-    update(dt, t) {
+    update(dt, t, camera) {
+      eye.setFromMatrixPosition(camera.matrixWorld);
       for (const k of KINDS) sets[k].count = 0;
       let b = 0;
       for (const o of slots) {
         if (!o) continue;
         o.k = clamp01(o.k + dt / (o.active ? 0.7 : 0.35));
+        if (eye.distanceTo(p.set(o.x, o.y, o.z)) > FAR) continue;
         // Забрали — подпрыгивает, раскручивается и схлопывается; вернулся — выпрыгивает из пола с перелётом.
         const size = o.active ? ease.back(o.k) : (1 - ease.in(o.k)) * (1 + 0.5 * Math.sin(o.k * Math.PI));
         const lift = o.active ? (ease.back(o.k) - 1) * 0.5 : ease.out(o.k) * 0.75;
@@ -184,8 +191,10 @@ export function createPickups(): Pickups {
         beams.setMatrixAt(b, m); beams.setColorAt(b, c.copy(GLOW[o.kind]).multiplyScalar(g)); b++;
       }
       beams.count = b;
-      for (const k of KINDS) sets[k].instanceMatrix.needsUpdate = true;
-      beams.instanceMatrix.needsUpdate = true; if (beams.instanceColor) beams.instanceColor.needsUpdate = true;
+      // Пустой набор прячем: это лишний вызов рисования и лишняя заливка матриц.
+      for (const k of KINDS) { sets[k].visible = sets[k].count > 0; if (sets[k].visible) sets[k].instanceMatrix.needsUpdate = true; }
+      beams.visible = b > 0;
+      if (b) { beams.instanceMatrix.needsUpdate = true; beams.instanceColor!.needsUpdate = true; }
     },
     dispose() { for (const k of KINDS) { sets[k].geometry.dispose(); sets[k].dispose(); } beams.geometry.dispose(); (beams.material as THREE.Material).dispose(); beams.dispose(); mat.dispose(); map.dispose(); light.dispose(); },
   };

@@ -32,10 +32,10 @@ const FACES: Record<SpeakerKey, Face> = {
   // Генеральная Эйчарица: улей на голове, очки на цепочке, улыбка по регламенту.
   hr: {
     bg: '#a9f0da',
-    bust: `<path fill="${P.violet}" d="M5 65c1-10 10-13 19-13l8 7 8-7c9 0 18 3 19 13z"/><path fill="none" stroke="#fff" stroke-width="4.200" stroke-dasharray=".1 4.800" d="M20 53c5 8 19 8 24 0"/>`,
-    head: `<path fill="#ff7fc0" d="M12.500 45C1 26 11 2 32 2s30.500 24 19.500 43c-2 1.500-4 0-4-2h-31c0 2-2 3.500-4 2z"/><path fill="none" stroke="#d92f83" d="M17 12c8 5 22 5 30 0M11.500 22c4 3 8 4 12 4M52.500 22c-4 3-8 4-12 4"/>${tube('M42 9 59-1', P.yellow, 3)}
-      <path fill="#ffe3d3" d="M16 28c6 1 12-1 16-6 4 5 10 7 16 6v12c0 11-8 18-16 18s-16-7-16-18z"/><path fill="none" stroke="${P.yellow}" stroke-width="2" stroke-dasharray="2 2.600" d="M11 31c-3 9-3 15 1 21M53 31c3 9 3 15-1 21"/>
-      <path fill="${P.yellow}" d="m8.500 25 22 7c0 9-4 11.500-9 11.500-7 0-11-7-13-18.500zM55.500 25l-22 7c0 9 4 11.500 9 11.500 7 0 11-7 13-18.500z"/><path fill="#fff" stroke="none" d="m14.500 31.500 12.500 4c-1 7-10 6-12.500-4M49.500 31.500l-12.500 4c1 7 10 6 12.500-4"/><circle class="k" cx="22.500" cy="37" r="2.300"/><circle class="k" cx="41.500" cy="37" r="2.300"/>
+    bust: `<path fill="#ff4f92" d="M5 65c1-10 10-13 19-13l8 7 8-7c9 0 18 3 19 13z"/><path fill="none" stroke="#fff" stroke-width="4.200" stroke-dasharray=".1 4.800" d="M20 53c5 8 19 8 24 0"/>`,
+    head: `<path fill="#ffb92e" d="M12.500 45C1 26 11 2 32 2s30.500 24 19.500 43c-2 1.500-4 0-4-2h-31c0 2-2 3.500-4 2z"/><path fill="none" stroke="#d9820f" d="M17 12c8 5 22 5 30 0M11.500 22c4 3 8 4 12 4M52.500 22c-4 3-8 4-12 4"/>${tube('M42 9 59-1', '#ff4f92', 3)}
+      <path fill="#ffe3d3" d="M16 28c6 1 12-1 16-6 4 5 10 7 16 6v12c0 11-8 18-16 18s-16-7-16-18z"/><path fill="none" stroke="#ffc65a" stroke-width="2" stroke-dasharray="2 2.600" d="M11 31c-3 9-3 15 1 21M53 31c3 9 3 15-1 21"/>
+      <path fill="#7a1d5a" d="m8.500 25 22 7c0 9-4 11.500-9 11.500-7 0-11-7-13-18.500zM55.500 25l-22 7c0 9 4 11.500 9 11.500 7 0 11-7 13-18.500z"/><path fill="#fff" stroke="none" d="m14.500 31.500 12.500 4c-1 7-10 6-12.500-4M49.500 31.500l-12.500 4c1 7 10 6 12.500-4"/><circle class="k" cx="22.500" cy="37" r="2.300"/><circle class="k" cx="41.500" cy="37" r="2.300"/>
       <path fill="#d9164f" d="M20.500 45.500c7 3 16 3 23 0-2 10-21 10-23 0z"/><path fill="#fff" stroke="none" d="M23.500 47.700c5 1.800 12 1.800 17 0-1 3.600-16 3.600-17 0z"/><path stroke-width="1" d="M28 48.500v2.200M32 48.800v2.400M36 48.500v2.200"/>`,
   },
   // Червь Легаси: пожелтевший пластик, пасть, внутри мигает курсор.

@@ -7,7 +7,8 @@ export class Spray {
   private readonly a: Float32Array; private readonly b: Float32Array; private readonly c: Float32Array;
   private readonly v = new Float32Array(MAX * 3); private readonly life = new Float32Array(MAX * 2); private readonly drag = new Float32Array(MAX * 2);
   private head = 0; private live = 0;
-  constructor() {
+  /** big — во сколько раз крупнее и быстрее клубы: кит вырос, дым не должен отставать. */
+  constructor(private readonly big = 1) {
     const g = new THREE.PlaneGeometry(2, 2); this.a = new Float32Array(MAX * 4); this.b = new Float32Array(MAX * 4); this.c = new Float32Array(MAX);
     g.setAttribute('aAt', new THREE.InstancedBufferAttribute(this.a, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aTint', new THREE.InstancedBufferAttribute(this.b, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(this.c, 1).setUsage(THREE.DynamicDrawUsage));
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
@@ -19,6 +20,7 @@ export class Spray {
   }
   /** alpha больше единицы — светится. grow — во сколько раз разрастётся к концу. */
   puff(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number, color: THREE.Color, alpha = 0.8, grav = 0, grow = 1.6): void {
+    size *= this.big; const q = Math.sqrt(this.big); vx *= q; vy *= q; vz *= q;
     const i = this.head = (this.head + 1) % MAX, o = i * 4;
     this.a[o] = x; this.a[o + 1] = y; this.a[o + 2] = z; this.a[o + 3] = size; this.b[o] = color.r; this.b[o + 1] = color.g; this.b[o + 2] = color.b; this.b[o + 3] = alpha; this.c[i] = Math.random();
     this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz; this.life[i * 2] = life; this.life[i * 2 + 1] = life; this.drag[i * 2] = grav; this.drag[i * 2 + 1] = (size * (grow - 1)) / life; this.live = Math.max(this.live, life);

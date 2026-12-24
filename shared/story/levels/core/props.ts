@@ -47,7 +47,7 @@ for (const f of FRAMES) put('frame', f.x, f.y, f.z, f.rot, f.n);
 
 // ───────────── 1. Загрузка ─────────────
 put('bios', -4.6, 0, 84.2, 0, 0); put('hourglass', 5.4, 0, 85.4, 0, 0); put('cursorStat', 5.2, 0, 94.4, 0, 0); put('folder', -8.2, 0, 88, 1, 0); put('capcube', -5.8, 0, 94.8, 0, 0); put('capcube', -4.4, 0, 95.3, 0, 1, 0.3); put('spinner', 0, 2.9, 81.8); put('diskette', 8, 0, 86.2, 3, 0);
-put('bios', -10, 0, 48.7, 0, 1); put('errors', 5.6, 0, 43.4, 0, 0); put('errors', -3.8, 0, 46.8, 0, 1); put('folder', 3.4, 0, 48, 0, 1); put('folder', 10.4, 0, 41.8, 3, 2); put('bin', 10.6, 0, 37.2, 0, 0); put('capcube', -1.6, 0, 52.6, 0, 2); put('capcube', 5, 0, 38.2, 0, 3); put('spy', -4.6, 0, 37.2, 0, 0); put('spy', 11.2, 0, 45.2, 3, 1); put('hourglass', -10.6, 1.5, 41.2, 0, 1); put('diskette', -11.2, 0, 45, 1, 1); put('cursorStat', -10.8, 0, 43.4 + 3.2, 0, 1);
+put('bios', -10, 0, 48.7, 0, 1); put('errors', 5.6, 0, 43.4, 0, 0); put('errors', -3.8, 0, 46.8, 0, 1); put('folder', 3.4, 0, 48, 0, 1); put('folder', 7.4, 0, 40, 3, 2); put('bin', 10.6, 0, 37.2, 0, 0); put('capcube', -1.6, 0, 52.6, 0, 2); put('capcube', 5, 0, 38.2, 0, 3); put('spy', -4.6, 0, 37.2, 0, 0); put('spy', 11.2, 0, 45.2, 3, 1); put('hourglass', -10.6, 1.5, 41.2, 0, 1); put('diskette', -11.2, 0, 45, 1, 1); put('cursorStat', -10.8, 0, 43.4 + 3.2, 0, 1);
 
 // ───────────── 2. Воспоминания ─────────────
 {
@@ -57,10 +57,11 @@ put('bios', -10, 0, 48.7, 0, 1); put('errors', 5.6, 0, 43.4, 0, 0); put('errors'
   put('rack', 41.2, 0, 44.6, 3, 0); put('rack', 41.2, 0, 39.1, 3, 1); put('cablecoil', 38.2, 0, 45, 0, 0); put('spy', 38, 0, 39.2, 1, 2);
 }
 put('handtree', 35.8, Y.slop, 3, 0, 0); put('handtree', 26.2, Y.slop, 0.8, 1, 1); put('catloaf', 33.6, Y.slop, -0.6, 0, 0, 0.5); put('catloaf', 28, Y.slop, -2.4, 1, 1); put('shroomlet', 31.6, Y.slop, 3.8, 0, 0); put('shroomlet', 37.6, Y.slop, -3.4, 0, 1); put('shroomlet', 24.2, Y.slop, -3, 0, 2);
-put('shroomlet', 22.4, Y.slopB, -9.2, 0, 1); put('catloaf', 19.4, Y.slopB, -9, 3, 2); put('handtree', 27.9, Y.slopC, -18, 0, 1); put('shroomlet', 28.4, Y.slopC, -14.7, 0, 0);
+put('shroomlet', 22.4, Y.slopB, -9.2, 0, 1); put('catloaf', 19.4, Y.slopB, -9, 3, 2); // Дерево — в стороне от дуги третьего гриба: стояло на ней, и половину летящих сбивало в бездну.
+put('handtree', 32.65, Y.slopC, -16.3, 0, 1); put('shroomlet', 28.2, Y.slopC, -18.2, 0, 0);
 put('vent', 17.4, Y.roof, -22.2, 0, 0); put('vent', 9, Y.roof, -25.7, 0, 1); put('lantern', 23.8, Y.roof, -22, 0, 0); put('lantern', 11, Y.roof, -20.1, 0, 1); put('lantern', 3.6, Y.roof, -26.2, 0, 0); put('snow', 19.4, Y.roof, -25.2, 0, 0); put('snow', 13.8, Y.roof, -22.2, 1, 1); put('snow', 6.4, Y.roof, -22.3, 0, 0); put('capcube', 12.4, Y.roof, -19.9 + 0.05, 0, 4);
 put('column', -11.2, Y.cloudA, -20.8, 0, 0); put('column', -6.8, Y.cloudA, -17.2, 0, 1); put('cloudlet', -9.4, Y.cloudA - 1.4, -15.6, 0, 0); put('column', -21.7, Y.cloudB, -8.7, 0, 1); put('stele', -17.4, Y.cloudB, -8.6, 0, 0); put('cloudlet', -23.4, Y.cloudB - 1.5, -11, 1, 1);
-put('column', -35.2, Y.cloudC, -10.4, 0, 0); put('column', -26.8, Y.cloudC, -17.2, 0, 0); put('column', -35.2, Y.cloudC, -17.2, 0, 1); put('stele', -32.6, Y.cloudC, -10.2, 0, 1); put('cloudlet', -24.6, Y.cloudC - 1.4, -13, 1, 0); put('cloudlet', -37.6, Y.cloudC - 1.6, -14, 1, 1);
+put('column', -35.2, Y.cloudC, -10.4, 0, 0); put('column', -30.2, Y.cloudC, -10.1, 0, 0); put('column', -35.2, Y.cloudC, -17.2, 0, 1); put('stele', -32.6, Y.cloudC, -10.2, 0, 1); put('cloudlet', -24.6, Y.cloudC - 1.4, -13, 1, 0); put('cloudlet', -37.6, Y.cloudC - 1.6, -14, 1, 1);
 
 // ───────────── 3. Файрвол ─────────────
 {
@@ -80,7 +81,7 @@ put('column', -35.2, Y.cloudC, -10.4, 0, 0); put('column', -26.8, Y.cloudC, -17.
   for (const h of HOLOS) put('holo', h.x, y - 1.2, h.z, 0, h.n);
   put('bin', 13.4, y, -62.6, 0, 2); put('errors', -1.4, y, -46.8, 0, 0); put('capcube', 9.4, y, -46.4, 0, 1); put('folder', -5, y, -64.6, 0, 1); put('spy', 18.8, y, -57.6, 3, 0); put('flipchart', 0.6, y, -40.6, 0, 0); put('flipchart', 17.6, y, -52.6, 3, 1); put('flipchart', 4.6, y, -68.4, 0, 2);
   for (const [i, [px, pz]] of ([[-11.6, -47.9], [-9.7, -44.8], [-7.1, -41.8], [15.1, -41.8], [17.7, -44.8], [-11.6, -60.4], [-9.7, -63.3], [17.7, -63.3], [15.1, -66.3], [-3.2, -69.2], [11.2, -69.2], [11.2, -38.8]] as const).entries()) put('pillar', px, y, pz, 0, i % 2);
-  put('hourglass', -6.8, y, -66.3, 0, 1); put('diskette', 10, y, -41.4, 0, 1); put('capcube', -9.4, y, -51, 0, 4); put('capcube', 0.4, y, -66.8, 0, 0);
+  put('hourglass', -6.8, y, -66.3, 0, 1); put('diskette', 10, y, -41.4, 0, 1); put('capcube', -9.4, y, -51, 0, 4); put('capcube', 3.4, y, -66.9, 0, 0);
 }
 // ───────────── 5. Рабочий стол ─────────────
 {

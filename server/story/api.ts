@@ -102,6 +102,8 @@ export interface Stage {
   readonly size: number;
   /** Живые и на ногах. */
   readonly squad: readonly Player[];
+  /** Все живые, вместе с лежащими ранеными: кого переносить при смене арены — for (const p of s.everyone) s.place(p, …). */
+  readonly everyone: readonly Player[];
   rnd(): number;
 
   // ── время ──
@@ -157,7 +159,7 @@ export interface Stage {
   hurt(p: Player, dmg: number, o?: { from?: V3; push?: number; up?: number; line?: string; by?: MobBody }): void;
   /** Подбросить или толкнуть, м/с. */
   shove(p: Player, v: V3): void;
-  /** Перенести игрока. */
+  /** Перенести игрока, хоть бы и лежачего раненого. Сорвётся — вернётся тоже сюда, а не туда, где стоял до переноса. */
   place(p: Player, at: V3, yaw?: number): void;
   /** Джетпак всему отряду или снять. */
   jetpacks(on: boolean): void;

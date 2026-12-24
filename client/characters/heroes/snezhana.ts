@@ -4,7 +4,7 @@ import { gBox } from '../../gfx/kit';
 import { label } from '../model/atlas';
 import type { Tube } from '../model/body';
 import { Body, GRIP, SIDES, chrome, flesh, glass, gold, jersey, leather, paper, shirting, skinned, strands, suf, suiting, teamLook, vinyl } from '../model/body';
-import { fold, patchOn, settle, tape } from '../model/cloth';
+import { fold, panel, patchOn, settle, tape } from '../model/cloth';
 import type { Field } from '../model/field';
 import { Profile, blob, bone, join } from '../model/field';
 import { hand } from '../model/hand';
@@ -13,7 +13,7 @@ import { smooth } from '../model/sculpt';
 import type { SkinFn, Weigh } from '../model/sculpt';
 import { footSolid } from '../model/shoe';
 import type { P3 } from '../model/shapes';
-import { HeadShape, ball, bead, cyl, grid, loft, plate, ringGeo, tube } from '../model/shapes';
+import { HeadShape, ball, bead, cyl, evert, grid, loft, plate, ringGeo, tube } from '../model/shapes';
 import type { MakePlan } from './index';
 import { button, edging, lock, plaque, skinZ, warp } from './parts';
 
@@ -35,7 +35,12 @@ export const snezhana: MakePlan = (hero) => {
   const arm: Tube = [[0, 0.092], [-0.04, 0.095], [-0.1, 0.083], [-0.21, 0.074], [-0.27, 0.072], [-0.34, 0.075], [-0.43, 0.07], [-0.47, 0.077], [-0.49, 0.079]];
   const top = b.sew({ rings, look: violet, sleeves: violet, arm, end: 0.474, crumple: 0.3, fan: 0.75, yoke: 0.06, weigh, mod: (a, y) => 1 + 0.03 * Math.sin(a * 8) * smooth(0.87, 0.78, y), print: { back: { r: back, x: 0, y: 1.19, w: 0.25, h: 0.1375 } } });
   b.belt(rings, 0.758, fold(0.02, 0.0035, 0.03), violet, { weigh, seg: 44 }); b.trim(rings, 0.782, weigh, 44);
-  const z = (x: number, y: number) => skinZ(top, x, y + 1.15), lay = (pts: readonly (readonly [number, number])[], lift: number, t = 0.006) => warp(plate(pts, t, 0.0018, 1), (v) => { v.z += z(v.x, v.y) - lift; });
+  // Подкладка: на корточках пола жакета отходит от бедра, и под ней должна быть ткань, а не пустота.
+  const lining = evert(panel(new Profile(rings.map((r) => ({ ...r, rx: r.rx - 0.006, zf: r.zf - 0.006, zb: r.zb - 0.006 }))), [0.765, 0.8, 0.84, 0.88, 0.92], { seg: 24, mod: (a, y) => 1 + 0.03 * Math.sin(a * 8) * smooth(0.87, 0.78, y) }), true);
+  s.add(lining, satin, { bone: 'hips', placed: true, keep: true, weigh });
+  // У выдавленной детали одна и та же точка контура встречается десяток раз.
+  const depth = new Map<number, number>(), z = (x: number, y: number) => { const key = Math.round(x * 2e4) * 1e5 + Math.round(y * 2e4); let d = depth.get(key); if (d === undefined) depth.set(key, (d = skinZ(top, x, y + 1.15))); return d; };
+  const lay = (pts: readonly (readonly [number, number])[], lift: number, t = 0.006) => warp(plate(pts, t, 0.0018, 1), (v) => { v.z += z(v.x, v.y) - lift; });
   // Рубашка в вырезе, лацканы, воротник, брошь.
   s.add(patchOn(top, [0, 1.285, -0.24], [0, 0, 1], 0.17, 0.22, 0.004, { nx: 6, ny: 5, corner: 12, shape: (x, y) => [x * (0.06 + 0.47 * (y + 1)), y] }), shirt, { bone: 'chest', placed: true, weigh: b.weighTop });
   for (const k of SIDES) {

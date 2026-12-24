@@ -1,10 +1,10 @@
 /** Питч-зал: пять слайдов, каждый меняет правила. Время идёт, только пока на сцене кто-то есть. */
 import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
-import { BOXSEAT, PITCH, SLIDES } from '../../../../shared/story/levels/vc/layout';
+import { BOXSEAT, PITCH, SLIDES, WHEEL } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, Section, Stage, Wave, Zone } from '../../api';
-import { keep, mop } from './kit';
+import { gather, keep, mop } from './kit';
 
 const Y = PITCH.stage, MID: V3 = [-46, Y, -33];
 const ON: Zone = { box: [PITCH.sx0, Y - 0.5, PITCH.z0, PITCH.sx1, 6, PITCH.front + 0.3] };
@@ -54,7 +54,7 @@ export const pitch: Section = {
     let slide = -1, k = 0;
     s.go(keep(s, 'slide', () => ({ n: slide, s: String(k) }), 0.5));
     yield* s.cinema({ from: [-46, 6, 1], to: [-46, 4.6, -11], look: [-46, 3.2, -43], seconds: 4.8, title: 'ПИТЧ', sub: 'Пять слайдов. Один бык в жюри' });
-    s.say('bull', 'Так-так. Новый стартап. Пять слайдов! Уйдёте со сцены — время стоит. Удивите меня, или я вас съем.');
+    s.say('bull', 'Так-так. Новый стартап. Пять слайдов! Уйдёте со сцены — время встанет. Удивите меня, или я вас съем.');
     s.goal('Выйди на сцену', { at: [-46, 0.4, -29], hint: 'Ступени во всю ширину' });
     yield* s.reach(ON, 'any');
     for (const [n, key] of SLIDES.entries()) {
@@ -71,7 +71,7 @@ export const pitch: Section = {
     s.say('bull', 'БЕРУ! Все деньги — на красное! Они уже там, внизу. Догоняйте свой триллион!');
     s.go((function* () { yield* s.wait(7); s.say('clip', 'Он поставил нашу зарплату на рулетку. Дверь за правой кулисой.'); })());
     s.goal('К рулетке, через правую кулису', { at: [-27.4, 1.4, -34] });
-    yield* s.reach({ box: [-29.6, -0.3, -38, -22, 4, -30] });
+    yield* gather(s, { box: [-29.6, -0.3, -38, -22, 4, -30] }, { box: [WHEEL.x0, -2, WHEEL.z0, WHEEL.x1, 5, WHEEL.z1] });
   },
 };
 

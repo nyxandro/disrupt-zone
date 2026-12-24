@@ -62,7 +62,7 @@ export function createLife(s: LevelScene, view: WorldView): LevelLife {
       horn = next;
       // Знак идёт только по правому краю цистерн: его гудок слышит тот, кто там стоит.
       const plate = passIn(SIGNS, eye.z, clock);
-      if (roof && !arena && eye.x > 0.55 && eye.z < CARS.tankA[1] && plate < 1.5 && ding >= 1.5) s.audio.play('alarm', { at: [eye.x + 1, eye.y, eye.z - 12], vol: 0.4, pitch: 1.7 });
+      if (!arena && eye.y > 3.9 && eye.x > 0.55 && eye.x < 3.4 && eye.z > CARS.step[0] && eye.z < CARS.tankA[1] && plate < 1.5 && ding >= 1.5) s.audio.play('alarm', { at: [eye.x + 1, eye.y, eye.z - 12], vol: 0.4, pitch: 1.7 });
       ding = plate;
       chase.update(dt, t, eye, tail);
     },

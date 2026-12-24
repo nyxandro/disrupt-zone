@@ -21,9 +21,10 @@ export interface PartOptions {
   seg?: number;
 }
 
-const COLORS = 512, SHADES = 32;
+/** Цветов хватает на все карты и уровни подряд: палитра одна до конца страницы. Шире 2048 текстуру обещает не каждая видеокарта. */
+const COLORS = 2048, SHADES = 32;
 let paletteCtx: CanvasRenderingContext2D | undefined;
-const palette = canvasTexture(COLORS, SHADES, (g) => { paletteCtx = g; });
+const palette = canvasTexture(COLORS, SHADES, (g) => { paletteCtx = g; }, true);
 palette.generateMipmaps = false;
 palette.minFilter = palette.magFilter = THREE.LinearFilter;
 palette.anisotropy = 1;

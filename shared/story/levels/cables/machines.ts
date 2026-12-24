@@ -102,7 +102,6 @@ export const USES: UseSpot[] = [
 
 /** Подъёмы: сетка путей не знает, что в шахту можно шагнуть с любого уступа. */
 export const LINKS: Link[] = [
-  { from: [55.8, Y.base, 24], to: [57, Y.ledge, 16.6], by: 'jump' },
   { from: [64, Y.base, 29.4], to: [66, Y.ring, 30.4], by: 'jump' },
   { from: [60.8, Y.ledge, 17.6], to: [64, Y.ring, 16.2], by: 'jump' },
   { from: [73.4, Y.south, 25.4], to: [70, Y.ring, 30.4], by: 'jump' },

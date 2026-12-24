@@ -16,12 +16,12 @@ export const office: Section = {
     s.mood('boss');
     yield* s.until(() => BossBrain.knows(m));
     const brain = BossBrain.of(m);
-    yield* brain.film(m, s, { from: [19, 17.4, 15], to: [35, 19.6, 13], look: [54, 22, 11], seconds: 7, title: 'ГЕНЕРАЛЬНАЯ ЭЙЧАРИЦА', sub: 'Улыбается, пока увольняет' }, (n) => {
+    yield* brain.film(m, s, { from: [19, 17.4, 15], to: [31.5, 18.4, 13], look: [53, 26.5, 11], seconds: 7, title: 'ГЕНЕРАЛЬНАЯ ЭЙЧАРИЦА', sub: 'Улыбается, пока увольняет' }, (n) => {
       if (n === 50) s.cue('chair', { n: 0 });
       if (n === 150) { s.emote(m, 'yell'); s.say('hr', 'А вот и наши соискатели! Присаживайтесь. Кем вы видите себя… через пять минут?'); }
     });
     brain.begin(m, s);
-    s.goal('Увернись и жди звонка', { hint: 'Пока она улыбается, пули не берут. Осмей её — сорвётся', icon: 'defend' });
+    s.goal('Увернись и жди звонка', { hint: 'Улыбку пули не берут. Осмей её вблизи (T) — сорвётся', icon: 'defend' });
     s.say('clip', 'Улыбка — это щит. Слетает, когда она злится или болтает по телефону. Слушай, где зазвонит.');
     yield* s.boss(ref);
     s.clearMobs(); s.mood('win'); s.goal(''); s.cue('won');

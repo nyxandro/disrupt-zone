@@ -11,6 +11,8 @@ export class MenuScene {
   private path!: THREE.CatmullRomCurve3;
   private hero: CharacterView | null = null;
   private heroId = -1;
+  /** Видеокарта ещё собирает шейдер героя: показать его сейчас — значит заморозить страницу. */
+  private waits = false;
   private t = 0;
   private tauntAt = 2.5;
   private tauntStart = 0;
@@ -36,9 +38,10 @@ export class MenuScene {
     this.drop();
     this.heroId = id;
     this.hero = this.parts.createCharacter(id as HeroId, (id % 2) as TeamId);
-    this.parts.renderer.front.add(this.hero.rig.root);
-    // Новый герой сразу что-нибудь отмочит.
-    this.f.taunt = 0; this.tauntAt = this.t + 0.7;
+    const { root } = this.hero.rig, { renderer } = this.parts;
+    renderer.front.add(root);
+    renderer.upload(root); renderer.order(root, true);
+    this.waits = true;
   }
 
   frame(dt: number) {
@@ -56,6 +59,10 @@ export class MenuScene {
     renderer.frontCamera.quaternion.identity();
     const f = this.f;
     if (this.hero) {
+      const { root } = this.hero.rig;
+      if (this.waits) { root.visible = true; this.waits = !renderer.shaders.readyFor(root); root.visible = !this.waits; }
+      // Новый герой сразу что-нибудь отмочит.
+      if (this.waits) { f.taunt = 0; this.tauntAt = this.t + 0.7; }
       f.y = -1.32; f.z = -3.5;
       // Середина свободного места справа от панели меню.
       const half = Math.tan((renderer.frontCamera.fov * Math.PI) / 360) * -f.z * renderer.frontCamera.aspect;

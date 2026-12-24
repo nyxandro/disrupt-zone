@@ -32,7 +32,7 @@ export const fans: Section = {
 
     s.mood('fight');
     const pads = s.size > 1 ? ['spinN', 'spinS'] : ['spinN'];
-    s.goal('Раскрутить верхнюю турбину', { need: SPIN, hint: s.size > 1 ? 'Держите обе плиты сразу, остальные прикрывают' : 'Стой на плите и отстреливайся', at: s.size > 1 ? [spot(67, Y.ring, 13), spot(67, Y.ring, 31)] : spot(67, Y.ring, 13), icon: 'defend' });
+    s.goal('Раскрутить верхнюю турбину', { need: SPIN, hint: s.size > 2 ? 'Держите обе плиты сразу, третий прикрывает' : s.size > 1 ? 'Встаньте на обе плиты сразу и отстреливайтесь' : 'Стой на плите и отстреливайся', at: s.size > 1 ? [spot(67, Y.ring, 13), spot(67, Y.ring, 31)] : spot(67, Y.ring, 13), icon: 'defend' });
     s.say('director', 'Внимание. Кто-то использует вентилятор не по назначению. Высылаю назначение.');
     const raid = s.wave([{ kind: 'virus', n: 3, at: [[62, Y.ring, 15.8], [74, Y.ring, 12], [61, Y.ring, 31]], how: 'drop' }, { kind: 'drone', n: 2, at: [[56, 15, 23], [82, 15, 23]] }, { kind: 'cables:cord', n: 3, at: [[74, Y.ring, 26], [60, Y.ring, 10], [74, Y.ring, 32]] }], { every: 2.2 });
     s.go(herd(s, [67, Y.ring + 3, 23], [67, Y.ring, 10.4]));

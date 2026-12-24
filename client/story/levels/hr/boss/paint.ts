@@ -1,10 +1,13 @@
 /** Краски и приёмы лепки Генеральной: общее для мундира, головы и кистей. */
 import * as THREE from 'three';
+import { BOSS_K } from '../../../../../shared/story/levels/hr/mobs';
 import { clamp01 } from '../../../../gfx/kit';
 import type { Look } from '../../../mobs/people/sculpt';
 import { grid, type HeadShape } from '../../../mobs/people/shapes';
 
 export const SUIT = '#ff4f92', SUIT_DARK = '#c92d6e', PIPING = '#ffc65a', SKIN = '#ffd0ac', LIPS = '#ff1f62';
+/** Пятна, сияние, разлёт бумаг и мелочь на столе подобраны для роста 15 м; дальше растут вместе с ней. */
+export const GROWN = BOSS_K / 7.5;
 export type P2 = readonly [number, number];
 
 /** Лоскут по поверхности: углы снизу слева, снизу справа, сверху слева, сверху справа — как видит зритель спереди. */

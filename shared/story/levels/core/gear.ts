@@ -67,7 +67,7 @@ export const CORE_LINKS: Link[] = [
 const at = (kind: PickupSpot['kind'], x: number, y: number, z: number): PickupSpot => ({ kind, x, y, z });
 export const CORE_PICKUPS: PickupSpot[] = [
   at('ammo', -5.4, Y.boot, 90), at('coffee', 8, Y.boot, 87.4), at('ammo', 4.6, Y.boot, 52.6), at('doshik', -10.4, 1.5, 38.2), at('energy', 9.8, 1.1, 47.2), at('doshik', 9.6, Y.boot, 38.4),
-  at('ammo', 39, Y.boot, 44.6), at('shawarma', 35.8, Y.slop + 0.8, -6), at('ammo', 30.4, Y.slop, 1.6), at('coffee', 32.4, Y.slopC, -16.4), at('energy', 12.4, Y.roof, -20.4), at('ammo', 8, Y.roof, -22.6),
+  at('ammo', 39, Y.boot, 44.6), at('shawarma', 35.8, Y.slop + 0.8, -6), at('ammo', 30.4, Y.slop, 1.6), at('coffee', 28.2, Y.slopC, -14.9), at('energy', 12.4, Y.roof, -20.4), at('ammo', 8, Y.roof, -22.6),
   at('doshik', -28, Y.cloudC, -10.8), at('ammo', -34.4, Y.cloudC, -16.4),
   at('ammo', -40.4, Y.wall, -23.6), at('shawarma', -19.6, Y.wall, -23.6), at('doshik', -37.4, Y.wall, -40.8), at('ammo', -22.4, Y.wall, -40.8), at('doshik', -40.6, Y.wall, -55.4), at('ammo', -20, Y.wall, -57.2),
   at('ammo', -9.6, Y.meet, -52), at('ammo', 17.6, Y.meet, -56.4), at('doshik', 4, Y.meet + 0.92, -54), at('shawarma', 14.4, Y.meet, -61), at('coffee', -6.6, Y.meet, -62.4),

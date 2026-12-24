@@ -32,8 +32,8 @@ export const BOSS = {
   OFFENDED: 13,
 } as const;
 
-/** Во сколько раз она больше человека: 15 метров с причёской. */
-export const BOSS_K = 7.5;
+/** Во сколько раз она больше человека: 25 метров с причёской, под самый потолок кабинета. */
+export const BOSS_K = 12;
 /** Поза p0..p7 записана для роста вшестеро больше человека; столько метров мира в одном метре позы. */
 export const BOSS_U = 6, BOSS_Z = BOSS_K / BOSS_U;
 /** Рост суставов на модели обычного размера, м; с ними же лепится тело (client/story/levels/hr/boss). */
@@ -49,7 +49,7 @@ const NECK = (BOSS_FRAME.neck - BOSS_FRAME.hips) * BOSS_U, HIPS = BOSS_FRAME.hip
 export const HR_MOBS: readonly MobDef[] = [
   {
     key: 'hr:boss', name: 'Генеральная Эйчарица', title: 'Улыбается, пока увольняет', boss: true,
-    hp: 4400, half: 1.9, height: 15, move: 'script', speed: 3, traits: ['shy'], loot: 0, top: 16,
+    hp: 4400, half: 3, height: 25, move: 'script', speed: 3, traits: ['shy'], loot: 0, top: 26,
     parts: (m, out: HitPart[]) => {
       const from = out.length;
       const c = Math.cos(m.p1), s = Math.sin(m.p1), hy = HIPS + m.p0, at = (up: number): readonly [number, number, number] => [m.p2 * (0.4 + (0.6 * up) / NECK), hy + up * c, -up * s];

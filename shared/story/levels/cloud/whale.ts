@@ -1,7 +1,9 @@
 /**
  * Кит-дирижабль «Счёт за облако». Чистая геометрия позы: по одним и тем же числам p0..p7 сервер считает попадания, а клиент ставит модель.
- * Система моба: нос в -Z, y = 0 — брюхо; длина 30 м, рост вместе с баком 19 м. На спине — палуба (y 9.5) под баком на стойках.
+ * Система моба: нос в -Z, y = 0 — брюхо; по выкройке длина 30 м, рост вместе с баком 19 м. На спине — палуба (y 9.5) под баком на стойках.
+ * В мире всё это в BIG раз больше: увеличивает posed, а у картинки — масштаб корня.
  */
+import { BIG } from './spots';
 import { MOB, type HitPart, type MobDef, type MobPose } from '../../mobs';
 
 /** Что делает. */
@@ -23,17 +25,17 @@ export const TANK = { y: 15.9, z: -0.4, rx: 3.5, ry: 3.2, rz: 9.4 } as const;
 /** Верх палубы над брюхом. */
 export const DECK_Y = 9.5;
 
-/** Точку тела — через крен и тангаж. */
+/** Точку выкройки — через крен и тангаж в метры мира от корня моба. */
 export function posed(m: { p1: number; pitch: number }, x: number, y: number, z: number, o: Spot3): Spot3 {
   const cr = Math.cos(m.p1), sr = Math.sin(m.p1), cp = Math.cos(m.pitch), sp = Math.sin(m.pitch), dy = y - AXIS_Y;
   const rx = x * cr - dy * sr, ry = x * sr + dy * cr;
-  o.x = rx; o.y = AXIS_Y + ry * cp - z * sp; o.z = ry * sp + z * cp;
+  o.x = rx * BIG; o.y = (AXIS_Y + ry * cp - z * sp) * BIG; o.z = (ry * sp + z * cp) * BIG;
   return o;
 }
 const s: Spot3 = { x: 0, y: 0, z: 0 };
 function parts(m: MobPose, out: HitPart[]): void {
   const dead = Math.round(m.p2), open = (m.flags & MOB.OPEN) !== 0;
-  const ball = (x: number, y: number, z: number, r: number, mult: number, name: string, crit = false) => { posed(m, x, y, z, s); out.push({ x: s.x, y: s.y, z: s.z, r, mult, name, ...(crit ? { crit } : {}) }); };
+  const ball = (x: number, y: number, z: number, r: number, mult: number, name: string, crit = false) => { posed(m, x, y, z, s); out.push({ x: s.x, y: s.y, z: s.z, r: r * BIG, mult, name, ...(crit ? { crit } : {}) }); };
   for (let n = 0; n < 3; n++) if (!(dead >> n & 1)) ball(ENGINES[n][0], ENGINES[n][1], ENGINES[n][2], ENGINE_R, 1.15, `engine${n}`, true);
   // Глаза закрыты броневеками, пока кита не оглушили; в открытую пасть тоже больно.
   for (let n = 0; n < 2; n++) ball(EYES[n][0], EYES[n][1], EYES[n][2], open ? 1.25 : 0.9, open ? 1.9 : 0.3, `eye${n}`, true);
@@ -43,7 +45,7 @@ function parts(m: MobPose, out: HitPart[]): void {
 }
 
 export const WHALE: MobDef = {
-  key: 'cloud:bill', name: 'Счёт за облако', title: 'Списывается автоматически', boss: true, hp: 5400, half: 4.4, height: 12, move: 'script', speed: 9,
-  traits: ['shy'], parts, loot: 0, top: 21,
+  key: 'cloud:bill', name: 'Счёт за облако', title: 'Списывается автоматически', boss: true, hp: 5400, half: 4.4 * BIG, height: 12 * BIG, move: 'script', speed: 9,
+  traits: ['shy'], parts, loot: 0, top: 21 * BIG,
   lines: { attack: ['С вас причитается!', 'Перерасход трафика!', 'Вы дышали сверх лимита!', 'Тариф изменён задним числом!'], death: ['Недостаточно… средств…'] },
 };

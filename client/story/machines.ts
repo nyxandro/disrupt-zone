@@ -85,6 +85,8 @@ export class Machines {
     });
     for (const u of level.uses) this.put('use', u.id, u.look, (look) => { const l = lookOf('use', USES, u.id, look); return buildUse(s, u, l.make, l.note, story); }, () => ({
       at: v3(u.x, u.y, u.z), yaw: (u.rot ?? 0) * (Math.PI / 2),
+      // Уроненный груз лежит там, где стоит его метка: другого адреса у него нет.
+      ...(u.kind === 'item' && { move: (o: THREE.Object3D) => { const p = this.story?.marks.get(`use:${u.id}`) ?? u; o.position.set(p.x, p.y, p.z); } }),
       k: () => { const q = this.story?.uses.get(u.id); return !q ? 0 : q.done ? 1 : q.live ? 0.1 + 0.9 * (q.k / 100) : 0; },
     }));
     parts.seal(SLABS);

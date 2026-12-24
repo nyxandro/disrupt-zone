@@ -18,7 +18,7 @@ export const USES: UseSpot[] = [
   { id: 'a_open', kind: 'button', x: -38.6, y: 5, z: 17.2, rot: 3, prompt: 'Отключить турникеты', look: 'button:ТУРНИКЕТЫ' },
   { id: 'b_next', kind: 'hold', x: -49, y: 0, z: -14.2, rot: 0, prompt: 'Листать очередь', seconds: 24, look: 'terminal:СЛЕДУЮЩИЙ!' },
   { id: 'b_lever', kind: 'lever', x: -60.2, y: 0, z: -36.4, rot: 0, prompt: 'Держать дверь', look: 'lever:ДВЕРЬ' },
-  { id: 'b_lock', kind: 'button', x: -41, y: 0, z: -36.8, rot: 0, prompt: 'Заклинить дверь стулом', look: 'button:ЗАКЛИНИТЬ' },
+  { id: 'b_lock', kind: 'button', x: -41, y: 0, z: -36.8, rot: 0, prompt: 'Подпереть дверь стулом', look: 'button:ЗАКЛИНИТЬ' },
   { id: 'c_stop', kind: 'lever', x: -18.8, y: 0, z: -19, rot: 3, prompt: 'Придержать штампы', look: 'lever:СТОП-ШТАМП' },
   { id: 'c_file', kind: 'item', x: 14.6, y: 0.8, z: -24, rot: 3, prompt: 'Взять личное дело', look: 'dossier' },
   { id: 'c_scan', kind: 'socket', x: -20.4, y: 0, z: -11.6, rot: 2, prompt: 'Вставить личное дело', reach: 2.4, look: 'scanner' },
@@ -34,9 +34,9 @@ export const LINKS: Link[] = [{ from: [-14, 15, 11], to: [-3, 15, 11], by: 'move
 
 export const PICKUPS: PickupSpot[] = [
   { kind: 'coffee', x: -36, y: 5, z: 26 }, { kind: 'ammo', x: -46.6, y: 0, z: 12 },
-  { kind: 'ammo', x: -53.2, y: 0, z: -13.2 }, { kind: 'doshik', x: -33.4, y: 0, z: 1.2 }, { kind: 'coffee', x: -64, y: 0, z: -26 },
-  { kind: 'ammo', x: -23.6, y: 0, z: -29.4 }, { kind: 'shawarma', x: 10.2, y: 0, z: -32 },
-  { kind: 'ammo', x: -20, y: 0, z: -5 }, { kind: 'shawarma', x: -28, y: 5, z: 24 }, { kind: 'energy', x: 10, y: 10, z: 5 },
+  { kind: 'ammo', x: -53.2, y: 0, z: -13.2 }, { kind: 'doshik', x: -33.4, y: 0, z: 1.2 }, { kind: 'coffee', x: -64, y: 0, z: -26 }, { kind: 'ammo', x: -38, y: 0, z: -20 },
+  { kind: 'ammo', x: -23.6, y: 0, z: -29.4 }, { kind: 'shawarma', x: 10.2, y: 0, z: -32 }, { kind: 'ammo', x: 7.6, y: 0, z: -20.6 },
+  { kind: 'ammo', x: -20, y: 0, z: -5 }, { kind: 'shawarma', x: -28, y: 5, z: 24 }, { kind: 'ammo', x: -28, y: 5, z: -2 }, { kind: 'energy', x: 10, y: 10, z: 5 }, { kind: 'ammo', x: 10, y: 10, z: 21 },
   { kind: 'ammo', x: 10.2, y: 15, z: 16.4 }, { kind: 'shawarma', x: 6, y: 15, z: 16.4 }, { kind: 'ammo', x: 15, y: 15, z: 25 }, { kind: 'doshik', x: 15, y: 15, z: -3 }, { kind: 'energy', x: 21, y: 15, z: 27.6 },
 ];
 

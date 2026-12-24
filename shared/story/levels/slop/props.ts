@@ -53,7 +53,7 @@ const FIXED: PropPlacement[] = [
   ]),
   ...HOUSES.map((h): PropPlacement => ({ kind: 'slop:house', x: h.x, y: H.houses, z: h.z, rot: h.rot })),
   ...on(H.houses, [
-    ['sign', -6.4, 27, { yaw: -1.1, v: 4 }], ['fruit', -17.4, 28, { v: 2 }], ['stump', -28, 25.6], ['bench', -29.4, 17, { rot: 1 }], ['clock', -18.2, 15.4, { v: 2 }], ['loaf', -16, 24.6, { rot: 3, v: 3 }], ['lamp', -24.5, 25.2, { v: 0 }], ['lamp', -17.6, 18.8, { v: 1 }],
+    ['sign', -6.4, 27, { yaw: -1.1, v: 4 }], ['fruit', -17.4, 28, { v: 2 }], ['stump', -28, 25.6], ['bench', -29.4, 17, { rot: 1 }], ['easel', -18.2, 15.4, { rot: 2, v: 1 }], ['loaf', -16, 24.6, { rot: 3, v: 3 }], ['lamp', -24.5, 25.2, { v: 0 }], ['lamp', -17.6, 18.8, { v: 1 }],
     ['treeBig', -35, 30, { v: 1 }], ['treeBig', -34, 13, { v: 2 }], ['shroomBig', -18.6, 9.2, { v: 2 }], ['easel', -8, 19.4, { rot: 1, v: 2 }],
   ]),
   ...on(H.bank, [['sign', -30.6, -8.6, { yaw: 0.4, v: 5 }], ['treeBig', -34, -5, { v: 0 }], ['bench', -29.6, -0.6, { rot: 2 }], ['rock', -23.4, -2.6, { v: 0 }], ['lamp', -21.6, -9.8, { v: 2 }]]),

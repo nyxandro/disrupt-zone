@@ -3,12 +3,11 @@
  * Грань режется по соседям (закрытое выбрасывается) и по общей мировой сетке, поэтому у соседних кусков
  * совпадают вершины и не бывает щелей.
  */
-import * as THREE from 'three';
-import type { MapDef, SurfaceMat } from '../../shared/maps/types';
-import type { ExtraSkin } from './skins/types';
-import type { Baker } from './bake';
+import { Color } from 'three';
+import type { SurfaceMat } from '../../shared/maps/types';
+import type { ExtraSkin, Sides } from './skins/types';
+import type { BakeMap, Baker } from './bake';
 import type { MapLook } from './looks/types';
-import { sidesOf } from './surfaces';
 
 /** Внешний вид грани: у пола, стены и верха один и тот же материал карты выглядит по-разному. */
 export type SkinId = SurfaceMat | 'tileWall' | 'darkCeiling' | 'roof' | ExtraSkin;
@@ -17,8 +16,12 @@ export interface SkinScale { u: number; v: number }
 const EPS = 1e-4;
 const see = (m: SurfaceMat) => m !== 'glass' && m !== 'window' && m !== 'clip';
 
-function skinFor(mat: SurfaceMat, axis: number, sign: number, y: number): SkinId {
-  const own = sidesOf(mat);
+export type SidesOf = (m: SurfaceMat) => Sides[SurfaceMat];
+/** Все виды грани, какие может дать материал карты: их размеры узнаём до счёта. */
+export function skinsOf(mat: SurfaceMat, own: Sides[SurfaceMat]): SkinId[] {
+  return see(mat) ? [mat, 'trim', 'roof', 'darkCeiling', 'tileWall', ...(own?.top ? [own.top] : []), ...(own?.bottom ? [own.bottom] : [])] : [];
+}
+function skinFor(own: Sides[SurfaceMat], mat: SurfaceMat, axis: number, sign: number, y: number): SkinId {
   if (own) return (axis === 1 ? (sign > 0 ? own.top : own.bottom) : undefined) ?? mat;
   if (axis === 1) {
     if (sign > 0 && y > 3 && (mat === 'ceiling' || mat === 'wallDark')) return 'roof';
@@ -44,7 +47,7 @@ export const chunker = (cuts: MapLook['cuts']): ChunkOf => {
 };
 
 interface Face { axis: number; A: number; B: number; p: number; n: number[]; us: number[]; vs: number[]; open: Uint8Array; at(i: number, j: number): number }
-const tint = new THREE.Color();
+const tint = new Color();
 /** Свет в узлах грани; после замера соседние узлы одного открытого куска усредняются, чтобы убрать крап от малого числа лучей. */
 function bakeGrid(baker: Baker, { axis, A, B, p, n, us, vs, open, at }: Face): Float32Array {
   const nu = us.length, nv = vs.length, used = new Uint8Array(nu * nv);
@@ -73,9 +76,10 @@ function bakeGrid(baker: Baker, { axis, A, B, p, n, us, vs, open, at }: Face): F
   return raw;
 }
 
-export interface BlockMesh { skin: SkinId; geometry: THREE.BufferGeometry }
+/** Готовая сетка одного покрытия простыми массивами: считается и в фоновом потоке. */
+export interface BlockMesh { skin: SkinId; pos: Float32Array; nor: Float32Array; uv: Float32Array; col: Float32Array; idx: Uint32Array }
 
-export function buildBlocks(map: MapDef, baker: Baker, scaleOf: (s: SkinId) => SkinScale, step: number, chunkOf: ChunkOf): BlockMesh[] {
+export function buildBlocks(map: BakeMap, baker: Baker, sidesOf: SidesOf, scaleOf: (s: SkinId) => SkinScale, step: number, chunkOf: ChunkOf): BlockMesh[] {
   const buckets = new Map<string, { skin: SkinId; b: Bucket }>();
   const { min: lo, max: hi } = map.bounds;
   const boxes = map.boxes;
@@ -112,7 +116,7 @@ export function buildBlocks(map: MapDef, baker: Baker, scaleOf: (s: SkinId) => S
         const cu = (us[i] + us[i + 1]) / 2, cv = (vs[j] + vs[j + 1]) / 2;
         if (!cover.some((c) => cu > c[0] && cu < c[1] && cv > c[2] && cv < c[3])) open[at(i, j)] = 1;
       }
-      const skin = skinFor(box.mat, axis, sign, p), sc = scaleOf(skin);
+      const skin = skinFor(sidesOf(box.mat), box.mat, axis, sign, p), sc = scaleOf(skin);
       const n = [0, 0, 0]; n[axis] = sign;
       const light = bakeGrid(baker, { axis, A, B, p, n, us, vs, open, at });
       const ids = new Map<string, Map<number, number>>();
@@ -141,13 +145,7 @@ export function buildBlocks(map: MapDef, baker: Baker, scaleOf: (s: SkinId) => S
       }
     }
   }
-  return [...buckets.values()].map(({ skin, b }) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.setIndex(b.idx);
-    return { skin, geometry: g };
-  });
+  return [...buckets.values()].map(({ skin, b }) => ({
+    skin, pos: Float32Array.from(b.pos), nor: Float32Array.from(b.nor), uv: Float32Array.from(b.uv), col: Float32Array.from(b.col), idx: Uint32Array.from(b.idx),
+  }));
 }

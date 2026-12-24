@@ -61,6 +61,8 @@ export function buildDroid(b: ArmBuilder, digits: readonly Digit[], accent: stri
   b.add(new THREE.SphereGeometry(0.0178, 10, 6), '#8d97a5', 0, 0, 0.004, foreBind, STEEL);
   b.add(bellows(0.0212, 0.0172, 0.0122, 0.034, 3), DARK, 0, 0, 0, foreBind, RUB);
   for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.6, x = Math.cos(a) * 0.0232, y = Math.sin(a) * 0.0245; b.add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.044, 6), '#aab4c2', x, y, 0.018, foreBind, { rx: Math.PI / 2, ...STEEL }); b.add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.017, 7), MID, x, y, 0.033, onFore, { rx: Math.PI / 2, ...CORE }); }
+  // Резиновая воронка от гармошки к колоколу: на согнутом запястье заглядываешь прямо внутрь
+  b.add(latheZ([[0.036, 0.0475], [0.0315, 0.0445], [0.0255, 0.0385], [0.018, 0.0325]], 14), DARK, 0, 0, 0, onFore, RUB);
   // Колокол предплечья: раструбом к кисти, изнутри светится
   tube(b, [{ z: 0.062, r: 0.029, v: 0.03, ao: 0.35 }, { z: 0.043, r: 0.0375, v: 0.04, ao: 0.6 }, { z: 0.041, r: 0.0395, v: 0.041 }, { z: 0.0435, r: 0.0415, v: 0.0435 }, { z: 0.056, r: 0.0422 }, { z: 0.09, r: 0.0405 }, { z: 0.15, r: 0.0357 }, { z: 0.215, r: 0.0318 }, { z: 0.219, r: 0.029, ao: 0.6 }], { seg: 18, flat: 0.92 });
   b.add(ring(0.0438, 0.0395, 0.0052, 18), accent, 0, 0, 0.0605, onFore, { sx: 0.92, glow: 1.9 });

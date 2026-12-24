@@ -7,18 +7,18 @@ import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { MOB, mobPoint } from '../../../../shared/story/mobs';
 import { BOSS, BOSS_Z } from '../../../../shared/story/levels/hr/mobs';
-import { DESK, OFFICE, SLABS } from '../../../../shared/story/levels/hr/plan';
+import { DESK, OFFICE, SEAT_X, SLABS } from '../../../../shared/story/levels/hr/plan';
 import type { Flow, MobBody, MobBrain, MobRef, Stage } from '../../api';
 import { SIGNAL } from '../../mobs/signals';
 
 const FLOOR = OFFICE.y + 0.02, MID = OFFICE.cz;
-export const SEAT: V3 = [53.6, OFFICE.y, MID];
+export const SEAT: V3 = [SEAT_X, OFFICE.y, MID];
 /** Лицом на запад, к двери. */
 export const FACING = Math.PI / 2;
 /** Высота столешницы над полом в метрах позы. */
 const TABLE = (DESK.y - OFFICE.y) / BOSS_Z;
-/** Насколько опущен таз сидя и стоя у стола; где стоит в третьей фазе. */
-const SIT = -1.75, STAND = -0.25, FRONT_X = 45;
+/** Насколько опущен таз сидя и стоя у стола; где стоит в третьей фазе и во второй: встав, подступает к столу. */
+const SIT = -1.75, STAND = -0.25, FRONT_X = 45, STAND_X = 52;
 const PHONES = ['e_phone0', 'e_phone1', 'e_phone2'] as const;
 /** Сколько улыбается между звонками, сколько болтает и сколько держать трубки вместе. */
 const SMILE = [0, 9, 8, 7.5] as const, CHAT = [0, 9.5, 9, 7.5] as const, LINK = 1;
@@ -112,14 +112,14 @@ export class BossBrain implements MobBrain {
     const can: Move[] = this.phase === 1 ? ['stamp', 'stamp', 'folders', 'heel', 'lanes'] : this.phase === 2 ? ['stamp', 'lanes', 'folders', 'heel', 'heel'] : ['stamp', 'slam', 'slam', 'heel', 'storm', 'folders'];
     this.crew = this.crew.filter((x) => x.alive);
     if (this.crew.length === 0 && s.tick > this.crewAt && this.mode === 'smile') can.push('summon', 'summon', 'summon');
-    const near = s.squad.some((p) => Math.hypot(p.x - m.s.x, p.z - m.s.z) < 15), pool = can.filter((x) => x !== this.last && (x !== 'slam' || near));
+    const near = s.squad.some((p) => Math.hypot(p.x - m.s.x, p.z - m.s.z) < 21), pool = can.filter((x) => x !== this.last && (x !== 'slam' || near));
     this.move = this.last = pool[Math.floor(s.rnd() * pool.length)]; this.step = 0;
     s.act(m, { stamp: BOSS.STAMP, lanes: BOSS.SWEEP, folders: BOSS.FOLDERS, heel: BOSS.HEEL, summon: BOSS.SUMMON, storm: BOSS.STORM, slam: BOSS.STAMP }[this.move]);
     s.emote(m, this.move);
   }
   private rest(m: MobBody, s: Stage, seconds: number): void {
     const calm = this.mode === 'ring' ? 1.35 : 1;
-    this.move = ''; this.cd = sec(seconds * calm * ([1.35, 1, 0.8] as const)[s.hard] * ([0, 1.3, 1.2, 1.35] as const)[this.phase]); s.act(m, this.mode === 'ring' ? BOSS.RING : BOSS.IDLE);
+    this.move = ''; this.cd = sec(seconds * calm * ([1.35, 1, 0.9] as const)[s.hard] * ([0, 1.3, 1.2, 1.35] as const)[this.phase]); s.act(m, this.mode === 'ring' ? BOSS.RING : BOSS.IDLE);
   }
   private drop(m: MobBody, s: Stage): void { this.move = ''; s.emote(m, 'stop'); }
   private quote(m: MobBody, s: Stage, chance: number, what: string): void { const l = m.def.lines!.attack!; if (s.rnd() < chance) s.emote(m, what, { line: l[Math.floor(s.rnd() * l.length)] }); }
@@ -195,9 +195,9 @@ export class BossBrain implements MobBrain {
   private slam(m: MobBody, s: Stage): void {
     const t = m.actT, foe = s.nearest(m.s.x, m.s.y, m.s.z);
     if (t === 1 && foe) {
-      const d = Math.min(10.6, Math.max(4.4, Math.hypot(foe.x - m.s.x, foe.z - m.s.z))), a = Math.atan2(foe.x - m.s.x, foe.z - m.s.z);
+      const d = Math.min(16, Math.max(7, Math.hypot(foe.x - m.s.x, foe.z - m.s.z))), a = Math.atan2(foe.x - m.s.x, foe.z - m.s.z);
       this.mark = [m.s.x + Math.sin(a) * d, FLOOR, m.s.z + Math.cos(a) * d];
-      s.strike({ shape: 'circle', at: this.mark, r: 4.3, delay: 1, dmg: 19, push: 7, up: 6, look: 'stamp', by: m, then: () => { s.emote(m, 'thump', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 4, r2: 15, delay: 0, life: 1.3, dmg: 10, push: 4, up: 4.5, look: 'shock', by: m }); } });
+      s.strike({ shape: 'circle', at: this.mark, r: 4.8, delay: 1.1, dmg: 16, push: 7, up: 6, look: 'stamp', by: m, then: () => { s.emote(m, 'thump', { p: this.mark }); s.strike({ shape: 'ring', at: this.mark, r: 4.6, r2: 17, delay: 0, life: 1.4, dmg: 8, push: 4, up: 4.5, look: 'shock', by: m }); } });
     }
     const dx = this.mark[0] - m.s.x, dz = this.mark[2] - m.s.z, c = Math.cos(m.s.yaw), q = Math.sin(m.s.yaw), lx = (dx * c - dz * q) / BOSS_Z, lz = (dx * q + dz * c) / BOSS_Z;
     if (t < 40) { this.lean = 0; this.hips = STAND + 0.3; this.reach([lx * 0.4 + 1.6, 10.4, -1.4], 9); } else { this.lean = 0.85; this.hips = -1.7; this.reach([lx, 1.7, Math.max(-8.4, lz)], 30); }
@@ -243,7 +243,7 @@ export class BossBrain implements MobBrain {
     s.act(m, BOSS.ANGRY); s.emote(m, 'hang', { line: HUNG[this.calls % HUNG.length] });
     // После каждого разговора с её стола сваливается перекус.
     s.drop('doshik', [24, OFFICE.y + 1, this.calls % 2 ? 2 : 20]);
-    s.goal('Увернись и жди звонка', { hint: this.phase === 3 ? 'Улыбка треснула: теперь пули берут её всегда' : 'Пока она улыбается, пули не берут. Осмей её — сорвётся', icon: 'defend' });
+    s.goal('Увернись и жди звонка', { hint: this.phase === 3 ? 'Улыбка треснула: теперь пули берут её всегда' : 'Улыбку пули не берут. Осмей её вблизи (T) — сорвётся', icon: 'defend' });
     s.strike({ shape: 'ring', at: [this.phase === 3 ? m.s.x - 2 : DESK.x0 - 1, FLOOR, MID], r: 1.5, r2: 40, delay: 1.1, life: 3.4, dmg: 9, push: 4, up: 5, look: 'shock', by: m });
   }
 
@@ -263,15 +263,15 @@ export class BossBrain implements MobBrain {
   private *rise(m: MobBody, s: Stage): Flow {
     s.say('hr', 'Так. Значит, по-хорошему вы не увольняетесь.');
     this.left = [-3, -3]; this.reach([3, 4.6, -3], 5);
-    yield* this.film(m, s, { from: [28, 17, 3], to: [32, 19, 7], look: [53, 24.5, 11], seconds: 4.4, title: 'ВТОРОЙ ЭТАП', sub: 'Стресс-интервью' }, (n) => {
+    yield* this.film(m, s, { from: [22, 16.8, 2], to: [27, 18.4, 6], look: [52, 28.5, 11], seconds: 4.4, title: 'ВТОРОЙ ЭТАП', sub: 'Стресс-интервью' }, (n) => {
       if (n === 20) { this.lean = 0.6; s.cue('chair', { n: 1 }); }
-      if (n > 40) this.hips = STAND; if (n === 90) { this.lean = 0.15; this.reach([4, 9.4, -2], 7); s.emote(m, 'yell'); }
+      if (n > 40) { this.hips = STAND; s.glide(m, [STAND_X, OFFICE.y, MID], 1.6); } if (n === 90) { this.lean = 0.15; this.reach([4, 9.4, -2], 7); s.emote(m, 'yell'); }
     });
     this.settle(m, s, 5);
   }
   private *flip(m: MobBody, s: Stage): Flow {
     s.say('hr', 'Кем вы видите себя через пять минут?! ПОД СТОЛОМ!'); this.lean = 0.75; this.hips = -1.2; this.left = [-3.2, -3]; this.reach([3.2, 3.3, -3], 8);
-    yield* this.film(m, s, { from: [26, 18.6, 1], to: [21, 21, 4], look: [48, 20.5, 11], seconds: 4.6, title: 'ФИНАЛЬНЫЙ ЭТАП', sub: 'Переговоры перевернулись' }, (n) => {
+    yield* this.film(m, s, { from: [24, 17.6, 0], to: [18, 21, 3], look: [49, 26.5, 11], seconds: 4.6, title: 'ФИНАЛЬНЫЙ ЭТАП', sub: 'Переговоры перевернулись' }, (n) => {
       if (n < 78) { this.sway = n % 12 < 6 ? 0.35 : -0.35; return; }
       if (n === 78) { s.set('desk', true); s.emote(m, 'flip'); this.lean = -0.3; this.hips = STAND; this.sway = 0; this.reach([4, 10.4, -2], 16); this.left = [-4.4, -3.6]; }
       if (n === 150) { s.emote(m, 'crash'); this.lean = 0.2; }

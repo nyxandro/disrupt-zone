@@ -1,10 +1,10 @@
 /** Рулетка размером с зал: колесо несёт, шарик катится, сектора бьют током. Остановить тремя тормозами. */
 import type { V3 } from '../../../../shared/protocol';
 import { MOB } from '../../../../shared/story/mobs';
-import { SPIN, WHEEL } from '../../../../shared/story/levels/vc/layout';
+import { LASERS, SPIN, WHEEL } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, Section, Stage } from '../../api';
-import { crank, mop } from './kit';
+import { crank, gather, mop } from './kit';
 
 const { x: X, z: Z, y: Y, r: R, hub, sectors: N } = WHEEL, SLICE = (Math.PI * 2) / N;
 const BRAKES: V3[] = [[X, Y + 1.2, Z - 21.4], [X + 21.4, Y + 1.2, Z], [X, Y + 1.2, Z + 21.4]];
@@ -52,7 +52,7 @@ export const wheel: Section = {
     s.mood('explore'); s.set('c_exit', true);
     s.say('director', 'Колесо остановлено. Выигрыш автоматически переведён в хранилище. Доступ закрыт. Всего доброго.');
     s.goal('В хранилище', { at: [20.4, 1.4, 7], hint: 'Подъём — у дальней террасы' });
-    yield* s.reach({ box: [17.4, -0.2, 4.4, 24, 4, 14] });
+    yield* gather(s, { box: [17.4, -0.2, 4.4, 24, 4, 14] }, { box: [LASERS.x0, -0.2, LASERS.z0, LASERS.x1, 5, LASERS.z1] });
   },
 };
 

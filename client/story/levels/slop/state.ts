@@ -14,6 +14,8 @@ export interface SlopState {
   bad: Map<number, number>;
   /** Где лежит сид, если его роняли. */
   seedAt: V3 | null;
+  /** Сид посажен, но гриб пока стесняется раскрыться. */
+  bud: boolean;
   /** Видна ли рука на горизонте: босса ещё нет. */
   far: boolean;
   /** Насколько дотянули лишний палец, 0..1. */
@@ -25,6 +27,6 @@ export interface SlopState {
 const all = new WeakMap<LevelScene, SlopState>();
 export function stateOf(s: LevelScene): SlopState {
   let q = all.get(s);
-  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), seedAt: null, far: true, rip: 0, t: 0, eye: new THREE.Vector3(NaN, NaN, NaN) }));
+  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), seedAt: null, bud: false, far: true, rip: 0, t: 0, eye: new THREE.Vector3(NaN, NaN, NaN) }));
   return q;
 }

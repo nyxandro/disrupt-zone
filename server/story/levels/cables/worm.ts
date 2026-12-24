@@ -6,7 +6,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { ARENA, DECKS } from '../../../../shared/story/levels/cables/spots';
-import { ARCH_LENGTH, ARCH_TOP, COIL_LENGTH, LENGTH, ORBIT_LENGTH, PATH, PLUGS, WORM, segAt, wormMouth, wormPoint } from '../../../../shared/story/levels/cables/worm';
+import { ARCH_TOP, COIL_LENGTH, ORBIT_LENGTH, PATH, PLUGS, PLUG_OUT, REAL_LENGTH, WORM, segAt, wormBelly, wormMouth, wormPoint } from '../../../../shared/story/levels/cables/worm';
 import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, MobBrain, Stage } from '../../api';
 import { sec } from '../../mobs/kit';
@@ -15,11 +15,16 @@ const DT = 1 / 60, TURN = Math.PI * 2;
 const ZAPS = DECKS.map((_, i) => `zap${i}`), COOL = ['cool0', 'cool1', 'cool2'];
 /** Доли здоровья, на которых начинаются вторая и третья фазы. */
 const NEXT = [0.68, 0.36, 0] as const;
+/** До какой фазы отряд уже доходил: после гибели бой продолжается с неё, а не с начала. */
+const reached = new WeakMap<Stage, number>();
+/** Фаза, с которой начинать, и доля здоровья в её начале. */
+export const wormFrom = (s: Stage): { phase: number; left: number } => { const phase = reached.get(s) ?? 1; return { phase, left: phase > 1 ? NEXT[phase - 2] : 1 }; };
 const ALL_PLUGS = (1 << PLUGS.length) - 1;
 const angle = (x: number, z: number) => Math.atan2(z - ARENA.z, x - ARENA.x);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-/** Одиночку никто не поднимет и не прикроет, поэтому бьют его слабее. */
-const pain = (s: Stage, v: number): number => Math.round(v * (s.size === 1 ? 0.6 : 1));
+/** Одиночку никто не поднимет и не прикроет, двоим за рубильниками прикрывать друг друга некогда: бьют их слабее. */
+const PAIN = [1, 0.6, 0.8, 1] as const;
+const pain = (s: Stage, v: number): number => Math.round(v * PAIN[Math.min(3, s.size)]);
 /** Азимуты площадок и мостиков между ними. */
 const SIDE = DECKS.map((d) => angle(d.x, d.z));
 /** На какой площадке стоит точка; -1 — в воздухе или на мостике. */
@@ -27,6 +32,7 @@ const deckOf = (x: number, z: number): number => DECKS.findIndex((d) => Math.abs
 
 export class Worm implements MobBrain {
   phase = 1;
+  private fresh = true;
   private play: Flow | null = null;
   /** Полоска дошла до порога: доиграть приём и перейти к следующей фазе. */
   private due = false;
@@ -35,6 +41,7 @@ export class Worm implements MobBrain {
   private spoken = new Set<string>();
 
   tick(m: MobBody, s: Stage): void {
+    if (this.fresh) { this.fresh = false; const { phase } = wormFrom(s); if (phase > 1) { this.phase = phase - 1; this.due = true; } }
     this.play ??= this.act(m, s);
     if (this.play.next().done) this.play = null;
   }
@@ -68,17 +75,19 @@ export class Worm implements MobBrain {
 
   /** Дуга над площадкой: круг показывает, куда ударит пастью. Во второй фазе его можно заморозить прямо над головой. */
   private *arch(m: MobBody, s: Stage, i: number): Flow {
-    const p = m.s, d = DECKS[i], speed = 14 + this.phase * 1.5, lead = 1.9;
+    const p = m.s, d = DECKS[i], lead = 1.9;
+    let speed = 15.5 + this.phase * 1.5;
     this.shut(m, s);
     p.p0 = PATH.ARCH; p.p2 = SIDE[i]; p.p3 = 0; p.p4 = 0; p.p1 = ARCH_TOP - speed * (lead + 0.7);
     s.act(m, WORM.ARCH);
     s.cue('rumble', { p: [d.x, ARENA.y, d.z] });
     const top = ARCH_TOP - speed * lead;
     while (p.p1 < top) { p.p1 += speed * DT; yield; }
-    s.strike({ shape: 'circle', at: [d.x, ARENA.y, d.z], r: 3.3, delay: lead, dmg: pain(s, 22), push: 2.2, up: 3.4, look: 'slam', by: m, then: () => s.emote(m, 'bite', { p: [d.x, ARENA.y, d.z] }) });
+    s.strike({ shape: 'circle', at: [d.x, ARENA.y, d.z], r: 3.6, delay: lead, dmg: pain(s, 22), push: 2.2, up: 3.4, look: 'slam', by: m, then: () => s.emote(m, 'bite', { p: [d.x, ARENA.y, d.z] }) });
     while (p.p1 < ARCH_TOP) { p.p1 += speed * DT; p.p4 = Math.min(1, p.p4 + DT * 1.4); yield; }
     if (s.mobs.length < 5 + s.size) for (let k = 0; k < 1 + Math.floor(s.size / 2); k++) s.spawn('bug', [d.x + (k ? 2 : -2), ARENA.y + 4, d.z + 1.5], { how: 'drop' });
-    while (p.p1 < ARCH_TOP + LENGTH * 0.92) { p.p1 += speed * DT; p.p4 = Math.max(0, p.p4 - DT * 2); yield; }
+    // Шестьдесят метров туши ещё пройдут над головой: уводим всё быстрее и прячем, только когда хвост ушёл ниже пола.
+    while (p.p1 < ARCH_TOP + REAL_LENGTH + 15) { speed = Math.min(26, speed + 5 * DT); p.p1 += speed * DT; p.p4 = Math.max(0, p.p4 - DT * 2); yield; }
   }
 
   /** Обвился вокруг колонны и плюётся кодом, пока его не зальют хладагентом. */
@@ -134,7 +143,7 @@ export class Worm implements MobBrain {
     this.shut(m, s);
   }
   private plugs(p: MobBody['s']): V3[] {
-    return PLUGS.map((i): V3 => { const q = wormPoint(p, segAt(i), [0, 0, 0]); return [q[0] + ARENA.x, q[1] + ARENA.y, q[2] + ARENA.z]; }).filter((q) => q[1] > ARENA.y - 5);
+    return PLUGS.map((i): V3 => { const d = segAt(i), q = wormPoint(p, d, [0, 0, 0]), b = wormBelly(p, d, q, [0, 0, 0]); return [q[0] + b[0] * PLUG_OUT + ARENA.x, q[1] + b[1] * PLUG_OUT + ARENA.y, q[2] + b[2] * PLUG_OUT + ARENA.z]; }).filter((q) => q[1] > ARENA.y - 5);
   }
   /** Закрыться и оттаять. */
   private shut(m: MobBody, s: Stage): void { m.s.p5 = 0; m.s.p6 = 0; s.flag(m, MOB.OPEN, false); s.flag(m, MOB.SHIELD, this.phase < 3); s.flag(m, MOB.STUN, false); }
@@ -156,7 +165,7 @@ export class Worm implements MobBrain {
 
   /** Облёт снаружи: сметает внешний край площадок, одну за другой. */
   private *orbit(m: MobBody, s: Stage): Flow {
-    const p = m.s, speed = 19, lead = 1.5, turn = s.rnd() * TURN, start = 26;
+    const p = m.s, speed = 20, lead = 1.5, turn = s.rnd() * TURN, start = 26;
     this.shut(m, s);
     p.p0 = PATH.ORBIT; p.p2 = turn; p.p1 = start; p.p3 = 0; p.p4 = 0.5;
     s.act(m, WORM.ORBIT); s.emote(m, 'rise');
@@ -164,7 +173,7 @@ export class Worm implements MobBrain {
     // Когда голова поравняется с каждой площадкой: ищем по самой дороге.
     const pass = DECKS.map((d) => { let best = Infinity, at = 0; for (let q = start + speed * lead; q < ORBIT_LENGTH - 24; q += 0.5) { const w = wormPoint({ p0: PATH.ORBIT, p1: q, p2: turn, p3: 0 }, 0, [0, 0, 0]), l = Math.hypot(w[0] + ARENA.x - d.x, w[2] + ARENA.z - d.z); if (w[1] > -3 && l < best) { best = l; at = q; } } return at; });
     const told = new Set<number>();
-    while (p.p1 < ORBIT_LENGTH - 6) {
+    while (p.p1 < ORBIT_LENGTH + REAL_LENGTH - 38) {
       p.p1 += speed * DT;
       pass.forEach((q, i) => {
         if (told.has(i) || p.p1 < q - speed * lead) return;
@@ -193,7 +202,7 @@ export class Worm implements MobBrain {
 
   /** Переход к следующей фазе. */
   private *grow(m: MobBody, s: Stage): Flow {
-    this.due = false; this.phase++;
+    this.due = false; this.phase++; reached.set(s, this.phase);
     this.shut(m, s);
     for (const id of COOL) s.arm(id, false);
     s.flag(m, MOB.SAFE, true);
@@ -250,4 +259,3 @@ export class Worm implements MobBrain {
     if (s.squad.length) this.turn(m, Math.atan2(z, x), rate);
   }
 }
-export { ARCH_LENGTH };

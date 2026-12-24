@@ -31,6 +31,7 @@ export class Homes {
       const at = (o: THREE.Object3D, x: number, y: number, d: number, tilt = 0) => { o.position.set(x, y, z + d); o.rotation.z = tilt; g.add(o); return o; };
       // Порядок — как в ODD: дым, ладонь, часы, дверь, окно, табличка.
       const none = () => new THREE.Group(), ok = [none(), at(hand(5), -1.55, 3.75, 0.72), at(clock(false), -1.5, 2.42, 0.14), none(), at(pane(), -1.5, 1.32, 0.05), at(plate(false), 1.42, 2.05, 0.04)];
+      // Подделке дым льётся с крыши водопадом: это видно и издалека, и вблизи.
       const bad = [none(), at(hand(6), -1.55, 3.75, 0.72), at(clock(true), -1.5, 2.5, 0.14), none(), at(pane(), -2.85, 1.8, 0.6, 0.5), at(plate(true), 1.42, 2.05, 0.04)];
       for (const o of [ok[2], bad[2], ok[4]]) o.scale.setScalar(0.88);
       const f = at(fake(), 0, 1.35, 0.3); this.sets.push({ ok, bad, fake: f }); this.root.add(g);
@@ -44,7 +45,7 @@ export class Homes {
     this.sets.forEach((q, i) => {
       const odd = st.odd ? st.odd[i] : -1; for (let k = 0; k < ODD.length; k++) { q.ok[k].visible = k !== odd; q.bad[k].visible = k === odd; } q.fake.visible = (st.out >> i & 1) === 1;
       q.bad[ODD.indexOf('window')].position.y = 1.95 + Math.sin(t * 1.4 + i) * 0.12; const h = HOUSES[i], a = h.rot * Math.PI / 2, c = Math.cos(a), n = Math.sin(a), down = odd === 0, x = 1.5, z = -0.7;
-      for (let k = 0; k < PUFFS; k++) { const l = (t * 0.16 + k / PUFFS) % 1, r = (0.16 + l * 0.42) * Math.min(1, l * 9) * (1 - l * l * l), y = HOUSE.high + 2.95 + (down ? -l * 3.6 : l * 3.8), ox = x + (down ? 0.5 + l * 1.7 : Math.sin(l * 7 + i) * 0.28 + l * 0.5), oz = z + Math.cos(l * 5 + k) * 0.16 + (down ? l * 0.6 : 0); this.spot.set(h.x + ox * c + oz * n, H.houses + y, h.z - ox * n + oz * c); this.smoke.setMatrixAt(i * PUFFS + k, this.m.makeScale(r * 2, r * 1.8, r * 2).setPosition(this.spot)); }
+      for (let k = 0; k < PUFFS; k++) { const l = (t * 0.16 + k / PUFFS) % 1, r = (0.16 + l * 0.42) * Math.min(1, l * 9) * (1 - (down ? l ** 6 : l * l * l)), y = HOUSE.high + 2.95 + (down ? -l * l * 5.4 : l * 3.8), ox = x + (down ? 0.4 + Math.sqrt(l) * 2.3 : Math.sin(l * 7 + i) * 0.28 + l * 0.5), oz = z + Math.cos(l * 5 + k) * 0.16 + (down ? l * 1.4 : 0); this.spot.set(h.x + ox * c + oz * n, H.houses + y, h.z - ox * n + oz * c); this.smoke.setMatrixAt(i * PUFFS + k, this.m.makeScale(r * 2, r * 1.8, r * 2).setPosition(this.spot)); }
     });
     this.smoke.instanceMatrix.needsUpdate = true;
   }

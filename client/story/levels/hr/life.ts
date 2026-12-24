@@ -26,13 +26,14 @@ export function hrLife(s: LevelScene, view: WorldView): LevelLife {
   root.name = 'hr-life'; root.add(throne.root, salute, ghost.root, ...bits.flatMap((b) => b.mesh)); s.scene.add(root);
   const p: [number, number, number, number, number, number, number, number] = [-0.2, 0.3, 0, 2.7, 4.6, -2.6, -2.6, -2.6], f: MobFrame = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, hp: 1, act: 0, actTime: 0, flags: 0, p, eye };
   const pose = (lean: number, sway: number, r: V3, lx: number, lz: number) => { p[1] = lean; p[2] = sway; p[3] = r[0]; p[4] = r[1]; p[5] = r[2]; p[6] = lx; p[7] = lz; };
-  let peek = 0, peeking = false, office = false, counting = -1, boardAt = 0, ticks = 0, now = 0, party = 0;
+  let peek = 0, peeking = false, office = false, door = false, duck = 0, counting = -1, boardAt = 0, ticks = 0, now = 0, party = 0;
   const act = (a: number, dt: number) => { if (f.act !== a) { f.act = a; f.actTime = 0; } else f.actTime += dt; };
   /** Из-за стекла приёмной: вырастает по грудь, водит глазами, уходит. */
-  const hall = (dt: number, t: number) => { f.x = -73.4; f.z = -4.5; f.y = -18 + peek * 10; f.yaw = -Math.PI / 2; f.speed = 0; pose(0.24, Math.sin(t * 0.9) * 0.6, [2.4, 8.6, -2.6], -2.7, -3.4); act(BOSS.TALK, dt); };
+  const hall = (dt: number, t: number) => { f.x = -73.4; f.z = -4.5; f.y = -30 + peek * 14.4; f.yaw = -Math.PI / 2; f.speed = 0; pose(0.24, Math.sin(t * 0.9) * 0.6, [2.4, 8.6, -2.6], -2.7, -3.4); act(BOSS.TALK, dt); };
+  /** Она выше окон, поэтому стоит ниже пола: снизу, из атриума, видно плечи и лицо. Дверь открылась — приседает и уходит за стол. */
   const balcony = (dt: number, t: number) => {
     const L = 2 * (STAY + WALK), u = t % L, back = u > L / 2, w = u % (L / 2), go = Math.max(0, w - STAY) / WALK, from = back ? WINDOWS[1] : WINDOWS[0], to = back ? WINDOWS[0] : WINDOWS[1], turn = Math.min(1, go * 9, (1 - go) * 9) * (go > 0 ? 1 : 0);
-    f.x = OFFICE.x0 + 4.8; f.y = OFFICE.y; f.z = from + (to - from) * go; f.speed = go > 0 ? Math.abs(to - from) / WALK : 0; f.yaw = Math.PI / 2 + turn * (back ? -1 : 1) * (Math.PI / 2);
+    f.x = OFFICE.x0 + 4.8; f.y = OFFICE.y - 9.8 - duck * 16; f.z = from + (to - from) * go; f.speed = go > 0 ? Math.abs(to - from) / WALK : 0; f.yaw = Math.PI / 2 + turn * (back ? -1 : 1) * (Math.PI / 2);
     // У окна грозит печатью.
     const shake = go === 0 && w > 1.5 && w < 4.5; pose(go > 0 ? 0.08 : 0.5, 0, [2.4, shake ? 9.4 + Math.sin(t * 9) * 0.5 : 4.6, -1.3], -2.3, -1.2); act(shake ? BOSS.SUMMON : BOSS.TALK, dt);
   };
@@ -49,6 +50,7 @@ export function hrLife(s: LevelScene, view: WorldView): LevelLife {
       if (counting >= 0) { counting += dt; if (t > boardAt) { boardAt = t + 0.09; const k = Math.min(1, counting / 25); board(Math.min(LAST - 18, Math.floor(17 + (LAST - 40) * k ** 4 + Math.random() * 9)), true); if ((ticks = (ticks + 1) % 3) === 0 && far([-49, 4, -15]) < 26) audio.play('useTick', { at: [-49, 4.5, -15.6], vol: 0.25, pitch: 1 + k }); } }
       peek = damp(peek, peeking ? 1 : 0, peeking ? 3.2 : 4.5, dt);
       const inAtrium = !office && eye.x > ATRIUM.x0 && eye.x < ATRIUM.x1 - 0.5 && eye.z > ATRIUM.z0 && eye.y > -3, show = peek > 0.02 || inAtrium; ghost.root.visible = show;
+      duck = damp(duck, door ? 1 : 0, 3, dt);
       if (show) { if (peek > 0.02) hall(dt, t); else balcony(dt, t); ghost.root.position.set(f.x, f.y, f.z); ghost.update(dt, t, f); }
       if (party > 0) { party -= dt; if (Math.random() < dt * 16) fx.burst('confetti', v.set(eye.x + (Math.random() - 0.5) * 16, eye.y + 2 + Math.random() * 5, eye.z + (Math.random() - 0.5) * 16)); }
     },
@@ -60,7 +62,6 @@ export function hrLife(s: LevelScene, view: WorldView): LevelLife {
         case 'board': counting = -1; board(n, n >= LAST); if (n >= LAST) { audio.play('win', { vol: 0.5 }); party = 2.2; } return;
         case 'count': counting = 0; return;
         case 'peek': peeking = n > 0; if (peeking) { audio.play('bossRoar', { at: [-70, 4, -4], vol: 0.55, pitch: 1.4 }); s.shake([-60, 1, -4], 0.6); } return;
-        case 'taken': STATE.taken = n > 0; return;
         case 'scan': audio.play('laser', { at: [-20.4, 1.5, -11.6], vol: 0.8, pitch: 1.4 }); fx.burst('spawn', v.set(-20.4, 1.6, -11.8), '#4dff9a'); return;
         case 'tube': if (at) { audio.play('launch', { at, vol: 0.8, pitch: 0.7 }); fx.burst('spawn', v.set(at[0], at[1] + 1, at[2]), '#3cecc4'); } return;
         case 'pressure': audio.play('lift', { at: [ATRIUM.cx, 1, ATRIUM.cz], vol: 1 }); for (let i = 0; i < 4; i++) fx.burst('land', v.set(ATRIUM.cx + (i % 2 ? 3 : -3), 0.4, ATRIUM.cz + (i > 1 ? 3 : -3)), '#d6fff2'); return;
@@ -71,7 +72,7 @@ export function hrLife(s: LevelScene, view: WorldView): LevelLife {
         case 'won': party = 7; return;
       }
     },
-    switched(id, on) { if (id === 'e_door' && on) office = false; },
+    switched(id, on) { if (id === 'e_door') { door = on; if (on) office = false; } },
     dispose() {
       s.scene.remove(root); ghost.dispose(); salute.geometry.dispose(); (salute.material as THREE.Material).dispose(); for (const b of bits) for (const m of b.mesh) m.dispose();
     },

@@ -3,7 +3,7 @@ import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import type { SpeakerKey } from '../../../../shared/story/speakers';
-import type { Flow, MobBody, Stage } from '../../api';
+import type { Flow, MobBody, Stage, Wave } from '../../api';
 
 /** Повторять событие своей картинки: кто зашёл в комнату посреди дела, тоже должен увидеть, что происходит. */
 export function* keep(s: Stage, what: string, o: () => { n?: number; s?: string; p?: V3 }): Flow { for (;;) { s.cue(what, o()); yield* s.wait(2); } }
@@ -21,6 +21,29 @@ export function* herd(s: Stage, lost: (p: Player) => boolean, to: V3, patience =
     }
     yield* s.wait(0.5);
   }
+}
+/**
+ * Ждём весь отряд за чертой ok: в отличие от reach, убежавший дальше тоже считается пришедшим, и назад его никто не тянет.
+ * Отставших через late секунд ставит к первому дошедшему. go — куда вести ботов.
+ */
+export function* gather(s: Stage, go: V3, ok: (p: Player) => boolean, late = 12): Flow {
+  s.guide({ go });
+  try {
+    for (let n = 0; ; yield) {
+      const { squad } = s, here = squad.filter(ok);
+      if (here.length && here.length === squad.length) return;
+      n = here.length ? n + 1 : 0;
+      const first = here.find((p) => p.grounded && s.world.standingOn(p.x, p.y, p.z, s.world.clock) < 0);
+      if (n < sec(late) || !first) continue;
+      for (const p of squad) if (!ok(p)) s.place(p, [first.x, first.y, first.z], first.yaw);
+      return;
+    }
+  } finally { s.guide(null); }
+}
+/** Добить волну; ушли все вперёд, туда, откуда не возвращаются, — остаток не держит, расходится сам. */
+export function* rout(s: Stage, w: Wave, gone: (p: Player) => boolean): Flow {
+  yield* s.until(() => !w.left || (s.squad.length > 0 && s.squad.every(gone)));
+  w.stop();
 }
 /** Кто потерялся и давно никого не видит, выходит заново поближе к отряду: иначе волну не дождаться. Боссов и своих не трогает. */
 export function* stray(s: Stage, lairs: readonly V3[], patience = 14): Flow {

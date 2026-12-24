@@ -3,14 +3,14 @@
  * Результат — множитель цвета вершины: затенение углов и под столами, тёплый свет от окон, цветные пятна ламп.
  * Благодаря этому три десятка светильников видны на стенах, а живых источников — единицы.
  */
-import * as THREE from 'three';
+import { Color } from 'three';
 import type { MapDef } from '../../shared/maps/types';
-import type { World } from '../../shared/sim/world';
 import type { MapLook } from './looks/types';
+import { Occluders, type Solids } from './occlude';
 
 export interface Baker {
   /** Свет в точке p на поверхности с нормалью n. */
-  sample(px: number, py: number, pz: number, nx: number, ny: number, nz: number, out: THREE.Color): THREE.Color;
+  sample(px: number, py: number, pz: number, nx: number, ny: number, nz: number, out: Color): Color;
   rays: number;
 }
 
@@ -29,10 +29,12 @@ function hemisphere(count: number): Float32Array {
 const AO_FAR = 2.6;
 const LAMP_GAIN = 0.062;
 
-export function createBaker(map: MapDef, world: World, rays: number, look: MapLook['bake']): Baker {
+export type BakeMap = Pick<MapDef, 'boxes' | 'lights' | 'bounds'>;
+
+export function createBaker(map: BakeMap, solids: Solids, rays: number, look: MapLook['bake']): Baker {
   const { sky: SKY, base: BASE, openSky } = look;
-  const dirs = hemisphere(rays);
-  const lights = map.lights.map((l) => ({ ...l, c: new THREE.Color(l.color) }));
+  const dirs = hemisphere(rays), solid = new Occluders(solids);
+  const lights = map.lights.map((l) => ({ ...l, c: new Color(l.color) }));
   const isWindow = map.boxes.map((b) => b.mat === 'window');
   const baker: Baker = {
     rays: 0,
@@ -48,11 +50,10 @@ export function createBaker(map: MapDef, world: World, rays: number, look: MapLo
       for (let i = 0; i < rays; i++) {
         const a = dirs[i * 3] * cs - dirs[i * 3 + 1] * sn, b = dirs[i * 3] * sn + dirs[i * 3 + 1] * cs, c = dirs[i * 3 + 2];
         const dx = tx * a + bx * b + nx * c, dy = by * b + ny * c, dz = tz * a + bz * b + nz * c;
-        const h = world.ray(ox, oy, oz, dx, dy, dz, 14, true);
         baker.rays++;
-        if (!h) { open++; sky += openSky; continue; }
-        if (h.box < isWindow.length && isWindow[h.box]) { open++; sky += dy > -0.3 ? 1 : 0.4; continue; }
-        const k = Math.min(1, h.t / AO_FAR);
+        if (!solid.hit(ox, oy, oz, dx, dy, dz, 14)) { open++; sky += openSky; continue; }
+        if (solid.box < isWindow.length && isWindow[solid.box]) { open++; sky += dy > -0.3 ? 1 : 0.4; continue; }
+        const k = Math.min(1, solid.t / AO_FAR);
         open += k * (2 - k);
       }
       open /= rays; sky /= rays;
@@ -66,7 +67,7 @@ export function createBaker(map: MapDef, world: World, rays: number, look: MapLo
         const d = Math.sqrt(d2), cos = (lx * nx + ly * ny + lz * nz) / d;
         if (cos <= 0.02) continue;
         baker.rays++;
-        if (world.ray(ox, oy, oz, lx / d, ly / d, lz / d, d, true)) continue;
+        if (solid.hit(ox, oy, oz, lx / d, ly / d, lz / d, d)) continue;
         const fade = 1 - (d2 / (l.distance * l.distance)) ** 2;
         // Мягкое ядро вместо обратного квадрата: рядом с лампой стена не выгорает.
         const e = (l.intensity * LAMP_GAIN * cos * fade * fade * 6) / (6 + d2);

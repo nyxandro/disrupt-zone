@@ -1,10 +1,10 @@
 /** Парадный зал: фейсконтроль, галстук основателя, акулы из аквариума. */
 import type { V3 } from '../../../../shared/protocol';
 import { GEAR } from '../../../../shared/sim/step';
-import { FOUNTAIN } from '../../../../shared/story/levels/vc/layout';
+import { FOUNTAIN, PITCH } from '../../../../shared/story/levels/vc/layout';
 import { SPAWNS } from '../../../../shared/story/levels/vc/points';
 import type { Flow, Section, Stage } from '../../api';
-import { chatter, mop } from './kit';
+import { chatter, gather, mop } from './kit';
 
 const MATS: V3[] = [[-55, 0.8, 18.6], [-37, 0.8, 18.6]];
 export const entrance: Section = {
@@ -51,7 +51,7 @@ export const entrance: Section = {
     s.mood('explore');
     s.say('clip', 'Дальше питч-зал. Говорите уверенно и ничего по существу. Бухгалтерия, кстати, на следующем этаже.');
     s.goal('В питч-зал', { at: [-46, 1.4, 3] });
-    yield* s.reach({ box: [-49.5, 0, -3, -42.5, 4, 5.4] });
+    yield* gather(s, { box: [-49.5, 0, -3, -42.5, 4, 5.4] }, { box: [PITCH.x0, -3, PITCH.z0, PITCH.x1, 8, PITCH.z1] });
   },
 };
 

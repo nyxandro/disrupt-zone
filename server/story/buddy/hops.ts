@@ -4,7 +4,7 @@ import type { V3 } from '../../../shared/protocol';
 import type { Player } from '../../../shared/schema';
 import { BTN, GEAR } from '../../../shared/sim/step';
 import { yawTo } from '../../bots/aim';
-import { catches, widest, type Hop } from './links';
+import { catches, parked, widest, type Hop } from './links';
 import { airTime } from './ground';
 import type { Walker } from './walker';
 
@@ -13,6 +13,8 @@ export type HopState = 'go' | 'done' | 'fail';
 const PATIENCE = { rail: 420, pad: 420, mover: 60 * 45, jet: 60 * 14, jump: 420, lift: 60 * 15 } as const;
 /** Дальше этого с разбега не прыгаем. */
 const LEAP = MOVE.sprint * 0.9;
+/** Столько ждём отправки, не отвлекаясь; дальше можно и передумать. */
+const IDLE = 150;
 
 export class HopRun {
   hop: Hop | null = null;
@@ -21,23 +23,26 @@ export class HopRun {
   private phase = 0;
   private since = 0;
   private bestD = Infinity;
+  /** С какого тика стоим на площадке, которая никуда не едет. */
+  private idleAt = 0;
 
   constructor(private readonly w: Walker) {}
 
   /** aboard — уже стоим на этой площадке. */
-  begin(h: Hop, tick: number, aboard = false): void { this.hop = h; this.phase = aboard ? 1 : 0; this.since = tick; this.why = ''; this.bestD = Infinity; }
+  begin(h: Hop, tick: number, aboard = false): void { this.hop = h; this.phase = aboard ? 1 : 0; this.since = tick; this.why = ''; this.bestD = Infinity; this.idleAt = 0; }
   stop(): void { this.hop = null; this.why = ''; }
-  /** Прервать можно, только пока ещё стоим на твёрдом. */
-  get committed(): boolean { return this.hop !== null && this.phase > 0; }
+  /** Прервать можно, только пока ещё стоим на твёрдом — или на площадке, которую всё не отправляют. */
+  get committed(): boolean { return this.hop !== null && this.phase > 0 && !this.waited; }
+  private waited = false;
 
   run(self: Player, tick: number, next: Hop | null): HopState {
     const h = this.hop!;
-    this.why = '';
+    this.why = ''; this.waited = false;
     if (tick - this.since > PATIENCE[h.by] && self.ride === 0) return 'fail';
     switch (h.by) {
       case 'rail': return this.rail(self, tick, h, next);
       case 'pad': return this.pad(self, h);
-      case 'mover': return this.mover(self, h, next);
+      case 'mover': return this.mover(self, tick, h, next);
       case 'jump': return this.jump(self, h);
       case 'jet': return this.jet(self, h);
       case 'lift': return this.lift(self, h);
@@ -124,7 +129,7 @@ export class HopRun {
 
   // ───────────── площадка ─────────────
 
-  private mover(self: Player, h: Hop, next: Hop | null): HopState {
+  private mover(self: Player, tick: number, h: Hop, next: Hop | null): HopState {
     const w = this.w, { ground } = w, { world } = ground, m = world.movers[h.mover], on = self.grounded && world.standingOn(self.x, self.y, self.z, self.clock) === h.mover;
     const box = widest(m.def.boxes), p = m.pos(self.clock, w.p);
     // Своё место на площадке: втроём не стоим друг в друге.
@@ -146,6 +151,9 @@ export class HopRun {
         if (d < 9 && (speed < 0.4 || away) && this.canLeap(self, h.to[0], h.to[1], h.to[2])) { this.phase = 2; w.leapTo(self, h.to[0], h.to[2]); return 'go'; }
       }
       w.stand(self, sx, sz);
+      if (!parked(m, self.clock)) this.idleAt = 0; else this.idleAt ||= tick;
+      this.waited = this.idleAt > 0 && tick - this.idleAt > IDLE;
+      if (this.waited) { this.why = `ждёт, пока отправят площадку «${m.def.id}»`; return 'go'; }
       this.why = `едет на площадке «${m.def.id}»`;
       return 'go';
     }
@@ -195,7 +203,7 @@ export class HopRun {
   }
 
   /** Допрыгнет ли с разбега до первого твёрдого места по дороге к точке. */
-  private canLeap(self: Player, x: number, y: number, z: number): boolean {
+  canLeap(self: Player, x: number, y: number, z: number): boolean {
     const { ground } = this.w, d = ground.landing(self.x, self.y, self.z, x, y, z), [lx, ly, lz] = ground.at;
     return d < Infinity && ground.edge(self.x, self.y, self.z, lx, lz) + LEAP * airTimeOr(ly - self.y) > d - 0.1 && ground.leap(self.x, self.y, self.z, lx, ly, lz);
   }

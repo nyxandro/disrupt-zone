@@ -1,6 +1,7 @@
 /** Переходы, которых нет в сетке путей: описанные автором уровня и найденные по самой карте. */
 import { MOVE, PLAYER, RIDE, TICK_RATE } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
+import type { Mover } from '../../../shared/sim/machines';
 import type { World } from '../../../shared/sim/world';
 import type { StoryLevel } from '../../../shared/story/types';
 import { FREE } from '../../bots/probe';
@@ -29,6 +30,8 @@ export const STEP = 0.5;
 const MAX_LEAP_RISE = 0.85;
 /** На сколько метров хватает бака джетпака с запасом. */
 const FLIGHT = 19;
+/** Через столько метров проверяем, свободен ли воздух на пути. */
+const FLY_STEP = 0.4;
 /** Клочки меньше этого — крышки шкафов, а не острова. */
 const MIN_ISLE = 5;
 
@@ -39,6 +42,9 @@ export function widest<T extends readonly number[]>(boxes: readonly T[]): T {
   for (const b of boxes) { const s = (b[3] - b[0]) * (b[5] - b[2]); if (s > area + 0.01) { area = s; best = b; } }
   return best;
 }
+
+/** Площадка call приехала и стоит: сама не тронется, пока не пошлёт сценарий. */
+export const parked = (m: Mover, clock: number) => m.def.mode === 'call' && clock >= m.run.at + m.ticks(m.run.from, m.run.to);
 
 /** Зацепится ли летящий за трос k, если больше ничего не нажимать; wait — через сколько тиков это вообще возможно. */
 export function catches(world: World, k: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, wait: number = RIDE.lock): number {
@@ -201,20 +207,22 @@ export class Finder {
       const key = `${isle[n]}:${Math.floor(x[n] / 3)}:${Math.floor(z[n] / 3)}`;
       if (!seen.has(key)) { seen.add(key); shore.push(n); }
     }
-    const best = new Map<string, { a: number; d: number; l: number }>();
+    const best = new Map<string, { a: number; d: number; l: number }>(), inners = new Map<number, number>();
+    const inner = (d: number) => { let e = inners.get(d); if (e === undefined) inners.set(d, e = this.a.inland(d)); return e; };
     for (const a of shore) for (const d of shore) {
       if (isle[a] === isle[d]) continue;
       const l = Math.hypot(x[d] - x[a], z[d] - z[a]), rise = y[d] - y[a];
       if (l < 1.5 || l + Math.max(0, rise) * 0.6 > FLIGHT || rise < -25) continue;
       const key = `${isle[a]}:${isle[d]}:${Math.floor(x[a] / 12)}:${Math.floor(z[a] / 12)}`, old = best.get(key);
       if (old && old.l <= l) continue;
-      const top = Math.max(y[a], y[d]) + 1.5;
+      // Летят не к кромке, а чуть дальше от края. Шаг короче игрока: редкой проверкой легко проскочить тонкую стену.
+      const e = inner(d), dx = x[e] - x[a], dz = z[e] - z[a], top = Math.max(y[a], y[e]) + 1.5, steps = Math.ceil(Math.hypot(dx, dz) / FLY_STEP);
       let clear = true;
-      for (let i = 1; i < 8 && clear; i++) clear = probe.block(x[a] + (x[d] - x[a]) * i / 8, top, z[a] + (z[d] - z[a]) * i / 8, PLAYER.height, null) === FREE;
+      for (let i = 1; i < steps && clear; i++) clear = probe.block(x[a] + dx * i / steps, top, z[a] + dz * i / steps, PLAYER.height, null) === FREE;
       if (clear) best.set(key, { a, d, l });
     }
     for (const { a, d } of best.values()) {
-      const e = this.a.inland(d), from: V3 = [x[a], y[a], z[a]], to: V3 = [x[e], y[e], z[e]];
+      const e = inner(d), from: V3 = [x[a], y[a], z[a]], to: V3 = [x[e], y[e], z[e]];
       this.a.hop('jet', `перелёт ${show(from)} → ${show(to)}`, from, to, { entry: a, exit: e, auto: true, extra: 6 });
     }
   }

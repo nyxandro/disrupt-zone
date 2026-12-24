@@ -16,7 +16,7 @@ import { CAUSE } from '../../../../shared/weapons';
 import type { Flow, MobBody, MobBrain, Stage, StrikeOpt } from '../../api';
 import { sec } from '../../mobs/kit';
 import { SIGNAL } from '../../mobs/signals';
-import { pick, save, saved } from './kit';
+import { first, pick, save, saved } from './kit';
 
 type Phase = 1 | 2 | 3 | 4;
 type Move = (m: MobBody, s: Stage) => Flow;
@@ -29,7 +29,7 @@ const PROC = 0.026;
 const PAUSE = [2, 1.5, 1.05] as const;
 const CAPTCHA_REST = 24;
 /** Здоровье директора в долях описанного под отряд в 1, 2 и 3 человека: кто-то вышел посреди боя — он худеет вместе с отрядом. */
-const BULK = [0, 0.7, 1.75, 2.45] as const;
+const BULK = [0, 0.7, 1.6, 2.45] as const;
 /** Доля урона для одиночки. */
 const SOFT = 0.72;
 /** Секунд на завершение работы. */
@@ -44,6 +44,8 @@ export const mindOf = (m: MobBody): Director | undefined => minds.get(m);
 export class Director implements MobBrain {
   phase: Phase = 1;
   started = false; done = false;
+  /** Начал драться; фаза уже та, с которой продолжают. */
+  begun = false;
   /** Отряд уже на клавиатуре. */
   landed = false;
   /** Сколько раз нажали Ctrl+Z. */
@@ -126,6 +128,10 @@ export class Director implements MobBrain {
     while (!this.started) yield;
     this.pace = 0.05;
     s.flag(m, MOB.SAFE, false); s.act(m, DIR.IDLE);
+    this.begun = true;
+    // Погибший отряд продолжает с той фазы, до которой дошёл, а не бьёт его с полного здоровья.
+    const from = saved(s, 'boss');
+    if (from > 1) { this.phase = (Math.min(from, 3) - 1) as Phase; m.hp = Math.max(1, m.s.maxHp * (3 - this.phase) / 3); yield* this.next(m, s); if (from > 3) yield* this.next(m, s); }
     while (this.phase < 4) {
       if (this.phase === 2 && this.procs.every((v) => v <= 0)) this.summon(m, s);
       const list = this.deck();
@@ -173,7 +179,7 @@ export class Director implements MobBrain {
     const near = TILES.filter((t) => !this.gone.has(t.id)).sort((a, b) => dist(a, p) - dist(b, p)).slice(0, s.size > 1 ? 2 : 1);
     if (!near.length) return;
     s.act(m, DIR.SELECT);
-    if (s.rnd() < 0.5) s.say('director', pick(s, ['Выделить. Удалить. Не жалеть.', 'Этот файл не используется. Как и вы.', 'Очистка диска. Освободится трое.']));
+    if (s.rnd() < 0.5) s.say('director', pick(s, ['Выделить. Удалить. Не жалеть.', 'Этот файл не используется. Как и вы.', 'Очистка диска. Освобождаю ставки.']));
     for (const [i, t] of near.entries()) {
       const zs: V3 = [t.x0, Y.desk + 0.6, t.z0], ze: V3 = [t.x1, Y.desk + 0.6, t.z1];
       this.reach(m, zs, i % 2 ? -1 : 1, 0.16); yield* this.hold(0.45);
@@ -287,7 +293,7 @@ export class Director implements MobBrain {
     const n = 6 + s.size * 4;
     for (let i = 0; i < n && s.squad.length; i++) {
       const p = s.squad[i % s.squad.length];
-      s.shoot(m, 'coin', mobPoint(m.s, m.s.p0 + Math.sin(i * 2.1) * 2.6, m.s.p1 - 1.6, -m.s.p2 - 1.4), p, { dmg: 6, speed: 19, spread: 0.06, lead: 0.55, push: 2 });
+      s.shoot(m, 'coin', mobPoint(m.s, m.s.p0 + Math.sin(i * 2.1) * 2.6, m.s.p1 - 2.6, -m.s.p2 - 1.8), p, { dmg: 6, speed: 19, spread: 0.06, lead: 0.55, push: 2 });
       yield* this.hold(0.15);
     }
     yield* this.hold(0.8);
@@ -300,7 +306,7 @@ export class Director implements MobBrain {
   private *type(m: MobBody, s: Stage): Flow {
     const p = this.aim(s, m, 0.2), a = this.arena;
     if (!p) return;
-    s.act(m, DIR.TYPE); if (this.phase === 2) this.joke(s, DIR.TYPE); else if (s.rnd() < 0.5) s.say('director', pick(s, ['«Приказываю…» Дальше сами поймёте.', 'Набираю ваши имена. По одному. С нажимом.', 'Десятипальцевый метод. Вас трое. Хватит на всех.']));
+    s.act(m, DIR.TYPE); if (this.phase === 2) this.joke(s, DIR.TYPE); else if (s.rnd() < 0.5) s.say('director', pick(s, ['«Приказываю…» Дальше сами поймёте.', 'Набираю ваши имена. По одному. С нажимом.', 'Десятипальцевый метод. Пальцев больше, чем вас.']));
     const dir = p[0] > 0 ? -1 : 1, x0 = dir > 0 ? a.x0 + 2 : a.x1 - 2, step = (a.x1 - a.x0 - 4) / 8, rows = this.phase === 3 && s.hard > 0 ? 2 : 1;
     for (let r = 0; r < rows; r++) {
       const z = clamp(p[2] + r * 5.4 * (p[2] > (a.z0 + a.z1) / 2 ? -1 : 1), a.z0 + 1.9, a.z1 - 1.9);
@@ -351,7 +357,7 @@ export class Director implements MobBrain {
   // ───────────── фазы ─────────────
 
   private *next(m: MobBody, s: Stage): Flow {
-    this.phase = (this.phase + 1) as Phase;
+    this.phase = (this.phase + 1) as Phase; save(s, 'boss', this.phase);
     this.free();
     s.flag(m, MOB.OPEN, false); s.flag(m, MOB.SHIELD, true); s.flag(m, MOB.SAFE, true);
     this.procs.fill(0); m.s.p7 = 0;
@@ -380,17 +386,17 @@ export class Director implements MobBrain {
   private *sweep(m: MobBody, s: Stage): Flow {
     yield* s.wait(1.1);
     s.cue('sweep');
-    yield* s.cinema({ from: [21, Y.desk + 7, -77], to: [17, Y.desk + 1.5, -98], look: [-3, Y.keys + 3, -110], seconds: 4.2, title: 'ОЧИСТИТЬ СТОЛ', sub: 'Вы уверены? Он — да' });
+    if (first(s, 'sweep')) yield* s.cinema({ from: [-15, Y.desk + 9, -70], to: [-9, Y.desk + 5, -75], look: [3, Y.desk + 4.5, -104], seconds: 4.2, title: 'ОЧИСТИТЬ СТОЛ', sub: 'Вы уверены? Он — да' });
     this.restoreAll(m, s);
     const spots = [keyAt(3, 5), keyAt(3, 3), keyAt(3, 7)];
-    s.squad.forEach((p, i) => { const [x, , z] = spots[i % spots.length]; s.place(p, [x, Y.keys + 5.5, z], 0); });
+    s.everyone.forEach((p, i) => { const [x, , z] = spots[i % spots.length]; s.place(p, [x, Y.keys + 5.5, z], 0); });
     this.landed = true;
   }
 
   /** Завершение работы: ранить его уже нечем, спасает только последнее Ctrl+Z. */
   private *shutdown(m: MobBody, s: Stage): Flow {
     this.restoreAll(m, s);
-    this.head = [0, 16.5, 8.4]; this.pace = 0.06; this.follow = false;
+    this.head = HEAD.shut; this.pace = 0.06; this.follow = false;
     s.act(m, DIR.SHUT); s.emote(m, 'shut'); s.cue('shut', { n: SHUT_SEC });
     s.say('director', 'Завершаю работу. Все несохранённые сотрудники будут потеряны.');
     for (;;) {

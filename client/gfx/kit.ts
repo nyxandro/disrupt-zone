@@ -54,11 +54,11 @@ export function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z
   return o;
 }
 
-/** Текстура, нарисованная кодом. Рисовать крупно: читается с нескольких метров. */
-export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+/** Текстура, нарисованная кодом. Рисовать крупно: читается с нескольких метров. read — точки холста читают обратно: такой живёт в обычной памяти, иначе каждое чтение ждёт видеокарту. */
+export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, read = false): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: read });
   if (!g) throw new Error('CANVAS_2D_UNAVAILABLE: браузер не дал 2D-холст для текстуры');
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);

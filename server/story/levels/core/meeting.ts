@@ -3,7 +3,7 @@ import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import { HOLOS, LIFT, MEET, VOTES, Y } from '../../../../shared/story/levels/core/layout';
 import type { Flow, Section, Stage, Wave, WaveItem } from '../../api';
-import { charge, first, keep, pick, save, saved } from './kit';
+import { charge, first, keep, pick, save, saved, strays } from './kit';
 
 const y = Y.meet, C: V3 = [MEET.x, y + 0.02, MEET.z];
 const DOORS: readonly V3[] = [[-10.4, y, -58.4], [18.4, y, -54.4], [4, y, -39.4], [-1.6, y, -68.6], [15.4, y, -46], [10.4, y, -65.4]];
@@ -97,7 +97,7 @@ export const meeting: Section = {
     yield* s.wait(0.4);
     yield* s.move('lift', 1);
     // Лифт уже наверху: оставшихся внизу подтягиваем к столу.
-    s.go((function* (): Flow { for (; ; yield* s.wait(1.5)) for (const p of s.squad) if (p.grounded && p.y < Y.desk - 1.5) s.place(p, [0, Y.desk, -79.6], 0); })());
+    s.go(strays(s, (p) => p.y < Y.desk - 1.5, [0, Y.desk, -79.6]));
     yield* s.reach({ box: [-17, Y.desk - 0.5, -97, 17, Y.desk + 6, -77.2] }, 'all');
   },
 };

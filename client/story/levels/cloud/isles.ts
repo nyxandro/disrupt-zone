@@ -126,7 +126,7 @@ function weather(): Puff[] {
     if (z < -84 && Math.abs(x) < 50 && y > 4) continue;
     if (free(x, z, y, s)) out.push({ kind: 'heap', x, y, z, s, yaw: r() * 6.28, sy: 0.8 + r() * 0.5, lod: side || y < 2 ? 2 : 1 });
   }
-  // Туча: рыхлая скорлупа вокруг пути; внутри пусто, спереди пролом, сзади выход к билингу.
+  // Туча: рыхлая скорлупа вокруг пути; внутри пусто, спереди пролом, сзади выход к биллингу.
   const N = 190, C = [2, 18, -25.5], rad = [36, 31, 24];
   for (let k = 0; k < N; k++) {
     const u = 1 - (2 * (k + 0.5)) / N, a = k * 2.39996, q = Math.sqrt(1 - u * u), sq = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72, nx = sq(Math.cos(a) * q), ny = sq(u), nz = sq(Math.sin(a) * q);

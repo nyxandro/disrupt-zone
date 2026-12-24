@@ -122,7 +122,8 @@ const bigkey: Make = ({ id, scene }) => {
   const beam = { value: 0 }, tone = { value: 0 }, post = new THREE.Mesh(new THREE.BoxGeometry(size + 0.1, 9, size + 0.1).translate(0, 4.5, 0), film({ uA: beam, uOk: tone }, 'uniform float uA, uOk; void main(){ float s = .55 + .45 * sin(vU.y * 40. - uT * 6.); gl_FragColor = vec4(mix(vec3(1., .14, .22), vec3(.9, .96, 1.), uOk) * pow(1. - vU.y, 2.2) * (.30 + .22 * s) * uA, 1.); }')); post.renderOrder = 7; (post.material as THREE.ShaderMaterial).side = THREE.BackSide;
   body.scale.setScalar(size / 3.42); const top = floor ? 0.2 : 0.02, high = 0.9 * size / 3.42; let was = false;
   return { root: group(body, frame, post), update(dt, t, k) {
-    const down = k > 0.99, wait = k > 0.02 && !down; if (down && !was) { scene.shake([0, 0, 0], 0); scene.audio.play('hitKeyboard', { at: [body.parent!.position.x, body.parent!.position.y, body.parent!.position.z], vol: 1, pitch: 0.42 }); } was = down;
+    // Залипшая у одиночки клавиша стоит нажатой, а последние секунды мигает.
+    const glue = CORE.stuck[id], stuck = !!glue && glue.till > CORE.t, down = k > 0.99 || (stuck && (glue.left > 3 || Math.sin(t * 16) > -0.3)), wait = k > 0.02 && !down; if (down && !was) { scene.shake([0, 0, 0], 0); scene.audio.play('hitKeyboard', { at: [body.parent!.position.x, body.parent!.position.y, body.parent!.position.z], vol: 1, pitch: 0.42 }); } was = down;
     body.position.y = top - high - jump.update(down ? 1 : 0, dt) * (floor ? 0.17 : 0.12) + (wait ? Math.sin(t * 4) * 0.015 : 0); tone.value = damp(tone.value, down ? 1 : 0, 10, dt); beam.value = damp(beam.value, down ? 0.55 : wait ? 0.5 + 0.16 * Math.sin(t * 5) : 0, 7, dt); post.visible = beam.value > 0.01; glow.emissive.setRGB(1, 0.05 + 0.9 * tone.value, 0.1 + 0.9 * tone.value); glow.emissiveIntensity = down ? 3 : wait ? 1.6 + 1.2 * Math.sin(t * 5) : 0.35;
   } };
 };

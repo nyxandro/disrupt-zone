@@ -87,7 +87,7 @@ export class DeadlineView implements MobView {
     // Туловище наклоняется к поезду вместе с головой.
     const breath = Math.sin(t * 2.1) * 0.02; b.torso.rotation.set(-0.05 - 0.38 * lean + breath + (act === DL.ROAR ? 0.12 : 0) + this.rock.x * 0.05, turn * 0.35, Math.sin(t * 1.1) * 0.015); b.torso.scale.set(1 + 0.05 * fury + breath * 0.5, 1 - breath * 0.5, 1 + 0.05 * fury + breath * 0.5); b.torso.updateMatrix();
     this.face(dt, t, f, turn, lean, open, left);
-    for (let n = 0; n < 3; n++) { const v = b[(['v0', 'v1', 'v2'] as const)[n]], on = (Math.round(bits) >> n) & 1, r = this.rest.get(v)!, k = damp(v.scale.x, on ? 1.12 + Math.sin(t * 14 + n) * 0.09 : 0.02, 10, dt); v.scale.setScalar(k); v.position.set(r.x, r.y, r.z + (1 - Math.min(1, k)) * 1.2); v.rotation.z += on ? dt * 5 : 0; }
+    for (let n = 0; n < 3; n++) { const v = b[(['v0', 'v1', 'v2'] as const)[n]], on = (Math.round(bits) >> n) & 1, r = this.rest.get(v)!, k = damp(v.scale.x, on ? 1.34 + Math.sin(t * 14 + n) * 0.13 : 0.02, 10, dt); v.scale.setScalar(k); v.position.set(r.x, r.y, r.z + (1 - Math.min(1, k)) * 1.2); v.rotation.z += on ? dt * 5 : 0; }
     this.arm('L', -1, dt, t, long, aim, lean); this.arm('R', 1, dt, t, short, aim, lean);
     b.shL.rotation.x = t * (0.5 + fury * 5); b.shR.rotation.x = -t * (0.5 + fury * 5);
     this.paint.heat.value = damp(this.paint.heat.value, Math.max(fury, f.hp < 0.34 ? 0.28 + 0.12 * Math.sin(t * 5) : 0), 5, dt); this.paint.flash.value = damp(this.paint.flash.value, 0, 14, dt);
@@ -137,7 +137,8 @@ export class DeadlineView implements MobView {
         break;
       }
       case DL.RAIN: out.set(s * 4.6, 11.4 + Math.sin(t * 10 + s) * 0.8, -2.2); return 9;
-      case DL.PRESSURE: out.set(s * (2.5 + 0.2 * Math.sin(t * 30)), 5.6, -3.4); return 8;
+      // Кулаки в стороны: перед грудью они закрывали клапаны, по которым надо стрелять.
+      case DL.PRESSURE: out.set(s * (7.3 + 0.16 * Math.sin(t * 30)), 3.5 + 0.14 * Math.cos(t * 27), -1.7); return 8;
       case DL.BLAST: out.set(s * 7, 8.4, -1); return 14;
       case DL.BROKEN: out.set(s * 4.1, DECK_Y, -11 / BIG + Math.sin(t * 6 + s) * 0.1); return 7;
       case DL.ROAR: out.set(s * 5.8 + Math.sin(t * 34) * 0.15, 10.2, -3); return 8;
@@ -171,7 +172,7 @@ export class DeadlineView implements MobView {
     this.smokeT += dt * (this.act === DL.PRESSURE || this.act === DL.FINAL || this.act === DL.ARRIVE ? 15 : 6);
     while (this.smokeT > 1) {
       this.smokeT--; const p = this.where(this.b.head, 0, 3.8, 0.75), r = Math.random; this.steam.puff(p.x, p.y, p.z, (r() - 0.5) * 2, 4 + r() * 3, 0, 1 + r() * 0.7, 1.8 + r(), r() > 0.75 ? '#ff8a3a' : '#4a4872', r() > 0.75 ? 1.4 : 1);
-      if (this.act === DL.PRESSURE) for (let n = 0; n < 3; n++) if ((Math.round(bits) >> n) & 1 && r() > 0.35) { const v = VALVES[n], q = this.where(this.b[(['v0', 'v1', 'v2'] as const)[n]]); this.steam.puff(q.x, q.y, q.z, 5 + r() * 5, 1.5 + r() * 2, v[0] * 1.2, 0.5 + r() * 0.4, 0.7 + r() * 0.4, '#dfeaff', 0.8 + steam * 0.5); }
+      if (this.act === DL.PRESSURE) for (let n = 0; n < 3; n++) if ((Math.round(bits) >> n) & 1 && r() > 0.35) { const v = VALVES[n], q = this.where(this.b[(['v0', 'v1', 'v2'] as const)[n]]); this.steam.puff(q.x - 0.6, q.y + 1.3, q.z + v[0] * 0.25, 0.6 + r(), 7 + r() * 4, v[0] * 1.6 + (r() - 0.5) * 2, 0.45 + r() * 0.3, 0.6 + r() * 0.35, '#dfeaff', 0.7 + steam * 0.4); }
       if (r() > 0.5) this.steam.puff(f.x + 3.2, f.y + 1.6, f.z - 8.8 + r() * 1.5, 3 + r() * 3, 0.6, 0, 0.6, 0.9, '#c9d6ff');
       if (this.act === DL.BROKEN && r() > 0.4) { const q = this.where(this.b.dial, (r() - 0.5) * 2, (r() - 0.5) * 2, -0.3); this.scene.fx.trail('bolt', q, 0.1); }
     }

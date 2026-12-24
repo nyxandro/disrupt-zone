@@ -5,18 +5,18 @@ import type { World } from '../../shared/sim/world';
 import type { MapDef } from '../../shared/maps/types';
 import { createAir } from './air';
 import { createBaker } from './bake';
-import { buildBlocks, chunker } from './blocks';
+import { RAYS, bakeAside, bakeJob, runBake } from './bakery';
+import { chunker, type BlockMesh } from './blocks';
 import { Breakage, type Broken, type LivePart } from './breakage';
 import { contactShadows } from './contact';
 import { createGlass } from './glass';
 import { createLights, SHADOW_LAYER } from './lights';
 import { lookOf } from './looks';
+import { solidsOf } from './occlude';
 import { createPickups } from './pickups';
 import { buildProp } from './props';
 import { StaticMerger } from './statics';
-import { skinMaterial, skinScale } from './surfaces';
-
-const RAYS: Record<Quality, number> = { low: 9, medium: 13, high: 16 };
+import { dropSkins, sidesOf, skinMaterial, skinScale } from './surfaces';
 
 const WRECKS: Record<Quality, number> = { low: 0.35, medium: 0.7, high: 1 };
 
@@ -28,20 +28,31 @@ interface Live extends LivePart { sphere: THREE.Sphere; update?: PropVisual['upd
 /** Сколько предметов за кадр проверяем на «не за стеной ли», и как долго держим показ после последней видимости. */
 const PEEKS = 10, LINGER = 0.9;
 
-/** Сборщик предметов передаётся снаружи: лаборатория может подставить коробки. */
-export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, scene: THREE.Scene, quality: Quality): WreckView => {
+const job = (map: MapDef, world: World, quality: Quality) => bakeJob(map, world, quality, lookOf(map.id), sidesOf, skinScale);
+/** Посчитать стены карты в фоновом потоке заранее: это самая долгая часть сборки мира. */
+export const bakeWalls = (map: MapDef, world: World, quality: Quality): Promise<BlockMesh[]> => bakeAside(job(map, world, quality));
+
+/** Сборщик предметов передаётся снаружи: лаборатория может подставить коробки. walls — обещанные стены от bakeWalls; без них считаются на месте. */
+export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, scene: THREE.Scene, quality: Quality, walls?: Promise<BlockMesh[]>): WreckView => {
   const group = new THREE.Group();
   group.name = `world:${map.id}`;
   const look = lookOf(map.id), chunkOf = chunker(look.cuts);
-  const baker = createBaker(map, world, RAYS[quality], look.bake);
+  const baker = createBaker(map, solidsOf(world), RAYS[quality], look.bake);
 
   // Блоки: стены, полы, потолки.
   const solid = new THREE.Group();
-  for (const { skin, geometry } of buildBlocks(map, baker, skinScale, look.bakeStep, chunkOf)) {
-    const m = new THREE.Mesh(geometry, skinMaterial(skin));
-    m.receiveShadow = true; m.matrixAutoUpdate = false; geometry.computeBoundingSphere();
-    solid.add(m);
-  }
+  const raise = (list: BlockMesh[]) => {
+    for (const { skin, pos, nor, uv, col, idx } of list) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geometry.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geometry.setIndex(new THREE.BufferAttribute(idx, 1));
+      const m = new THREE.Mesh(geometry, skinMaterial(skin));
+      m.receiveShadow = true; m.matrixAutoUpdate = false; geometry.computeBoundingSphere();
+      solid.add(m);
+    }
+  };
+  const ready = walls ? walls.then(raise) : Promise.resolve(raise(runBake(job(map, world, quality))));
 
   // Предметы: неподвижное уходит в общие меши, живое остаётся узлами.
   const merger = new StaticMerger(chunkOf), live: Live[] = [], shared = new Set<NonNullable<PropVisual['update']>>();
@@ -106,7 +117,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     return false;
   };
   return {
-    group, ambience: look.ambience, sun: look.sunDir,
+    group, ready, ambience: look.ambience, sun: look.sunDir,
     update(dt, t, camera) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -120,14 +131,14 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
         // Побитое заедает: движется короткими рывками.
         if (seen && !(l.hurt && Math.sin(t * 5.3 + l.sphere.center.x) + Math.sin(t * 13.7) < 0.55)) l.update?.(dt, t);
       }
-      lights.update(dt, camera); pickups.update(dt, t); decor?.update?.(dt, t, camera);
+      lights.update(dt, camera); pickups.update(dt, t, camera); decor?.update?.(dt, t, camera);
       if (air.group.visible) air.update(t, camera);
       breakage.update(dt, eye);
     },
     breakGlass: (i) => glass.break(i),
     resetGlass: (broken) => glass.reset(broken),
     breakage,
-    setProp: (i, stage) => breakage.set(i, stage),
+    setProp: (i, stage) => breakage.set(i, stage), limber: () => breakage.limber(),
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
     setQuality(q) { lights.setQuality(q); stow(); air.group.visible = q !== 'low'; breakage.detail = WRECKS[q]; },
     dispose() {
@@ -138,6 +149,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
       // Склеенные геометрии наши; материалы kit и исходные геометрии предметов общие и переживут смену карты.
       solid.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       for (const m of [panes, casters.mesh]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); }
+      if (map.id.startsWith('story-')) dropSkins(map.id.slice('story-'.length));
       const own = [sky, ...(contact.mesh ? [contact.mesh] : []), ...(decor?.extra ?? [])];
       for (const root of own) root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const mt = m.material as THREE.MeshBasicMaterial; mt.map?.dispose(); mt.dispose(); });
     },

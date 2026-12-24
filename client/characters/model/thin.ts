@@ -22,29 +22,37 @@ function bent(b: Body, g: THREE.BufferGeometry): Float32Array {
   for (const [n, a] of BENT) for (const k of SIDES) get(n + suf(k)).rotation.x = a;
   get('hips').updateMatrixWorld(true);
   const sk = new SoftSkeleton([...nodes.values()], bones, helpers, get); sk.relax(); sk.update();
-  const m = sk.boneMatrices, p = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), out = new Float32Array(p.count * 3);
+  const m = sk.boneMatrices, p = g.getAttribute('position').array, si = g.getAttribute('skinIndex').array, sw = g.getAttribute('skinWeight').array, out = new Float32Array(p.length);
   if (!m) throw new Error('HERO_THIN_BONES: у скелета нет матриц');
-  for (let i = 0; i < p.count; i++) for (let j = 0; j < 4; j++) {
-    const w = sw.getComponent(i, j); if (w <= 0) continue;
-    const o = si.getComponent(i, j) * 16, x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (let k = 0; k < 3; k++) out[i * 3 + k] += w * (m[o + k] * x + m[o + 4 + k] * y + m[o + 8 + k] * z + m[o + 12 + k]);
+  for (let i = 0, k = 0; i < p.length; i += 3, k += 4) for (let j = k; j < k + 4; j++) {
+    const w = sw[j]; if (w <= 0) continue;
+    const o = si[j] * 16, x = p[i], y = p[i + 1], z = p[i + 2]; out[i] += w * (m[o] * x + m[o + 4] * y + m[o + 8] * z + m[o + 12]); out[i + 1] += w * (m[o + 1] * x + m[o + 5] * y + m[o + 9] * z + m[o + 13]); out[i + 2] += w * (m[o + 2] * x + m[o + 6] * y + m[o + 10] * z + m[o + 14]);
   }
   sk.dispose(); return out;
 }
 
-/** Списки граней под каждое число треугольников из counts. */
-export function thin(b: Body, g: THREE.BufferGeometry, counts: readonly number[]): Uint32Array[] {
-  const at = (n: string) => g.getAttribute(n) as THREE.BufferAttribute, si = at('skinIndex'), sw = at('skinWeight'), nr = at('normal'), c = at('color'), uv = at('uv'), fab = at('fab'), n = nr.count, k = COST.length + 3, a = new Float32Array(n * k), pose = bent(b, g), jaw = b.s.index('jaw');
+/** Сетка на near треугольников и рецепт дальней, на far: она редеет из ближней, вершины у них общие. */
+export function thin(b: Body, g: THREE.BufferGeometry, near: number, far: number): { near: THREE.BufferGeometry; far: () => THREE.BufferGeometry } {
+  const at = (n: string) => g.getAttribute(n).array as Float32Array, pos = at('position'), si = at('skinIndex'), sw = at('skinWeight'), nr = at('normal'), c = at('color'), uv = at('uv'), fab = at('fab'), n = pos.length / 3, k = COST.length + 3, a = new Float32Array(n * k), pose = bent(b, g), jaw = b.s.index('jaw');
   g.computeBoundingBox(); const size = g.boundingBox?.getSize(new THREE.Vector3()); if (!size) throw new Error('HERO_THIN_BOX: у сетки героя нет размеров');
   const tall = 1 / Math.max(size.x, size.y, size.z);
-  for (let v = 0; v < n; v++) {
-    let j = 0; for (let q = 0; q < 4; q++) if (si.getComponent(v, q) === jaw) j += sw.getComponent(v, q);
-    a.set([j, nr.getX(v), nr.getY(v), nr.getZ(v), c.getX(v), c.getY(v), c.getZ(v), uv.getX(v), uv.getY(v), fab.getX(v), fab.getY(v), Math.min(0.03, fab.getZ(v)), pose[v * 3], pose[v * 3 + 1], pose[v * 3 + 2]], v * k);
+  for (let v = 0, o = 0; v < n; v++, o += k) {
+    const v2 = v * 2, v3 = v * 3, v4 = v * 4; for (let q = v4; q < v4 + 4; q++) if (si[q] === jaw) a[o] += sw[q];
+    for (let q = 0; q < 3; q++) { a[o + 1 + q] = nr[v3 + q]; a[o + 4 + q] = c[v3 + q]; a[o + 12 + q] = pose[v3 + q]; }
+    a[o + 7] = uv[v2]; a[o + 8] = uv[v2 + 1]; a[o + 9] = fab[v4]; a[o + 10] = fab[v4 + 1]; a[o + 11] = Math.min(0.03, fab[v4 + 2]);
   }
-  const ix = g.index; if (!ix) throw new Error('HERO_THIN_INDEX: у сетки героя нет списка граней');
-  return counts.map((t) => (t * 3 >= ix.count ? (ix.array as Uint32Array) : MeshoptSimplifier.simplifyWithAttributes(ix.array as Uint32Array, at('position').array as Float32Array, 3, a, k, [...COST, tall, tall, tall], b.s.pins, t * 3, 1)[0]));
+  const full = g.index?.array as Uint32Array | undefined; if (!full) throw new Error('HERO_THIN_INDEX: у сетки героя нет списка граней');
+  const cut = (ix: Uint32Array, t: number) => (t * 3 >= ix.length ? ix : MeshoptSimplifier.simplifyWithAttributes(ix, pos, 3, a, k, [...COST, tall, tall, tall], b.s.pins, t * 3, 1)[0]);
+  const list = cut(full, near), to = new Int32Array(n).fill(-1), body = compact(g, list, to);
+  return { near: body, far: () => { const out = new THREE.BufferGeometry(); for (const [name, x] of Object.entries(body.attributes)) out.setAttribute(name, x); out.setIndex(new THREE.BufferAttribute(cut(list, far).slice().map((v) => to[v]), 1)); return out; } };
 }
-/** Та же сетка с другим списком граней. */
-export function reindex(g: THREE.BufferGeometry, index: Uint32Array): THREE.BufferGeometry {
-  const out = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
+/** Выбросить вершины, на которые больше никто не ссылается; to — куда какая переехала. */
+function compact(g: THREE.BufferGeometry, list: Uint32Array, to: Int32Array): THREE.BufferGeometry {
+  const from: number[] = [], index = new Uint32Array(list.length), out = new THREE.BufferGeometry();
+  for (let i = 0; i < list.length; i++) { const v = list[i]; if (to[v] < 0) { to[v] = from.length; from.push(v); } index[i] = to[v]; }
+  for (const [name, { array, itemSize: k }] of Object.entries(g.attributes)) {
+    const x = array instanceof Uint16Array ? new Uint16Array(from.length * k) : new Float32Array(from.length * k); pick(array, x, from, k); out.setAttribute(name, new THREE.BufferAttribute(x, k));
+  }
   out.setIndex(new THREE.BufferAttribute(index, 1)); return out;
 }
+function pick(a: ArrayLike<number>, out: Float32Array | Uint16Array, from: readonly number[], k: number): void { for (let i = 0, o = 0; i < from.length; i++) for (let j = from[i] * k, e = j + k; j < e; j++) out[o++] = a[j]; }

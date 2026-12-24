@@ -1,9 +1,9 @@
-/** Отрезок 4. Капча-храм: картинки на плитах меняются, встать надо на верные всем отрядом, а мобы против. */
+/** Отрезок 5. Капча-храм: картинки на плитах меняются, встать надо на верные всем отрядом, а мобы против. */
 import { sec } from '../../../../shared/config';
 import type { V3 } from '../../../../shared/protocol';
 import { ARENA, H, PICS, PLATES, PLATE_HALF, type Pic } from '../../../../shared/story/levels/slop/spots';
 import type { Flow, Section, Stage, Wave } from '../../api';
-import { botsOnly, chatter, keep, shuffled, stray } from './kit';
+import { botsOnly, chatter, gather, keep, shuffled, stray } from './kit';
 
 const T = H.temple, G = T + 1.26;
 /** Мобы лезут с галерей и из-за рухнувших колонн у входа. */
@@ -38,6 +38,7 @@ export const temple: Section = {
       const w = waves[n]();
       yield* solve(s, task, board, n + 1, w);
       s.drop(n === 1 ? 'ammo' : 'doshik', [9, T, -52.6]);
+      if (w.left) s.goal('Добейте тех, кто не прошёл капчу', { icon: 'kill' });
       yield* w.cleared();
     }
     board.round = 0;
@@ -45,10 +46,10 @@ export const temple: Section = {
     s.mood('explore');
     s.say('director', 'Капча пройдена. Идол потрясён и открыл рот. Там язык, не пугайтесь.');
     s.goal('В пасть к идолу', { at: [9, T, -74] });
-    yield* s.reach({ box: [3, T - 1, -82, 15, T + 6, -73.6] }, 'all');
+    yield* gather(s, [9, T, -76.5], (p) => p.z < -73.6);
     s.goal('Последний гриб', { hint: 'Дальше — ладонь. Большая. Возьмите патроны', at: [9, T, -79.2] });
     s.say('clip', 'Видите пальцы над лесом? Я насчитал шесть. Давайте сделаем вид, что пять.');
-    yield* s.reach({ at: [ARENA.x + 1, H.arena, ARENA.z + 14], r: 8 }, 'all');
+    yield* gather(s, [ARENA.x + 1, H.arena, ARENA.z + 14], (p) => p.z < -82 && p.y < T - 2);
   },
 };
 

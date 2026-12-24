@@ -12,6 +12,7 @@ export class Atlas {
   private readonly g: CanvasRenderingContext2D;
   /** Свободные прямоугольники [x, y, ширина, высота]; угол с белой точкой занят сразу. */
   private free: [number, number, number, number][] = [[PAD, PAD, SIZE - PAD, SIZE - PAD]];
+  private readonly used: [number, number, number, number][] = [];
   constructor() {
     this.canvas.width = this.canvas.height = SIZE;
     const g = this.canvas.getContext('2d');
@@ -26,10 +27,7 @@ export class Atlas {
     if (!best) throw new Error(`ATLAS_OVERFLOW: рисунок ${w}×${h} не поместился в развёртку героя`);
     const { g } = this, [x, y] = best;
     g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); draw(g, w, h); g.restore();
-    // Края растягиваются в поля: вдали уменьшенная картинка не ловит белый фон.
-    const c = this.canvas, m = PAD / 2;
-    g.drawImage(c, x, y, w, 1, x, y - m, w, m); g.drawImage(c, x, y + h - 1, w, 1, x, y + h, w, m);
-    g.drawImage(c, x, y, 1, h, x - m, y, m, h); g.drawImage(c, x + w - 1, y, 1, h, x + w, y, m, h);
+    this.used.push([x, y, w, h]);
     this.occupy(x, y, w + PAD, h + PAD);
     // Полпикселя внутрь, чтобы на краю не подтекал сосед.
     return { u0: (x + 0.5) / SIZE, u1: (x + w - 0.5) / SIZE, v0: 1 - (y + h - 0.5) / SIZE, v1: 1 - (y + 0.5) / SIZE };
@@ -44,6 +42,12 @@ export class Atlas {
     this.free = cut.filter((r, i) => !cut.some((q, j) => i !== j && q[0] <= r[0] && q[1] <= r[1] && q[0] + q[2] >= r[0] + r[2] && q[1] + q[3] >= r[1] + r[3] && (j < i || q.some((v, k) => v !== r[k]))));
   }
   texture(): THREE.CanvasTexture {
+    // Края растягиваются в поля: вдали уменьшенная картинка не ловит белый фон. Берём их с одного снимка холста: рисовать холст сам в себя — каждый раз его копировать.
+    const c = document.createElement('canvas'), { g } = this, m = PAD / 2; c.width = c.height = SIZE; const s = c.getContext('2d'); if (!s) throw new Error('CANVAS_2D_UNAVAILABLE: браузер не дал 2D-холст для раскраски героя'); s.drawImage(this.canvas, 0, 0);
+    for (const [x, y, w, h] of this.used) {
+      g.drawImage(c, x, y, w, 1, x, y - m, w, m); g.drawImage(c, x, y + h - 1, w, 1, x, y + h, w, m);
+      g.drawImage(c, x, y, 1, h, x - m, y, m, h); g.drawImage(c, x + w - 1, y, 1, h, x + w, y, m, h);
+    }
     const t = new THREE.CanvasTexture(this.canvas);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     return t;

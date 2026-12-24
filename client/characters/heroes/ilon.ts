@@ -55,7 +55,7 @@ export const ilon: MakePlan = (hero) => {
   const arm: Tube = [[0, 0.076], [-0.08, 0.08], [-0.14, 0.08], [-0.21, 0.071], [-0.27, 0.066], [-0.33, 0.071], [-0.4, 0.063], [-0.455, 0.0505], [-0.495, 0.046], [-0.53, 0.037]];
   for (const side of SIDES) {
     b.cuff(side, false, sleeve, 0.15, fold(0.026, 0.0045, 0.045), { ...tee, crumple: 0.3 }, { seam: (_u, v, _w, h) => Math.abs(v * h - 0.085) });
-    b.armband(side, 0.095, sleeve);
+    b.armband(side, 0.098, sleeve, 0.007);
     const limb = hand(b, side, skin, { nail: skinned('#f7d9c4', 0.28), arm: b.armField(side, arm) });
     b.bare(side, arm, skin, 0.1, 0.52, limb);
     // Часы за бюджет отдела и браслет «выживу на Марсе».

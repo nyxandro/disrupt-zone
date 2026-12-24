@@ -2,7 +2,7 @@
 import { REACH, sec } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
 import type { Player } from '../../../shared/schema';
-import { GEAR } from '../../../shared/sim/step';
+import { BTN, GEAR } from '../../../shared/sim/step';
 import type { UseSpot } from '../../../shared/story/types';
 import type { Orders, StoryHost } from '../host';
 import type { Atlas } from './atlas';
@@ -18,11 +18,15 @@ export class Jobs {
   readonly medic = new Map<string, string>();
   private readonly liveAt = new Map<string, number>();
   private readonly stands = new Map<string, V3>();
+  /** Кто от какой точки отступился, потому что дороги нет, и до какого тика: «бот|точка». */
+  private readonly declined = new Map<string, number>();
   private goSince = 0;
 
   constructor(private readonly h: StoryHost, private readonly atlas: () => Atlas) {}
 
-  clear(): void { this.of.clear(); this.medic.clear(); this.liveAt.clear(); }
+  clear(): void { this.of.clear(); this.medic.clear(); this.liveAt.clear(); this.declined.clear(); }
+  /** Не дойти: пусть берётся другой, а этот не стоит столбом. */
+  decline(id: string, spot: UseSpot, until: number): void { this.declined.set(`${id}|${spot.id}`, until); this.of.delete(id); }
 
   /** Пара раз в секунду: раздать всё заново, не дёргая тех, кто уже взялся. */
   assign(bots: readonly Player[], humans: readonly Player[], o: Orders | null): void {
@@ -34,7 +38,7 @@ export class Jobs {
 
     const old = new Map(this.of), want: { spot: UseSpot; at: V3; rank: number }[] = [];
     this.of.clear();
-    let carriers = 0;
+    let carriers = 0, heavy: { spot: UseSpot; at: V3 } | undefined;
     for (const p of players.values()) if (p.gear & GEAR.CARRY) carriers++;
     for (const spot of level.uses) {
       const st = story.uses.get(spot.id);
@@ -48,10 +52,14 @@ export class Jobs {
         continue;
       }
       if (spot.kind === 'item' && carriers > 0 && !ordered) continue;
+      // Шкалу, которую бот уже крутит, не отнимаем, даже если приказ перешёл к соседней: там справится свободный.
+      const mine = spot.kind === 'hold' && st.by > 0 ? bots.find((b) => old.get(b.id)?.spot === spot && dist(b, at) < 3) : undefined;
+      if (mine && free.has(mine)) { this.of.set(mine.id, { spot, at, held }); free.delete(mine); heavy = { spot, at }; continue; }
       if (!held && !ordered && o) continue;
       if (humans.length && tick - this.liveAt.get(spot.id)! < GRACE[spot.kind] && humans.some((p) => dist(p, at) < 30)) continue;
-      const r = spot.reach ?? (spot.kind === 'plate' ? REACH.plate : REACH.use);
-      if (humans.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < r && Math.abs(p.y - spot.y) < 2.4 && (spot.kind === 'plate' || st.by > 0)) && spot.kind !== 'hold') continue;
+      // Человек у рычага — его и рычаг. Но держать должен именно он: иначе бот отпустит собственную ручку, как только кто-то подойдёт поболтать.
+      const r = spot.reach ?? (spot.kind === 'plate' ? REACH.plate : REACH.use), ours = bots.filter((b) => old.get(b.id)?.spot === spot && (b.btn & BTN.USE) !== 0 && dist(b, at) < r).length;
+      if (humans.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < r && Math.abs(p.y - spot.y) < 2.4 && (spot.kind === 'plate' || st.by > ours)) && spot.kind !== 'hold') continue;
       want.push({ spot, at, rank: ordered ? 0 : held ? 1 : 2 });
     }
     // Несущий груз не жмёт ничего: нажмёт — уронит.
@@ -60,13 +68,13 @@ export class Jobs {
     for (const w of want) {
       let b: Player | null = null;
       for (const p of free) if (old.get(p.id)?.spot === w.spot) b = p;
-      b ??= near([...free], w.at);
-      if (!b) break;
+      b ??= near([...free].filter((p) => tick >= (this.declined.get(`${p.id}|${w.spot.id}`) ?? 0)), w.at);
+      if (!b) continue;
       free.delete(b);
       this.of.set(b.id, { spot: w.spot, at: w.at, held: isHeld(w.spot) });
     }
     // Держать вдвоём быстрее.
-    const heavy = want.find((w) => w.spot.kind === 'hold');
+    heavy ??= want.find((w) => w.spot.kind === 'hold');
     if (heavy && !o?.go) for (const b of free) if (dist(b, heavy.at) < 25) this.of.set(b.id, { spot: heavy.spot, at: heavy.at, held: false });
     // Все при рычагах, а идти некому: одного отпускаем, защёлка подержит за него.
     if (!humans.length && o?.go && !free.size && tick - this.goSince > 30) {

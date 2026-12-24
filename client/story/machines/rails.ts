@@ -13,6 +13,20 @@ import { SIGN, hue, type Theme } from './theme';
 
 /** Отрезок троса: точки и метры от начала пути. */
 interface Run { pts: THREE.Vector3[]; at: number[] }
+/** Изгиб, который глаз ещё не ловит (косинус), и самый длинный прямой кусок, м. */
+const STRAIGHT = Math.cos(0.055), LONG = 5;
+/** Точек у пути больше, чем нужно картинке: на прямых участках лишние выбрасываем. Едут всё равно по настоящему пути. */
+function ease(r: Run): Run {
+  const pts = [r.pts[0]], at = [r.at[0]], a = v3(), b = v3();
+  for (let i = 1; i < r.pts.length - 1; i++) {
+    const last = pts[pts.length - 1];
+    a.copy(r.pts[i]).sub(last).normalize(); b.copy(r.pts[i + 1]).sub(r.pts[i]).normalize();
+    if (a.dot(b) > STRAIGHT && r.at[i + 1] - at[at.length - 1] < LONG) continue;
+    pts.push(r.pts[i]); at.push(r.at[i]);
+  }
+  pts.push(r.pts[r.pts.length - 1]); at.push(r.at[r.at.length - 1]);
+  return { pts, at };
+}
 interface Look { color(T: Theme): string; /** Тело троса на отрезке. */ body(b: Builder, r: Run, T: Theme): void; /** Начало и конец: система повёрнута вдоль хода, -Z вперёд. */ end(b: Builder, T: Theme, start: boolean): void; ring: number }
 
 const X90 = [Math.PI / 2, 0, 0] as const;
@@ -47,21 +61,21 @@ const aim = (d: THREE.Vector3): readonly [number, number, number] => { m4.lookAt
 const cable: Look = {
   color: (T) => T.glow, ring: 0.5,
   body(b, r, T) {
-    b.add(pipe(r, 0.13, 10), T.dark, 0, 0, 0, { f: 'soft' });
-    for (const [x, y, c] of [[0.105, 0.075, T.glow], [-0.105, 0.075, T.glow2], [0, -0.13, T.glow]] as const) b.art(pipe(r, 0.032, 5, [x, y]), along(c, 1.9));
-    every(b, r, 2.4, (i) => { b.cyl(0.17, 0.17, 0.3, T.frame, 0, 0, 0, { r: X90, seg: 12, c: 0.03 }); b.cyl(0.182, 0.182, 0.07, i % 3 ? T.steel : T.accent, 0, 0, 0, { r: X90, seg: 12, c: 0.01, f: i % 3 ? 'metal' : 'plastic' }); b.box(0.12, 0.05, 0.16, T.dark, 0, 0.17, 0, { c: 0.015 }); });
+    b.add(pipe(r, 0.13, 7), T.dark, 0, 0, 0, { f: 'soft' });
+    for (const [x, y, c] of [[0.105, 0.075, T.glow], [-0.105, 0.075, T.glow2], [0, -0.13, T.glow]] as const) b.art(pipe(r, 0.032, 4, [x, y]), along(c, 1.9));
+    every(b, r, 3.2, (i) => { b.cyl(0.17, 0.17, 0.3, T.frame, 0, 0, 0, { r: X90, seg: 8, c: 0 }); b.cyl(0.182, 0.182, 0.07, i % 3 ? T.steel : T.accent, 0, 0, 0, { r: X90, seg: 8, c: 0, f: i % 3 ? 'metal' : 'plastic' }); b.box(0.12, 0.05, 0.16, T.dark, 0, 0.17, 0, { c: 0.015 }); });
   },
   end(b, T, start) {
     // Разъём: гнездо в начале, вилка в конце.
-    b.cyl(0.24, 0.17, 0.5, T.frame, 0, 0, start ? 0.2 : -0.2, { r: X90, seg: 14, c: 0.04 }); b.cyl(0.3, 0.3, 0.2, T.accent, 0, 0, start ? 0.5 : -0.5, { r: X90, seg: 14, c: 0.04 }); b.cyl(0.26, 0.26, 0.34, T.dark, 0, 0, start ? 0.68 : -0.68, { r: X90, seg: 14, c: 0.03 });
-    for (const x of [-0.09, 0.09]) b.box(0.05, 0.14, 0.34, T.steel, x, 0, start ? 0.96 : -0.96, { c: 0.01, f: 'metal' }); for (let i = 0; i < 4; i++) b.add(new THREE.TorusGeometry(0.2 - i * 0.012, 0.02, 5, 14), T.dark, 0, 0, (start ? -1 : 1) * (0.06 + i * 0.07));
+    b.cyl(0.24, 0.17, 0.5, T.frame, 0, 0, start ? 0.2 : -0.2, { r: X90, seg: 10, c: 0.04 }); b.cyl(0.3, 0.3, 0.2, T.accent, 0, 0, start ? 0.5 : -0.5, { r: X90, seg: 10, c: 0.04 }); b.cyl(0.26, 0.26, 0.34, T.dark, 0, 0, start ? 0.68 : -0.68, { r: X90, seg: 10, c: 0.03 });
+    for (const x of [-0.09, 0.09]) b.box(0.05, 0.14, 0.34, T.steel, x, 0, start ? 0.96 : -0.96, { c: 0.01, f: 'metal' }); for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.2 - i * 0.015, 0.024, 4, 10), T.dark, 0, 0, (start ? -1 : 1) * (0.06 + i * 0.09));
   },
 };
 const neon: Look = {
   color: (T) => T.glow2, ring: 0.5,
   body(b, r, T) {
-    b.art(pipe(r, 0.062, 8, [0, 0.0]), along(T.glow2, 2.1)); for (const x of [-0.13, 0.13]) b.add(pipe(r, 0.03, 6, [x, -0.05]), T.steel, 0, 0, 0, { f: 'metal' }); b.add(pipe(r, 0.055, 6, [0, -0.22]), T.frame);
-    every(b, r, 1.6, (i) => { b.box(0.34, 0.05, 0.1, T.dark, 0, -0.085, 0, { c: 0.015 }); for (const q of [-1, 1]) b.box(0.035, 0.19, 0.07, T.dark, q * 0.075, -0.15, 0, { r: [0, 0, q * -0.42], c: 0.01 }); if (i % 4 === 0) { b.box(0.44, 0.09, 0.2, T.accent, 0, -0.09, 0, { c: 0.03 }); for (const q of [-1, 1]) b.lamp(Form.box(0.03, 0.05, 0.12, 0), T.glow, 2.4, q * 0.225, -0.09, 0); } });
+    b.art(pipe(r, 0.062, 6, [0, 0.0]), along(T.glow2, 2.1)); for (const x of [-0.13, 0.13]) b.add(pipe(r, 0.03, 4, [x, -0.05]), T.steel, 0, 0, 0, { f: 'metal' }); b.add(pipe(r, 0.055, 5, [0, -0.22]), T.frame);
+    every(b, r, 2.1, (i) => { b.box(0.34, 0.05, 0.1, T.dark, 0, -0.085, 0, { c: 0 }); for (const q of [-1, 1]) b.box(0.035, 0.19, 0.07, T.dark, q * 0.075, -0.15, 0, { r: [0, 0, q * -0.42], c: 0 }); if (i % 4 === 0) { b.box(0.44, 0.09, 0.2, T.accent, 0, -0.09, 0, { c: 0.03 }); for (const q of [-1, 1]) b.lamp(Form.box(0.03, 0.05, 0.12, 0), T.glow, 2.4, q * 0.225, -0.09, 0); } });
   },
   end(b, T, start) { b.box(0.5, 0.3, 0.5, T.frame, 0, -0.1, start ? 0.25 : -0.25, { c: 0.06 }); b.box(0.36, 0.12, 0.54, T.accent, 0, 0.0, start ? 0.25 : -0.25, { c: 0.03 }); for (const q of [-1, 1]) b.lamp(Form.box(0.02, 0.06, 0.4, 0), T.glow2, 2.6, q * 0.255, -0.1, start ? 0.25 : -0.25); b.cyl(0.1, 0.1, 0.2, T.steel, 0, 0, start ? 0 : 0, { r: X90, seg: 10, f: 'metal' }); },
 };
@@ -69,9 +83,9 @@ const HEMP = ['#d9b27a', '#c99a5e', '#b98549'] as const;
 const rope: Look = {
   color: () => '#ffd98a', ring: 0.42,
   body(b, r, T) {
-    HEMP.forEach((c, i) => { const a = (i / 3) * Math.PI * 2; b.add(pipe(r, 0.047, 6, [Math.cos(a) * 0.043, Math.sin(a) * 0.043], 1.9, 0.12), c, 0, 0, 0, { f: 'soft' }); });
+    HEMP.forEach((c, i) => { const a = (i / 3) * Math.PI * 2; b.add(pipe(r, 0.047, 4, [Math.cos(a) * 0.043, Math.sin(a) * 0.043], 0.9, 0.24), c, 0, 0, 0, { f: 'soft' }); });
     // Флажки: носом по ходу.
-    every(b, r, 1.5, (i) => { b.cyl(0.1, 0.1, 0.07, '#8a5a33', 0, 0, 0, { r: X90, seg: 9, c: 0.02 }); const c = [T.accent, T.glow, T.glow2, T.main][i % 4]!; b.add(flag(), c, 0, -0.06, 0, { f: 'leaf' }); });
+    every(b, r, 1.5, (i) => { b.cyl(0.1, 0.1, 0.07, '#8a5a33', 0, 0, 0, { r: X90, seg: 7, c: 0 }); const c = [T.accent, T.glow, T.glow2, T.main][i % 4]!; b.add(flag(), c, 0, -0.06, 0, { f: 'leaf' }); });
   },
   end(b, T, start) { const z = start ? 0.12 : -0.12; b.add(Form.puff(0.34, 0.34, 0.34, 2.4, 3), HEMP[1], 0, 0, z, { f: 'soft' }); for (const a of [0.4, 1.5, 2.6]) b.add(new THREE.TorusGeometry(0.15, 0.045, 6, 16), HEMP[0], 0, 0, z, { r: [a, a * 1.7, 0], f: 'soft' }); b.add(new THREE.TorusGeometry(0.2, 0.045, 8, 18), T.steel, 0, 0, z * 3.2, { r: [0, Math.PI / 2, 0], f: 'metal' }); b.cyl(0.13, 0.15, 0.1, T.accent, 0, 0, z * 5, { r: X90, seg: 12 }); },
 };
@@ -79,8 +93,8 @@ const flag = () => Form.form('rail-flag', () => { const g = new THREE.BufferGeom
 const tubeLook: Look = {
   color: (T) => T.glow, ring: 0.46,
   body(b, r, T) {
-    b.add(pipe(r, 0.1, 12), T.steel, 0, 0, 0, { f: 'metal' }); b.art(pipe(r, 0.022, 4, [0, 0.105]), along(T.glow, 2));
-    every(b, r, 2.6, (i) => { for (const z of [-0.045, 0.045]) b.cyl(0.17, 0.17, 0.05, i % 2 ? T.frame : T.accent, 0, 0, z, { r: X90, seg: 14, c: 0.012 }); for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2; b.cyl(0.022, 0.022, 0.18, T.dark, Math.cos(a) * 0.135, Math.sin(a) * 0.135, 0, { r: X90, seg: 6 }); } });
+    b.add(pipe(r, 0.1, 8), T.steel, 0, 0, 0, { f: 'metal' }); b.art(pipe(r, 0.022, 4, [0, 0.105]), along(T.glow, 2));
+    every(b, r, 2.6, (i) => { for (const z of [-0.045, 0.045]) b.cyl(0.17, 0.17, 0.05, i % 2 ? T.frame : T.accent, 0, 0, z, { r: X90, seg: 9, c: 0 }); for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2; b.cyl(0.022, 0.022, 0.18, T.dark, Math.cos(a) * 0.135, Math.sin(a) * 0.135, 0, { r: X90, seg: 6 }); } });
     every(b, r, 5.2, () => { b.cyl(0.108, 0.108, 0.5, SIGN.yellow, 0, 0, -0.9, { r: X90, seg: 12, c: 0 }); b.add(new THREE.ConeGeometry(0.109, 0.3, 12, 1, true), SIGN.ink, 0, 0, -1.0, { r: [-Math.PI / 2, 0, 0] }); });
   },
   end(b, T, start) { const z = start ? 1 : -1; b.cyl(0.2, 0.2, 0.12, T.accent, 0, 0, z * 0.06, { r: X90, seg: 16, c: 0.03 }); b.add(new THREE.TorusGeometry(0.17, 0.035, 8, 18), T.main, 0, 0, z * 0.24); for (const a of [0, Math.PI / 2]) b.cyl(0.02, 0.02, 0.34, T.main, 0, 0, z * 0.24, { r: [0, 0, a], seg: 6 }); b.cyl(0.04, 0.04, 0.26, T.steel, 0, 0, z * 0.14, { r: X90, seg: 8, f: 'metal' }); },
@@ -109,7 +123,7 @@ function split(p: Path, max: number): Run[] {
 export function buildRail(s: Shop, r: Rail, look: Look): Unit {
   const { path, def } = r, { min, max, length } = path, T = s.theme, at = v3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2), radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 + 1.2;
   const lit: Part[] = [];
-  for (const run of split(path, 40)) {
+  for (const run of split(path, 40).map(ease)) {
     const box = new THREE.Box3().setFromPoints(run.pts), c = box.getCenter(v3()), o = run.pts[0].clone();
     s.parts.focus(c.x, c.y, c.z, box.getSize(v3()).length() / 2 + 1);
     for (const p of run.pts) p.sub(o);

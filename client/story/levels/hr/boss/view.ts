@@ -16,7 +16,7 @@ import { plan, type BossPlan } from './body';
 import { DEATH, dying } from './death';
 import { FINGERS } from './hands';
 import { EAR } from './head';
-import { seg } from './paint';
+import { GROWN, seg } from './paint';
 import { Papers, SmileShield, Stamps } from './storm';
 
 interface Clay { plan: BossPlan; geometry: THREE.BufferGeometry; map: THREE.Texture; inverses: THREE.Matrix4[] }
@@ -59,7 +59,7 @@ export class General implements MobView {
     this.pose = new Pose((n) => this.bone(n), BOSS_FRAME); this.face = new Face(m.plan.face, m.plan.rest, (n) => this.bone(n), mouth);
     this.jiggles = ([['earL', [0, -0.05, 0], 120, 5, 0.9], ['earR', [0, -0.05, 0], 120, 5, 0.9], ['curlL', [0, -0.2, 0], 60, 4, 0.7], ['curlR', [0, -0.2, 0], 60, 4, 0.7], ['bun', [0, 0.3, 0], 150, 7, 0.16]] as const).map(([bone, tip, stiffness, damping, limit]) => new Jiggle(this.bone(bone), { bone, tip, stiffness, damping, limit }));
     this.stamps = new Stamps((p, size) => { scene.fx.burst('land', v.set(p[0], p[1] + 0.1, p[2]), '#ffd6e2'); this.papers.burst(p, 9, 7 * size, 7); });
-    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * 10.5; gl_Position = projectionMatrix * c; }', fragmentShader: 'uniform float uT, uK; varying vec2 vU; void main(){ float d = length(vU), a = 0.; for (int i = 0; i < 3; i++) { float t = fract(uT * .9 + float(i) / 3.); a += smoothstep(.07, 0., abs(d - .2 - t * .78)) * (1. - t) * 1.6; } a += smoothstep(.4, .0, d) * .5; gl_FragColor = vec4(vec3(1., .82, .25) * a * uK * 1.5, a * uK); }' }));
+    this.halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uK: { value: 0 } }, vertexShader: `varying vec2 vU; void main(){ vU = uv * 2. - 1.; vec4 c = modelViewMatrix * vec4(0., 0., 0., 1.); c.xy += position.xy * ${(10.5 * GROWN).toFixed(2)}; gl_Position = projectionMatrix * c; }`, fragmentShader: 'uniform float uT, uK; varying vec2 vU; void main(){ float d = length(vU), a = 0.; for (int i = 0; i < 3; i++) { float t = fract(uT * .9 + float(i) / 3.); a += smoothstep(.07, 0., abs(d - .2 - t * .78)) * (1. - t) * 1.6; } a += smoothstep(.4, .0, d) * .5; gl_FragColor = vec4(vec3(1., .82, .25) * a * uK * 1.5, a * uK); }' }));
     this.halo.renderOrder = 14; this.halo.frustumCulled = false; this.bone('phone').add(this.halo);
     // Солнца в кабинете нет, поэтому и тень от него не считаем: без пятна под туфлями великанша парила бы над паркетом.
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, vertexShader: 'varying vec2 vU; void main(){ vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 vU; void main(){ float d = length(vU); gl_FragColor = vec4(.09, .01, .07, .62 * smoothstep(1., .15, d)); }' }), 3); this.blob.frustumCulled = false; this.blob.renderOrder = 2; this.blob.name = 'hr-blob';
@@ -73,7 +73,7 @@ export class General implements MobView {
   bone(name: string): THREE.Object3D { const b = this.nodes.get(name); if (!b) throw new Error(`HR_BOSS_BONE_UNKNOWN: у Генеральной нет косточки «${name}»`); return b; }
   /** Точка системы босса — в мире. */
   spot(x: number, y: number, z: number): V3 { const f = this.frame!; return mobPoint({ x: f.x, y: f.y, z: f.z, yaw: f.yaw }, x * Z, y * Z, z * Z); }
-  headAt(): V3 { this.bone('head').getWorldPosition(w); return [w.x, w.y + 1, w.z]; }
+  headAt(): V3 { this.bone('head').getWorldPosition(w); return [w.x, w.y + GROWN, w.z]; }
   mood(m: Expression): void { this.face.set(this.hurtT > 0 && this.dead < 0 ? 'pain' : m); }
   talk(s: number): void { this.talkT = Math.max(this.talkT, s); }
   sound(id: Parameters<LevelScene['audio']['play']>[0], vol: number, pitch = 1, at: V3 = this.headAt()): void { this.scene.audio.play(id, { at, vol, pitch }); }
@@ -101,7 +101,7 @@ export class General implements MobView {
   private shade(floor: number): void {
     const yaw = this.root.rotation.y, gone = this.dead > 5.6 ? 0 : 1;
     for (const [i, n] of ['footL', 'footR', 'hips'].entries()) {
-      this.bone(n).getWorldPosition(w); const up = i < 2 ? clamp01(1.25 - (w.y - floor) / 3.8) : 0.75, l = i < 2 ? 3.4 * up : 8, wide = i < 2 ? 1.9 * up : 6.8, ahead = i < 2 ? 0.55 : 0;
+      this.bone(n).getWorldPosition(w); const up = i < 2 ? clamp01(1.25 - (w.y - floor) / (3.8 * GROWN)) : 0.75, l = (i < 2 ? 3.4 * up : 8) * GROWN, wide = (i < 2 ? 1.9 * up : 6.8) * GROWN, ahead = i < 2 ? 0.55 * GROWN : 0;
       this.blob.setMatrixAt(i, MB.makeRotationY(yaw).scale(v.set(wide * gone, 1, l * gone)).setPosition(w.x - Math.sin(yaw) * ahead, floor + 0.022 + i * 0.002, w.z - Math.cos(yaw) * ahead));
     }
     this.blob.instanceMatrix.needsUpdate = true;
@@ -152,7 +152,7 @@ export class General implements MobView {
 
   /** Ноги: под столом, на шпильках, каблуком в пол, шаг в третьей фазе. */
   private legs(dt: number, T: number, f: MobFrame, sit: number): void {
-    const { pose: p } = this, walk = f.speed > 0.4 && this.act !== BOSS.STAND ? 1 : 0; this.steps += dt * walk * 1.05;
+    const { pose: p } = this, walk = f.speed > 0.4 && this.act !== BOSS.STAND ? 1 : 0; this.steps += dt * walk * 0.85;
     for (const s of [0, 1] as Side01[]) {
       const x = (s ? 1 : -1) * (0.03 + 0.012 * (1 - sit)); let y = 0, z = -0.36 * sit + (s ? -0.03 : 0.02), pitch = 0;
       if (walk) { const a = (this.steps + s * 0.5) % 1; y = Math.max(0, Math.sin(a * Math.PI * 2)) * 0.09; z += Math.cos(a * Math.PI * 2) * 0.13; pitch = y * 2; }
@@ -203,7 +203,7 @@ export class General implements MobView {
       case 'storm': this.sound('yell', 1, 0.9); return;
       case 'shot': if (this.shotT > 0.3) this.sound('throw', 1, 0.6); this.shotT = 0; return;
       case 'flip': this.sound('bossRoar', 1, 1.05); scene.shake([f.x, f.y, f.z], 1); this.papers.burst(this.spot(0, 4.4, -5), 90, 15, 13, 1.1); return;
-      case 'crash': this.papers.burst([15, OFFICE.y + 6, f.z], 40, 9, 4); return;
+      case 'crash': this.papers.burst([15.5, OFFICE.y + 17, f.z], 40, 9, 4); return;
     }
   }
   flash(k: number): void { this.u.uFlash.value = clamp01(k) * 0.55; }

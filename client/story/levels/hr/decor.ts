@@ -47,13 +47,13 @@ function trims(b: Builder) {
 }
 /** Кабинет: шторы у окон, карнизы, стена трофеев из галстуков, герб над окном. */
 function palace(b: Builder) {
-  const { x0, x1, z0, z1, y } = OFFICE, drape = (x: number, z: number, along: 'x' | 'z', w: number, top: number, low: number, c: string) => { const n = Math.round(w / 0.42); for (let i = 0; i < n; i++) { const o = (i + 0.5) * (w / n) - w / 2, r = 0.21 + (i % 2) * 0.05; b.cyl(r * 0.85, r * 1.15, top - low, i % 2 ? c : C.rose, x + (along === 'x' ? o : 0), (top + low) / 2, z + (along === 'z' ? o : 0), { seg: 8, f: 'soft', c: 0 }); } b.cyl(0.32, 0.32, w + 0.2, C.gold, x, low + (top - low) * 0.42, z, { r: along === 'x' ? Z90 : X90, seg: 10, f: 'metal' }); };
-  for (const z of [-7.6, 29.6]) drape(x1 - 0.5, z, 'z', 3, 35.4, 15.2, '#a81c56'); for (const x of [18.4, 37, 55.6]) { drape(x, z0 + 0.45, 'x', 2.2, 35, 21.2, '#a81c56'); drape(x, z1 - 0.45, 'x', 2.2, 35, 21.2, '#a81c56'); }
-  for (const z of [z0 + 0.4, z1 - 0.4]) { b.cyl(0.16, 0.16, 41, C.gold, 37, 35.1, z, { r: Z90, seg: 10, f: 'metal' }); b.lamp(F.box(49, 0.08, 0.08, 0), '#ffb45a', 1.8, 37, 20.4, z - Math.sign(z) * 0.05); }
-  b.cyl(0.2, 0.2, 40, C.gold, x1 - 0.5, 35.5, 11, { r: X90, seg: 12, f: 'metal' });
+  const { x0, x1, z0, z1, h: H } = OFFICE, drape = (x: number, z: number, along: 'x' | 'z', w: number, top: number, low: number, c: string) => { const n = Math.round(w / 0.42); for (let i = 0; i < n; i++) { const o = (i + 0.5) * (w / n) - w / 2, r = 0.21 + (i % 2) * 0.05; b.cyl(r * 0.85, r * 1.15, top - low, i % 2 ? c : C.rose, x + (along === 'x' ? o : 0), (top + low) / 2, z + (along === 'z' ? o : 0), { seg: 8, f: 'soft', c: 0 }); } b.cyl(0.32, 0.32, w + 0.2, C.gold, x, low + (top - low) * 0.42, z, { r: along === 'x' ? Z90 : X90, seg: 10, f: 'metal' }); };
+  for (const z of [-7.6, 29.6]) drape(x1 - 0.5, z, 'z', 3, H - 1.6, 15.2, '#a81c56'); for (const x of [18.4, 37, 55.6]) { drape(x, z0 + 0.45, 'x', 2.2, H - 2, 21.2, '#a81c56'); drape(x, z1 - 0.45, 'x', 2.2, H - 2, 21.2, '#a81c56'); }
+  for (const z of [z0 + 0.4, z1 - 0.4]) { b.cyl(0.16, 0.16, 41, C.gold, 37, H - 1.9, z, { r: Z90, seg: 10, f: 'metal' }); b.lamp(F.box(49, 0.08, 0.08, 0), '#ffb45a', 1.8, 37, 20.4, z - Math.sign(z) * 0.05); }
+  b.cyl(0.2, 0.2, 40, C.gold, x1 - 0.5, H - 1.5, 11, { r: X90, seg: 12, f: 'metal' });
   // Трофеи: кто не прошёл испытательный срок.
   for (let i = 0; i < 12; i++) { const z = [-7.6, -4.6, -1.6, 1.4, 4.4, 17.6, 20.6, 23.6, 26.6, 29.6, 5.6, 16.4][i]!, h = i > 9 ? 21.4 : 18.4 + (i % 2) * 0.5, c = [C.teal, C.gold, C.lilac, '#5a8fe0', C.hot][i % 5]!; if (i > 9) continue; b.in(x0 + 0.16, h, z, [0, Math.PI / 2, 0], () => { b.add(F.turn([[0.001, 0], [0.5, 0], [0.56, 0.05], [0.5, 0.1], [0.001, 0.12]], 6), '#7d3a20', 0, 0, 0.02, { r: X90, s: [1, 1, 1.25], f: 'gloss' }); b.box(0.2, 0.2, 0.12, c, 0, 0.34, 0.2, { c: 0.05 }); b.box(0.26, 0.8, 0.05, c, 0, -0.16, 0.2, { c: 0.02, r: [0.12, 0, 0] }); b.box(0.26, 0.26, 0.05, c, 0, -0.56, 0.25, { r: [0.12, 0, Math.PI / 4], c: 0.02 }); }); }
-  b.in(x1 - 0.3, 36.2, 11, [0, -Math.PI / 2, 0], () => { b.puff(5, 1.2, 0.4, C.gold, 0, 0, 0, { p: 3, seg: 4, f: 'metal' }); tag(b, 's5', 3.6, 0, 0, 0.21); }); void y;
+  b.in(x1 - 0.3, H - 0.8, 11, [0, -Math.PI / 2, 0], () => { b.puff(5, 1.2, 0.4, C.gold, 0, 0, 0, { p: 3, seg: 4, f: 'metal' }); tag(b, 's5', 3.6, 0, 0, 0.21); });
 }
 
 // ───────────────────────── Рисунки на полу ─────────────────────────

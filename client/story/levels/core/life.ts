@@ -84,6 +84,7 @@ export function coreLife(s: LevelScene, _view: WorldView): LevelLife {
         case 'sweep': audio.play('slam', { at: [0, Y.desk, -88], vol: 1, pitch: 0.5 }); s.shake([0, Y.desk, -88], 1); for (let i = 0; i < 9; i++) fx.explosion('chunk', [-14 + i * 3.4, Y.desk + 0.4, -86 - (i % 3) * 4], [0, 1, 0]); return;
         case 'undo': CORE.undoAt = CORE.t; audio.play('win', { vol: 0.5, pitch: 1.3 }); for (const q of [CTRL, ZKEY]) fx.burst('spawn', V.set(q[0], q[1] + 0.8, q[2]), '#ffffff'); return;
         case 'tab': if (o.p) { fx.explosion('rocket', [o.p[0], o.p[1] + 0.3, o.p[2]], [0, 1, 0]); audio.play('uiBack', { vol: 1, pitch: 0.5 }); audio.play('laugh', { vol: 0.8 }); s.shake(o.p, 1); } return;
+        case 'stuck': CORE.stuck[o.s ?? ''] = { till: CORE.t + 0.6, left: o.n ?? 0 }; return;
         case 'shut': CORE.shutAt = CORE.t; audio.play('lose', { vol: 0.4 }); return;
         case 'final': CORE.final = o.n ?? 0; audio.play('useTick', { vol: 0.9, pitch: 0.8 + CORE.final / 100 }); return;
         case 'victory': CORE.undoAt = CORE.t; CORE.wonAt = CORE.t; audio.play('win', { vol: 0.8 }); return;

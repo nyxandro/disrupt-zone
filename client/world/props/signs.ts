@@ -57,7 +57,7 @@ export function tickerArt(variant: number): { lit: Region; mask: Region; color: 
     const d = g.getImageData(0, 0, TW, TH), c = new THREE.Color(f.color).convertLinearToSRGB();
     for (let p = 0; p < d.data.length; p += 4) { const on = d.data[p]! > 118; d.data[p] = on ? c.r * 255 : 20; d.data[p + 1] = on ? c.g * 255 : 14; d.data[p + 2] = on ? c.b * 255 : 18; }
     g.putImageData(d, 0, 0);
-  });
+  }, true);
   if (!running.has(i)) {
     running.add(i);
     t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.anisotropy = 8;

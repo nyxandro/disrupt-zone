@@ -24,7 +24,9 @@ export interface Route { n: number; node: Int32Array; kind: Uint8Array; glass: I
 export const newRoute = (): Route => ({ n: 0, node: new Int32Array(MAX_ROUTE), kind: new Uint8Array(MAX_ROUTE), glass: new Int16Array(MAX_ROUTE), complete: false });
 
 export interface Goal { node: number; /** Цель стоит на этой площадке. */ mover: number; x: number; y: number; z: number }
-export interface SearchOpt { jet: boolean; seed: number; /** Личные обиды на переходы: прибавка к цене. */ grudge: ReadonlyMap<number, number>; avoid: number }
+export interface SearchOpt { jet: boolean; seed: number; /** Личные обиды на переходы: прибавка к цене. */ grudge: ReadonlyMap<number, number>; avoid: number;
+  /** Только своими силами: без тросов, катапульт и площадок, и без прыжков, которые уже не вышли. */ foot?: boolean;
+  /** Дальше этого не искать: дорога длиннее всё равно не нужна. */ far?: number }
 
 /** Место, где ходить нельзя или не стоит, пока механизм в таком состоянии. */
 interface Zone { kind: 'gate' | 'hazard' | 'pad' | 'rail'; id: string; off?: boolean; cost: number }
@@ -220,6 +222,7 @@ export class Atlas {
       this.push(n, cost + est[n]);
     };
     const board = (h: Hop, cost: number, by: number) => {
+      if (o.foot && (h.rail >= 0 || h.pad >= 0 || h.mover >= 0 || o.grudge.has(h.n))) return;
       if ((h.by === 'jet' && !o.jet) || (h.rail >= 0 && !world.works(world.rails[h.rail].def)) || (h.pad >= 0 && !world.works(world.pads[h.pad].def)) || (h.flow >= 0 && !world.works(world.flows[h.flow]))) return;
       reach(count + h.n, cost + h.cost + (o.grudge.get(h.n) ?? 0), by, -1);
     };
@@ -227,6 +230,7 @@ export class Atlas {
     while (this.heapN > 0 && visited < MAX_VISITED) {
       const a = this.pop();
       if (closed[a] === stamp) continue;
+      if (o.far !== undefined && g[a] + est[a] > o.far) break;
       closed[a] = stamp; visited++;
       if (a === goal.node || (a >= count && goal.mover >= 0 && hops[a - count].mover === goal.mover)) { best = a; done = true; break; }
       if (a >= count) {
