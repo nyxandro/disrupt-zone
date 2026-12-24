@@ -17,6 +17,7 @@ import { TRAPPED, line } from './lines';
 import { Machines, type MachineSnap } from './machines';
 import { HARD_DMG, type MobSystem } from './mobsys';
 import { Rescue } from './rescue';
+import { Strays } from './strays';
 import { Supplies, lootFor } from './supplies';
 import { WaveRun } from './waves';
 
@@ -40,6 +41,7 @@ export class StoryStage implements Stage {
 
   private readonly flows = new Flows();
   private readonly guides: Guide;
+  private readonly strays: Strays;
   private readonly machines: Machines;
   private main!: Track;
   /** Кто показывает кино: пока оно идёт, остальные сценарии ждут. */
@@ -66,6 +68,7 @@ export class StoryStage implements Stage {
       few: () => this.waves.flatMap((w) => w.few()),
       all: () => [...this.waves.flatMap((w) => w.alive()), ...(this.chief && this.chief.def.move !== 'script' && this.chief.def.move !== 'fly' ? [this.chief] : [])],
     });
+    this.strays = new Strays(h, this.hands, this.rescue, (text) => this.say('clip', text));
     m.onLoot = (at, def) => this.supplies.drop(lootFor(h.squad, def.hp, h.rnd()), at);
     const { story } = h.state;
     story.level = h.level.key; story.hard = h.hard; story.sections = this.sections.length;
@@ -140,7 +143,7 @@ export class StoryStage implements Stage {
     const { story } = this;
     this.flows.clear();
     this.waves = [];
-    this.guides.clear();
+    this.guides.clear(); this.strays.reset();
     story.goal = story.hint = story.boss = ''; story.have = story.need = 0; story.until = 0;
   }
   /** Уровень пройден: врагов нет, все на ногах. */
@@ -158,6 +161,7 @@ export class StoryStage implements Stage {
     else {
       this.machines.tick(); this.hands.tick(); this.rescue.tick(); this.supplies.tick();
       if (this.rescue.lost) { this.retry(); return; }
+      this.strays.tick(this.waves.flatMap((w) => w.few()));
     }
     this.run();
     this.guides.tick();

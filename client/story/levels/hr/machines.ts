@@ -56,7 +56,8 @@ const desk: Make = ({ scene }) => {
     b.plate(L, 0.5, W, 0.9, '#8c2443', 0, 0, 0, { r: [0, Math.PI / 2, 0], c: 0.08, f: 'gloss' }); b.plate(L - 0.7, 0.03, W - 0.7, 0.7, '#a83556', 0, 0.255, 0, { r: [0, Math.PI / 2, 0], f: 'gloss' }); b.plate(L - 1.6, 0.03, W - 1.6, 0.5, '#3f6f5c', 0, 0.27, 0, { r: [0, Math.PI / 2, 0], f: 'soft' });
     b.lamp(F.box(0.05, 0.07, L - 2, 0), '#ffb45a', 2.2, -W / 2 - 0.01, -0.02, 0); for (const s of [-1, 1]) b.box(W * 0.96, 0.1, 0.1, C.gold, 0, -0.1, s * (L / 2 + 0.01), { c: 0.03, f: 'metal' });
     // Табличка, стопки приговоров, стакан с карандашами в рост человека, лампа, кружка.
-    b.in(-W / 2 + 0.5, 0.27, 0, [0, -Math.PI / 2, 0], () => { b.add(F.sideProfile([[-0.35, 0], [0.45, 0], [0.12, 0.95], [-0.02, 0.95]], 5.4, 0.04), C.gold, 0, 0, 0, { f: 'metal' }); tag(b, 's5', 4.6, 0, 0.48, 0.3, [-0.33, 0, 0]); });
+    // Табличка висит на цепях под столешницей: на столе она закрыла бы хозяйку.
+    b.in(-W / 2 - 0.12, -1.2, 0, [0, -Math.PI / 2, 0], () => { b.box(6.0, 1.56, 0.16, C.gold, 0, 0, 0, { f: 'metal', c: 0.06 }); tag(b, 's5', 5.7, 0, 0, 0.085); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.add(ringForm(0.07, 0.022, 12, 6), C.gold, s * 2.6, 0.84 + i * 0.1, 0, { r: [0, i % 2 ? Math.PI / 2 : 0, 0], f: 'metal' }); });
     for (const [x, z, n, a] of [[0.6, -6.6, 16, 0.1], [-0.8, -7.7, 9, -0.2], [1.0, 6.4, 12, 0.3]] as const) for (let i = 0; i < n; i++) b.box(1.5, 0.12, 2.0, i % 3 ? C.paper : C.pink, x + Math.sin(i * 2.1) * 0.06, 0.36 + i * 0.125, z + Math.cos(i * 1.7) * 0.06, { r: [0, a + Math.sin(i * 3.3) * 0.08, 0], c: 0.01 });
     b.in(0.6, 0.36 + 16 * 0.125, -6.6, [0, -1.4, 0], () => tag(b, 'refused', 1.35, 0, 0.0, 0, UP));
     b.cyl(0.66, 0.56, 1.7, C.mint, -0.9, 1.12, 7.8, { seg: 24, f: 'gloss' }); b.in(-1.58, 1.15, 7.8, [0, -Math.PI / 2, 0], () => neonSmile(b, 0.4, 0, 0, 0.02, C.hot, 1.6)); for (let i = 0; i < 6; i++) { const a = i * 1.05; b.in(-0.9 + Math.cos(a) * 0.3, 2.2, 7.8 + Math.sin(a) * 0.3, [Math.sin(a) * 0.16, 0, -Math.cos(a) * 0.16], () => { b.cyl(0.11, 0.11, 2.2, [C.hot, C.gold, C.teal, C.lilac][i % 4]!, 0, 0, 0, { seg: 6 }); b.cyl(0.01, 0.11, 0.34, C.skin, 0, 1.27, 0, { seg: 6 }); b.cyl(0.12, 0.12, 0.2, C.blush, 0, -1.1, 0, { seg: 6 }); }); }
@@ -115,7 +116,10 @@ export const dossierModel = () => model(1, 0.9, (b) => {
 });
 const dossier: Make = () => {
   const root = new THREE.Group(), m = dossierModel(), ring = model(1, 1, (b) => b.lamp(ringForm(0.62, 0.03, 32, 4), C.neonMint, 2.2, 0, 0.03, 0, { r: X90 })); root.add(m, ring);
-  return { root, update(_dt, t, k) { root.visible = k > 0.01 && k < 0.99 && !STATE.taken; m.position.y = 0.12 + Math.sin(t * 2) * 0.05; m.rotation.y = t * 0.9; ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08); } };
+  return { root, update(dt, t, k) {
+    // Для рук носильщика модель ставят один раз, с dt = 0: там она видна всегда и без кольца.
+    if (dt === 0) { ring.visible = false; return; }
+    root.visible = k > 0.01 && k < 0.99 && !STATE.taken; m.position.y = 0.12 + Math.sin(t * 2) * 0.05; m.rotation.y = t * 0.9; ring.scale.setScalar(1 + Math.sin(t * 4) * 0.08); } };
 };
 const scanner: Make = () => {
   const root = new THREE.Group(), eye = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff4f96').multiplyScalar(2.4), toneMapped: false })), inside = dossierModel(); inside.scale.setScalar(0.8); inside.position.set(0, 1.0, 0.02);

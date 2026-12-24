@@ -2,6 +2,7 @@
 import { DECKS, SPAWNS, Y, spot } from '../../../../shared/story/levels/cables/spots';
 import type { Flow, Section, Stage } from '../../api';
 
+const FREEZER = { box: [15, 17.5, -14.4, 22, 21, -8] } as const;
 /** Полосы пола вдоль зала: мороз идёт через одну. */
 const LANES = [-32.4, -26.2, -20, -13.8] as const, LANE = 5.6;
 
@@ -35,7 +36,14 @@ export const cold: Section = {
     if (need > 2) s.go((function* (): Flow {
       s.arm('thaw', true);
       let open = false;
-      while (!s.used('bat3')) { const want = s.used('thaw'); if (want !== open) { open = want; s.set('freezer', open); } yield; }
+      // Оба зашли внутрь, а держать некому: через шесть секунд дверь сжалится сама.
+      for (let shut = 0; !s.used('bat3'); yield) {
+        shut = !open && s.inside(FREEZER).length ? shut + 1 : 0;
+        const want = s.used('thaw') || shut > 360;
+        if (want === open) continue;
+        open = want; s.set('freezer', open);
+        if (open && shut > 360) { s.say('director', 'Сотрудники заперлись в холодильнике. Выпускаю: труп работать не сможет.'); yield* s.wait(5); }
+      }
       s.set('freezer', true); s.arm('thaw', false);
       s.say('clip', 'Дверь примёрзла открытой. Хоть что-то здесь работает как надо.');
     })());

@@ -10,11 +10,14 @@ type Key = readonly [t: number, z: number, lean: number, act: number];
 const RUNS: Record<number, readonly Key[]> = {
   // Начало уровня: догоняет издали и отстаёт — пока.
   1: [[0, 235, 0, DL.ARRIVE], [5.5, 168, 0, DL.ARRIVE], [9, 160, 0, DL.ROAR], [16, 250, 0, DL.IDLE]],
-  // Ресторан: проплывает за левыми окнами, заглядывает и уходит назад.
-  2: [[0, 46, 0, DL.ARRIVE], [3, 10, 0.35, DL.IDLE], [6.5, 1, 0.5, DL.ROAR], [9, 20, 0, DL.IDLE], [13, 120, 0, DL.IDLE]],
+  // Ресторан: подъезжает к левым окнам, прижимается циферблатом, орёт и уходит назад.
+  2: [[0, 60, 0.4, DL.ARRIVE], [2.6, 9, 0.9, DL.IDLE], [4, 5, 0.9, DL.ROAR], [6.8, 1, 0.9, DL.ROAR], [9, 20, 0.6, DL.IDLE], [13, 130, 0, DL.IDLE]],
   // Расцепка: висит над хвостом, жуёт его и рвётся вслед.
   3: [[0, 58, 0, DL.ARRIVE], [2.4, 20, 0.3, DL.ROAR], [4, 26, 1, DL.RAM], [7, 44, 0.6, DL.RAM], [12, 90, 0, DL.ROAR], [18, 230, 0, DL.IDLE]],
 };
+
+/** Окна ресторана низкие, а он высокий: на втором проезде рельсы опускаем, чтобы в стекло смотрело лицо, а не ремень. */
+const SINK: Record<number, number> = { 2: 3.9 };
 
 export class Chase {
   private view: DeadlineView | null = null;
@@ -26,7 +29,7 @@ export class Chase {
   show(n: number): void {
     const run = RUNS[n]; if (!run) throw new Error(`CHASE_UNKNOWN: проезда ${n} нет, есть ${Object.keys(RUNS).join(', ')}`);
     if (!this.view) { this.view = new DeadlineView(this.s, true); this.view.root.rotation.y = YAW; this.s.scene.add(this.view.root); }
-    this.run = run; this.t = 0; this.act = -1; this.bitten = 0; this.view.root.visible = true; this.f.p[5] = n === 1 ? 170 : n === 2 ? 120 : 90;
+    this.run = run; this.t = 0; this.act = -1; this.bitten = 0; this.view.root.visible = true; this.f.p[5] = n === 1 ? 170 : n === 2 ? 120 : 90; this.f.y = RAILTOP - (SINK[n] ?? 0);
   }
   update(dt: number, t: number, eye: THREE.Vector3, tail: number): void {
     const { run, view, f } = this; if (!run || !view) return;

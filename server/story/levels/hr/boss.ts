@@ -16,7 +16,7 @@ export const SEAT: V3 = [53.6, OFFICE.y, MID];
 /** Лицом на запад, к двери. */
 export const FACING = Math.PI / 2;
 /** Насколько опущен таз сидя и стоя у стола; где стоит в третьей фазе. */
-const SIT = -2.75, STAND = -0.25, FRONT_X = 49.5;
+const SIT = -1.75, STAND = -0.25, FRONT_X = 49.5;
 const PHONES = ['e_phone0', 'e_phone1', 'e_phone2'] as const;
 /** Сколько улыбается между звонками, сколько болтает и сколько держать трубки вместе. */
 const SMILE = [0, 9, 8, 7.5] as const, CHAT = [0, 9.5, 9, 7.5] as const, LINK = 1;
@@ -227,7 +227,6 @@ export class BossBrain implements MobBrain {
   }
   private hush(s: Stage): void { for (const id of this.lines) s.arm(id, false); this.lines = []; s.cue('ring', { n: 0 }); }
   private answer(m: MobBody, s: Stage): void {
-    if (process.env.HRDBG) console.log(`DBG ${(s.tick/60).toFixed(0)} answer hp ${(m.hp/m.s.maxHp).toFixed(3)} phase ${this.phase} squad ${s.squad.length}`);
     this.hush(s); this.drop(m, s); this.mode = 'chat'; this.until = s.tick + sec(CHAT[this.phase] * (s.size === 1 ? 1.25 : 1)); this.calls++;
     s.flag(m, MOB.SHIELD, false); s.flag(m, MOB.OPEN, true); s.act(m, BOSS.PHONE);
     s.emote(m, 'answer', { line: CALLS[(this.calls - 1) % CALLS.length] });
@@ -237,7 +236,6 @@ export class BossBrain implements MobBrain {
     const t = s.tick / 60; this.lean = 0.12 + Math.sin(t * 2.1) * 0.05; this.sway = Math.sin(t * 1.3) * 0.7; this.hips = this.phase === 1 ? SIT : STAND; this.reach([3.6 + Math.sin(t * 3) * 0.5, 6.4 + Math.sin(t * 5) * 0.6, -2.4], 5); this.left = [-1.6, -0.9];
     if (m.actT === sec(4.5)) s.emote(m, 'say', { line: CALLS[(this.calls + 3) % CALLS.length] });
     if (s.tick < this.until) return;
-    if (process.env.HRDBG) console.log(`DBG ${(s.tick/60).toFixed(0)} hang   hp ${(m.hp/m.s.maxHp).toFixed(3)}`);
     s.flag(m, MOB.OPEN, false); if (this.phase < 3) s.flag(m, MOB.SHIELD, true);
     this.mode = 'smile'; this.until = s.tick + sec(SMILE[this.phase]); this.cd = sec(1.6);
     s.act(m, BOSS.ANGRY); s.emote(m, 'hang', { line: HUNG[this.calls % HUNG.length] });

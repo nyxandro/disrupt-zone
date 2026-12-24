@@ -104,7 +104,7 @@ export class Buddies implements BuddyMind, Team {
     if (paused) { for (const b of this.brains.values()) b.lostAt = 0; return; }
     if (tick % 10 === 0) {
       while (this.corpses.length && this.corpses[0].until < tick) this.corpses.shift();
-      for (const p of squad) if (p.grounded && p.ride === 0 && world.standingOn(p.x, p.y, p.z, world.clock) < 0) this.firm.set(p.id, [p.x, p.y, p.z]);
+      for (const p of squad) if (p.grounded && p.ride === 0 && world.standingOn(p.x, p.y, p.z, p.clock) < 0) this.firm.set(p.id, [p.x, p.y, p.z]);
       this.jobs.assign(squad.filter((p) => this.mine(p)), this.humans, this.order);
     }
     if (tick % 30 === 0) for (const p of squad) this.check(p, tick);

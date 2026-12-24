@@ -38,11 +38,14 @@ function curve(pts: readonly (readonly [number, number, number])[]): Curve {
   }
   return { x: Float32Array.from(out, (p) => p[0]), y: Float32Array.from(out, (p) => p[1]), z: Float32Array.from(out, (p) => p[2]), length: (out.length - 1) * STEP };
 }
-/** Дуга в плоскости «азимут — высота»: из пропасти снаружи, над площадкой и вниз, к колонне. x — радиус. */
-const ARCH = curve([[36, -34, 0], [31, -16, 0], [26, 2, 0], [21.5, 13.6, 0], [15.6, 18.6, 0], [10.6, 13.8, 0], [8.6, 2, 0], [8.4, -16, 0], [8.4, -40, 0]]);
+/**
+ * Дуга в плоскости «азимут — высота»: из пропасти снаружи, низко над площадкой и вниз, к колонне. x — радиус.
+ * Над площадкой брюхо идёт в двух с половиной метрах от пола: пасть почти скребёт железо, но голов не задевает.
+ */
+const ARCH = curve([[36, -34, 0], [30, -16, 0], [25, 0, 0], [22.6, 9.5, 0], [20.2, 14.2, 0], [15.6, 16.5, 0], [11, 15.3, 0], [8.1, 10.5, 0], [7.7, 0, 0], [7.7, -16, 0], [7.7, -40, 0]]);
 /** Облёт снаружи: поднялся, круг, ушёл вниз. */
 const ORBIT = curve((() => {
-  const pts: [number, number, number][] = [[34, -34, 0], [30, -16, 0]], R = 24.6, n = 22, turn = Math.PI * 1.9;
+  const pts: [number, number, number][] = [[34, -34, 0], [30, -16, 0]], R = 23.2, n = 22, turn = Math.PI * 1.9;
   for (let i = 0; i <= n; i++) { const a = 0.5 + (turn * i) / n; pts.push([Math.cos(a) * R, i === 0 ? 4 : i === n ? 3 : 13.2 + Math.sin(i * 0.9) * 0.7, Math.sin(a) * R]); }
   const a = 0.5 + turn + 0.35; pts.push([Math.cos(a) * 28, -14, Math.sin(a) * 28], [Math.cos(a + 0.2) * 32, -36, Math.sin(a + 0.2) * 32]);
   return pts;
@@ -77,16 +80,24 @@ export function wormPoint(m: WormPose, d: number, out: V3): V3 {
   const rest = Math.max(0, COIL_LENGTH - m.p1), neck = 9.5, k = smooth(1 - d / neck) * m.p3, back = Math.max(0, d - 2) + rest;
   const a = m.p2 - 0.55 * m.p3 - back / COIL.r, r = COIL.r;
   const y = COIL.top - back * COIL.climb - Math.max(0, back - 36) * 0.5 - rest * 0.72 - ARENA.y;
-  const sx = r * Math.cos(a), sz = r * Math.sin(a), reach = 11.2 - Math.min(d, neck) * 0.42, up = 20.4 - ARENA.y - (d / neck) ** 2 * 2.6 - rest * 0.72;
+  const sx = r * Math.cos(a), sz = r * Math.sin(a), reach = 11.2 - Math.min(d, neck) * 0.42, up = 20.4 - ARENA.y - (d / neck) ** 2 * 2.6 - 1.8 * Math.max(0, 1 - d / 4.4) ** 2 - rest * 0.72;
   out[0] = sx + (reach * c - sx) * k; out[1] = y + (up - y) * k; out[2] = sz + (reach * s - sz) * k;
   return out;
 }
-/** Куда смотрит спина с разъёмами: на витке — наружу, в дуге — вниз, на головы игроков. */
-export function wormBelly(m: WormPose, at: V3, out: V3): V3 {
-  const path = Math.round(m.p0), l = Math.hypot(at[0], at[2]) || 1;
-  if (path === PATH.ARCH) { out[0] = 0; out[1] = -1; out[2] = 0; return out; }
-  const k = path === PATH.ORBIT ? -1 : 1;
-  out[0] = (at[0] / l) * k; out[1] = path === PATH.ORBIT ? 0.35 : 0.12; out[2] = (at[2] / l) * k;
+const fore: V3 = [0, 0, 0], aft: V3 = [0, 0, 0];
+/** Куда смотрит брюхо с разъёмами у точки d: в дуге — внутрь неё, к площадке; на витке — наружу, к людям; на вытянутой шее — вниз. */
+export function wormBelly(m: WormPose, d: number, at: V3, out: V3): V3 {
+  const path = Math.round(m.p0), l = Math.hypot(at[0], at[2]) || 1, c = at[0] / l, s = at[2] / l;
+  if (path === PATH.ARCH) {
+    wormPoint(m, d - 0.5, fore); wormPoint(m, d + 0.5, aft);
+    // Поворот направления ползка на четверть в плоскости дуги.
+    const r = Math.hypot(fore[0], fore[2]) - Math.hypot(aft[0], aft[2]), y = fore[1] - aft[1], k = Math.hypot(r, y) || 1;
+    out[0] = (-y / k) * c; out[1] = r / k; out[2] = (-y / k) * s;
+    return out;
+  }
+  if (path === PATH.ORBIT) { out[0] = -c * 0.94; out[1] = 0.34; out[2] = -s * 0.94; return out; }
+  const w = smooth(1 - d / 9.5) * m.p3, q = Math.hypot(1 - w, w + 0.12 * (1 - w));
+  out[0] = (c * (1 - w)) / q; out[1] = (0.12 * (1 - w) - w) / q; out[2] = (s * (1 - w)) / q;
   return out;
 }
 /** Где пасть в мире. */
@@ -98,7 +109,7 @@ const FOG = -17;
 function wormParts(m: MobPose, out: HitPart[]): void {
   const open = m.flags & MOB.OPEN ? Math.round(m.p6) : 0, hot = m.p7 > 0.5;
   for (let i = 0; i < PLUGS.length; i++) {
-    wormPoint(m, segAt(PLUGS[i]), at); wormBelly(m, at, belly);
+    const d = segAt(PLUGS[i]); wormPoint(m, d, at); wormBelly(m, d, at, belly);
     if (at[1] > FOG) out.push(open & (1 << i) ? { x: at[0] + belly[0] * 1.5, y: at[1] + belly[1] * 1.5, z: at[2] + belly[2] * 1.5, r: 1.1, mult: 2, crit: true, name: `plug${i}` } : { x: at[0] + belly[0], y: at[1] + belly[1], z: at[2] + belly[2], r: 1, mult: 0.14, name: 'lid' });
   }
   // В третьей фазе он перегрелся и держит пасть открытой: бить прямо в неё.

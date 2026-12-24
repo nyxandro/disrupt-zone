@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { LevelLife, LevelScene } from '../../contracts';
 import { ARENA, H, PLATES } from '../../../../shared/story/levels/slop/spots';
+import { Horizon } from './boss/horizon';
 import { croc } from './decor';
 import { crumbs, grass, river } from './ground';
 import { Homes } from './homes';
@@ -9,13 +10,13 @@ import { SLOP_TIME } from './sky';
 import { stateOf } from './state';
 
 export function slopLife(s: LevelScene): LevelLife {
-  const st = stateOf(s), root = new THREE.Group(), lawn = grass(s.world, s.quality), dust = crumbs(s.quality), stream = river(), homes = new Homes(s), plane = croc(), props = plane.children.filter((o) => o.name === 'prop'), v = new THREE.Vector3(), eye = new THREE.Vector3();
-  root.name = 'slop-life'; root.add(...lawn.mesh, dust, stream, homes.root, plane); s.scene.add(root);
+  const st = stateOf(s), root = new THREE.Group(), lawn = grass(s.world, s.quality), dust = crumbs(s.quality), stream = river(), homes = new Homes(s), tease = new Horizon(s), plane = croc(), props = plane.children.filter((o) => o.name === 'prop'), v = new THREE.Vector3(), eye = new THREE.Vector3();
+  root.name = 'slop-life'; root.add(...lawn.mesh, dust, stream, homes.root, tease.root, plane); s.scene.add(root);
   let plop = 0, party = 0;
   return {
     update(dt, t, camera) {
       SLOP_TIME.value = t; st.t = t; eye.setFromMatrixPosition(camera.matrixWorld);
-      homes.update(t, eye);
+      homes.update(t, eye); tease.update(dt, t, eye, st.far);
       // Крокодил закладывает вираж вокруг леса, то и дело проседая.
       const a = t * 0.085, R = 74; plane.position.set(Math.cos(a) * R * 0.8, 58 + Math.sin(t * 0.5) * 3, Math.sin(a) * R * 1.15 - 10); plane.rotation.set(Math.sin(t * 0.5) * 0.08, -a, 0.34 + Math.sin(t * 0.9) * 0.06, 'YXZ'); for (const p of props) p.rotation.y = t * 26;
       // Капли реки там, где она бьётся о скалы.
@@ -38,7 +39,7 @@ export function slopLife(s: LevelScene): LevelLife {
       }
     },
     dispose() {
-      s.scene.remove(root); lawn.dispose(); for (const m of [dust, stream]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+      s.scene.remove(root); lawn.dispose(); tease.dispose(); for (const m of [dust, stream]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     },
   };
 }

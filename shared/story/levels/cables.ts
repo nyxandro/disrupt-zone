@@ -8,7 +8,9 @@ import { SPAWNS, Y } from './cables/spots';
 import { CABLES_MOBS } from './cables/worm';
 
 const CYAN = '#22e2f5', PINK = '#ff3fa0', LIME = '#8dff4a', ICE = '#bfeaff', AMBER = '#ffb04a', WHITE = '#dfe9ff';
-const L = (x: number, y: number, z: number, color: string, intensity: number, distance: number): MapLight => ({ x, y, z, color, intensity, distance });
+/** Лампы неоновые: цвет густой, поэтому сила с запасом — пятна света должны спорить с чернотой вокруг. */
+const GAIN = 1.9;
+const L = (x: number, y: number, z: number, color: string, intensity: number, distance: number): MapLight => ({ x, y, z, color, intensity: intensity * GAIN, distance });
 const lights: MapLight[] = [
   // труба, приёмник
   L(-94, 24.2, 34, AMBER, 26, 11), L(-88.5, 24.4, 34, CYAN, 26, 10), L(-82, 24, 34, WHITE, 85, 20), L(-77, 21.5, 38.5, PINK, 40, 13), L(-86.5, 21.5, 28.5, CYAN, 36, 13),

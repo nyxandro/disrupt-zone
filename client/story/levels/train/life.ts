@@ -9,10 +9,11 @@ import { createPassing } from './passing';
 import { Parting } from './part';
 import { Chase } from './chase';
 import { SKY_TIME } from './sky';
+import { createTunnel } from './tunnel';
 import { createWeather } from './weather';
 
 /** Тик сервера считается от начала комнаты: мир едет по нему, поэтому балки совпадают с ловушками. */
-const FOG = new THREE.FogExp2('#2c2f68', 0.0072);
+const FOG = new THREE.FogExp2('#2c2f68', 0.0072), OUT = new THREE.Color('#2c2f68'), IN = new THREE.Color('#160f33');
 /** Как быстро разгоняется отцепленное, м/с², и дальше какого расстояния его уже не видно. */
 const PULL = 3.4, LOST = 260;
 
@@ -26,28 +27,34 @@ function tracer(s: LevelScene, a: readonly [number, number, number], b: readonly
   const p = new THREE.Vector3(); for (let i = 0; i <= 16; i++) { const k = i / 16; p.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(k * Math.PI) * 2.2, a[2] + (b[2] - a[2]) * k); s.fx.trail('rocket', p, 0.1); }
 }
 export function createLife(s: LevelScene, view: WorldView): LevelLife {
-  const { scene, world } = s, land = createLand(), passing = createPassing(), weather = createWeather(s.quality), chase = new Chase(s), parting = new Parting(view.group), before = scene.fog;
-  scene.fog = FOG; scene.add(land.group, passing.group, weather.group);
+  const { scene, world } = s, land = createLand(), passing = createPassing(), tunnel = createTunnel(), weather = createWeather(s.quality), chase = new Chase(s), parting = new Parting(view.group, scene, world.glassBoxes.length), before = scene.fog;
+  scene.fog = FOG; scene.add(land.group, passing.group, tunnel.group, weather.group);
   const eye = new THREE.Vector3();
-  let tail = 0, side = 0, tv = 0, sv = 0, horn = 9, wind = 0, sway = 0;
+  let tail = 0, side = 0, tv = 0, sv = 0, horn = 9, wind = 0, sway = 0, deep = 0;
   const off = (id: string) => world.switched.get(id) === false;
+  /** Бой с Дедлайном: из VIP-вагона уже вышли, а парашют погас. Одного парашюта мало — он гаснет и на повторе прошлого отрезка. */
+  const last = () => off('eject') && world.switched.get('vipOut') === true;
   /** Отцеплено: ворота за нами закрыты, а не «ещё не открывались». */
   const free = (on: boolean, d: number, v: number, dt: number): [number, number] => (on ? (d > LOST ? [d, v] : [d + v * dt, v + PULL * dt]) : [0, 0]);
   // Вошёл посреди уровня — всё уже давно уехало.
   if (off('tailShut') && world.switched.size) tail = LOST + 1;
-  if (off('eject')) side = LOST + 1;
+  if (last()) side = LOST + 1;
   return {
     update(dt, t, camera) {
       const clock = s.clock(), sec = clock / 60;
       camera.getWorldPosition(eye);
       SKY_TIME.value = sec;
       land.update(sec, eye);
-      const arena = off('eject');
+      // В тоннеле темнее и гулко.
+      const inside = tunnel.update(sec, eye);
+      deep = damp(deep, inside, 7, dt); FOG.color.lerpColors(OUT, IN, deep); FOG.density = 0.0072 + 0.006 * deep;
+      if (deep > 0.05) s.audio.loop('wind', 'train-tunnel', { vol: 0.9 * deep, pitch: 0.55 });
+      const arena = last();
       passing.update(clock, t, arena);
       [tail, tv] = free(off('tailShut'), tail, tv, dt); [side, sv] = free(arena, side, sv, dt);
       parting.update(tail, side);
       // Состав покачивает: наклоняется не пол, а весь мир вокруг.
-      sway += dt; land.group.rotation.z = Math.sin(sway * 0.9) * 0.0035 + Math.sin(sway * 2.3) * 0.0012;
+      sway += dt; land.group.rotation.z = tunnel.group.rotation.z = Math.sin(sway * 0.9) * 0.0035 + Math.sin(sway * 2.3) * 0.0012;
       wind = damp(wind, world.switched.get('gust') ? 9 : 0, 2.5, dt); weather.gust(wind * dt);
       // Гудок — за полторы секунды до балки, и только тем, кому она достанется.
       const next = passIn(BEAMS, eye.z, clock), roof = eye.y > 3.9 && eye.x > -3.4 && eye.x < 3.4 && eye.z > CARS.tankB[0] && eye.z < CARS.reefer[1];
@@ -64,8 +71,8 @@ export function createLife(s: LevelScene, view: WorldView): LevelLife {
       else if (what === 'burn') { for (let i = 0; i < 5; i++) s.fx.explosion('bomb', [-3 + (i % 3) * 3, 0.4, -64 - i], [0, 1, 0]); s.audio.play('explosion', { at: [0, 0, -66], vol: 1 }); }
     },
     dispose() {
-      scene.remove(land.group, passing.group, weather.group); if (scene.fog === FOG) scene.fog = before;
-      parting.update(0, 0); land.dispose(); passing.dispose(); weather.dispose(); chase.dispose();
+      scene.remove(land.group, passing.group, tunnel.group, weather.group); if (scene.fog === FOG) scene.fog = before;
+      parting.update(0, 0); land.dispose(); passing.dispose(); tunnel.dispose(); weather.dispose(); chase.dispose();
     },
   };
 }

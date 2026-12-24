@@ -6,7 +6,7 @@
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { CARS, HALF_A, BX, RAILTOP } from '../../../../shared/story/levels/train/layout';
-import { DL, HAND_AT, HAND_HIGH, HAND_LOW, HAND_R, HAND_REACH, VALVES } from '../../../../shared/story/levels/train/deadline';
+import { BIG, DL, HAND_AT, HAND_HIGH, HAND_LOW, HAND_R, HAND_REACH, VALVES } from '../../../../shared/story/levels/train/deadline';
 import { MOB, mobPoint } from '../../../../shared/story/mobs';
 import { CAUSE, W } from '../../../../shared/weapons';
 import type { Flow, MobBody, MobBrain, Stage } from '../../api';
@@ -56,7 +56,7 @@ export class Deadline implements MobBrain {
       if (this.valve[n] > 0) return;
       m.s.p7 = Math.round(m.s.p7) & ~(1 << n);
       const [x, y, z] = VALVES[n];
-      s.emote(m, 'pop', { p: mobPoint(m.s, x, y, z) });
+      s.emote(m, 'pop', { p: mobPoint(m.s, x * BIG, y * BIG, z * BIG) });
       if (this.valve.every((v) => v <= 0)) this.cut = 'broken';
     }
     // Вода и моча в топку: пар падает, срок на клапаны продлевается.
@@ -107,7 +107,8 @@ export class Deadline implements MobBrain {
     try { while (!this.cut && !f.next().done) yield; } finally { f.return(); m.s.p2 = m.s.p3 = 0; m.s.p7 = 0; if (m.s.act !== DL.IDLE) s.act(m, DL.IDLE); }
   }
   private *hold(seconds: number): Flow { for (let n = sec(seconds); n > 0; n--) yield; }
-  private pause(s: Stage): number { return EASE[s.hard] * (this.phase === 3 ? 0.75 : 1); }
+  /** Одиночке передышки длиннее: ему и фичи носить, и уворачиваться самому. */
+  private pause(s: Stage): number { return EASE[s.hard] * (this.phase === 3 ? 0.75 : 1) * (s.size === 1 ? 2.2 : 1); }
 
   /** Ехать к точке пути. */
   private *go(m: MobBody, s: Stage, z: number, v: number): Flow { while (!s.glide(m, [BX, RAILTOP, z], v)) yield; }
@@ -122,7 +123,7 @@ export class Deadline implements MobBrain {
     const blade = (warn: boolean) => {
       for (const [n, on, y] of [[0, high, HAND_HIGH], [1, low, HAND_LOW]] as const) if (on) {
         const z = m.s.z + HAND_AT[n];
-        s.beam(`${m.id}:hand${n}`, [BX + 4.2, y, z], [BX + HAND_REACH, y, z], { r: HAND_R, dps: 230, look: 'laser', warn });
+        s.beam(`${m.id}:hand${n}`, [BX + 5, y, z], [BX + HAND_REACH, y, z], { r: HAND_R, dps: 230, look: n ? 'laser' : 'shock', warn });
       }
     };
     for (let k = 0; k < sec(0.95); k++) { const e = Math.min(1, k / 36); m.s.p2 = e * high; m.s.p3 = e * low; blade(true); yield; }
@@ -174,7 +175,7 @@ export class Deadline implements MobBrain {
     yield* this.hold(0.7);
     for (let i = 0; i < 3 + s.size; i++) {
       const p = s.squad.length ? s.squad[i % s.squad.length] : null;
-      if (p) { s.shoot(m, 'chunk', mobPoint(m.s, 0, 11.2, 0.6), p, { dmg: 13, blast: 1.7, speed: 13, lead: 0.7, spread: 0.05, push: 4 }); s.emote(m, 'cough'); }
+      if (p) { s.shoot(m, 'chunk', mobPoint(m.s, 0, 12.2 * BIG, -0.7 * BIG), p, { dmg: 13, blast: 1.7, speed: 13, lead: 0.7, spread: 0.05, push: 4 }); s.emote(m, 'cough'); }
       yield* this.hold(0.38);
     }
     s.act(m, DL.IDLE);

@@ -145,7 +145,8 @@ export class MobsView {
     const { ui, renderer } = this.a.parts, cam = renderer.camera, f = l.f, talks = t < l.talkTill;
     v.set(f.x, f.y + l.def.top, f.z);
     const d = v.distanceTo(cam.position);
-    let show = talks ? d < 60 : !l.def.boss && f.hp > 0 && l.seen && !this.a.story?.film.playing && d < (t - l.hurtAt < PLATE_HURT ? PLATE_FAR : PLATE_NEAR);
+    // Говорящего за стеной слышно, но не видно: плашка без тела выглядела бы невидимкой.
+    let show = l.seen && (talks ? d < 60 : !l.def.boss && f.hp > 0 && !this.a.story?.film.playing && d < (t - l.hurtAt < PLATE_HURT ? PLATE_FAR : PLATE_NEAR));
     if (show) { v.project(cam); show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2; }
     if (!show && !l.plate) return;
     l.plate = show;

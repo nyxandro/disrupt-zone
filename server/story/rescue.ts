@@ -87,6 +87,7 @@ export class Rescue {
     this.parts.letGo(p); this.clean(p, m);
     if (b.nextHero >= 0) { p.hero = b.nextHero; b.nextHero = -1; }
     resetForSpawn(p, b, at, this.h.rules.spawnShieldTicks, this.h.paused);
+    p.clock = this.h.tick;
     if (m.jet || this.parts.jetpacks()) p.gear |= GEAR.JET;
     m.safe = [at.x, at.y, at.z];
     refill(this.h, p);
@@ -127,7 +128,7 @@ export class Rescue {
   }
   private remember(p: Player, m: Member) {
     const { world } = this.h, { x, y, z } = p;
-    if (!p.grounded || p.ride > 0 || world.standingOn(x, y, z, world.clock) >= 0 || !this.firm(x, y, z, EDGE)) return;
+    if (!p.grounded || p.ride > 0 || world.standingOn(x, y, z, p.clock) >= 0 || !this.firm(x, y, z, EDGE)) return;
     if (world.pads.some(({ def }) => Math.abs(x - def.x) < def.hx + 0.5 && Math.abs(z - def.z) < def.hz + 0.5 && Math.abs(y - def.y) < 1)) return;
     if (this.parts.machines.risky(x, y, z)) return;
     m.safe = [x, y, z];
@@ -146,7 +147,7 @@ export class Rescue {
   /** Перенести со вспышкой; yaw — куда повернуть взгляд. */
   put(p: Player, at: V3, yaw?: number) {
     p.x = at[0]; p.y = at[1]; p.z = at[2];
-    p.vx = p.vy = p.vz = 0; p.ride = 0; p.grounded = false;
+    p.vx = p.vy = p.vz = 0; p.ride = 0; p.grounded = false; p.clock = this.h.tick;
     if (yaw !== undefined) this.h.fx({ k: 'spawn', id: p.id, p: at, yaw });
   }
 

@@ -47,12 +47,19 @@ export const river: Section = {
     s.cue('grown');
     yield* siege.cleared();
     s.mood('explore');
-    s.goal('Все на шляпку', { hint: 'Гриб поедет, когда соберётся весь отряд', at: [9, F, -46] });
     s.say('clip', 'Лифт готов! Грузоподъёмность — три человека или один кот.');
-    yield* s.reach({ box: [6.2, F - 0.4, -48.8, 11.8, F + 2, -43.2] }, 'all');
-    yield* s.wait(0.4);
-    s.go(herd(s, (p) => p.y < H.temple - 0.6 && p.z > -49.5, [9, H.temple, -51.6], 7));
-    yield* s.move('lift', 1);
+    // Кто спрыгнул в последний миг, мог увезти с собой и смысл поездки: пустой лифт возвращается.
+    const ABOARD = { box: [6.2, F - 0.4, -48.8, 11.8, F + 2, -43.2] } as const, below = (p: { y: number; z: number }) => p.y < H.temple - 0.6 && p.z > -49.5;
+    for (;;) {
+      s.goal('Все на шляпку', { hint: 'Гриб поедет, когда соберётся весь отряд', at: [9, F, -46] });
+      yield* s.reach(ABOARD, 'all');
+      yield* s.wait(0.4);
+      if (!s.inside(ABOARD).length) continue;
+      yield* s.move('lift', 1);
+      if (s.squad.some((p) => !below(p))) break;
+      yield* s.move('lift', 0);
+    }
+    s.go(herd(s, below, [9, H.temple, -51.6], 7));
     s.goal('Во двор храма', { at: [9, H.temple, -52] });
     yield* s.reach({ box: [-7, H.temple - 0.5, -72, 25, H.temple + 8, -49.2] }, 'all');
   },

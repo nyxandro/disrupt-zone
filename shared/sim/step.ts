@@ -173,10 +173,11 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   const w = WEAPONS[s.weapon];
 
   s.zoom = !!(b & BTN.ALT) && w.zoomFov > 0 && s.reloadT === 0 && s.drawT === 0;
-  if (world.movers.length) carry(s, world);
+  // Прыгающего и падающего вбок не везём: у них уже есть собственный ход.
+  const on = world.movers.length ? carry(s, world, s.clock - 1, s.clock, s.grounded && !(b & BTN.JUMP)) : -1;
   if (s.ride === 0 && s.airT === 0 && !down && world.rails.length) mount(s, world, emit);
   if (s.ride > 0) ride(s, b, pressed, cmd.yaw, world, dt, emit);
-  else move(s, b, cmd.yaw, w.moveMult, world, dt, emit);
+  else move(s, b, cmd.yaw, w.moveMult, world, dt, emit, on);
 
   // Перезарядка.
   const busy = s.taunt > 0 || frozen || down;
@@ -254,7 +255,8 @@ export function currentSpread(s: SimPlayer): number {
   return spread;
 }
 
-function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, dt: number, emit: Emit) {
+/** on — площадка под ногами или -1. */
+function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, dt: number, emit: Emit, on: number) {
   const f = (b & BTN.FWD ? 1 : 0) - (b & BTN.BACK ? 1 : 0);
   const r = (b & BTN.RIGHT ? 1 : 0) - (b & BTN.LEFT ? 1 : 0);
   let wx = -Math.sin(yaw) * f + Math.cos(yaw) * r;
@@ -292,7 +294,7 @@ function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, 
     s.vx += wx * acc; s.vz += wz * acc;
   }
 
-  if (b & BTN.JUMP && s.grounded) { s.vy = MOVE.jump; s.grounded = false; emit({ k: 'jump' }); }
+  if (b & BTN.JUMP && s.grounded) { s.vy = MOVE.jump; s.grounded = false; if (on >= 0) drift(s, world, on, 1); emit({ k: 'jump' }); }
   s.vy -= MOVE.gravity * dt;
   jet(s, b, dt);
   if (world.pads.length) pads(s, world, emit);
@@ -325,29 +327,66 @@ function move(s: SimPlayer, b: number, yaw: number, mult: number, world: World, 
   let moved = vertical(world, s.x, s.y, s.z, dy, h);
   s.y += moved;
   if (dy < 0 && moved > dy + 1e-6) {
-    if (!wasGrounded) emit({ k: 'land', speed: -s.vy });
+    if (!wasGrounded) {
+      const k = world.movers.length ? world.standingOn(s.x, s.y, s.z, s.clock) : -1;
+      if (k >= 0) drift(s, world, k, -1);
+      emit({ k: 'land', speed: -s.vy });
+    }
     s.grounded = true; s.vy = 0;
   } else if (dy > 0 && moved < dy - 1e-6) s.vy = 0;
   else if (wasGrounded && s.vy <= 0) {
     moved = vertical(world, s.x, s.y, s.z, -PLAYER.step, h);
     if (moved > -PLAYER.step + 1e-6) { s.y += moved; s.vy = 0; s.grounded = true; } else s.grounded = false;
   } else s.grounded = false;
+  if (wasGrounded && !s.grounded && on >= 0) drift(s, world, on, 1);
 }
 
 // ───────────── механизмы карты ─────────────
 
 const p0: V3 = [0, 0, 0], p1: V3 = [0, 0, 0];
 
-/** Стоящего на площадке она везёт с собой. */
-function carry(s: SimPlayer, world: World) {
-  if (s.ride > 0 || s.vy > 0.5) return;
-  const k = world.standingOn(s.x, s.y, s.z, s.clock - 1);
-  if (k < 0) return;
+/** Площадка едет вверх и за тик обогнала ноги летящего: подхватывает его, а не проходит насквозь. */
+function scoop(s: SimPlayer, world: World, from: number, to: number) {
+  for (const m of world.movers) {
+    m.pos(from, p0); m.pos(to, p1);
+    if (p1[1] <= p0[1]) continue;
+    for (const l of m.def.boxes) {
+      const top = p1[1] + l[4], half = PLAYER.half;
+      if (s.y < top && s.y > p0[1] + l[4] - 0.06 && s.x + half > p1[0] + l[0] && s.x - half < p1[0] + l[3] && s.z + half > p1[2] + l[2] && s.z - half < p1[2] + l[5]) { s.y = top; s.vy = Math.min(0, s.vy); return; }
+    }
+  }
+}
+/** Стоящего на площадке она везёт с собой от тика from к тику to; мир уже переставлен на to; along — везти ли и вбок. Вернёт номер площадки или -1. */
+function carry(s: SimPlayer, world: World, from: number, to: number, along: boolean): number {
+  if (s.ride > 0) return -1;
+  const k = s.vy > 0.5 ? -1 : world.standingOn(s.x, s.y, s.z, from);
+  if (k < 0) { if (!s.grounded) scoop(s, world, from, to); return -1; }
   const m = world.movers[k];
-  m.pos(s.clock - 1, p0); m.pos(s.clock, p1);
+  m.pos(from, p0); m.pos(to, p1);
   const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
   s.y += dy;
-  if (dx !== 0 || dz !== 0) { const { vx, vz } = s; slide(s, world, dx, dz, s.crouch ? PLAYER.crouchHeight : PLAYER.height); s.vx = vx; s.vz = vz; }
+  if (along && (dx !== 0 || dz !== 0)) { const { vx, vz } = s; slide(s, world, dx, dz, s.crouch ? PLAYER.crouchHeight : PLAYER.height); s.vx = vx; s.vz = vz; }
+  return k;
+}
+/** Скорость считаем относительно пола под ногами: оторвался от площадки (1) — забрал её ход с собой, приземлился на неё (-1) — отдал. */
+function drift(s: SimPlayer, world: World, k: number, sign: 1 | -1) {
+  const m = world.movers[k];
+  m.pos(s.clock - 1, p0); m.pos(s.clock, p1);
+  s.vx += (p1[0] - p0[0]) * TICK_RATE * sign; s.vz += (p1[2] - p0[2]) * TICK_RATE * sign;
+}
+/** Дальше этого (тиков) игрока за площадкой не везём: это не заминка сети, а перенос или вход в комнату. */
+const RETIME_MAX = 60;
+/**
+ * Перевести часы игрока на тик to вместе с площадкой под ним: иначе после сетевой заминки она перескочила бы сквозь его ноги.
+ * Зовёт только сервер, между шагами.
+ */
+export function retime(s: SimPlayer, to: number, world: World): void {
+  const from = s.clock;
+  if (from === to) return;
+  s.clock = to;
+  if (!world.movers.length || !s.alive || Math.abs(to - from) > RETIME_MAX) return;
+  world.setClock(to);
+  carry(s, world, from, to, s.grounded);
 }
 
 function mount(s: SimPlayer, world: World, emit: Emit) {

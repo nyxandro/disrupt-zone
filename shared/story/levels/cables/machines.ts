@@ -50,7 +50,8 @@ export const RAILS: RailDef[] = [
 /** Шахта большого вентилятора в плане. */
 export const SHAFT = [62, 18, 72, 28] as const;
 export const FLOWS: FlowDef[] = [
-  { id: 'fanSmall', min: [54.4, Y.base, 18.8], max: [57.6, 10.2, 22], v: [0, 6.8, 0], kind: 'lift', look: 'updraft' },
+  // Невысоко: с уступа до кольца над ним должно остаться не допрыгнуть, иначе фазы можно не включать.
+  { id: 'fanSmall', min: [54.4, Y.base, 18.8], max: [57.6, 8.2, 22], v: [0, 6.8, 0], kind: 'lift', look: 'updraft' },
   { id: 'fanLow', min: [SHAFT[0], -10, SHAFT[1]], max: [SHAFT[2], 13.4, SHAFT[3]], v: [0, 8, 0], kind: 'lift', look: 'updraft', off: true },
   { id: 'fanHigh', min: [SHAFT[0], 11, SHAFT[1]], max: [SHAFT[2], 20.6, SHAFT[3]], v: [0, 8, 0], kind: 'lift', look: 'updraft', off: true },
 ];

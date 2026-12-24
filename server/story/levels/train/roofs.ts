@@ -22,6 +22,19 @@ export function* ferry(s: Stage, id: string, to: number, dock: Zone, far: Zone):
   }
 }
 
+/** Лебёдка после починки ходит сама: встал — поехал, спрыгнул обратно к логам — вернётся за тобой. Иначе внизу можно застрять навсегда. */
+const BELOW = box(-2.8, -0.5, 55.7, 2.8, 1.6, 73);
+function* winch(s: Stage): Flow {
+  const aboard = () => { const [x, y, z] = s.moverAt('winch'); return s.inside({ box: [x - 1.6, y - 0.3, z - 1.3, x + 1.6, y + 2, z + 1.3] }).length > 0; };
+  for (let up = s.moverAt('winch')[1] > 1; ; yield) {
+    if (up ? aboard() || !s.inside(BELOW).length : !aboard()) continue;
+    yield* s.wait(0.7);
+    if (up === aboard()) continue;
+    up = !up;
+    yield* s.move('winch', up ? 1 : 0);
+  }
+}
+
 // ───────────────────────── 1. Зайцы ─────────────────────────
 const TAIL: readonly V3[] = [[-1.4, 0, 101.4], [1.9, 0, 103], [-1.6, 0, 104]];
 const LOGS: readonly V3[] = [[-1.8, 0, 60.8], [0.4, 0, 61.6], [-0.2, 0, 66.8], [-0.2, 0, 70.6]];
@@ -54,13 +67,11 @@ function* stowaways(s: Stage): Flow {
   yield* more.cleared();
   s.mood('explore');
   s.goal('Все на площадку', { at: [0, 0.2, 56.9] });
-  const board = box(-1.5, -0.3, 55.7, 1.5, 2.2, 58.2);
-  yield* s.reach(board);
-  const lift = s.go(ferry(s, 'winch', 1, board, slice(43, 55.8, 2)));
+  yield* s.reach(box(-1.5, -0.3, 55.7, 1.5, 2.2, 58.2));
+  s.go(winch(s));
   yield* s.wait(2.4);
   s.goal('На цистерны', { at: [0, LAND, 54.6] });
-  yield* s.reach(slice(43, 55.8, 2));
-  lift();
+  yield* s.reach(slice(43, 55.7, 2));
 }
 
 // ───────────────────────── 2. Цистерны ─────────────────────────
@@ -79,8 +90,9 @@ function* gusts(s: Stage): Flow {
 function* tanks(s: Stage): Flow {
   s.mood('explore');
   const calm = s.go(gusts(s));
+  s.go(winch(s));
   s.say('clip', 'Боковой ветер рынка! Держитесь левее: справа из-за поворота летят знаки.');
-  s.goal('Стравите давление в обеих цистернах', { hint: 'Вентили — у горловин, крутить на E. Можно разделиться', need: 2, have: 0, at: [[0, ROOF + 0.9, 50.5], [0, ROOF + 0.9, 35.3]], icon: 'use' });
+  s.goal('Стравите давление в обеих цистернах', { hint: 'Вентили — у горловин, крутить на E. Летит балка — присядьте на C, не отпуская', need: 2, have: 0, at: [[-0.6, ROOF + 0.9, 50.5], [-0.6, ROOF + 0.9, 35.3]], icon: 'use' });
   s.mood('fight');
   const air = s.wave([{ kind: 'drone', at: SKY(48), n: 3 }], { max: 3 + s.size, every: 2.4 });
   let turned = 0;
@@ -90,14 +102,21 @@ function* tanks(s: Stage): Flow {
     const w = s.wave([{ kind: 'train:freeze', at: [[1.2, LAND, 29.2], [-1.6, LAND, 39.6]], n: 1 }, { kind: 'drone', at: SKY(33), n: 2 }, { kind: 'intern', at: [[0, LAND, 28.6], [1.4, LAND, 29.6]], n: 2 }], { max: 4 + s.size, every: 1.8 });
     yield* w.cleared();
   };
-  yield* s.all(valve('ventA'), valve('ventB'), second());
+  // Одиночка крутит по очереди: два приказа сразу гоняли бы бота между вентилями. Человек волен начать с любого.
+  const both = function* (): Flow {
+    if (s.size > 1) { yield* s.all(valve('ventA'), valve('ventB')); return; }
+    s.arm('ventB', true);
+    yield* valve('ventA');
+    if (s.used('ventB')) { s.progress(++turned); s.cue('hiss', { s: 'ventB' }); } else yield* valve('ventB');
+  };
+  yield* s.all(both(), second());
   yield* air.cleared();
+  calm(); s.set('gust', false);
   s.set('relief', true); s.cue('hiss', { s: 'relief' });
   s.say('clip', 'Между вагонами дыра в пять метров: несовместимые версии. Зато клапан плюётся вверх. Вставайте на него!');
   s.goal('Перелетите на струе клапана', { hint: 'Просто встаньте на решётку', at: [0, LAND, 28.9] });
   const guard = s.wave([{ kind: 'intern', at: STEP, n: 3 }, { kind: 'chatbot', at: [STEP[3], STEP[2]], n: 1 }], { every: 1 });
   yield* s.reach(slice(14, 22.6, -0.5));
-  calm(); s.set('gust', false);
   s.goal('Очистите тамбур', { icon: 'kill' });
   yield* guard.cleared();
   s.goal('Вагон-ресторан открыт', { at: [0, 0, 13] });

@@ -1,0 +1,36 @@
+/** Общее для отрезков облака: зоны островов и места, откуда лезут мобы. */
+import type { V3 } from '../../../../shared/protocol';
+import { at, isleOf } from '../../../../shared/story/levels/cloud/isles';
+import type { Flow, Stage, Zone } from '../../api';
+
+/** Весь остров; up — докуда вверх. */
+export const isle = (id: string, up = 6): Zone => { const i = isleOf(id); return { box: [i.x - i.rx, i.y - 0.6, i.z - i.rz, i.x + i.rx, i.y + up, i.z + i.rz] }; };
+export const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Zone => ({ box: [x0, y0, z0, x1, y1, z1] });
+export const mid = (id: string, up = 0): V3 => at(id, 0, 0, up);
+/** Точки по кругу острова: n штук, начиная с угла a, на доле радиуса k. */
+export const round = (id: string, n: number, a: number, k: number, up = 0): V3[] => Array.from({ length: n }, (_, i) => at(id, a + (i / n) * Math.PI * 2, k, up));
+/** Воздух вокруг острова: отсюда налетают счета и дроны. */
+export const air = (id: string, n = 5, high = 6, out = 1.9): V3[] => round(id, n, 0.6, out, high);
+
+/**
+ * Несколько точек в любом порядке: люди выбирают сами, а ботов ведём к одной за раз. Иначе, стоит боту взяться за первую,
+ * подсказка перескакивает на соседнюю, и он мечется между ними. each зовётся на каждую сделанную: её номер и сколько осталось.
+ * need — хватит стольких.
+ */
+export function* useAll(s: Stage, ids: readonly string[], each: (n: number, left: number) => void, need = ids.length): Flow {
+  const left = new Set(ids), spots = ids.map((id) => { const u = s.level.uses.find((x) => x.id === id); if (!u) throw new Error(`CLOUD_USE_UNKNOWN: точки «${id}» на уровне нет`); return u; });
+  let target = '';
+  for (const id of ids) s.arm(id, true);
+  try {
+    for (let t = 0; ids.length - left.size < need; t++) {
+      ids.forEach((id, n) => { if (left.has(id) && s.used(id)) { left.delete(id); target = ''; each(n, left.size); } });
+      if (left.size && (!target || t % 30 === 0)) {
+        // К точке, за которую взялся человек, боты не лезут: рядом есть свободные.
+        const far = (id: string) => { const u = spots[ids.indexOf(id)]; return Math.min(...s.squad.filter((p) => p.bot).map((p) => Math.hypot(p.x - u.x, (p.y - u.y) * 1.5, p.z - u.z))) + (left.size > 1 && s.squad.some((p) => !p.bot && Math.hypot(p.x - u.x, p.y - u.y, p.z - u.z) < 5) ? 100 : 0) - (id === target ? 12 : 0); };
+        target = [...left].sort((a, b) => far(a) - far(b))[0];
+        s.guide({ use: target });
+      }
+      yield;
+    }
+  } finally { s.guide(null); for (const id of left) s.arm(id, false); }
+}

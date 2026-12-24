@@ -5,6 +5,7 @@ import { seeded } from '../../../world/props/build';
 import { FAT, block, icon, picture, screenMat, skull, text, fill, type G } from '../../../world/props/paint';
 import { bar, fuse, raw, rod } from '../../../world/props/factoryKit';
 import * as F from '../../../world/props/forms';
+import { BIG } from '../../../../shared/story/levels/train/deadline';
 import { BX, HALF_P, PX, RAILTOP, SPEED } from '../../../../shared/story/levels/train/layout';
 import { HAZE, NOISE, SKY_TIME } from './sky';
 
@@ -18,14 +19,17 @@ export function heap(make: (b: Builder) => void, base = 0.85): THREE.Group {
 
 // ───────────── Путь ─────────────
 const MODULE = 8, LONG = 41;
+/** Половина обычной колеи, м, и во сколько раз она шире у Дедлайна. */
+const GAUGE = 0.95, WIDE = (1.35 * BIG) / GAUGE;
 /** Модуль эстакады: плита, шпалы, рельсы, бортовые огни. Повторяется, поэтому сдвига на 8 м хватает навсегда. */
 function track(): THREE.Group {
   const g = heap((b) => {
-    for (const [x, w] of [[0, 3.5], [PX, 3.7], [BX, 4.3]] as const) {
+    // У Дедлайна колея вдвое шире: иначе такую тушу рельсы не держат.
+    for (const [x, w, k] of [[0, 3.5, 1], [PX, 3.7, 1], [BX, 4.3, WIDE]] as const) {
       raw(b, w * 2, 0.5, MODULE, '#5a62a0', x, RAILTOP - 0.5, 0); raw(b, w * 2 - 0.8, 0.08, MODULE, '#c9d8ff', x, RAILTOP - 0.22, 0);
-      for (let i = 0; i < 10; i++) raw(b, 2.7, 0.14, 0.26, i % 3 ? '#6d4a4a' : '#7c5550', x, RAILTOP - 0.14, -MODULE / 2 + (i + 0.5) * 0.8);
+      for (let i = 0; i < 10; i++) raw(b, 2.7 * k, 0.14, 0.26, i % 3 ? '#6d4a4a' : '#7c5550', x, RAILTOP - 0.14, -MODULE / 2 + (i + 0.5) * 0.8);
       for (const s of [-1, 1]) {
-        raw(b, 0.1, 0.16, MODULE, '#e8efff', x + s * 0.95, RAILTOP - 0.04, 0, { f: 'metal' }); raw(b, 0.24, 0.05, MODULE, '#8d6a63', x + s * 0.95, RAILTOP - 0.09, 0);
+        raw(b, 0.1 * k, 0.16, MODULE, '#e8efff', x + s * GAUGE * k, RAILTOP - 0.04, 0, { f: 'metal' }); raw(b, 0.24 * k, 0.05, MODULE, '#8d6a63', x + s * GAUGE * k, RAILTOP - 0.09, 0);
         raw(b, 0.3, 0.62, MODULE, '#6a74b8', x + s * (w - 0.15), RAILTOP - 0.05, 0); raw(b, 0.36, 0.08, MODULE, '#e4edff', x + s * (w - 0.15), RAILTOP + 0.28, 0);
         bar(b, 0.05, 0.07, 2.6, x === BX ? '#ff3b47' : s > 0 ? '#ffb04a' : '#35d6ff', 3, x + s * (w - 0.33), RAILTOP + 0.05, 1.2);
       }
@@ -98,7 +102,7 @@ function hut(b: Builder, x: number, z: number, s: number, k: number) {
 }
 function billboard(b: Builder, x: number, z: number, n: number) {
   // Лицом к хвосту поезда и чуть к вагонам: читают те, кто бежит вперёд.
-  b.in(x, -3, z, [0, x > 0 ? -0.5 : 0.5, 0], () => { for (const s of [-1, 1]) raw(b, 0.6, 18, 0.6, '#3d4482', s * 4, -7, -0.5); raw(b, 13, 6.8, 0.5, '#2b3168', 0, 5, -0.4); b.pic(12.4, 6.2, adArt(n), 0, 5, 0); for (let i = 0; i < 4; i++) bar(b, 0.7, 0.2, 0.7, '#fff2cf', 3, -4.6 + i * 3.1, 1.3, 0.8); raw(b, 13.4, 0.5, 1, '#e8f0ff', 0, 8.6, -0.3); });
+  b.in(x, -3, z, [0, x > 0 ? -0.5 : 0.5, 0], () => { for (const s of [-1, 1]) raw(b, 0.6, 18, 0.6, '#3d4482', s * 4, -7, -0.5); raw(b, 13, 6.8, 0.5, '#2b3168', 0, 5, -0.4); b.pic(12.4, 6.2, adArt(n), 0, 5, 0); b.pic(12.4, 6.2, adArt((n * 3 + 5) % ADS.length), 0, 5, -0.7, { r: [0, Math.PI, 0] }); for (let i = 0; i < 4; i++) bar(b, 0.7, 0.2, 0.7, '#fff2cf', 3, -4.6 + i * 3.1, 1.3, 0.8); raw(b, 13.4, 0.5, 1, '#e8f0ff', 0, 8.6, -0.3); });
 }
 function wild(n: number): THREE.Group {
   const r = seeded(n * 71 + 9);
@@ -111,7 +115,8 @@ function wild(n: number): THREE.Group {
     for (let i = 0; i < 5; i++) {
       const z = 16 + i * 32;
       for (const s of [-1, 1]) {
-        const x = s > 0 ? PX + HALF_P + 1.7 : BX - 4.6; raw(b, 0.34, 12.4, 0.34, '#6a74b8', x, 4.4, z); raw(b, 5.2, 0.2, 0.2, '#6a74b8', x - s * 2.4, 9.8, z); raw(b, 4.4, 0.12, 0.12, '#8b95d6', x - s * 2.1, 8.6, z, { r: [0, 0, s * 0.27] });
+        // Слева столбы стоят на земле поодаль: вылет фонаря не должен проходить сквозь Дедлайна.
+        const x = s > 0 ? PX + HALF_P + 1.7 : BX - 11; if (s > 0) raw(b, 0.34, 12.4, 0.34, '#6a74b8', x, 4.4, z); else raw(b, 0.44, 28, 0.44, '#6a74b8', x, -3.4, z); raw(b, 5.2, 0.2, 0.2, '#6a74b8', x - s * 2.4, 9.8, z); raw(b, 4.4, 0.12, 0.12, '#8b95d6', x - s * 2.1, 8.6, z, { r: [0, 0, s * 0.27] });
         raw(b, 1.1, 0.16, 0.42, '#3d4482', x - s * 3.4, 9.55, z); bar(b, 0.9, 0.08, 0.34, '#ffb04a', 5, x - s * 3.4, 9.44, z); bar(b, 0.16, 0.5, 0.2, '#ff3b47', 3, x, 10.9, z);
       }
     }

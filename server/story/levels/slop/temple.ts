@@ -30,7 +30,7 @@ export const temple: Section = {
     const waves = [
       () => s.wave([{ kind: 'slop:cat', at: SIDES, n: 3 }, { kind: 'bug', at: SIDES, n: 4 }], { every: 1.8 }),
       () => s.wave([{ kind: 'slop:shrimp', at: SIDES, n: 1 }, { kind: 'chatbot', at: SIDES, n: 2 }, { kind: 'slop:cat', at: SIDES, n: 2 }], { every: 1.9 }),
-      () => s.wave([{ kind: 'spammer', at: SIDES, n: 1 }, { kind: 'slop:cat', at: SIDES, n: 3 }, { kind: 'virus', at: SIDES, n: 2 }, { kind: 'drone', at: [[-2, T + 6, -56], [20, T + 6, -64]], n: 1 }], { every: 1.9 }),
+      () => s.wave([{ kind: 'spammer', at: SIDES, n: 1 }, { kind: 'slop:cat', at: SIDES, n: 2 }, { kind: 'virus', at: SIDES, n: 2 }, { kind: 'drone', at: [[-2, T + 6, -56], [20, T + 6, -64]], n: 1 }], { every: 1.9 }),
     ];
     for (const [n, task] of TASKS.entries()) {
       const w = waves[n]();

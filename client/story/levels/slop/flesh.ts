@@ -43,6 +43,9 @@ class Field {
   }
 }
 
+/** Расстояние до той же поверхности: по нему считаются тени в складках. */
+export function distance(list: readonly Bulb[], o: FleshOpt): (x: number, y: number, z: number) => number { const f = new Field(list, o); return (x, y, z) => f.at(x, y, z); }
+
 /** Готовая поверхность: position, normal, uv (u — вокруг оси Y без шва, v — доля высоты), index. */
 export function flesh(list: readonly Bulb[], o: FleshOpt): THREE.BufferGeometry {
   const { cell, k } = o, f = new Field(list, o), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -71,7 +74,7 @@ export function flesh(list: readonly Bulb[], o: FleshOpt): THREE.BufferGeometry 
     }
     id[n] = pos.length / 3; pos.push(lo[0] + (x + px / c) * cell, lo[1] + (y + py / c) * cell, lo[2] + (z + pz / c) * cell);
   }
-  const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c); };
+  const quad = (a: number, b: number, c: number, d: number, flip: boolean) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (flip) idx.push(a, c, b, a, d, c); else idx.push(a, b, c, a, c, d); };
   for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
     const n = x + y * sy + z * sz, s = v[n] < 0;
     if (s !== v[n + 1] < 0) quad(id[n], id[n - sy], id[n - sy - sz], id[n - sz], !s);

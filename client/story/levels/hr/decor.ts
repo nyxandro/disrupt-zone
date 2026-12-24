@@ -7,6 +7,7 @@ import type { Decor } from '../../../world/looks/types';
 import { Builder, instantiate } from '../../../world/props/build';
 import * as F from '../../../world/props/forms';
 import { FAT, HAND, block, icon, line, poop, rr, text, type G } from '../../../world/props/paint';
+import { LOOP, LOOP_Y } from './crowd';
 import { C, X90, Z90, ringForm, tag, type R3 } from './props/kit';
 import { smile } from './skins';
 
@@ -28,12 +29,14 @@ function trims(b: Builder) {
   const [x0, x1, z0, z1] = [ATRIUM.x0 + 4, ATRIUM.x1 - 4, ATRIUM.z0 + 4, ATRIUM.z1 - 4];
   for (const [y, c] of [[5, C.neon], [10, C.neonMint]] as const) { edge(b, 'x', z0, x0, x1, y, 1, c); edge(b, 'x', z1, x0, x1, y, -1, c); edge(b, 'z', x0, z0, z1, y, 1, c); edge(b, 'z', x1, z0, z1, y, -1, c); }
   edge(b, 'z', 4, 4, 9, 15, -1, '#ffb93e', C.gold); edge(b, 'z', 4, 13, 18, 15, -1, '#ffb93e', C.gold); edge(b, 'x', 9, -5.9, 4, 15, -1, '#ffb93e', C.gold); edge(b, 'x', 13, -5.9, 4, 15, 1, '#ffb93e', C.gold);
-  for (const x of [-26.4, 8.4]) for (const z of [-6.4, 28.4]) for (const y of [1.4, 4.2, 6.6, 9.2, 13, 18, 23, 28]) { b.add(ringForm(0.72, 0.1, 28, 6), C.gold, x, y, z, { r: X90, f: 'metal' }); b.lamp(ringForm(0.72, 0.03, 28, 4), y % 2 > 1 ? C.neon : C.neonMint, 2, x, y + 0.13, z, { r: X90 }); }
+  for (const x of [-26.4, 8.4]) for (const z of [-6.4, 28.4]) for (const y of [1.4, 4.2, 6.6, 9.2, 13, 18, 23, 28]) { b.add(ringForm(0.72, 0.1, 20, 5), C.gold, x, y, z, { r: X90, f: 'metal' }); b.lamp(ringForm(0.72, 0.03, 20, 3), y % 2 > 1 ? C.neon : C.neonMint, 2, x, y + 0.13, z, { r: X90 }); }
   // Пост охраны и перегородка.
   edge(b, 'z', -40, 15.2, 29, 5, -1, C.neonMint); edge(b, 'x', 29, -40, -35.6, 5, 1, C.neonMint);
   const reds = [C.neon, C.gold, C.neonMint, '#fff0d0'] as const;
   festoon(b, [-26, 13.4, -6], [8, 12.8, 28], 3.4, 40, reds); festoon(b, [-26, 13.4, 28], [8, 12.8, -6], 3.4, 40, reds); festoon(b, [-26, 24, 11], [8, 24, 11], 4, 34, reds); festoon(b, [-9, 24, -9], [-9, 24, 31], 4.4, 38, reds);
   for (const [x, y, z, R, a] of [[-14, 19, 5, 1.5, 0.3], [-3, 22, 18, 1.8, 1.1], [-22, 16.4, 13, 1.2, 0.7], [5, 18.4, 23, 1.3, 0.1], [-12, 24, 24, 1.6, 0.9], [-24, 21, -3, 1.4, 0.5], [2, 25.4, 7, 1.7, 0.2], [-18, 26, 16, 1.2, 1.3]] as const) flake(b, x, y, z, R, a);
+  // Рельс подвесных папок в архиве.
+  { const [x0, z0, x1, z1] = LOOP, y = LOOP_Y + 0.04; b.tube([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]].flatMap(([x, yy, z], i, a) => { const n = a[(i + 1) % 4]!; return [0.03, 0.5, 0.97].map((k) => [x! + (n[0]! - x!) * k, yy!, z! + (n[2]! - z!) * k] as const); }), 0.045, C.gold, { seg: 72, rad: 5, closed: true, f: 'metal' }); for (const x of [x0, (x0 + x1) / 2, x1]) for (const z of [z0, z1]) b.cyl(0.03, 0.03, 0.4, C.gold, x, y + 0.18, z, { seg: 6 }); }
   // Конвейерный зал: трубы под потолком и хомуты.
   for (const [z, y, r, c] of [[-29.4, 9.1, 0.34, C.pink], [-28.5, 9.3, 0.2, C.mint], [-18.6, 9.1, 0.34, C.mint], [-19.5, 9.3, 0.2, C.gold]] as const) { b.cyl(r, r, 47.4, c, -6, y, z, { r: Z90, seg: 14, f: 'gloss', c: 0 }); for (let x = -28; x < 18; x += 5.5) b.cyl(r + 0.06, r + 0.06, 0.24, C.plum, x, y, z, { r: Z90, seg: 14 }); }
   for (const x of [-17, 5]) { b.lamp(F.box(0.08, 0.05, 27, 0), C.neon, 2.4, x + (x < 0 ? 0.05 : -0.05), -0.22, -24); b.lamp(F.box(0.08, 0.05, 27, 0), C.neonMint, 2, x + (x < 0 ? 0.05 : -0.05), -1.6, -24); }
@@ -56,7 +59,7 @@ function palace(b: Builder) {
 // ───────────────────────── Рисунки на полу ─────────────────────────
 const CELL = 256, COLS = 4, ROWS = 3;
 const DRAW: ((g: G) => void)[] = [
-  (g) => { g.fillStyle = '#ff4f92'; for (const y of [70, 0, -70]) { g.beginPath(); for (const [x, d] of [[-88, 44], [0, -26], [88, 44], [88, 4], [0, -66], [-88, 4]] as const) g.lineTo(x, y + d); g.fill(); } },
+  (g) => { g.fillStyle = '#ffd98a'; g.shadowColor = '#7a1040'; g.shadowBlur = 10; for (const y of [70, 0, -70]) { g.beginPath(); for (const [x, d] of [[-88, 44], [0, -26], [88, 44], [88, 4], [0, -66], [-88, 4]] as const) g.lineTo(x, y + d); g.fill(); } },
   (g) => { g.strokeStyle = '#ff4f92'; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 112, 0, 7); g.stroke(); block(g, ['СТОЙ', 'ЗДЕСЬ И', 'УЛЫБАЙСЯ'], -84, -74, 168, 148, { color: '#6a3c7c' }); },
   (g) => { g.strokeStyle = '#3cbfa4'; g.lineWidth = 12; g.beginPath(); g.arc(0, 0, 112, 0, 7); g.stroke(); smile(g, 0, 0, 92, '#3cbfa4', 17); },
   (g) => { rr(g, -112, -112, 224, 224, 26, '#ff4f92'); block(g, ['НЕ СТОЙ', 'ПОД', 'ШТАМПОМ'], -92, -92, 184, 184, { color: '#fff' }); },
@@ -86,24 +89,24 @@ function decals(): THREE.Mesh {
 // ───────────────────────── Бесконечность за стеклом ─────────────────────────
 /** Приёмная продолжается на сто метров: пол, потолок с лампами, ряды стульев и те, кто ждёт. */
 function endless(): THREE.Object3D[] {
-  const X1 = HALL.x0 - 0.3, LONG = 110, Z0 = HALL.z0 - 14, Z1 = HALL.z1 - 1, W = Z1 - Z0, zc = (Z0 + Z1) / 2, fog = new THREE.Color('#ffdbe6'), c = new THREE.Color(), pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
+  const X1 = HALL.x0 - 0.3, LONG = 110, Z0 = HALL.z0 - 14, Z1 = HALL.z1 - 1, W = Z1 - Z0, zc = (Z0 + Z1) / 2, fog = new THREE.Color('#e79ab8'), c = new THREE.Color(), pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
   // Полосы с выцветанием к горизонту: туман вписан в цвет вершин.
   const n = 22, strip = (y: number, dir: 1 | -1, base: string, u: number) => { for (let i = 0; i < n; i++) { const a = X1 - (i / n) ** 1.4 * LONG, b = X1 - ((i + 1) / n) ** 1.4 * LONG, o = pos.length / 3; for (const [x, z] of [[a, Z0], [a, Z1], [b, Z1], [b, Z0]] as const) { pos.push(x, y, z); const k = Math.min(1, (X1 - x) / LONG); c.set(base).lerp(fog, k ** 0.6); col.push(c.r, c.g, c.b); uv.push(x / 4, u + z / 4 * (dir > 0 ? 1 : 1)); } if (dir > 0) idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } };
-  strip(0, 1, '#f0b6c4', 0); strip(6.6, -1, '#ffe9e4', 0.5);
-  for (const [z, s] of [[Z0, 1], [Z1, -1]] as const) for (let i = 0; i < n; i++) { const a = X1 - (i / n) ** 1.4 * LONG, b = X1 - ((i + 1) / n) ** 1.4 * LONG, o = pos.length / 3; for (const [x, y] of [[a, 0], [a, 6.6], [b, 6.6], [b, 0]] as const) { pos.push(x, y, z); c.set(y ? '#d9f2ea' : '#8fd6c2').lerp(fog, Math.min(1, (X1 - x) / LONG) ** 0.6); col.push(c.r, c.g, c.b); uv.push(x / 4, y / 4); } if (s > 0) idx.push(o, o + 1, o + 2, o, o + 2, o + 3); else idx.push(o, o + 2, o + 1, o, o + 3, o + 2); }
-  { const x = X1 - LONG, o = pos.length / 3; for (const [z, y] of [[Z0, 0], [Z1, 0], [Z1, 6.6], [Z0, 6.6]] as const) { pos.push(x, y, z); col.push(1.15, 1.0, 1.04); uv.push(z / 4, y / 4); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2, o, o + 1, o + 2, o, o + 2, o + 3); }
+  strip(0, 1, '#c9799a', 0); strip(6.6, -1, '#e9b3c6', 0.5);
+  for (const [z, s] of [[Z0, 1], [Z1, -1]] as const) for (let i = 0; i < n; i++) { const a = X1 - (i / n) ** 1.4 * LONG, b = X1 - ((i + 1) / n) ** 1.4 * LONG, o = pos.length / 3; for (const [x, y] of [[a, 0], [a, 6.6], [b, 6.6], [b, 0]] as const) { pos.push(x, y, z); c.set(y ? '#a9d8cc' : '#4f9f90').lerp(fog, Math.min(1, (X1 - x) / LONG) ** 0.6); col.push(c.r, c.g, c.b); uv.push(x / 4, y / 4); } if (s > 0) idx.push(o, o + 1, o + 2, o, o + 2, o + 3); else idx.push(o, o + 2, o + 1, o, o + 3, o + 2); }
+  { const x = X1 - LONG, o = pos.length / 3; for (const [z, y] of [[Z0, 0], [Z1, 0], [Z1, 6.6], [Z0, 6.6]] as const) { pos.push(x, y, z); col.push(0.95, 0.62, 0.76); uv.push(z / 4, y / 4); } idx.push(o, o + 2, o + 1, o, o + 3, o + 2, o, o + 1, o + 2, o, o + 2, o + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   const map = canvasTexture(256, 256, (q, w) => { q.fillStyle = '#fff'; q.fillRect(0, 0, w, w); q.strokeStyle = 'rgba(190,90,140,.35)'; q.lineWidth = 4; for (const p of [0, 128]) { q.strokeRect(p, 0, 128, 128); q.strokeRect(p, 128, 128, 128); } }); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
   const hall = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, vertexColors: true })); hall.name = 'hr-endless';
   // Стул и сидящий — одной низкой моделью; лампы — вытянутыми шарами.
-  const one = new Builder(1.4, 0.75); one.box(0.5, 0.1, 0.48, '#ffffff', 0, 0.42, 0, { c: 0.03 }); one.box(0.5, 0.5, 0.08, '#ffffff', 0, 0.7, -0.22, { c: 0.03 }); one.box(0.06, 0.4, 0.06, C.plum, 0, 0.2, 0, { c: 0 });
+  const one = new Builder(1.4, 0.75); one.box(0.5, 0.1, 0.48, '#ffffff', 0, 0.42, 0, { c: 0 }); one.box(0.5, 0.5, 0.08, '#ffffff', 0, 0.7, -0.22, { c: 0 }); one.box(0.06, 0.4, 0.06, C.plum, 0, 0.2, 0, { c: 0 });
   const who = new Builder(1.4, 0.8); who.puff(0.42, 0.56, 0.28, '#ffffff', 0, 0.74, 0, { p: 3, seg: 1 }); who.puff(0.26, 0.3, 0.26, C.skin, 0, 1.18, 0.02, { p: 2.2, seg: 1 }); who.box(0.36, 0.14, 0.44, '#ffffff', 0, 0.53, 0.2, { c: 0 });
   const seat = one.bake(), body = who.bake(), out: THREE.Object3D[] = [hall], M = new THREE.Matrix4(), rows = 26, per = 16, spots: [number, number, number][] = [];
   for (let r = 0; r < rows; r++) for (let i = 0; i < per; i++) spots.push([X1 - 2.6 - r * (1.7 + r * 0.075), zc + (i - (per - 1) / 2) * 0.74 + (i >= per / 2 ? 1.1 : -1.1), r]);
   const paint = (m: THREE.InstancedMesh, i: number, base: string, r: number) => { c.set(base).multiplyScalar(0.92).lerp(fog, Math.min(0.94, (r / rows) ** 0.8)); m.setColorAt(i, c); };
   const inst = (parts: ReturnType<Builder['bake']>, list: readonly [number, number, number][], pick: (i: number) => string) => { for (const p of parts) { const m = new THREE.InstancedMesh(p.geometry, new THREE.MeshBasicMaterial({ map: (p.material as THREE.MeshStandardMaterial).map }), list.length); list.forEach(([x, z, r], i) => { m.setMatrixAt(i, M.makeRotationY(-Math.PI / 2 + Math.PI).setPosition(x, 0, z)); paint(m, i, pick(i), r); }); m.frustumCulled = false; m.name = 'hr-crowd'; out.push(m); } };
   inst(seat, spots, (i) => (i % 2 ? C.pink : C.mint)); const sat = spots.filter((_, i) => (i * 7919) % 11 < 7); inst(body, sat, (i) => [C.lilac, C.hot, C.teal, C.gold, C.plum, '#7aa0e8'][(i * 31) % 6]!);
-  const lamps = new THREE.InstancedMesh(F.puff(0.7, 0.36, 0.7, 2.2, 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 40); for (let i = 0; i < 40; i++) { const r = Math.floor(i / 2); lamps.setMatrixAt(i, M.makeTranslation(X1 - 3 - r * (2.6 + r * 0.14), 6.1, zc + (i % 2 ? 4.6 : -4.6))); lamps.setColorAt(i, c.set('#fff2da').multiplyScalar(1.7)); } lamps.frustumCulled = false; lamps.name = 'hr-lamps'; out.push(lamps);
+  const lamps = new THREE.InstancedMesh(F.puff(0.7, 0.36, 0.7, 2.2, 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 40); for (let i = 0; i < 40; i++) { const r = Math.floor(i / 2); lamps.setMatrixAt(i, M.makeTranslation(X1 - 3 - r * (2.6 + r * 0.14), 6.1, zc + (i % 2 ? 4.6 : -4.6))); lamps.setColorAt(i, c.set('#fff2da').multiplyScalar(1.5)); } lamps.frustumCulled = false; lamps.name = 'hr-lamps'; out.push(lamps);
   return out;
 }
 

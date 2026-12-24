@@ -56,6 +56,8 @@ function city(): THREE.Mesh {
   };
   for (let i = 0; i < 230; i++) {
     const a = (i / 230) * Math.PI * 2 + r() * 0.06, k = r(), d = 96 + k * 135, tall = r() > 0.8, x = Math.cos(a) * d * 1.12, z = Math.sin(a) * d;
+    // Там, куда уходит бесконечная приёмная, башен нет: они торчали бы сквозь её стены.
+    if (x < -60 && Math.abs(z + 5) < 34) continue;
     tower(x, z, 12 + r() * 16, 12 + r() * 16, tall ? 6 + r() * 34 * (0.4 + k) : -72 + r() * 62, k * 0.8, tall ? ['#ff4f9e', '#4ff0cf', '#ffc65a', '#b48cff'][i % 4]! : null);
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3)); geo.setIndex(b.idx);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../../../../../shared/protocol';
 import { MOB } from '../../../../../shared/story/mobs';
-import { DL, HAND_AT, HAND_HIGH, HAND_LOW, VALVES, headAt } from '../../../../../shared/story/levels/train/deadline';
+import { BIG, DL, HAND_AT, HAND_HIGH, HAND_LOW, VALVES, headAt } from '../../../../../shared/story/levels/train/deadline';
 import { RAILTOP } from '../../../../../shared/story/levels/train/layout';
 import type { LevelScene, MobFrame, MobView } from '../../../contracts';
 import { Spring, canvasTexture, clamp01, damp, ease } from '../../../../gfx/kit';
@@ -37,6 +37,8 @@ const glare = () => canvasTexture(256, 256, (g, w) => { const c = w / 2; g.clear
 
 const S = new THREE.Vector3(), H = new THREE.Vector3(), E = new THREE.Vector3(), D = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0), UPV = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4();
 const DEATH = 7.4;
+/** Высота кулака, лежащего на настиле арены, на чертеже. */
+const DECK_Y = (0.95 - RAILTOP) / BIG;
 
 export class DeadlineView implements MobView {
   readonly root = new THREE.Group();
@@ -80,7 +82,7 @@ export class DeadlineView implements MobView {
     for (let i = 0; i < 10; i++) b[`w${i}`].rotation.z = (i % 2 ? 1 : 1) * this.spin + (i % 2 ? Math.PI / 2 : 0);
     for (const [n, o] of [['rodF', 0], ['rodB', Math.PI / 2]] as const) { const r = this.rest.get(b[n])!; b[n].position.set(r.x - Math.sin(this.spin + o) * 0.55, r.y + Math.cos(this.spin + o) * 0.55, r.z); }
     const bump = Math.sin(t * 13) * 0.02 + Math.sin(t * 21.7) * 0.014, fury = act === DL.PRESSURE ? steam : act === DL.ROAR || act === DL.FINAL ? 0.8 : 0;
-    this.inner.position.set(Math.sin(t * 47) * 0.05 * fury, bump, 0); this.inner.rotation.set(0, 0, 0); this.inner.scale.setScalar(1);
+    this.inner.position.set(Math.sin(t * 47) * 0.05 * fury, bump, 0); this.inner.rotation.set(0, 0, 0); this.inner.scale.setScalar(BIG);
     if (this.dead >= 0) this.leave(dt, t);
     // Туловище наклоняется к поезду вместе с головой.
     const breath = Math.sin(t * 2.1) * 0.02; b.torso.rotation.set(-0.05 - 0.38 * lean + breath + (act === DL.ROAR ? 0.12 : 0) + this.rock.x * 0.05, turn * 0.35, Math.sin(t * 1.1) * 0.015); b.torso.scale.set(1 + 0.05 * fury + breath * 0.5, 1 - breath * 0.5, 1 + 0.05 * fury + breath * 0.5); b.torso.updateMatrix();
@@ -126,18 +128,18 @@ export class DeadlineView implements MobView {
   private reach(s: -1 | 1, t: number, ext: number, aim: number, out: THREE.Vector3): number {
     const a = this.at, wob = Math.sin(t * 1.4 + s) * 0.22;
     if (this.dead >= 0) { out.set(s * 5.5 + Math.sin(t * 9 + s) * 1.6, 9 + Math.sin(t * 11 + s * 2) * 2, -1 + Math.cos(t * 8 + s) * 2); return 12; }
-    if (ext > 0.02) { out.set(HAND_AT[s < 0 ? 0 : 1], (s < 0 ? HAND_HIGH : HAND_LOW) - RAILTOP, -3.7); return 14; }
+    if (ext > 0.02) { out.set(HAND_AT[s < 0 ? 0 : 1] / BIG, ((s < 0 ? HAND_HIGH : HAND_LOW) - RAILTOP) / BIG, -4.5 / BIG); return 14; }
     switch (this.act) {
       case DL.SLAM: {
         if ((aim < 0 ? -1 : 1) !== s) break;
-        if (a < 0.98) { out.set(aim * 0.6 + Math.sin(t * 40) * 0.08 * a, 12.6, -2.6 + a); return 9; }
-        if (a < 1.85) { out.set(aim, 2.2, -13.8); return 34; }
+        if (a < 0.98) { out.set(aim / BIG * 0.6 + Math.sin(t * 40) * 0.08 * a, 12.6, -2.6 + a); return 9; }
+        if (a < 1.85) { out.set(aim / BIG, DECK_Y, -13.6 / BIG); return 34; }
         break;
       }
       case DL.RAIN: out.set(s * 4.6, 11.4 + Math.sin(t * 10 + s) * 0.8, -2.2); return 9;
       case DL.PRESSURE: out.set(s * (2.5 + 0.2 * Math.sin(t * 30)), 5.6, -3.4); return 8;
       case DL.BLAST: out.set(s * 7, 8.4, -1); return 14;
-      case DL.BROKEN: out.set(s * 3.9, 2.25, -10.2 + Math.sin(t * 6 + s) * 0.15); return 7;
+      case DL.BROKEN: out.set(s * 4.1, DECK_Y, -11 / BIG + Math.sin(t * 6 + s) * 0.1); return 7;
       case DL.ROAR: out.set(s * 5.8 + Math.sin(t * 34) * 0.15, 10.2, -3); return 8;
       case DL.RAM: out.set(s * 3 + (s > 0 ? 3 : 2), 4 + Math.sin(t * 9 + s) * 0.6, -5.5 - (a > 1 ? 4 : 0)); return 9;
       case DL.FINAL: out.set(-6.4 - 0.7 * Math.sin(t * 8 + s * 1.6), 5.4 + s * 0.8, s * 2.3 - 0.6); return 9;
@@ -159,7 +161,7 @@ export class DeadlineView implements MobView {
     fore.position.copy(E); fore.quaternion.setFromUnitVectors(DOWN, D.copy(h).sub(E).normalize()); fore.scale.set(1, str, 1);
     fist.position.copy(h); M.lookAt(h, P.copy(h).add(D), UPV); fist.quaternion.setFromRotationMatrix(M);
     // Стрелка: сложенная торчит вдоль предплечья, в деле лежит поперёк крыш.
-    const e = clamp01(ext), q = ease.out(e); blade.position.copy(h); blade.position.z -= 0.5 * q; blade.quaternion.copy(fist.quaternion).multiply(Q.setFromAxisAngle(P.set(1, 0, 0), 2.6)); blade.quaternion.slerp(Q.identity(), Math.min(1, e * 2.5)); blade.scale.set(0.5 + 0.5 * q, 0.5 + 0.5 * q, 0.14 + 0.86 * q);
+    const e = clamp01(ext), q = ease.out(e); blade.position.copy(h); blade.position.z -= 0.5 * q; blade.quaternion.copy(fist.quaternion).multiply(Q.setFromAxisAngle(P.set(1, 0, 0), 2.6)); blade.quaternion.slerp(Q.identity(), Math.min(1, e * 2.5)); blade.scale.set((0.5 + 0.5 * q) / BIG, (0.5 + 0.5 * q) / BIG, (0.2 + 0.8 * q) / BIG);
   }
 
   // ───────────── пар и жизнь ─────────────
@@ -168,9 +170,9 @@ export class DeadlineView implements MobView {
   private breathe(dt: number, t: number, f: MobFrame, steam: number, bits: number): void {
     this.smokeT += dt * (this.act === DL.PRESSURE || this.act === DL.FINAL || this.act === DL.ARRIVE ? 15 : 6);
     while (this.smokeT > 1) {
-      this.smokeT--; const p = this.where(this.b.head, 0, 3.8, 0.75), r = Math.random; this.steam.puff(p.x, p.y, p.z, (r() - 0.5) * 2, 4 + r() * 3, 0, 0.7 + r() * 0.5, 1.8 + r(), r() > 0.75 ? '#ff8a3a' : '#4a4872', r() > 0.75 ? 1.4 : 1);
-      if (this.act === DL.PRESSURE) for (let n = 0; n < 3; n++) if ((Math.round(bits) >> n) & 1 && r() > 0.35) { const v = VALVES[n], q = this.where(this.b[(['v0', 'v1', 'v2'] as const)[n]]); this.steam.puff(q.x, q.y, q.z, 5 + r() * 5, 1.5 + r() * 2, v[0] * 1.2, 0.3 + r() * 0.3, 0.7 + r() * 0.4, '#dfeaff', 0.8 + steam * 0.5); }
-      if (r() > 0.5) this.steam.puff(f.x + 2.2, f.y + 0.9, f.z - 5.6 + r(), 3 + r() * 3, 0.6, 0, 0.4, 0.9, '#c9d6ff');
+      this.smokeT--; const p = this.where(this.b.head, 0, 3.8, 0.75), r = Math.random; this.steam.puff(p.x, p.y, p.z, (r() - 0.5) * 2, 4 + r() * 3, 0, 1 + r() * 0.7, 1.8 + r(), r() > 0.75 ? '#ff8a3a' : '#4a4872', r() > 0.75 ? 1.4 : 1);
+      if (this.act === DL.PRESSURE) for (let n = 0; n < 3; n++) if ((Math.round(bits) >> n) & 1 && r() > 0.35) { const v = VALVES[n], q = this.where(this.b[(['v0', 'v1', 'v2'] as const)[n]]); this.steam.puff(q.x, q.y, q.z, 5 + r() * 5, 1.5 + r() * 2, v[0] * 1.2, 0.5 + r() * 0.4, 0.7 + r() * 0.4, '#dfeaff', 0.8 + steam * 0.5); }
+      if (r() > 0.5) this.steam.puff(f.x + 3.2, f.y + 1.6, f.z - 8.8 + r() * 1.5, 3 + r() * 3, 0.6, 0, 0.6, 0.9, '#c9d6ff');
       if (this.act === DL.BROKEN && r() > 0.4) { const q = this.where(this.b.dial, (r() - 0.5) * 2, (r() - 0.5) * 2, -0.3); this.scene.fx.trail('bolt', q, 0.1); }
     }
     void t;

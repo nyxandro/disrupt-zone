@@ -19,7 +19,8 @@ function bolt(w: number, h: number): { mesh: THREE.Mesh; power(k: number): void 
     uniforms: { uT: shaftClock, uK: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform float uT, uK; varying vec2 vU; float h(float p) { return fract(sin(p * 91.7) * 43758.5); } float n(float x, float s) { float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h(i + s), h(i + 1. + s), f) - .5; }
-      void main() { float s = floor(uT * 18.), a = 0.; for (int i = 0; i < 3; i++) { float q = float(i) * 7.3 + s, x = .5 + (n(vU.y * 5., q) * .5 + n(vU.y * 13., q + 3.) * .22) * smoothstep(0., .2, vU.y) * smoothstep(1., .8, vU.y); float d = abs(vU.x - x); a += .012 / (d + .012) * .5 + .003 / (d + .003); } a *= smoothstep(.5, .3, abs(vU.x - .5)); gl_FragColor = vec4(vec3(.35, .8, 1.) * a * uK, 1.); #include <tonemapping_fragment>
+      void main() { float s = floor(uT * 18.), a = 0.; for (int i = 0; i < 3; i++) { float q = float(i) * 7.3 + s, x = .5 + (n(vU.y * 5., q) * .5 + n(vU.y * 13., q + 3.) * .22) * smoothstep(0., .2, vU.y) * smoothstep(1., .8, vU.y); float d = abs(vU.x - x); a += .012 / (d + .012) * .5 + .003 / (d + .003); } a *= smoothstep(.5, .3, abs(vU.x - .5)); gl_FragColor = vec4(vec3(.35, .8, 1.) * a * uK, 1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });

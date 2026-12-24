@@ -6,7 +6,7 @@ import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 import { mindOf } from './deadline';
 
-const ADDS: readonly V3[] = [[-3, 0, -72], [3, 0, -88], [-3, 0, -97], [2.4, 0, -76.4]];
+const ADDS: readonly V3[] = [[-3, 0, -72], [3, 0, -88], [-3, 0, -97], [1.2, 0, -75.4]];
 
 function* deadline(s: Stage): Flow {
   s.set('skyA', false); s.set('skyB', false);
@@ -56,7 +56,7 @@ function* coach(s: Stage, m: MobBody): Flow {
     if (!want && stop) gun(false);
     if (stop && s.used('gun')) {
       gun(false);
-      s.cue('gun', { p: [m.s.x, 7, m.s.z] }); s.emote(m, 'gunned');
+      s.cue('gun', { p: [m.s.x + 3, 10.5, m.s.z] }); s.emote(m, 'gunned');
       mind.struck();
     }
     const act = m.s.act, key = open ? 'face' : safe ? 'safe' : act === DL.PRESSURE ? 'valve' : mind.phase >= 2 ? 'gun' : act === DL.SWEEP ? 'hands' : 'dodge';
@@ -66,7 +66,7 @@ function* coach(s: Stage, m: MobBody): Flow {
     if (key === 'face') s.goal('Бейте в циферблат!', { hint: 'Стекло скоро вставят обратно', icon: 'kill' });
     else if (key === 'valve') s.goal('Отстрелите три клапана', { hint: 'Не успеете — будет выхлоп: перепрыгните волну. Вода и моча сбивают пар', need: 3, have: 0, icon: 'kill' });
     else if (key === 'gun') { s.goal('Зарядите пушку фичей', { hint: 'Фича лежит у ящиков справа: взять на E и донести до пушки', icon: 'item' }); if (!told) { told = true; s.say('clip', 'Клапаны он закрыл. Но рядом пушка, а в ящиках — фичи, которых никто не просил. Заряжайте!'); } }
-    else if (key === 'hands') s.goal('Минутная — присядь, часовая — прыгай', { hint: 'Верхняя стрелка метёт на уровне головы, нижняя — по ногам' });
+    else if (key === 'hands') s.goal('Голубая стрелка — присядь, красная — прыгай', { hint: 'Минутная метёт на уровне головы, часовая — по ногам' });
     else if (key === 'dodge') s.goal('Держитесь: стекло пулями не взять', { hint: 'Уходите с разметки. Скоро он наберёт пар' });
     else s.goal('Дедлайн звереет', { hint: 'Ранить его сейчас нельзя' });
   }
@@ -76,7 +76,7 @@ function* coach(s: Stage, m: MobBody): Flow {
 function* adds(s: Stage, m: MobBody): Flow {
   const mind = mindOf(m)!;
   for (; m.alive && mind.phase < 4;) {
-    yield* s.wait(mind.phase === 1 ? 20 : 16);
+    yield* s.wait((mind.phase === 1 ? 20 : 16) * (s.size === 1 ? 1.7 : 1));
     if (!m.alive || mind.phase >= 4) return;
     const w = s.wave(mind.phase === 1 ? [{ kind: 'intern', at: ADDS, n: 2, how: 'drop' }] : mind.phase === 2 ? [{ kind: 'intern', at: ADDS, n: 1, how: 'drop' }, { kind: 'bug', at: ADDS, n: 3, how: 'drop' }] : [{ kind: 'bug', at: ADDS.slice(1), n: 3, how: 'drop' }, { kind: 'train:freeze', at: ADDS.slice(1), n: 1, how: 'drop' }], { max: 5 });
     yield* s.race(w.cleared(), s.wait(25));

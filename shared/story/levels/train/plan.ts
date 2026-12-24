@@ -19,7 +19,7 @@
  */
 import type { MapBox, SurfaceMat } from '../../../maps/types';
 import { Plan, type Hole } from '../../../maps/factoryKit';
-import { CARS, CUT_Z, DECK, HALF, HALF_A, HALF_P, LAND, PX, ROOF } from './layout';
+import { CARS, CUT_Z, DECK, HALF, HALF_A, HALF_P, LAND, PX, ROOF, SKY } from './layout';
 
 const plan = new Plan();
 const { boxes } = plan;
@@ -136,6 +136,10 @@ box('clip', -6, -2, -48.7, 4.9, 14, -48.5);
   fence('z', L + 0.08, b + 0.05, z1 - 0.05); fence('z', R - 0.08, b + 0.05, z1 - 0.05); fence('z', R - 0.08, z0 + 0.05, a - 0.05); fence('x', z0 + 0.08, L, R);
   box('clip', L - 0.2, 3.65, a, R + 0.2, 10, b);
 }
+
+// ───────────────────────── Воздух между составами ─────────────────────────
+// Перепрыгнуть с поезда на поезд нельзя нигде, кроме двух окон: там летят такси и золотой парашют (ворота skyA и skyB в gear.ts).
+for (const [y0, z0, y1, z1] of [[-2, SKY.a[1], 14, -18], [-2, -46, 14, SKY.a[0]], [-2, -110, SKY.floor, -46], [SKY.floor, SKY.b[1], 14, -46], [SKY.floor, -110, 14, SKY.b[0]]] as const) box('clip', SKY.x[0], y0, z0, SKY.x[1], y1, z1);
 
 // ───────────────────────── Арена: две широкие платформы и упор локомотива ─────────────────────────
 {

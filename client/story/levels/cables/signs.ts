@@ -8,7 +8,9 @@ const CY = '#22e2f5', PK = '#ff3fa0', LM = '#8dff4a', AM = '#ffb04a', WH = '#f3f
 interface Art { w: number; h: number; draw(g: G, w: number, h: number): void }
 /** Неоновая трубка: ореол и светлая сердцевина. */
 const neon = (g: G, s: string, x: number, y: number, size: number, c: string, max: number) => {
-  g.save(); g.shadowColor = c; g.shadowBlur = size * 0.4; for (let i = 0; i < 2; i++) text(g, s, x, y, { size, color: c, max }); g.shadowBlur = 0; g.globalAlpha = 0.75; text(g, s, x, y, { size: size * 0.985, color: '#ffffff', max: max * 0.985 }); g.globalAlpha = 0.5; text(g, s, x, y, { size, color: c, max }); g.restore();
+  g.save(); g.shadowColor = c; g.shadowBlur = size * 0.42; text(g, s, x, y, { size, color: c, max }); g.shadowBlur = size * 0.12; text(g, s, x, y, { size, color: c, max });
+  // Светлая сердцевина — тонкая: иначе буквы слипаются в пятно.
+  g.shadowBlur = 0; g.globalAlpha = 0.5; text(g, s, x, y, { size, color: '#ffffff', max, weight: 800 }); g.restore();
 };
 const frame = (g: G, w: number, h: number, c: string, r = 26) => { g.save(); g.shadowColor = c; g.shadowBlur = 22; rr(g, 16, 16, w - 32, h - 32, r, undefined, c, 9); rr(g, 16, 16, w - 32, h - 32, r, undefined, '#ffffff', 2.5); g.restore(); };
 const plate = (w: number, h: number, lines: readonly (readonly [string, string])[], edge = CY): Art => ({ w, h, draw(g) { rr(g, 8, 8, w - 16, h - 16, 30, 'rgba(8,10,34,.9)'); frame(g, w, h, edge); const step = (h - 60) / lines.length; lines.forEach(([s, c], i) => neon(g, s, w / 2, 30 + step * (i + 0.5), step * 0.78, c, w - 80)); } });
@@ -27,6 +29,12 @@ const ART = {
   phase1: plate(330, 200, [['ФАЗА 1', CY], ['↑ сюда', WH]], CY), phase2: plate(330, 200, [['ФАЗА 2', PK], ['прыг-скок', WH]], PK), phase3: plate(330, 200, [['ФАЗА 3', LM], ['на кабеле', WH]], LM),
   cold: { w: 1300, h: 300, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 40, 'rgba(8,22,60,.92)'); frame(g, w, h, '#bff2ff', 34); neon(g, 'ХОЛОДНЫЙ ЗАЛ', w / 2, 118, 150, '#bff2ff', w - 120); neon(g, 'лизать железо запрещено (Виталий!)', w / 2, 226, 62, CY, w - 160); } } as Art,
   prod: { w: 640, h: 640, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 40, 'rgba(38,10,16,.9)'); frame(g, w, h, RD, 34); neon(g, 'ПРОД', w / 2, 180, 230, RD, w - 80); neon(g, 'не будить', w / 2, 330, 96, AM, w - 90); neon(g, 'UPTIME', w / 2, 450, 74, WH, w - 200); neon(g, '13 870 ДНЕЙ', w / 2, 544, 92, LM, w - 80); } } as Art,
+  dontoff: { w: 640, h: 330, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 20, '#f1e3b8', '#6b2f1c', 10); block(g, ['НЕ ВЫКЛЮЧАТЬ!', 'НА НЁМ ЗАРПЛАТА'], 34, 26, w - 68, 150, { color: '#c3202e', font: FAT }); block(g, ['и ещё что-то,', 'но Вася уволился'], 34, 184, w - 68, 116, { color: '#3a1c10', font: FAT }); } } as Art,
+  // На полу: стрелки, очередь, край и герб корпорации.
+  arrow: { w: 300, h: 300, draw(g) { g.lineCap = g.lineJoin = 'round'; g.shadowBlur = 18; for (let i = 0; i < 3; i++) { g.strokeStyle = g.shadowColor = ['#d8ff9a', LM, '#3f9a1c'][i]!; g.lineWidth = 26; g.beginPath(); g.moveTo(60, 130 + i * 62); g.lineTo(150, 54 + i * 62); g.lineTo(240, 130 + i * 62); g.stroke(); } } } as Art,
+  line: { w: 300, h: 640, draw(g, w) { text(g, 'ОЧЕРЕДЬ', w / 2, 40, { size: 64, color: AM, max: w - 20 }); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { g.save(); g.translate(w / 2 + s * 44, 128 + i * 86 + (s > 0 ? 30 : 0)); g.rotate(s * 0.12); g.fillStyle = i % 2 ? CY : AM; g.beginPath(); g.ellipse(0, -14, 19, 30, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(0, 30, 15, 16, 0, 0, 7); g.fill(); g.restore(); } } } as Art,
+  edge: { w: 900, h: 150, draw(g, w, h) { rr(g, 6, 6, w - 12, h - 12, 14, 'rgba(8,10,34,.72)', AM, 6); icon(g, 74, h / 2, 48, skull); text(g, 'ДАЛЬШЕ ПОЛА НЕТ', w * 0.55, h / 2 + 4, { size: 84, color: AM, max: w - 190 }); } } as Art,
+  crest: { w: 620, h: 620, draw(g, w) { const c = w / 2; g.strokeStyle = PK; g.lineWidth = 12; for (const r of [292, 212]) { g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); } g.fillStyle = CY; for (let i = 0; i < 24; i++) { g.save(); g.translate(c, c); g.rotate(i * 0.2618); g.fillRect(-10, -276, 20, 42); g.restore(); } text(g, 'ГЧ', c, c + 4, { size: 230, color: '#ffffff', max: 330 }); text(g, 'мы всё видим', c, c + 128, { size: 40, color: CY, max: 300 }); } } as Art,
   days: plate(700, 260, [['ДНЕЙ БЕЗ АВАРИЙ', WH], ['0', RD]], AM),
   admin: { w: 620, h: 420, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 20, '#f3f7ff'); icon(g, w / 2, 120, 84, cat('#8d9bd6')); block(g, ['ПРОПАЛ АДМИН'], 30, 214, w - 60, 74, { color: RD, font: FAT }); block(g, ['ушёл за патч-кордом в 2014,', 'отзывается на «sudo»'], 30, 290, w - 60, 96, { color: '#12143a', font: FAT }); } } as Art,
   sorry: { w: 560, h: 300, draw(g, w, h) { rr(g, 8, 8, w - 16, h - 16, 20, '#ffe45c'); block(g, ['ЗДЕСЬ БЫЛИ', 'ПОДПИСАНЫ', 'ВСЕ ПРОВОДА', '(шутка)'], 30, 22, w - 60, h - 44, { color: '#12143a', font: FAT }); } } as Art,
@@ -35,7 +43,7 @@ const ART = {
 } satisfies Record<string, Art>;
 export type SignName = keyof typeof ART;
 /** Центр, ширина в метрах, поворот (0 — лицом в +Z) и нрав: 0 горит ровно, 1 барахлит. */
-export interface Sign { name: SignName; x: number; y: number; z: number; w: number; yaw: number; bad?: number; tilt?: number }
+export interface Sign { name: SignName; x: number; y: number; z: number; w: number; yaw: number; bad?: number; tilt?: number; /** Нарисовано на полу: yaw — куда смотрит верх картинки, 0 — на север. */ flat?: boolean }
 
 const SIZE = 2048;
 export function signs(list: readonly Sign[]): THREE.Mesh {
@@ -48,13 +56,13 @@ export function signs(list: readonly Sign[]): THREE.Mesh {
   map.anisotropy = 8;
   const pos: number[] = [], uv: number[] = [], par: number[] = [], idx: number[] = [], e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3();
   list.forEach((s, n) => {
-    const a = ART[s.name], at = spot.get(s.name)!, h = (s.w * a.h) / a.w, o = pos.length / 3; q.setFromEuler(e.set(0, s.yaw, s.tilt ?? 0, 'YXZ'));
+    const a = ART[s.name], at = spot.get(s.name)!, h = (s.w * a.h) / a.w, o = pos.length / 3; q.setFromEuler(e.set(s.flat ? -Math.PI / 2 : 0, s.yaw, s.tilt ?? 0, 'YXZ'));
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { v.set((i * s.w) / 2, (j * h) / 2, 0).applyQuaternion(q); pos.push(s.x + v.x, s.y + v.y, s.z + v.z); uv.push((at.x + (i > 0 ? a.w * K : 0)) / SIZE, 1 - (at.y + (j > 0 ? 0 : a.h * K)) / SIZE); par.push(n * 0.37, s.bad ?? 0); }
     idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aPar', new THREE.Float32BufferAttribute(par, 2)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, uT: shaftClock }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { map: { value: map }, uT: shaftClock }, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'attribute vec2 aPar; varying vec2 vU, vP; void main() { vU = uv; vP = aPar; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform sampler2D map; uniform float uT; varying vec2 vU, vP;
       float h(float p) { return fract(sin(p * 127.1) * 43758.5); }

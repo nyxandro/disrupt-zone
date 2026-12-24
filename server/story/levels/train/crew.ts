@@ -26,7 +26,7 @@ export class Freeze extends Mind {
     if (m.actT < this.balls * 20) return;
     if (this.balls >= 2) { s.act(m, ACT.RECOVER); this.rest(m, s, 2); return; }
     this.balls++;
-    s.shoot(m, 'chunk', mobPoint(m.s, 0.45, 1.7, -0.3), foe, { dmg: 9, speed: 14, spread: 0.05, lead: 0.55, push: 3, also: 'slow' });
+    s.shoot(m, 'chunk', mobPoint(m.s, 0.45, 1.7, -0.3), foe, { dmg: 7, speed: 14, spread: 0.05, lead: 0.55, push: 3, also: 'slow' });
     s.emote(m, 'throw');
   }
   protected override special(m: MobBody, s: Stage): void {

@@ -42,8 +42,8 @@ function racks(glow: boolean) {
           // Диски: лотки с огоньком у каждого.
           const n = 8; for (let i = 0; i < n; i++) { const px = X + 16 + i * ((W - 32) / n), pw = (W - 32) / n - 4; if (!glow) { fill(g, '#141a45', px, y + 7, pw, uh - 15); fill(g, '#5866b4', px + 2, y + 9, pw - 4, 4); } led(g, px + pw / 2, y + uh - 13, 3, r() > 0.16 ? c : '#ff3a48'); }
         } else if (kind > 0.5) {
-          // Экранчик со строкой.
-          fill(g, glow ? '#0a4f60' : '#0a2c3a', X + 20, y + 8, W * 0.52, uh - 18); g.fillStyle = '#7df6ff'; g.font = `700 ${uh * 0.36}px ${MONO}`; g.textBaseline = 'middle'; g.fillText(['ERR 0x7', 'UPTIME', '99.9%?', 'НЕ ТРОГАТЬ', 'BACKUP?'][Math.floor(r() * 5)], X + 26, y + uh / 2 - 1, W * 0.5 - 12);
+          // Экранчик с нагрузкой. Слов на стойках нет: на двух гранях из четырёх рисунок ложится зеркально.
+          fill(g, glow ? '#0a4f60' : '#0a2c3a', X + 20, y + 8, W * 0.52, uh - 18); for (let i = 0; i < 15; i++) { const v = (uh - 30) * (0.25 + 0.75 * Math.abs(Math.sin(i * 1.7 + y))); fill(g, i > 11 ? '#ff5a48' : '#7df6ff', X + 27 + i * (W * 0.52 - 12) / 15, y + uh - 15 - v, W * 0.52 / 15 - 4, v); }
           for (let i = 0; i < 4; i++) led(g, X + W * 0.68 + i * 18, y + uh / 2, 4, NEON[(i + bay) % 6]);
         } else {
           if (!glow) for (let i = 0; i < 14; i++) fill(g, '#0a0e2a', X + 18 + i * 11, y + 7, 5, uh - 15);
@@ -57,22 +57,27 @@ function racks(glow: boolean) {
 }
 
 // ───────────────────────── Полы ─────────────────────────
-/** Фальшпол: плитки 60 см, швы светятся, часть плиток с дырками, на одной приклеена записка. */
+/** Фальшпол: плитки 60 см со светящимися швами, часть плиток — с дырками, часть — рифлёные. У каждого яруса свой тон. */
+interface Tone { slab: readonly [string, string, string]; deep: string; base: string; seam: readonly [string, string]; line: string; edge: string }
+const TONE: Record<'cyan' | 'plum' | 'coal', Tone> = {
+  cyan: { slab: ['#4d5a96', '#434f8a', '#5563a2'], deep: '#2c3769', base: '#0e1336', seam: ['#127f96', '#0f5f86'], line: '#1b8fb0', edge: 'rgba(190,212,255,.34)' },
+  plum: { slab: ['#6a4a94', '#5c3f86', '#7552a2'], deep: '#3b2866', base: '#170b34', seam: ['#a02a7c', '#6a2a98'], line: '#c23f98', edge: 'rgba(255,205,250,.32)' },
+  coal: { slab: ['#3c4262', '#343957', '#454c70'], deep: '#23273f', base: '#0b0d1e', seam: ['#a85a14', '#7a4212'], line: '#d08030', edge: 'rgba(220,226,255,.28)' },
+};
 const FLOOR = 1024;
-function floorTiles(glow: boolean) {
+function floorTiles(glow: boolean, tone: Tone) {
   return canvasTexture(FLOOR, FLOOR, (g, w) => {
-    const c = w / 4, r = rng(12); fill(g, glow ? '#000' : '#10153a', 0, 0, w, w);
+    const c = w / 4, r = rng(12); fill(g, glow ? '#000' : tone.base, 0, 0, w, w);
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
       const k = r(), px = x * c + 6, py = y * c + 6, s = c - 12;
       if (glow) continue;
-      g.fillStyle = grad(g, px, py, px + s, py + s, [[0, ['#566199', '#4c5790', '#5f6aa6'][Math.floor(k * 3)]], [1, '#3a4478']]); g.beginPath(); g.roundRect(px, py, s, s, 10); g.fill();
-      g.strokeStyle = 'rgba(190,212,255,.38)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(px + 4, py + s - 4); g.lineTo(px + 4, py + 4); g.lineTo(px + s - 4, py + 4); g.stroke();
-      if (k > 0.7) for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) led(g, px + 32 + i * 24, py + 32 + j * 24, 6.5, '#0b0f2c');
-      else for (const [a, b] of [[16, 16], [s - 16, 16], [16, s - 16], [s - 16, s - 16]]) { led(g, px + a, py + b, 5, '#1a2050'); led(g, px + a - 1, py + b - 1.4, 2, '#a9b8ee'); }
-      if (x === 1 && y === 2) { g.save(); g.translate(px + s * 0.6, py + s * 0.55); g.rotate(-0.2); fill(g, '#ffe45c', -44, -34, 88, 68); g.fillStyle = '#1b1a2b'; g.font = '700 21px "Comic Sans MS", cursive'; g.textAlign = 'center'; g.fillText('тут был', 0, -6); g.fillText('порядок', 0, 18); g.restore(); }
+      g.fillStyle = grad(g, px, py, px + s, py + s, [[0, tone.slab[Math.floor(k * 3)]!], [1, tone.deep]]); g.beginPath(); g.roundRect(px, py, s, s, 10); g.fill();
+      g.strokeStyle = tone.edge; g.lineWidth = 2.5; g.beginPath(); g.moveTo(px + 4, py + s - 4); g.lineTo(px + 4, py + 4); g.lineTo(px + s - 4, py + 4); g.stroke();
+      if (k > 0.8) for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) led(g, px + 32 + i * 24, py + 32 + j * 24, 6.5, tone.base);
+      else { if (k < 0.2) for (let j = 0; j < 7; j++) { fill(g, 'rgba(0,0,20,.28)', px + 26, py + 34 + j * 27, s - 52, 7); fill(g, tone.edge, px + 26, py + 41 + j * 27, s - 52, 2); } for (const [a, b] of [[16, 16], [s - 16, 16], [16, s - 16], [s - 16, s - 16]]) { led(g, px + a, py + b, 5, tone.base); led(g, px + a - 1, py + b - 1.4, 2, '#a9b8ee'); } }
     }
-    for (let i = 0; i < 4; i++) for (const v of [0, 1]) { const col = (i + v) % 2 ? '#127f96' : '#0f5f86'; fill(g, glow ? col : '#1b8fb0', v ? i * c - 2 : 0, v ? 0 : i * c - 2, v ? 4 : w, v ? w : 4); }
-    if (!glow) { blotches(g, w, w, 24, ['rgba(120,200,255,.08)', 'rgba(255,60,170,.05)', 'rgba(5,4,30,.14)'], 70, 230, 5); g.strokeStyle = 'rgba(200,220,255,.14)'; for (let i = 0; i < 40; i++) { g.lineWidth = 1 + r() * 1.4; const x = r() * w * 0.9, y = r() * w * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 150, y + (r() - 0.5) * 150); g.stroke(); } grain(g, w, w, 9); }
+    for (let i = 0; i < 4; i++) for (const v of [0, 1]) { const col = tone.seam[(i + v) % 2]!; fill(g, glow ? col : tone.line, v ? i * c - 2 : 0, v ? 0 : i * c - 2, v ? 4 : w, v ? w : 4); }
+    if (!glow) { blotches(g, w, w, 26, ['rgba(160,200,255,.08)', 'rgba(255,60,170,.05)', 'rgba(5,4,30,.2)'], 70, 230, 5); g.strokeStyle = 'rgba(200,220,255,.13)'; for (let i = 0; i < 40; i++) { g.lineWidth = 1 + r() * 1.4; const x = r() * w * 0.9, y = r() * w * 0.9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 150, y + (r() - 0.5) * 150); g.stroke(); } grain(g, w, w, 9); }
   });
 }
 /** Решётчатый настил: сквозь ячейки просвечивает бездна. */
@@ -153,15 +158,17 @@ function core(glow: boolean) {
       const X = cx * (w / 2) + 34, Y = cy * (h / 4) + 38, W = w / 2 - 68, k = (cx + cy * 3) % 4;
       if (k === 0) { if (!glow) { g.fillStyle = '#4b4236'; g.beginPath(); g.roundRect(X, Y, W, 250, 20); g.fill(); } for (let j = 0; j < 7; j++) for (let i = 0; i < 13; i++) if (r() > 0.3) led(g, X + 32 + i * 31, Y + 34 + j * 31, 9, r() > 0.55 ? '#ffb04a' : r() > 0.4 ? '#ff5a3a' : '#8dff4a'); if (!glow) for (let i = 0; i < 11; i++) { fill(g, '#5d5140', X + 14 + i * 38, Y + 300, 24, 60); fill(g, i % 3 ? '#f6f0dc' : '#d8483c', X + 18 + i * 38, Y + (i % 2 ? 304 : 330), 16, 26); } }
       else if (k === 1) { if (!glow) { g.fillStyle = '#3f4a58'; g.beginPath(); g.roundRect(X, Y, W, 400, 20); g.fill(); for (const q of [0.28, 0.72]) { led(g, X + W * q, Y + 150, 92, '#1c222b'); led(g, X + W * q, Y + 150, 82, '#8a5a2c'); led(g, X + W * q, Y + 150, 34, '#dfe7ff'); for (let a = 0; a < 3; a++) led(g, X + W * q + Math.cos(a * 2.09) * 58, Y + 150 + Math.sin(a * 2.09) * 58, 15, '#3f4a58'); } fill(g, '#8a5a2c', X + W * 0.28, Y + 250, W * 0.44, 7); } fill(g, glow ? '#a33' : '#ff5a3a', X + 30, Y + 330, 60, 24); fill(g, glow ? '#3a7a1a' : '#8dff4a', X + 110, Y + 330, 60, 24); }
-      else if (k === 2) { if (!glow) for (let i = 0; i < 12; i++) fill(g, '#6f5f3c', X + 10, Y + 10 + i * 24, W - 20, 11); fill(g, glow ? '#1c5a12' : '#0c2a0c', X, Y + 316, W, 96); g.fillStyle = '#7cff5b'; g.font = `700 46px ${MONO}`; g.textBaseline = 'middle'; g.fillText(['BEGIN END.', 'GOTO 1987', 'PERFORM', 'IDENTIFICA…'][(cx + cy) % 4], X + 18, Y + 366, W - 30); }
-      else { if (!glow) { g.fillStyle = '#d2bf8c'; g.beginPath(); g.roundRect(X, Y, W, 410, 20); g.fill(); g.strokeStyle = '#8f7a4c'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#6b2f1c'; g.font = '900 60px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('НЕ ВЫКЛ.', X + W / 2, Y + 110, W - 40); g.fillText('НА НЁМ', X + W / 2, Y + 196, W - 40); g.fillText('ЗАРПЛАТА', X + W / 2, Y + 282, W - 40); g.textAlign = 'left'; } led(g, X + 60, Y + 360, 14, '#ff3a48'); led(g, X + W - 60, Y + 360, 14, '#ff3a48'); }
+      else if (k === 2) { if (!glow) for (let i = 0; i < 12; i++) fill(g, '#6f5f3c', X + 10, Y + 10 + i * 24, W - 20, 11); fill(g, glow ? '#1c5a12' : '#0c2a0c', X, Y + 316, W, 96); for (let i = 0; i < 9; i++) fill(g, '#7cff5b', X + 20 + (i % 3) * 14, Y + 326 + i * 9, 60 + ((i * 83) % 200), 5); }
+      else { if (!glow) { g.fillStyle = '#d2bf8c'; g.beginPath(); g.roundRect(X, Y, W, 410, 20); g.fill(); g.strokeStyle = '#8f7a4c'; g.lineWidth = 5; g.stroke(); const m = X + W / 2; for (const [r2, c] of [[128, '#6b2f1c'], [114, '#fff3cc'], [18, '#c3202e']] as const) led(g, m, Y + 170, r2, c); g.strokeStyle = '#4b4236'; g.lineWidth = 6; for (let i = 0; i < 13; i++) { const a = -3.6 + i * 0.342; g.beginPath(); g.moveTo(m + Math.cos(a) * 92, Y + 170 + Math.sin(a) * 92); g.lineTo(m + Math.cos(a) * 110, Y + 170 + Math.sin(a) * 110); g.stroke(); } g.strokeStyle = '#c3202e'; g.lineWidth = 11; g.beginPath(); g.moveTo(m, Y + 170); g.lineTo(m, Y + 82); g.stroke(); } led(g, X + 60, Y + 360, 14, '#ff3a48'); led(g, X + W - 60, Y + 360, 14, '#ff3a48'); }
     }
     if (!glow) grain(g, w, h, 11);
   });
 }
 
 export const CABLES_SKINS: Record<string, Skin> = {
-  floor: { u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false), glowMap: () => floorTiles(true) },
+  floor: { u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.cyan), glowMap: () => floorTiles(true, TONE.cyan) },
+  plum: { u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.plum), glowMap: () => floorTiles(true, TONE.plum) },
+  coal: { u: 2.4, v: 2.4, rough: 0.34, metal: 0.2, glow: 1.6, map: () => floorTiles(false, TONE.coal), glowMap: () => floorTiles(true, TONE.coal) },
   grate: { u: 1, v: 1, rough: 0.42, metal: 0.35, glow: 1.1, map: () => grating(false), glowMap: () => grating(true) },
   rack: { u: 2.4, v: 4.8, rough: 0.5, metal: 0.2, glow: 2.6, map: () => racks(false), glowMap: () => racks(true) },
   panel: { u: 3.6, v: 3.6, rough: 0.46, metal: 0.15, glow: 1.5, map: () => panels(false), glowMap: () => panels(true) },
@@ -178,7 +185,7 @@ export const CABLES_SKINS: Record<string, Skin> = {
 const clock = { value: 0 };
 export const tickSkins = (t: number): void => { clock.value = t; };
 /** Сколько клеток с огоньком в листе по ширине и высоте. */
-const BLINK = { rack: [36, 68, 0.55], core: [26, 58, 0.5], floor: [4, 4, 0.12] } as const;
+const BLINK = { rack: [36, 68, 0.55], core: [26, 58, 0.5], floor: [4, 4, 0.12], plum: [4, 4, 0.12], coal: [4, 4, 0.12] } as const;
 const patched = new WeakSet<THREE.Material>();
 /** Научить огоньки мигать. Звать до первого показа: шейдер собирается один раз. */
 export function wakeSkins(): void {

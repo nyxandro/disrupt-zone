@@ -19,13 +19,15 @@ export const CARS = {
   diner: [-4.6, 12.4], qa: [-21, -6], yard: [-33, -22.4], tall: [-47, -35], spare: [-61, -49], aft: [-81, -63], fore: [-101, -83], loco: [-121, -102.5],
   servers: [-49, -35], fork: [-65, -51.2], vip: [-85.6, -67.2],
 } as const;
+/** Невидимая стена между составами и окна в ней: a — для такси, b — для парашюта, он летит выше floor. */
+export const SKY = { x: [5.7, 5.9], a: [-42.5, -28.2], b: [-92.5, -85.8], floor: 2 } as const;
 /** За этой чертой всё, что сзади, после расцепки уезжает назад. */
 export const CUT_Z = -22.36;
 
 /** Балки над путями: весь набор повторяется раз в period секунд и проходит от from до to. low — нижняя кромка. */
 export const BEAMS = { period: 16, from: -190, at: [0, 5.6, 8.6], low: 4.5, high: 5.2, deep: 0.35 } as const;
 /** Знаки на кронштейнах справа от пути: бьют правый край крыш. */
-export const SIGNS = { period: 16, from: -190, at: [3, 11.4], x0: 0.62, x1: 3.1, low: 3.0, high: 4.3, deep: 0.25 } as const;
+export const SIGNS = { period: 16, from: -190, at: [3, 11.4], x0: 0.95, x1: 3.1, low: 3.0, high: 4.3, deep: 0.25 } as const;
 
 type Series = { readonly period: number; readonly from: number; readonly at: readonly number[] };
 /** Где сейчас n-я балка; sec — секунды по часам сервера. */

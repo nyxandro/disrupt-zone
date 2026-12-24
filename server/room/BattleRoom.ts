@@ -6,7 +6,7 @@ import type { MapDef } from '../../shared/maps/types';
 import { BOT_NAMES, botChat } from '../../shared/phrases';
 import type { ChatMsg, ClientMessages, FxEvent, JoinOptions, RoomMeta } from '../../shared/protocol';
 import { ArenaState, CmdSchema, Player, type Phase } from '../../shared/schema';
-import { stepPlayer, type Cmd, type SimEvent } from '../../shared/sim/step';
+import { retime, stepPlayer, type Cmd, type SimEvent } from '../../shared/sim/step';
 import { World } from '../../shared/sim/world';
 import type { ModeRules } from '../modes';
 import { Body } from './body';
@@ -194,7 +194,7 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
       const cmd = input.next();
       if (!cmd) break;
       b.budget--; got = true;
-      this.apply(p, cmd, dt);
+      this.apply(p, cmd, dt, b.budget);
     }
     // Остаток очереди сливаем понемногу, выбрасывая повторы: нажатия и отпускания кнопок не теряются.
     b.lagging = input.size >= 2 ? b.lagging + 1 : 0;
@@ -211,11 +211,15 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
     }
   }
 
-  protected apply(p: Player, cmd: Cmd, dt: number) {
+  /**
+   * Один шаг игрока; owed — сколько его шагов сервер ещё должен доиграть. Площадки едут по номеру тика (шаг сам прибавит единицу),
+   * поэтому часы игрока отстают ровно на этот долг: в каждом шаге площадка стоит там же, где была у него на экране.
+   */
+  protected apply(p: Player, cmd: Cmd, dt: number, owed = 0) {
     p.yaw = cmd.yaw; p.pitch = cmd.pitch;
-    // Площадки едут по номеру тика: шаг сам прибавит единицу.
-    p.clock = this.tick - 1;
+    retime(p, this.tick - 1 - owed, this.world);
     stepPlayer(p, cmd, this.world, dt, (e) => { this.combat.handle(p, e); this.onSim(p, e); });
+    this.world.setClock(this.tick);
   }
   /** Наследнику: что игрок сделал в этот тик. */
   protected onSim(_p: Player, _e: SimEvent): void {}

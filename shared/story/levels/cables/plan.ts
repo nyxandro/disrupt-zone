@@ -22,7 +22,7 @@ import { Plan, type Hole, type Rect } from '../../../maps/factoryKit';
 import type { LevelMat, MapBox, SurfaceMat } from '../../../maps/types';
 import { ARENA, DECKS, Y } from './spots';
 
-type Mat = 'floor' | 'grate' | 'rack' | 'panel' | 'beam' | 'trim' | 'duct' | 'ice' | 'frost' | 'rubber' | 'core' | 'plate';
+type Mat = 'floor' | 'plum' | 'coal' | 'grate' | 'rack' | 'panel' | 'beam' | 'trim' | 'duct' | 'ice' | 'frost' | 'rubber' | 'core' | 'plate';
 const M = (m: Mat): LevelMat => `cables:${m}`;
 /** Дно мира: башни уходят в туман. */
 const DEEP = -26;
@@ -47,7 +47,7 @@ box('duct', -98.4, Y.duct, 32, -87.4, 24.7, 32.3); box('duct', -98.4, Y.duct, 35
 box('duct', -98.4, 24.7, 32, -87.4, 25, 36); box('duct', -98.8, 21.7, 32, -98.4, 25, 36);
 tower(-100, 28, -89, 46, 21.7, true); box('clip', -100, 25, 28, -89, 27, 46); box('clip', -100, 21.7, 28, -89, 25, 32); box('clip', -100, 21.7, 36, -89, 25, 46);
 tower(-89, 42, -75, 46, 27);
-deck('floor', -89, 26, -75, 42, Y.plaza, 'ne', [[M('grate'), -86.5, 31.5, -80, 36.5]]);
+deck('plum', -89, 26, -75, 42, Y.plaza, 'ne', [[M('grate'), -86.5, 31.5, -80, 36.5]]);
 p.rail('z', -75, 1, Y.plaza, 26.06, [['panel', 28.4], ['bars', 32.4], ['panel', 34.6], ['bars', 41.94]]);
 p.rail('x', 26, -1, Y.plaza, -88.94, [['bars', -85], ['panel', -82], ['bars', -78.4]]);
 p.rail('z', -89, -1, Y.plaza, 26.06, [['bars', 27.94]]);
@@ -70,7 +70,7 @@ box('panel', -95, Y.fork, 27.6, -89, 12.9, 28);
 // Укрытия на развязке.
 box('panel', -91.6, Y.fork, 15.4, -89.2, 11.15, 15.8); box('panel', -87.6, Y.fork, 20.6, -87.2, 11.15, 23);
 // Пусковая площадка под приёмником: стена с широким проёмом, его держит поле.
-deck('floor', -89, 28.4, -75, 42, Y.fork, 'e', [[M('plate'), -79, 30.6, -75.35, 40.2]]);
+deck('coal', -89, 28.4, -75, 42, Y.fork, 'e', [[M('plate'), -79, 30.6, -75.35, 40.2]]);
 p.wall('z', -75.2, 28.4, 42, { mat: M('panel'), y0: Y.fork, y1: 17.5, lo: -0.2, hi: 0.2, holes: [hole(30.2, 40.2, Y.fork, 14)] });
 
 // ───────────────────────── Б. Каньон и остров техподдержки ─────────────────────────
@@ -86,23 +86,23 @@ box('panel', -3.9, Y.desk, 27, -2.5, 5.9, 29.2); box('panel', -9.8, Y.desk, 27, 
 box('panel', -11.4, Y.desk, 39.8, -8.8, 6.1, 40.2); box('panel', -1, Y.desk, 40.2, 0.6, 6.1, 40.6);
 
 // ───────────────────────── В. Башня вентиляторов ─────────────────────────
-tower(50, 42, 84, 46, 27); tower(83, 4, 88, 42, 32); tower(50, 2, 58, 8, 17.5, true);
+tower(50, 42, 84, 46, 27); tower(83, 4, 88, 42, 32); tower(50, 2, 58, 8, 17.5, true); box('clip', 50, 17.5, 2, 55.94, 24, 8); box('clip', 50, 17.5, 2, 58, 24, 3.94);
 // Нижний ярус y=2.
-deck('floor', 52, 28, 66, 42, Y.base, 'we', [[M('plate'), 52, 29.4, 56.4, 39]]);
-deck('floor', 52, 17, 61, 28, Y.base, 'wne', [[M('grate'), 54, 18.4, 58, 22.4]]);
+deck('coal', 52, 28, 66, 42, Y.base, 'we', [[M('plate'), 52, 29.4, 56.4, 39]]);
+deck('coal', 52, 17, 61, 28, Y.base, 'wne', [[M('grate'), 54, 18.4, 58, 22.4]]);
 p.rail('z', 52, -1, Y.base, 17.06, [['bars', 22], ['panel', 25], ['bars', 28.6]]); p.rail('x', 17, -1, Y.base, 52.06, [['bars', 60.94]]); p.rail('z', 61, 1, Y.base, 17.06, [['bars', 21], ['panel', 24]]);
 box('panel', 59.6, Y.base, 34, 60, 3.15, 37); box('panel', 62.4, Y.base, 30.6, 64.8, 3.15, 31);
 // Плавучая стойка и южный уступ y=3.6.
 box('rack', 67.9, 0.6, 33.2, 69.7, 2.8, 36.4);
-deck('floor', 71.7, 28, 83, 42, Y.south, 'w'); deck('floor', 72.2, 23, 83, 28, Y.south, 'wn');
+deck('plum', 71.7, 28, 83, 42, Y.south, 'w'); deck('plum', 72.2, 23, 83, 28, Y.south, 'wn');
 // Западный уступ y=7.6: на него дует малый вентилятор.
 deck('floor', 52, 8, 62, 18.7, Y.ledge, 'wse'); p.rail('z', 52, -1, Y.ledge, 8.06, [['bars', 18.6]]); p.rail('z', 62, 1, Y.ledge, 14.4, [['bars', 18.6]]);
 // Восточный уступ y=5.6: сюда ведёт короткий трос.
 deck('floor', 72.2, 8, 83, 20, Y.east, 'wns'); p.rail('x', 8, -1, Y.east, 74, [['bars', 82.94]]);
 // Кольцо y=11 вокруг шахты 10×10.
-deck('grate', 58, 8, 76, 18, Y.ring, 'nsw', [[M('floor'), 58.35, 10, 75.6, 15.6]], 0.4);
+deck('grate', 58, 8, 76, 18, Y.ring, 'nsw', [[M('plum'), 58.35, 10, 75.6, 15.6]], 0.4);
 deck('grate', 72, 18, 78, 28, Y.ring, 'we', [], 0.4);
-deck('grate', 58, 28, 76, 34, Y.ring, 'nsw', [[M('floor'), 58.35, 29.6, 75.6, 32.6]], 0.4);
+deck('grate', 58, 28, 76, 34, Y.ring, 'nsw', [[M('plum'), 58.35, 29.6, 75.6, 32.6]], 0.4);
 p.rail('x', 8, -1, Y.ring, 58.06, [['bars', 66], ['panel', 69], ['bars', 75.94]]); p.rail('z', 78, 1, Y.ring, 18.06, [['bars', 27.94]]);
 p.rail('x', 34, 1, Y.ring, 58.06, [['bars', 63], ['panel', 66], ['bars', 75.94]]); p.rail('z', 58, -1, Y.ring, 8.06, [['bars', 17.94]]); p.rail('z', 58, -1, Y.ring, 28.06, [['bars', 33.94]]);
 p.rail('z', 76, 1, Y.ring, 8.06, [['bars', 17.94]]); p.rail('z', 76, 1, Y.ring, 28.06, [['bars', 33.94]]);
@@ -147,7 +147,7 @@ box('panel', 15, 21.6, -14.7, 22.2, 21.9, -8);
 deck('plate', 37, -8, 43, -2, Y.cold, '', [], 0.9);
 box('panel', 36.6, Y.cold, -7.6, 37, 22.4, -1.6); box('panel', 43, Y.cold, -7.6, 43.4, 22.4, -1.6); box('panel', 37, Y.cold, -2, 43, 22.4, -1.6); box('panel', 36.6, 22.4, -7.6, 43.4, 22.8, -1.6);
 // Балкон: отсюда уходит трос к червю.
-deck('floor', 5, -29, 14.6, -15, Y.cold, 'wns', [[M('plate'), 5.35, -24.4, 9, -19.6]]);
+deck('coal', 5, -29, 14.6, -15, Y.cold, 'wns', [[M('plate'), 5.35, -24.4, 9, -19.6]]);
 p.rail('x', -29, -1, Y.cold, 5.06, [['bars', 14.54]]); p.rail('x', -15, 1, Y.cold, 5.06, [['bars', 10], ['panel', 12], ['bars', 14.54]]);
 p.rail('z', 5, -1, Y.cold, -28.94, [['panel', -26], ['bars', -24.4]]); p.rail('z', 5, -1, Y.cold, -19.6, [['bars', -15.06]]);
 // На крыши не забраться и сверху зал не обойти.

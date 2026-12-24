@@ -7,7 +7,7 @@ import type { Flow, Section, Stage } from '../../api';
 export const conveyor: Section = {
   title: 'Конвейер резюме', spawn: SPAWNS[2], on: { a_turn: true, a_exit: true, b_wicket: true, b_door: true },
   *run(s: Stage): Flow {
-    s.mood('explore');
+    s.mood('explore'); s.cue('taken', { n: 0 });
     s.say('director', 'Все резюме рассматриваются в течение одной секунды. Прессом.');
     yield* s.cinema({ from: [-26, 5.4, -20], to: [-12, 6.4, -19], look: [12, 0, -25], seconds: 4.6, title: 'КОНВЕЙЕР РЕЗЮМЕ', sub: 'Личное дело — на том берегу, сканер — на этом' });
     s.goal('Забери своё личное дело с того берега', { hint: 'Проходи под штампом, пока он поднят', at: [14.6, 1.6, -24], icon: 'item' });
@@ -25,6 +25,7 @@ export const conveyor: Section = {
     s.mood('explore');
     s.goal('Возьми личное дело', { hint: 'E — взять. С папкой идёшь медленнее', at: [14.6, 1.6, -24], icon: 'item' });
     yield* s.use('c_file');
+    s.cue('taken', { n: 1 });
     s.say('hr', 'Положи на место! Там написано, что ты «командный игрок». Это компромат!');
     s.mood('fight'); s.goal('Донеси дело до сканера', { hint: 'Прикрывайте носильщика', at: [-20.4, 1, -11.6], icon: 'item' });
     if (s.size > 1) {

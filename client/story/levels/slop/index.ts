@@ -1,6 +1,7 @@
 /** Клиентская половина «Леса галлюцинаций»: свет, покрытия, предметы, мобы, свои механизмы и живые декорации. */
 import * as THREE from 'three';
 import type { LevelClient } from '../../contracts';
+import { handView } from './boss/view';
 import { slopDecor } from './decor';
 import { slopLife } from './life';
 import { SLOP_MACHINES } from './machines';
@@ -20,6 +21,6 @@ export const level: LevelClient = {
     decor: slopDecor, cuts: { x: [-6], z: [44, 6, -27, -48, -74] }, liveRange: 34, bakeStep: 1.6, ambience: 'story:slop',
   },
   skins: SLOP_SKINS, sides: SLOP_SIDES, props: SLOP_SPECS, machines: SLOP_MACHINES, life: slopLife,
-  mobs: { 'slop:cat': catView, 'slop:bun': bunView, 'slop:shrimp': shrimpView },
+  mobs: { 'slop:cat': catView, 'slop:bun': bunView, 'slop:shrimp': shrimpView, 'slop:hand': handView },
   ambience: 'story:slop',
 };

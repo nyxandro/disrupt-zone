@@ -50,17 +50,20 @@ export function grass(world: World, quality: Quality): { mesh: THREE.InstancedMe
 export function crumbs(quality: Quality): THREE.InstancedMesh {
   const n = { low: 160, medium: 420, high: 700 }[quality], r = seeded(7), geo = new THREE.BoxGeometry(1, 1, 1), seed = new Float32Array(n * 4), at = new Float32Array(n * 3);
   const all = [...ISLES.map((o) => ({ y: o.y, blobs: o.blobs })), { y: H.arena, blobs: [[ARENA.x, ARENA.z, ARENA.out, ARENA.out]] as const }, { y: H.temple, blobs: [[9, -60.5, 17.5, 13]] as const }], area = all.map((o) => o.blobs.reduce((s, b) => s + b[2] + b[3], 0)), sum = area.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < n; i++) {
+  // Только над пропастью: крошка, всплывающая сквозь тропинку, лезла бы в глаза.
+  const land = (x: number, z: number) => all.some((o) => o.blobs.some((b) => ((x - b[0]) / (b[2] + 0.5)) ** 2 + ((z - b[1]) / (b[3] + 0.5)) ** 2 < 1));
+  for (let i = 0, guard = 0; i < n && guard < n * 20; guard++) {
     let k = r() * sum, j = 0; while (j < all.length - 1 && k > area[j]) k -= area[j++];
-    const b = all[j].blobs[Math.floor(r() * all[j].blobs.length)], a = r() * 6.283, d = 1.02 + r() * 0.22;
-    at.set([b[0] + Math.cos(a) * b[2] * d, all[j].y - 1 - r() * 6, b[1] + Math.sin(a) * b[3] * d], i * 3); seed.set([r(), r(), r(), 0.12 + r() ** 3 * 0.75], i * 4);
+    const b = all[j].blobs[Math.floor(r() * all[j].blobs.length)], a = r() * 6.283, d = 1.06 + r() * 0.24, x = b[0] + Math.cos(a) * b[2] * d, z = b[1] + Math.sin(a) * b[3] * d;
+    if (land(x, z)) continue;
+    at.set([x, all[j].y - 2.6 - r() * 6, z], i * 3); seed.set([r(), r(), r(), 0.09 + r() ** 3 * 0.36], i * 4); i++;
   }
   geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3)); geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4));
   const m = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({
     uniforms: { uT: SLOP_TIME },
     vertexShader: `attribute vec3 at; attribute vec4 seed; uniform float uT; varying vec3 vC; varying vec3 vN;
       vec3 pal(float k){ return k < .2 ? vec3(1., .16, .42) : k < .4 ? vec3(.02, .62, .55) : k < .6 ? vec3(1., .5, .05) : k < .8 ? vec3(.35, .10, .85) : vec3(.55, .9, .1); }
-      void main(){ float l = fract(uT * (.03 + seed.x * .05) + seed.y), pop = smoothstep(0., .12, l) * (1. - smoothstep(.78, 1., l)); vec3 p = floor((at + vec3(sin(uT * .3 + seed.z * 20.) * .5, l * 6., cos(uT * .24 + seed.x * 30.) * .5)) * 4.) / 4.;
+      void main(){ float l = fract(uT * (.03 + seed.x * .05) + seed.y), pop = smoothstep(0., .12, l) * (1. - smoothstep(.78, 1., l)); vec3 p = floor((at + vec3(sin(uT * .3 + seed.z * 20.) * .5, l * 5., cos(uT * .24 + seed.x * 30.) * .5)) * 4.) / 4.; pop *= smoothstep(2.5, 9., distance(p, cameraPosition));
         vC = pal(fract(seed.z * 7.3)); vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(p + position * seed.w * pop, 1.); }`,
     fragmentShader: 'varying vec3 vC; varying vec3 vN; void main(){ gl_FragColor = vec4(vC * (.62 + .5 * max(0., dot(vN, vec3(.42, .76, .5)))), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   }), n);

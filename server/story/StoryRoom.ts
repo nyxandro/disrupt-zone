@@ -162,9 +162,9 @@ export class StoryRoom extends BattleRoom implements StageHost {
     if (!this.begun && this.inputs.get(a[0].id).size > 0) this.begin();
     super.human(...a);
   }
-  protected apply(p: Player, cmd: Cmd, dt: number) {
+  protected apply(p: Player, cmd: Cmd, dt: number, owed = 0) {
     if (cmd.buttons) { const m = this.stage.crew.of(p); m.seen = this.tick; if (cmd.buttons & ~p.btn & BTN.USE && !this.paused) m.press = true; }
-    super.apply(p, cmd, dt);
+    super.apply(p, cmd, dt, owed);
   }
   private begin() { this.begun = true; this.state.story.startedAt = this.now(); }
 

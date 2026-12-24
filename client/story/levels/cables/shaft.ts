@@ -44,12 +44,12 @@ function towers(): THREE.Mesh {
         // Огоньки: клетка 32×26 см, у каждой свой ритм; вдали расплываются в ровное свечение, чтобы не рябить.
         vec2 cell = vM / vec2(.32, .26), q = floor(cell), f = fract(cell) - .5; float h = h21(q + vS * 91.), on = step(.56, h) * step(.12, bay.x) * step(bay.x, .88);
         float beat = step(.3, fract(uT * (.2 + h21(q + 3.) * 1.6) + h * 9.)), dotk = smoothstep(.3, .16, length(f * vec2(1., .8))), px = fwidth(vM.x) / .32, near = smoothstep(.95, .25, px);
-        vec3 lamp = neon(h21(q * 1.7 + vS)); c += lamp * on * (mix(.13, dotk * 1.5, near) * (.25 + .75 * beat)) * (.6 + .8 * h21(id + vS * 7.));
+        vec3 lamp = neon(h21(q * 1.7 + vS)); c += lamp * on * (mix(.075, dotk * 1.5, near) * (.25 + .75 * beat)) * (.6 + .8 * h21(id + vS * 7.));
         // Светящиеся этажи и вертикальные жилы на углах.
         float fl = abs(fract(vM.y / 13. + vS) - .5) * 13.; c += mix(vec3(.05, .6, .8), vec3(.9, .1, .5), step(.5, vS)) * smoothstep(.34, .0, fl) * .9;
         float edge = min(fract(vM.x / 8.), 1. - fract(vM.x / 8.)) * 8.; c += neon(vS) * smoothstep(.16, .02, edge) * .55 * step(.45, h21(vec2(floor(vM.x / 8. + .5), vS * 50.)));
         float far = 1. - exp(-vD * .0088), low = smoothstep(4., -26., vY); vec3 mist = mix(uMist, mix(vec3(.06, .42, .6), vec3(.55, .08, .42), .5 + .5 * sin(vM.x * .05 + vS * 6.)), low * .55);
-        gl_FragColor = vec4(mix(c, mist * (.65 + low * .7), clamp(far * .82 + low * .75, 0., 1.)), 1.); ${TAIL} }`,
+        gl_FragColor = vec4(mix(c, mist * (.46 + low * .95), clamp(far * .82 + low * .75, 0., 1.)), 1.); ${TAIL} }`,
   }));
   m.name = 'shaft-towers'; m.matrixAutoUpdate = false; m.frustumCulled = false;
   return m;
@@ -76,9 +76,10 @@ function abyss(): THREE.Mesh {
 
 export function cablesSky(): THREE.Object3D {
   const g = new THREE.Group();
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(235, 32, 24), new THREE.ShaderMaterial({
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { uT: shaftClock },
-    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    // Купол едет вместе с камерой и лежит на дальней плоскости: иначе с края карты его дальний бок обрезался бы чёрным пятном.
+    vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
     // Наверху, в конце шахты, — квадратик ночного неба с салютом: праздник идёт без нас.
     fragmentShader: `uniform float uT; varying vec3 vD; ${HASH}
       void main() { float y = vD.y; vec3 c = mix(vec3(.05, .09, .24), vec3(.012, .016, .06), smoothstep(-.05, .7, y)); c = mix(c, mix(vec3(.04, .32, .48), vec3(.4, .06, .34), .5 + .5 * sin(atan(vD.z, vD.x) * 2.)), smoothstep(.12, -.5, y) * .85);
