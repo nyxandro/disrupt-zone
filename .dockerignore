@@ -5,3 +5,4 @@ build
 deploy
 *.md
 docs
+.lab
