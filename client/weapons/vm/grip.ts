@@ -13,6 +13,8 @@ const V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(),
 
 /** Сторона кубика сетки, м. */
 const CELL = 0.01;
+/** Насколько косточки живой модели уводят вершину от места покоя, м. */
+const SWAY = 0.05;
 
 /** Треугольники предмета рядом с кистью, в её системе координат. */
 export class Solid {
@@ -34,8 +36,13 @@ export class Solid {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh; if (!mesh.isMesh || (o as THREE.InstancedMesh).isInstancedMesh || o.userData.soft) return;
       const g = mesh.geometry, p = g.getAttribute('position'), idx = g.index, n = idx ? idx.count : p.count; m.multiplyMatrices(I, mesh.matrixWorld);
-      const e = m.elements, pos = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }
+      const e = m.elements, pos = new Float32Array(p.count * 3), skin = (o as THREE.SkinnedMesh).isSkinnedMesh ? (o as THREE.SkinnedMesh) : null;
+      const put = (i: number, x: number, y: number, z: number) => { pos[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; };
+      for (let i = 0, k = 0; i < p.count; i++, k += 3) {
+        put(k, p.getX(i), p.getY(i), p.getZ(i));
+        // Живая модель: место вершины — с учётом косточек; далёкие не двигаем, это долго, а до пальцев им не достать
+        if (skin && Math.abs(pos[k] - center.x) < reach + SWAY && Math.abs(pos[k + 1] - center.y) < reach + SWAY && Math.abs(pos[k + 2] - center.z) < reach + SWAY) { skin.getVertexPosition(i, V); put(k, V.x, V.y, V.z); }
+      }
       for (let i = 0; i < n; i += 3) {
         const a = (idx ? idx.getX(i) : i) * 3, b = (idx ? idx.getX(i + 1) : i + 1) * 3, c = (idx ? idx.getX(i + 2) : i + 2) * 3; let far = false;
         for (let k = 0; k < 3; k++) { const q = k === 0 ? center.x : k === 1 ? center.y : center.z; if (Math.min(pos[a + k], pos[b + k], pos[c + k]) > q + reach || Math.max(pos[a + k], pos[b + k], pos[c + k]) < q - reach) { far = true; break; } }
@@ -168,15 +175,18 @@ export function fitGrip(rig: HandRig, stiff: number, root: THREE.Object3D, place
   return { pose: P, shift };
 }
 
-/** Хват предмета рукой: где кисть в предмете, где предмет в кисти и как согнуты пальцы. Место кисти — центр хвата at. */
-export function grabFit(rig: HandRig, stiff: number, o: THREE.Object3D | null, g: Grab, at: THREE.Vector3): Fit {
+/**
+ * Хват предмета рукой: где кисть в предмете, где предмет в кисти и как согнуты пальцы. Место кисти — центр хвата at.
+ * anchor — если предмет целиком больше детали, за которую держатся: где эта деталь в нём.
+ */
+export function grabFit(rig: HandRig, stiff: number, o: THREE.Object3D | null, g: Grab, at: THREE.Vector3, anchor?: THREE.Matrix4): Fit {
   const s = rig.side, q = setDeg(new THREE.Quaternion(), ...g.r), p = new THREE.Vector3(...(g.p ?? [0, 0, 0])), palm = new THREE.Vector3(at.x * s, at.y, at.z), from = POSES[g.f];
   if (g.pinch) { // сводим подушечки на предмете
     const tip = (i: number) => { const c = new Chain(rig, i), d = rig.digits[i]; c.solve(from, stiff); return c.at(2, 0.6, -d.size(d.J[2] + d.plan.len[2] * 0.6)[2], new THREE.Vector3()); };
     const mid = tip(0).add(tip(1)).multiplyScalar(0.5).add(tip(rig.digits.length - 1)).multiplyScalar(0.5).sub(palm); p.sub(mid.applyQuaternion(q));
   }
   if (g.tip) { const c = new Chain(rig, 0); c.solve(from, stiff); p.sub(c.at(2, 1, 0, new THREE.Vector3()).sub(palm).applyQuaternion(q)); }
-  const place = new THREE.Matrix4().compose(p.clone().sub(palm.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1));
+  const place = new THREE.Matrix4().compose(p.clone().sub(palm.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1)); if (anchor) place.premultiply(anchor);
   const f = g.tip || !o ? { pose: from, shift: 0 } : fitGrip(rig, stiff, o, place, palm, { from, seat: g.pinch ? 0 : 0.03, thumb: g.thumb, reach: 0.14 });
   p.add(new THREE.Vector3(-f.shift * s, 0, 0).applyQuaternion(q));
   const oq = q.clone().invert(); return { pose: f.pose, p, q, op: p.clone().negate().applyQuaternion(oq), oq };

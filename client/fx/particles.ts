@@ -22,6 +22,7 @@ export interface Style {
   add: number;
   alpha: number;
   grav: number;
+  /** Торможение; меньше нуля — разгон. */
   drag: number;
   /** Разброс угловой скорости и начального угла. */
   spin: number;
@@ -31,6 +32,8 @@ export interface Style {
   fade: number;
   /** Выскакивает с перелётом, как мультяшная надпись. */
   pop: boolean;
+  /** Прилетает сверху и шлёпается на место, как печать. */
+  slam: boolean;
   /** Длина полосы: секунды полёта, которые она покрывает. */
   stretch: number;
   /** Пол: 0 — не замечать, иначе доля скорости после отскока. */
@@ -45,7 +48,7 @@ export interface Style {
 
 const BASE: Style = {
   cells: ['soft'], life: [0.4, 0.6], size: [0.1, 0.1], vary: 0.3, mode: FACE, colors: [[1, 1, 1]], add: 0, alpha: 1,
-  grav: 0, drag: 0, spin: 0, turn: 0, fadeIn: 0, fade: 2, pop: false, stretch: 0, bounce: 0, flip: 0, wander: 0, pull: 0,
+  grav: 0, drag: 0, spin: 0, turn: 0, fadeIn: 0, fade: 2, pop: false, slam: false, stretch: 0, bounce: 0, flip: 0, wander: 0, pull: 0,
 };
 export const style = (s: Partial<Style>): Style => ({ ...BASE, ...s });
 
@@ -58,6 +61,8 @@ export const F = {
 const N = 36;
 const OUT = 20;
 const NO_FLOOR = -1e6;
+/** За сколько секунд печать долетает до бумаги. */
+export const SLAM = 0.12;
 
 const VERT = /* glsl */ `
 uniform vec4 uRects[RECTS];
@@ -170,7 +175,7 @@ export class Particles {
     d[o + F.GRAV] = s.grav; d[o + F.DRAG] = s.drag; d[o + F.FLOOR] = this.floor; d[o + F.BOUNCE] = s.bounce;
     d[o + F.AX] = 0; d[o + F.AY] = 1; d[o + F.AZ] = 0; d[o + F.STRETCH] = s.stretch;
     d[o + F.OX] = 0; d[o + F.OY] = 0; d[o + F.PULL] = s.pull;
-    d[o + F.FADEIN] = s.fadeIn; d[o + F.FADE] = s.fade; d[o + F.POP] = s.pop ? 1 : 0;
+    d[o + F.FADEIN] = s.fadeIn; d[o + F.FADE] = s.fade; d[o + F.POP] = s.pop ? 1 : s.slam ? -1 : 0;
     d[o + F.FLIP] = s.flip ? s.flip * (0.7 + Math.random() * 0.6) : 0; d[o + F.WANDER] = s.wander;
     return o;
   }
@@ -192,6 +197,12 @@ export class Particles {
   /** Отложить появление. */
   delay(o: number, seconds: number): number { this.data[o + F.AGE] = -seconds; return o; }
   tint(o: number, r: number, g: number, b: number): number { const d = this.data; d[o + F.R] = r; d[o + F.G] = g; d[o + F.B] = b; return o; }
+
+  /** Убрать рисунок cell вокруг точки: его место занимает другая надпись. */
+  wipe(cell: Cell, x: number, z: number, reach: number): void {
+    const d = this.data, id = this.cellOf[cell];
+    for (let o = 0; o < this.count * N; o += N) if (d[o + F.CELL] === id && Math.hypot(d[o] - x, d[o + 2] - z) < reach) d[o + F.AGE] = d[o + F.LIFE];
+  }
 
   update(dt: number, t: number): void {
     const d = this.data, out = this.out;
@@ -218,7 +229,7 @@ export class Particles {
 
   private move(o: number, dt: number, t: number): void {
     const d = this.data;
-    const damp = d[o + F.DRAG] > 0 ? Math.exp(-d[o + F.DRAG] * dt) : 1;
+    const damp = d[o + F.DRAG] ? Math.exp(-d[o + F.DRAG] * dt) : 1;
     let vx = d[o + 4] * damp, vy = (d[o + 5] - d[o + F.GRAV] * dt) * damp, vz = d[o + 6] * damp;
     const wan = d[o + F.WANDER];
     if (wan > 0) {
@@ -245,6 +256,9 @@ export class Particles {
       const p = Math.min(1, age / 0.16) - 1;
       h *= 1 + 2.7 * p * p * p + 1.7 * p * p;
       if (k > 0.8) h *= 1 - ((k - 0.8) / 0.2) ** 2;
+    } else if (d[o + F.POP] < 0) {
+      const p = Math.max(0, 1 - age / SLAM);
+      h *= 1 + 2.2 * p * p;
     }
     const fi = d[o + F.FADEIN];
     const a = d[o + F.A] * (fi > 0 && k < fi ? k / fi : 1) * (1 - k ** d[o + F.FADE]);

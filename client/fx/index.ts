@@ -4,6 +4,7 @@ import { Blasts } from './blasts';
 import { R, many, rnd, type Ctx } from './ctx';
 import { Decals } from './decals';
 import { aura, burst, explosion, glass, trail } from './events';
+import { Flights } from './flights';
 import { FlashLights } from './lights';
 import { DamageNumbers } from './numbers';
 import { Particles } from './particles';
@@ -20,7 +21,7 @@ const POOL: Record<Liquid, { id: number; color: THREE.Color; alpha: number; size
 };
 
 export const createFx: CreateFx = (scene, world, quality) => {
-  const p = new Particles(MAX_PARTICLES), decals = new Decals(world, MAX_DECALS), blasts = new Blasts(), lights = new FlashLights();
+  const p = new Particles(MAX_PARTICLES), decals = new Decals(world, MAX_DECALS), blasts = new Blasts(), lights = new FlashLights(), flights = new Flights();
   const streams = new Streams(world,
     (kind, x, y, z, nx, ny, nz, vx, vy, vz, body) => {
       const speed = Math.min(1, Math.hypot(vx, vy, vz) / 14);
@@ -34,7 +35,7 @@ export const createFx: CreateFx = (scene, world, quality) => {
       p.floor = -1e6;
       p.emit(kind === 'water' ? S.waterDrop : S.peeDrop, x, y, z, vx * 0.8 + R(0.7), vy * 0.8 + R(0.7), vz * 0.8 + R(0.7), rnd(0.7, 1.2));
     });
-  const c: Ctx = { p, decals, streams, blasts, lights, world, amount: 1, cam: new THREE.Vector3() };
+  const c: Ctx = { p, decals, streams, blasts, lights, flights, world, amount: 1, cam: new THREE.Vector3() };
   const group = new THREE.Group();
   group.name = 'fx';
   group.add(decals.mesh, streams.mesh, blasts.mesh, p.mesh, lights.group);
@@ -47,7 +48,7 @@ export const createFx: CreateFx = (scene, world, quality) => {
     update(dt, t, camera) {
       now = t;
       camera.getWorldPosition(c.cam);
-      numbers.update(c, dt); streams.update(dt, t); decals.update(dt); blasts.update(dt); lights.update(dt); p.update(dt, t);
+      numbers.update(c, dt); flights.update(dt); streams.update(dt, t); decals.update(dt); blasts.update(dt); lights.update(dt); p.update(dt, t);
     },
     muzzle: (w, from, dir, own) => muzzle(c, w, from, dir, own),
     tracer: (w, a, b) => tracer(c, w, a, b),
@@ -71,7 +72,7 @@ export const createFx: CreateFx = (scene, world, quality) => {
       c.amount = a; lights.enabled = q !== 'low';
       if (!lights.enabled) lights.clear();
     },
-    clear() { p.clear(); decals.clear(); streams.clear(); blasts.clear(); lights.clear(); numbers.clear(); },
+    clear() { p.clear(); decals.clear(); streams.clear(); blasts.clear(); lights.clear(); flights.clear(); numbers.clear(); },
   };
   fx.setQuality(quality);
   return fx;

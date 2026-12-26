@@ -1,7 +1,7 @@
 import { CAPTCHA_CD, DOWN, JET, MOVE, MUG_CD, PEE, PLAYER, RIDE, TICK_RATE } from '../config';
 import type { V3 } from '../protocol';
 import { TAUNTS } from '../taunts';
-import { WEAPONS } from '../weapons';
+import { W, WEAPONS } from '../weapons';
 import type { World } from './world';
 
 export const BTN = {
@@ -34,8 +34,8 @@ export interface SimPlayer {
   /** Обездвижен на обратном отсчёте: смотреть можно, ходить и стрелять нельзя. */
   frozen: boolean;
   weapon: number;
-  ammo0: number; ammo1: number; ammo2: number; ammo3: number; ammo4: number;
-  /** Запас вне стволов, по байту на оружие (см. getSpare): отдельным полям не хватило бы места в схеме. */
+  ammo0: number; ammo1: number; ammo2: number; ammo3: number; ammo4: number; ammo6: number;
+  /** Запас вне стволов, все стволы в одном числе (см. SPARE_BITS): отдельным полям не хватило бы места в схеме. */
   spare: number;
   cdT: number; reloadT: number; drawT: number;
   /** До момента удара в ближнем бою. */
@@ -63,20 +63,38 @@ export interface SimPlayer {
 /** Поля для сверки предсказания: список обязан совпадать с SimPlayer. */
 export const SIM_FIELDS = [
   'x', 'y', 'z', 'vx', 'vy', 'vz', 'grounded', 'crouch', 'alive', 'frozen', 'weapon',
-  'ammo0', 'ammo1', 'ammo2', 'ammo3', 'ammo4', 'spare', 'cdT', 'reloadT', 'drawT', 'swingT', 'heavy', 'mugT', 'capT',
+  'ammo0', 'ammo1', 'ammo2', 'ammo3', 'ammo4', 'ammo6', 'spare', 'cdT', 'reloadT', 'drawT', 'swingT', 'heavy', 'mugT', 'capT',
   'bladder', 'peeing', 'firing', 'zoom', 'taunt', 'tauntT', 'slowT', 'wetT', 'boostT', 'tiltT', 'shots', 'bloom', 'btn', 'quick', 'gunW', 'gunCd',
   'clock', 'ride', 'rideD', 'airT', 'gear', 'fuel', 'downT',
 ] as const satisfies readonly (keyof SimPlayer)[];
 
-type AmmoKey = 'ammo0' | 'ammo1' | 'ammo2' | 'ammo3' | 'ammo4';
+type AmmoKey = 'ammo0' | 'ammo1' | 'ammo2' | 'ammo3' | 'ammo4' | 'ammo6';
 export const ammoKey = (w: number) => `ammo${w}` as AmmoKey;
 export const getAmmo = (s: SimPlayer, w: number) => (WEAPONS[w].mag > 0 ? s[ammoKey(w)] : 0);
-/** Запасные обоймы есть только у первых четырёх стволов; у кулера бутыль одна. */
-const SPARE_SLOTS = 4;
-export const getSpare = (s: Pick<SimPlayer, 'spare'>, w: number) => (w < SPARE_SLOTS ? (s.spare >>> (w * 8)) & 255 : 0);
-const setSpare = (s: SimPlayer, w: number, n: number) => { s.spare = ((s.spare & ~(255 << (w * 8))) | (n << (w * 8))) >>> 0; };
+/** Полные стволы; запас не трогает. */
+export const fillGuns = (s: SimPlayer) => { for (const d of WEAPONS) if (d.mag > 0) s[ammoKey(d.id)] = d.mag; };
+/** Оружие → [с какого бита spare лежит его запас, сколько битов занимает]. У кулера бутыль одна, клавиатуре патроны ни к чему. */
+const SPARE_BITS: Readonly<Record<number, readonly [at: number, bits: number]>> = {
+  [W.TOKEN]: [0, 7], [W.HALLU]: [7, 5], [W.RAIL]: [12, 5], [W.DIFFUSER]: [17, 3], [W.DARIOLET]: [20, 6],
+};
+type Spare = Pick<SimPlayer, 'spare'>;
+export const getSpare = (s: Spare, w: number): number => {
+  const slot = SPARE_BITS[w];
+  return slot ? (s.spare >>> slot[0]) & (2 ** slot[1] - 1) : 0;
+};
+export const setSpare = (s: Spare, w: number, n: number): void => {
+  const slot = SPARE_BITS[w];
+  if (!slot) throw new Error(`SPARE_NO_SLOT: у оружия ${w} нет запасных обойм`);
+  const [at, bits] = slot, max = 2 ** bits - 1;
+  if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`SPARE_OVERFLOW: запас ${n} у оружия ${w} не влезает, предел ${max}`);
+  s.spare = ((s.spare & ~(max << at)) | (n << at)) >>> 0;
+};
 /** Полный запас, с которым появляются. */
-export const FULL_SPARE = WEAPONS.slice(0, SPARE_SLOTS).reduce((sum, d) => sum + (d.mags - 1) * d.mag * 256 ** d.id, 0);
+export const FULL_SPARE = ((): number => {
+  const full: Spare = { spare: 0 };
+  for (const d of WEAPONS) if (d.mags > 1) setSpare(full, d.id, (d.mags - 1) * d.mag);
+  return full.spare;
+})();
 /** Осталось ли из чего стрелять: в стволе или в запасе. */
 export const hasRounds = (s: SimPlayer, w: number) => getAmmo(s, w) + getSpare(s, w) > 0;
 
@@ -208,7 +226,7 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
 
   // Огонь.
   const canAct = !busy && !pee && s.drawT === 0;
-  s.bloom = Math.max(0, s.bloom - 0.03 * dt * 4);
+  s.bloom = Math.max(0, s.bloom - w.bloomFade * dt);
   s.firing = false;
   if (w.melee) {
     if (s.swingT > 0) {
@@ -232,7 +250,7 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
         s.cdT = w.cooldown;
         s.shots = (s.shots + 1) & 0xffff;
         const spread = currentSpread(s);
-        s.bloom = Math.min(0.045, s.bloom + w.bloom);
+        s.bloom = Math.min(w.bloomMax, s.bloom + w.bloom);
         emit({ k: 'fire', w: w.id, seed: s.shots, spread, yaw: cmd.yaw, pitch: cmd.pitch });
       }
     } else if (pressed & BTN.FIRE) emit({ k: 'dry', w: w.id });

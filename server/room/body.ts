@@ -1,7 +1,6 @@
 import { JET, PEE, PLAYER } from '../../shared/config';
 import type { Player } from '../../shared/schema';
-import { FULL_SPARE } from '../../shared/sim/step';
-import { WEAPONS } from '../../shared/weapons';
+import { fillGuns, FULL_SPARE } from '../../shared/sim/step';
 
 /** Серверная изнанка игрока: то, что клиентам знать не нужно. */
 export class Body {
@@ -41,8 +40,7 @@ export function resetForSpawn(p: Player, b: Body, at: { x: number; y: number; z:
 function resetBody(p: Player) {
   p.vx = p.vy = p.vz = 0;
   p.grounded = false; p.crouch = false;
-  p.ammo0 = WEAPONS[0].mag; p.ammo1 = WEAPONS[1].mag; p.ammo2 = WEAPONS[2].mag; p.ammo3 = WEAPONS[3].mag; p.ammo4 = WEAPONS[4].mag;
-  p.spare = FULL_SPARE;
+  fillGuns(p); p.spare = FULL_SPARE;
   p.cdT = p.reloadT = p.drawT = p.swingT = p.mugT = p.capT = 0;
   p.heavy = p.peeing = p.firing = p.zoom = false;
   p.bladder = PEE.max;

@@ -6,7 +6,7 @@ import { BTN, eyeHeight, getAmmo } from '../../shared/sim/step';
 import { TAUNTS } from '../../shared/taunts';
 import { W, WEAPONS } from '../../shared/weapons';
 import { arcClear, flightTime, peePitch, pitchTo, throwPitch, yawTo } from './aim';
-import { KEEP, pickWeapon, type FightView } from './arsenal';
+import { braced, KEEP, pickWeapon, settled, type FightView } from './arsenal';
 import { safeStep, type Body } from './body';
 import { ready, type Contact } from './senses';
 import { chance, CRAZE_PEE, rint, rnd } from './skill';
@@ -178,7 +178,7 @@ export class Fight {
       this.strafeUntil = t + rint(16, 52);
       if (chance(0.7)) this.strafe = -this.strafe;
       this.strafing = chance(melee ? (v.dist > 4 ? 0.5 : 0.15) : k.strafe);
-      this.hop = b.slot !== W.RAIL && chance(k.hop) && v.dist > 2;
+      this.hop = b.slot !== W.RAIL && b.slot !== W.DARIOLET && chance(k.hop) && v.dist > 2;
       if (!melee && v.dist > 11 && k.burst > 0 && chance(0.16)) this.crouchUntil = t + rint(25, 60);
     }
     const appr = t < this.flashUntil ? (v.dist < 10 ? -1 : 0) : v.dist > far ? 1 : v.dist < near ? -1 : 0;
@@ -193,6 +193,7 @@ export class Fight {
     if (b.mover.goal >= 0) b.mover.stop();
     // Снайперу нужна остановка: на ходу рельса мажет.
     if (b.slot === W.RAIL && v.dist > 9 && self.cdT < 16 && self.reloadT === 0 && appr >= 0 && foe.seen) return;
+    if (b.slot === W.DARIOLET && v.dist > 4 && braced(self) && appr >= 0 && foe.seen) return;
     let mx = ax * appr, mz = az * appr;
     if (this.strafing) { mx += -az * this.strafe; mz += ax * this.strafe; }
     if ((t + b.phase) % 6 === 0) {
@@ -257,6 +258,8 @@ export class Fight {
       case W.HALLU: if (d > 15) return; tol = Math.max(0.05, 0.5 / d); break;
       case W.DIFFUSER: if (d < ROCKET_SAFE || !this.muzzleClear(self)) return; tol = 0.05; break;
       case W.COOLER: tol = 0.7 / d; break;
+      // Опытный ждёт, пока разброс сожмётся до ширины врага, стажёр частит.
+      case W.DARIOLET: if (!settled(self, d, 0.36 + (1 - b.skill.sense))) return; tol = Math.max(0.018, 0.28 / d); break;
       case W.TOKEN: {
         if (d > 24 && b.skill.sense > 0.7) b.keys |= BTN.ALT;
         if (self.shots !== this.lastShots) { this.lastShots = self.shots; this.burstShots++; }

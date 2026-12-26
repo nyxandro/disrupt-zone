@@ -7,6 +7,7 @@ import { ATLAS_SAMPLE } from './particles';
 import { atlasTexture } from './atlas';
 import { coffeeRuns, coffeeSplat } from './coffeeArt';
 import { cover, type Reach, type Rect } from './cover';
+import { shoeBurn } from './shoeArt';
 
 const W = '#ffffff';
 const sq = (n: number, draw: (g: G, w: number, h: number) => void): Sprite => [n, n, draw];
@@ -78,6 +79,7 @@ const SPRITES = {
       g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `900 19px ${FONT}`; g.fillText(c, px, py + 1);
     })); g.restore();
   }),
+  shoeBurn,
   crackBig: sq(128, (g) => { crack(g, 41, 5, 60, 11); radial(g, 64, 64, 16, [[0, INK], [1, 'rgba(27,26,43,0)']]); }),
   confetti: sq(128, (g) => { const r = seeded(3); starPath(g, 64, 64, 6, 1, 1); for (let i = 0; i < 26; i++) { g.save(); g.translate(12 + r() * 104, 12 + r() * 104); g.rotate(r() * 6); g.fillStyle = `hsl(${r() * 360},95%,62%)`; g.fillRect(-6, -3, 12, 6); g.restore(); } }),
 } satisfies Record<string, Sprite>;
@@ -164,6 +166,9 @@ export class Decals {
     this.place(i);
     return i;
   }
+
+  /** Настоящая ширина следа: у края стола он меньше заказанного. */
+  sizeOf(i: number): number { return this.d[i * N + D.H]; }
 
   /**
    * Большая клякса. В отличие от add не съёживается у края, а режется по настоящим граням: каждый кусок — отдельный след

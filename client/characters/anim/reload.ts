@@ -1,5 +1,6 @@
 /** Перезарядки. Времена — доли хода 0..1, они совпадают с тем, как двигаются крышки и магазины самих моделей. */
-import { gunPose, hand, handOnPart, type Ctx } from './ctx';
+import { petting } from '../../weapons/models/dariolet';
+import { gunPose, hand, handOnPart, palmOnPart, type Ctx } from './ctx';
 import { hump, plateau, seg, TAU } from './keys';
 import { follow, type Key } from './path';
 import { C } from './pose';
@@ -25,6 +26,7 @@ export function reloadRelease(c: Ctx): number {
   const r = progress(c);
   if (r < 0) return 0;
   if (c.f.weapon === 1) return plateau(r, 0.11, 0.17, 0.8, 0.85);
+  if (c.f.weapon === 6) return plateau(r, 0.02, 0.13, 0.9, 0.98);
   return plateau(r, 0.01, 0.06, 0.93, 0.985);
 }
 
@@ -67,6 +69,15 @@ export function reloadBody(c: Ctx): void {
       p[C.sp] += 0.12 * lift - 0.1 * put; p[C.hy] -= 0.06 * put + 0.05 * slap + 0.03 * w; p[C.cr] += 0.18 * lift; p[C.cw] += 0.3 * plateau(r, 0.28, 0.36, 0.46, 0.55); p[C.dw] += 0.3 * plateau(r, 0.26, 0.34, 0.46, 0.54); p[C.gr] += 0.05 * Math.sin(t * 24) * glug; p[C.hr] += 0.04 * Math.sin(t * 24) * glug;
       break;
     }
+    case 6: { // Гладит лошадь: прижал к груди, склонил голову и млеет вместе с ней
+      const { along, touch } = petting(r), k = plateau(r, 0.02, 0.14, 0.86, 1), pull = (along - 0.5) * touch, clap = hump(r, 0.86, 0.92);
+      gunPose(c, 0.1, -0.3, -(c.m.chestFront + 0.2), 0.12, 1.2, -0.06, k);
+      p[C.gx] -= 0.035 * pull * k; p[C.gy] -= (0.014 * touch + 0.02 * clap) * k; p[C.gr] += 0.05 * pull * k;
+      p[C.look] -= 0.45 * k; p[C.dp] -= 0.16 * k; p[C.dw] += (0.16 - 0.1 * pull) * k; p[C.dr] += (0.3 + 0.07 * pull) * k;
+      p[C.cr] += (0.06 + 0.05 * pull) * k; p[C.cw] += (0.12 - 0.14 * pull) * k; p[C.hx] += 0.03 * k; p[C.hr] -= 0.04 * k; p[C.hy] -= 0.012 * touch * k;
+      if (k > 0.3) c.face = 'smug';
+      break;
+    }
     default: throw new Error(`ANIM_RELOAD_WEAPON: оружие ${c.f.weapon} не перезаряжается`);
   }
 }
@@ -99,6 +110,14 @@ export function reloadHands(c: Ctx): void {
     }
     case 3: follow(c, LEFT, PRINTER, r, w); handOnPart(c, LEFT, 'cart', -0.02, 0.085, 0, w * (plateau(r, 0.08, 0.13, 0.24, 0.27) + plateau(r, 0.36, 0.4, 0.63, 0.67))); g.aimElbow(-0.9, -0.1 + 0.4 * seg(r, 0.62, 0.68), 0.1, w).wrist(0, 0.4, 0, 0, w); break;
     case 4: follow(c, LEFT, BOTTLE, r, w); handOnPart(c, LEFT, 'bottle', -0.02, 0.24, 0, w * (plateau(r, 0.05, 0.09, 0.32, 0.35) + plateau(r, 0.39, 0.43, 0.72, 0.75))); g.aimElbow(-0.95, -0.2, 0.2, w).wrist(0.3, 0.3, 0, 0, w); break;
-    default: break;
+    case 6: {
+      // Ладонь ведёт сама модель: деталь palm едет ото лба к холке и возвращается по воздуху
+      const { along, touch } = petting(r), pat = plateau(r, 0.83, 0.87, 0.92, 0.96), hit = hump(r, 0.86, 0.92);
+      palmOnPart(c, 'palm', 0.5 + 0.7 * along, 0.03, w * (1 - pat));
+      if (pat > 0) hand(c, LEFT, 'gun', -0.12 + 0.06 * hit, 0.13, 0.0, w * pat);
+      g.aimElbow(-0.95, 0.15 - 0.3 * along, 0.2, w); c.open[LEFT] = w * (0.75 + 0.25 * touch);
+      break;
+    }
+    default: throw new Error(`ANIM_RELOAD_WEAPON: у оружия ${c.f.weapon} нет движения левой руки`);
   }
 }

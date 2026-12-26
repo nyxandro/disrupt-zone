@@ -16,6 +16,8 @@ class Plate {
   private readonly pee = new Flag(this.el, 'is-pee');
   private readonly ally = new Flag(this.el, 'is-ally');
   private readonly talk = new Flag(this.el, 'is-talk');
+  /** Без имени — один пузырь: говорит не игрок, а лошадь у него в руке. Он встаёт слева от точки, чтобы не закрыть морду. */
+  private readonly bare = new Flag(this.el, 'is-bare');
   private readonly hp = new Mover(this.bar, 0.02, (v) => `scaleX(${v})`);
   private x = NaN; private y = NaN; private s = NaN; private team = -1;
   private timer = 0;
@@ -26,19 +28,21 @@ class Plate {
     const rx = Math.round(x), ry = Math.round(y), rs = Math.round(scale * 50) / 50;
     if (rx !== this.x || ry !== this.y || rs !== this.s) {
       this.x = rx; this.y = ry; this.s = rs;
-      this.el.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${rs}) translate(-50%, -100%)`;
+      this.el.style.transform = `translate3d(${rx}px, ${ry}px, 0) scale(${rs}) translate(${i.name === '' ? -100 : -50}%, -100%)`;
     }
     this.name.set(i.name); this.paint(i.team);
     this.hp.set(Math.min(1, Math.max(0, i.hp / 100)));
-    this.bot.set(i.bot); this.pee.set(i.pee > 0); this.ally.set(i.ally);
+    this.bare.set(i.name === ''); this.bot.set(i.bot); this.pee.set(i.pee > 0); this.ally.set(i.ally);
   }
   private paint(team: number): void {
     if (team === this.team) return;
     this.el.classList.remove(`t${this.team}`); this.el.classList.add(`t${team}`);
     this.team = team;
   }
+  /** Пустая строка — замолчать. */
   say(text: string, team: number, seconds: number): void {
     clearTimeout(this.timer);
+    if (!text) { this.talk.set(false); return; }
     this.paint(team);
     this.text.set(text.length > MAX_BUBBLE ? `${text.slice(0, MAX_BUBBLE - 1)}…` : text);
     this.talk.set(false); void this.el.offsetWidth; this.talk.set(true);

@@ -111,7 +111,7 @@ export class Input {
     if (e.code === 'Tab') { this.hooks.score(down); return; }
     if (e.code === 'KeyT') { this.wheelOpen = down; this.hooks.wheel(down); return; }
     if (!down) return;
-    const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+    const digit = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
     if (digit) this.select(Number(digit[1]) - 1);
     else if (e.code === 'KeyX') this.select(this.lastSlot);
     else if (e.code === 'KeyY') this.hooks.inspect();

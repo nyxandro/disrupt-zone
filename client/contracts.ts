@@ -235,7 +235,7 @@ export type CreatePhysics = (scene: THREE.Scene, world: World) => Promise<Physic
 // ───────────────────────── Звук: client/audio ─────────────────────────
 
 export type SoundId =
-  | 'shot0' | 'shot1' | 'shot2' | 'shot3' | 'swing' | 'swingHeavy' | 'hitKeyboard' | 'dry'
+  | 'shot0' | 'shot1' | 'shot2' | 'shot3' | 'shot6' | 'neigh' | 'snort' | 'swing' | 'swingHeavy' | 'hitKeyboard' | 'dry'
   | 'reloadStart' | 'reloadEnd' | 'draw' | 'throw' | 'explosion' | 'mugBreak' | 'captcha' | 'glass'
   | 'impactWall' | 'hitmarker' | 'headshot' | 'killConfirm' | 'hurt' | 'death' | 'respawn'
   | 'jump' | 'land' | 'step' | 'splat' | 'soaked' | 'slip'

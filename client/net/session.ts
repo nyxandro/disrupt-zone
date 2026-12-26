@@ -1,4 +1,5 @@
 import { Callbacks, Client, ErrorCode, MatchMakeError, Predict, type Room } from '@colyseus/sdk';
+import { BUILD } from '../../shared/build';
 import { INTERP_DELAY_MS, LOBBY_NAME, ROOM_NAME, SERVER_PORT, STORY_ROOM, TICK_MS } from '../../shared/config';
 import type { ClientMessages, JoinOptions, RoomMeta, ServerMessages } from '../../shared/protocol';
 import { CmdSchema, type ArenaState, type Player } from '../../shared/schema';
@@ -115,8 +116,9 @@ export class Session {
   /** Тик (дробный), в котором нарисованы мобы и чужие игроки: они всегда немного в прошлом. */
   get farTick(): number { return this.serverTick - (INTERP_DELAY_MS + this.room.clock.smoothedRtt() / 2) / TICK_MS; }
 
-  static async open(kind: OpenKind, o: JoinOptions, prepare: (map: string) => Promise<World>, ev: SessionEvents): Promise<Session> {
+  static async open(kind: OpenKind, entry: JoinOptions, prepare: (map: string) => Promise<World>, ev: SessionEvents): Promise<Session> {
     let raw: Room;
+    const o: JoinOptions = { ...entry, build: BUILD };
     try {
       // Быстрая игра только заходит к людям: новую комнату игрок открывает сам и сам решает про ботов.
       raw = kind === 'quick' ? await client.join(ROOM_NAME, o)

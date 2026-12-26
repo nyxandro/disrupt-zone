@@ -9,6 +9,8 @@ export interface Hold {
   ready: Frame6; aim: Frame6; zoom: Frame6 | null; sprint: Frame6;
   /** Откуда появляется при доставании и сколько прокручивается вокруг ствола. */
   draw: Frame6; flip: number;
+  /** Прокрутка на пальце при доставании, радианы: вокруг спусковой скобы. */
+  twirl?: number;
   /** На спине: смещение от лопаток и поворот. */
   back: Frame6; backScale: number;
   /** Насколько оружие поворачивается за грудью, а не за взглядом. */
@@ -29,6 +31,8 @@ export interface Hold {
 
 const RIFLE: Stance = { lx: -0.03, lz: -0.13, lw: 0.1, rx: 0.05, rz: 0.14, rw: -0.55 };
 const WIDE: Stance = { lx: -0.08, lz: -0.09, lw: 0.25, rx: 0.08, rz: 0.1, rw: -0.4 };
+/** Дуэлянт: оружная нога впереди, корпус правым плечом к цели. */
+const DUEL: Stance = { lx: -0.05, lz: 0.13, lw: 0.55, rx: 0.03, rz: -0.13, rw: -0.05 };
 const BAT: Stance = { lx: -0.06, lz: -0.12, lw: 0.2, rx: 0.06, rz: 0.13, rw: -0.6 };
 
 export const HOLDS: readonly Hold[] = [
@@ -73,5 +77,12 @@ export const HOLDS: readonly Hold[] = [
     grip: 'pistol', foreGrip: 'pistol', palmL: 0, left: 'free', poleR: [0.7, -0.7, 0.45], poleL: [-0.7, -0.75, 0.2],
     blade: 0.45, leanBack: 0, cheek: 0, shake: 0, pump: 1,
     kick: { back: 0, climb: 0, yaw: 0, roll: 0, torso: 0 }, stance: BAT,
+  },
+  { // Дариолет — одной вытянутой рукой, левая свободна; за спиной лошадь выглядывает из-за плеча
+    ready: [0.16, -0.12, -0.49, -0.08, 0.14, 0.04], aim: [0.12, -0.04, -0.585, 0, 0.02, 0], zoom: null, sprint: [0.2, -0.2, -0.3, 0.4, 0.45, 0.12],
+    draw: [0.31, -0.43, -0.13, -0.9, 0.1, 0.1], flip: 0, twirl: 6.28, back: [0.215, 0.16, 0.0, 0.12, -0.12, -0.1], backScale: 0.95, follow: 0.12,
+    grip: 'pistol', foreGrip: 'pistol', palmL: 0, left: 'free', poleR: [0.45, -0.95, 0.15], poleL: [-0.55, -0.85, 0.1],
+    blade: -0.55, leanBack: 0.02, cheek: 0, shake: 0, pump: 0,
+    kick: { back: 3.4, climb: 15, yaw: 0.9, roll: 1.6, torso: 2.2 }, stance: DUEL,
   },
 ];

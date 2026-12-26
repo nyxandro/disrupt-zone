@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import type { World } from '../../shared/sim/world';
 import type { Blasts } from './blasts';
 import type { Decals } from './decals';
+import type { Flights } from './flights';
 import type { FlashLights } from './lights';
 import type { Particles } from './particles';
 import type { Streams } from './streams';
 
 /** Всё, из чего собираются эффекты. */
 export interface Ctx {
-  p: Particles; decals: Decals; streams: Streams; blasts: Blasts; lights: FlashLights; world: World;
+  p: Particles; decals: Decals; streams: Streams; blasts: Blasts; lights: FlashLights; flights: Flights; world: World;
   /** Доля частиц по качеству графики. */
   amount: number;
   cam: THREE.Vector3;

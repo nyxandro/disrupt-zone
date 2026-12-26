@@ -4,6 +4,7 @@ import { CAUSE, W } from '../../shared/weapons';
 import type { V3 } from '../../shared/protocol';
 import { particleAtlas, type Cell } from './atlas';
 import { D, R, WHITE, ground, hemi, many, rnd, type Ctx } from './ctx';
+import { banHit, banKill, shoeImpact, shoeMuzzle, shoeTracer } from './horseshoe';
 import { F, type Style } from './particles';
 import { C, RAINBOW, S } from './styles';
 
@@ -65,6 +66,7 @@ export function muzzle(c: Ctx, weapon: number, f: THREE.Vector3, d: THREE.Vector
       p.emit(S.waterStreak, x, y, z, d.x * 5 + R(1.6), d.y * 5 + R(1.6) + 0.6, d.z * 5 + R(1.6), 0.7 * k);
       break;
     case W.KEYBOARD: break;
+    case W.DARIOLET: shoeMuzzle(c, x, y, z, d, right, own); break;
     default: unknown('вспышка', weapon);
   }
 }
@@ -98,6 +100,7 @@ export function tracer(c: Ctx, weapon: number, a: THREE.Vector3, b: THREE.Vector
       break;
     }
     case W.RAIL: rail(c, a, b, len); break;
+    case W.DARIOLET: shoeTracer(c, a, b, q, len); break;
     case W.DIFFUSER: case W.COOLER: case W.KEYBOARD: break;
     default: unknown('трассер', weapon);
   }
@@ -120,28 +123,32 @@ function rail(c: Ctx, a: THREE.Vector3, b: THREE.Vector3, len: number): void {
   for (let i = many(c, Math.min(14, len)); i > 0; i--) { const t = Math.random() * len; p.emit(S.twinkle, a.x + q.x * t, a.y + q.y * t, a.z + q.z * t, R(1.4), R(1.4), R(1.4), 0.8); }
 }
 
-export function impact(c: Ctx, weapon: number, pt: V3, nn: V3): void {
+/** Подкова летит заметно глазу: след и искры ждут, пока она долетит. Остальное оружие бьёт сразу. */
+export function impact(c: Ctx, weapon: number, pt: V3, nn: V3): void { c.flights.land(pt, weapon === W.DARIOLET, () => mark(c, weapon, pt, nn)); }
+export function hit(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, killed: boolean): void { c.flights.land(pt, weapon === W.DARIOLET, () => strike(c, weapon, pt, dv, head, killed)); }
+
+function mark(c: Ctx, weapon: number, pt: V3, nn: V3): void {
   const [x, y, z] = pt, [nx, ny, nz] = nn, p = c.p;
   const ex = x + nx * 0.03, ey = y + ny * 0.03, ez = z + nz * 0.03;
   const wall = c.world.ray(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, -nx, -ny, -nz, 0.2);
   const onGlass = !!wall && c.world.glassOf[wall.box] >= 0;
   ground(c, ex, ey, ez);
   const fly = (s: Style, count: number, along: number, side: number, scale = 1) => { for (let i = many(c, count); i > 0; i--) { hemi(nx, ny, nz, rnd(0.3, 1) * along, rnd(0.2, 1) * side); p.emit(s, ex, ey, ez, D.x, D.y, D.z, scale); } };
-  const mark = (cell: Parameters<Ctx['decals']['add']>[0], size: number, life: number) => c.decals.add(onGlass ? 'crackBig' : cell, x, y, z, nx, ny, nz, onGlass ? Math.min(0.5, size * 1.3) : size, life, WHITE);
+  const print = (cell: Parameters<Ctx['decals']['add']>[0], size: number, life: number) => c.decals.add(onGlass ? 'crackBig' : cell, x, y, z, nx, ny, nz, onGlass ? Math.min(0.5, size * 1.3) : size, life, WHITE);
   switch (weapon) {
     case W.TOKEN:
-      mark('coinHole', rnd(0.12, 0.16), 14);
+      print('coinHole', rnd(0.12, 0.16), 14);
       tint(c, p.emit(S.glow, ex, ey, ez, 0, 0, 0, 0.4, 0.7), C.cyan);
       fly(S.spark, 5, 3.5, 2.5); fly(S.dust, 2, 1.2, 0.5); fly(S.coin, 1, 2.6, 1.4); fly(S.chunk, 1.5, 2.5, 1.5);
       break;
     case W.HALLU:
-      if (Math.random() < 0.7) mark('rainbow', rnd(0.16, 0.32), 14);
+      if (Math.random() < 0.7) print('rainbow', rnd(0.16, 0.32), 14);
       fly(S.rainbowPuff, 1.5, 1, 0.8, 0.8); fly(S.bubble, 1, 1.6, 0.8);
       if (Math.random() < 0.16) p.emit(S.emoji, ex, ey, ez, nx * 2 + R(0.8), 1.8, nz * 2 + R(0.8));
       if (Math.random() < 0.05) p.emit(S.bred, ex + nx * 0.3, ey + 0.1, ez + nz * 0.3, nx, 0.9, nz);
       break;
     case W.RAIL:
-      mark('railBurn', 0.62, 20);
+      print('railBurn', 0.62, 20);
       tint(c, p.emit(S.flare, ex, ey, ez, 0, 0, 0, 1.6), C.cyan); tint(c, p.emit(S.glowSlow, ex, ey, ez, 0, 0, 0, 1.1), C.orange);
       for (let i = 0; i < 3; i++) tint(c, p.delay(p.flat(S.ringFlat, ex, ey, ez, nx, ny, nz, 1.8 + i * 0.8), i * 0.06), i % 2 ? C.violet : C.cyan);
       fly(S.sparkCyan, 14, 6, 5, 1.4); fly(S.spark, 12, 5, 4, 1.4); fly(S.chunk, 7, 4, 3, 1.5); fly(S.steam, 7, 1.1, 0.6, 1.5); fly(S.dust, 5, 2, 1, 1.4);
@@ -151,11 +158,12 @@ export function impact(c: Ctx, weapon: number, pt: V3, nn: V3): void {
     case W.COOLER: splash(c, 'water', x, y, z, nx, ny, nz, 1); break;
     case CAUSE.PEE: splash(c, 'pee', x, y, z, nx, ny, nz, 1); break;
     case W.KEYBOARD:
-      mark('dentKeys', 0.34, 16);
+      print('dentKeys', 0.34, 16);
       tint(c, p.emit(S.bang, ex, ey, ez, 0, 0, 0, 0.5), C.cyan);
       fly(S.key, 5, 2.8, 2); fly(S.spark, 6, 3, 2.5); fly(S.dust, 4, 1.4, 0.8); fly(S.chunk, 3, 2.5, 1.6);
       if (Math.random() < 0.5) shout(c, 'wKlac', ex + nx * 0.15, ey + 0.2, ez + nz * 0.15, 0.85);
       break;
+    case W.DARIOLET: shoeImpact(c, x, y, z, nx, ny, nz, !wall ? 'none' : onGlass ? 'glass' : 'wall'); break;
     case CAUSE.MUG: case CAUSE.CAPTCHA: case CAUSE.FALL: case CAUSE.SELF: fly(S.dust, 5, 1.6, 1); fly(S.chunk, 3, 2.5, 1.5); break;
     default: unknown('попадание в стену', weapon);
   }
@@ -173,7 +181,7 @@ export function splash(c: Ctx, kind: 'water' | 'pee', x: number, y: number, z: n
   p.floor = f;
 }
 
-export function hit(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, killed: boolean): void {
+function strike(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, killed: boolean): void {
   const [x, y, z] = pt, p = c.p;
   // Брызги обязаны лететь в сторону зрителя, что бы ни передали — направление выстрела или нормаль к телу.
   const side = dv[0] * (c.cam.x - x) + dv[1] * (c.cam.y - y) + dv[2] * (c.cam.z - z) > 0 ? -1 : 1, dl = (Math.hypot(dv[0], dv[1], dv[2]) || 1) * side;
@@ -195,6 +203,7 @@ export function hit(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, kille
     case W.KEYBOARD:
       tint(c, p.emit(S.bang, x, y, z, 0, 0, 0, 0.75), C.hot); tint(c, p.emit(S.ring, x, y, z, 0, 0, 0, 1.4), C.cyan);
       out(S.key, 7, 3.4, 3); out(S.star, 5, 3, 2.4); out(S.spark, 5, 4); shout(c, 'wKlac', x - dx * 0.25, y + 0.28, z - dz * 0.25); break;
+    case W.DARIOLET: banHit(c, x, y, z, dx, dy, dz, head, killed); break;
     case CAUSE.MUG: out(S.coffeeDrop, 12, 3.6, 2); p.emit(S.coffeeSplash, x, y, z); out(S.star, 5, 3, 3); shout(c, 'wBul', x - dx * 0.25, y + 0.28, z - dz * 0.25); break;
     case CAUSE.CAPTCHA: out(S.check, 3, 2.4, 2); out(S.tile, 6, 3); break;
     case CAUSE.FALL: case CAUSE.SELF: out(S.star, 6, 3, 3); out(S.dust, 6, 2, 1); break;
@@ -203,12 +212,12 @@ export function hit(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, kille
   if (head) {
     tint(c, p.emit(S.flare, x, y, z, 0, 0, 0, 1.1), C.red); tint(c, p.emit(S.ring, x, y, z, 0, 0, 0, 1.2), C.yellow);
     out(S.star, 4, 2.6, 3);
-    if (weapon !== W.COOLER) shout(c, 'wHead', x + R(0.1), y + 0.72, z + R(0.1), killed ? 1.25 : 0.95);
+    if (weapon !== W.COOLER && weapon !== W.DARIOLET) shout(c, 'wHead', x + R(0.1), y + 0.72, z + R(0.1), killed ? 1.25 : 0.95);
   }
   if (killed) {
     p.emit(S.skull, x, y + 0.3, z, 0, 0.7, 0); tint(c, p.emit(S.shock, x, y, z, 0, 0, 0, 2.4), C.orange);
     out(S.star, 9, 4.4, 4, 1.2); out(S.bytes, 12, 4.5, 3, 1.4); out(S.dust, 7, 2.4, 1.2, 1.6); out(S.confetti, 14, 4, 4);
-    if (!head) shout(c, 'wUvolen', x, y + 0.95, z, 1.15);
+    if (weapon === W.DARIOLET) banKill(c, x, y, z); else if (!head) shout(c, 'wUvolen', x, y + 0.95, z, 1.15);
     c.lights.flash(x, y, z, weapon === W.HALLU ? VIOLET : GOLD, 18, 0.25, 7);
   }
 }

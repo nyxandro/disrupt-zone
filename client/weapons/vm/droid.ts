@@ -67,7 +67,7 @@ export function buildDroid(b: ArmBuilder, digits: readonly Digit[], accent: stri
   tube(b, [{ z: 0.062, r: 0.029, v: 0.03, ao: 0.35 }, { z: 0.043, r: 0.0375, v: 0.04, ao: 0.6 }, { z: 0.041, r: 0.0395, v: 0.041 }, { z: 0.0435, r: 0.0415, v: 0.0435 }, { z: 0.056, r: 0.0422 }, { z: 0.09, r: 0.0405 }, { z: 0.15, r: 0.0357 }, { z: 0.215, r: 0.0318 }, { z: 0.219, r: 0.029, ao: 0.6 }], { seg: 18, flat: 0.92 });
   b.add(ring(0.0438, 0.0395, 0.0052, 18), accent, 0, 0, 0.0605, onFore, { sx: 0.92, glow: 1.9 });
   b.add(bellows(0.0275, 0.0225, 0.222, 0.31, 4), MID, 0, 0, 0, foreBind, RUB);
-  b.add(new THREE.CylinderGeometry(0.031, 0.031, 0.062, 10), '#8d97a5', 0, 0, 0.33, foreBind, STEEL); b.add(new THREE.CylinderGeometry(0.034, 0.04, 0.2, 12), WHITE, 0, 0, 0.47, () => [BONE.upper, 1], { rx: Math.PI / 2, ...SHELL });
+  b.add(new THREE.CylinderGeometry(0.031, 0.031, 0.062, 18), '#8d97a5', 0, 0, 0.33, foreBind, STEEL); b.add(new THREE.CylinderGeometry(0.034, 0.04, 0.2, 18), WHITE, 0, 0, 0.47, () => [BONE.upper, 1], { rx: Math.PI / 2, ...SHELL });
   patch(b, CELLS.wide, 0.44, 0.112, 0.2, 0.056, (z) => 0.0405 - (z - 0.09) * 0.08 + 0.0004, 0.92, { rough: 0.3, glow: 1.25 }); armband(b, team, 0.176, 0.0345, 0.92);
 }
 

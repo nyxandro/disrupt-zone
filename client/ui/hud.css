@@ -22,8 +22,13 @@
 /* Кулер: капли. */
 .dz-cross.w4 .dz-arm::before { width: calc(var(--u) * 7); height: calc(var(--u) * 9); left: calc(var(--u) * -3.5); border-radius: 50% 50% 50% 50% / 75% 75% 35% 35%; }
 /* Ближний бой: уголки. */
-.dz-cross:is(.w5, .w6) .dz-arm:is(.a0, .a2)::before { display: none; }
-.dz-cross:is(.w5, .w6) .dz-arm::before { width: calc(var(--u) * 9); height: calc(var(--u) * 9); left: calc(var(--u) * -4.5); bottom: calc(var(--u) * 7); background: none; box-shadow: none; border: solid var(--aim); border-width: calc(var(--u) * 3) calc(var(--u) * 3) 0 0; border-radius: calc(var(--u) * 1); transform: rotate(-45deg); filter: drop-shadow(0 0 calc(var(--u) * 1) var(--ink)) drop-shadow(0 0 calc(var(--u) * 1) var(--ink)); }
+.dz-cross.w5 .dz-arm:is(.a0, .a2)::before { display: none; }
+.dz-cross.w5 .dz-arm::before { width: calc(var(--u) * 9); height: calc(var(--u) * 9); left: calc(var(--u) * -4.5); bottom: calc(var(--u) * 7); background: none; box-shadow: none; border: solid var(--aim); border-width: calc(var(--u) * 3) calc(var(--u) * 3) 0 0; border-radius: calc(var(--u) * 1); transform: rotate(-45deg); filter: drop-shadow(0 0 calc(var(--u) * 1) var(--ink)) drop-shadow(0 0 calc(var(--u) * 1) var(--ink)); }
+/* Дариолет: подкова пятками вниз — дуга сверху и два бока; точку посередине держит сама лошадь. */
+.dz-cross.w6 .dz-arm.a2::before { display: none; }
+.dz-cross.w6 .dz-arm::before { width: calc(var(--u) * 13); height: calc(var(--u) * 3); left: calc(var(--u) * -4); bottom: calc(var(--u) * 5); }
+.dz-cross.w6 .dz-arm.a3::before { left: calc(var(--u) * -9); }
+.dz-cross.w6 .dz-arm.a0::before { width: calc(var(--u) * 22); height: calc(var(--u) * 8); left: calc(var(--u) * -11); bottom: calc(var(--u) * 1); border-radius: calc(var(--u) * 11) calc(var(--u) * 11) 0 0 / calc(var(--u) * 8) calc(var(--u) * 8) 0 0; background: none; box-shadow: none; border: calc(var(--u) * 3) solid var(--aim); border-bottom: 0; filter: drop-shadow(0 0 calc(var(--u) * 1) var(--ink)) drop-shadow(0 0 calc(var(--u) * 1) var(--ink)); }
 .dz-aim { position: absolute; top: calc(var(--u) * 46); left: 0; transform: translateX(-50%); padding: calc(var(--u) * 2) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: var(--ink); font-weight: 700; color: var(--t); white-space: nowrap; opacity: 0; transition: opacity .12s; }
 .dz-aim.is-on { opacity: 1; }
 
@@ -217,6 +222,17 @@
 .dz-pl-b { position: relative; width: max-content; max-width: calc(var(--u) * 230); margin-bottom: calc(var(--u) * 8); padding: calc(var(--u) * 7) calc(var(--u) * 12); border-radius: calc(var(--u) * 13); background: var(--paper); color: var(--ink); font-weight: 700; font-size: calc(var(--u) * 15); line-height: 1.2; text-align: center; overflow-wrap: anywhere; box-shadow: 0 0 0 calc(var(--u) * 3) var(--t), 0 0 0 calc(var(--u) * 4.5) var(--ink); display: none; }
 .dz-pl-b::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--u) * -8); width: calc(var(--u) * 14); height: calc(var(--u) * 9); margin-left: calc(var(--u) * -7); background: var(--paper); clip-path: polygon(0 0, 100% 0, 40% 100%); }
 .dz-pl.is-talk .dz-pl-b { display: block; animation: dz-pop .22s var(--slap); }
+/* Пузырь лошади у морды: ни ника, ни здоровья, появляется рывком, гаснет плавно. */
+.dz-pl.is-bare :is(.dz-pl-r, .dz-pl-hp) { display: none; }
+.dz-pl.is-bare { opacity: 0; transition: opacity .2s, visibility 0s .2s; }
+.dz-pl.is-bare.is-on { opacity: 1; transition: none; }
+.dz-pl.is-bare .dz-pl-b { max-width: calc(var(--u) * 250); margin-right: calc(var(--u) * 6); font-size: calc(var(--u) * 17); transform-origin: 100% 100%; }
+.dz-pl.is-bare .dz-pl-b::after { left: auto; right: calc(var(--u) * 8); clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.dz-pl.is-bare.is-on .dz-pl-b { animation: dz-neigh .4s var(--slap); }
+@keyframes dz-neigh { from { transform: scale(.3) rotate(-14deg); } 45% { transform: scale(1.08) rotate(5deg); } 70% { transform: rotate(-3deg); } }
+/* Лошадь говорит слева внизу, прямо под чатом: чат на это время приподнимается. */
+.dz-chat { transition: transform .18s; }
+.dz-game:has(.dz-pl.is-bare.is-on) .dz-chat { transform: translateY(calc(var(--u) * -56)); }
 /* Карточка смерти ложится по центру снизу: чат на это время уходит выше неё. */
 .dz-game:has(.dz-hud-live.is-dead) .dz-chat:not(.is-open) { width: calc(var(--u) * 262); }
 /* Под открытой таблицей счёта лента только мешает читать её шапку. */

@@ -23,7 +23,7 @@ export const lobby: Section = {
     s.cue('bell');
     s.say('hr', 'Здравствуйте! Ваше увольнение очень важно для нас. Стажёры! Проводите гостей… в окно.');
     s.mood('fight');
-    s.goal('Отбейся от стажёров', { hint: 'Левая кнопка мыши — огонь, 1–6 — оружие, R — перезарядка', icon: 'kill' });
+    s.goal('Отбейся от стажёров', { hint: 'Левая кнопка мыши — огонь, 1–7 — оружие, R — перезарядка', icon: 'kill' });
     const first = s.wave([{ kind: 'intern', at: DOORS, n: 4, how: 'door', yaw: -Math.PI / 2 }], { every: 1.8 });
     yield* first.cleared();
     s.mood('explore');

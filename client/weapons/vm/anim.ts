@@ -8,6 +8,10 @@ const E = new THREE.Euler(0, 0, 0, 'YXZ');
 /** Углы в градусах: тангаж (+ вверх), рысканье (+ влево), крен (+ против часовой). */
 export const setDeg = (q: THREE.Quaternion, pitch: number, yaw: number, roll: number) => q.setFromEuler(E.set(pitch * RAD, yaw * RAD, roll * RAD, 'YXZ'));
 
+export type P6 = readonly [number, number, number, number, number, number];
+/** Ключ заданной позы переводим в добавку к исходной: клип прибавляется к позе «у бедра». */
+export const rel = (hip: P6, keys: readonly (readonly number[])[]) => keys.map((k) => [k[0], ...hip.map((h, i) => k[i + 1] - h)]);
+
 /**
  * Дорожка чисел: ключи [t, x, y, z, тангаж, рысканье, крен]. Между ключами — монотонная кубика:
  * движение течёт через промежуточные позы, а одинаковые соседние ключи держат паузу без выбегов.
@@ -41,8 +45,8 @@ export class Track {
   }
 }
 
-/** К чему привязан ключ руки: камера, оружие, обычное место на оружии, подвижная деталь (part) или её штатное место (rest). */
-export type Hold = 'cam' | 'gun' | 'home' | `part:${string}` | `rest:${string}`;
+/** К чему привязан ключ руки: камера, оружие, оно же без движения клипа (base), обычное место на оружии, подвижная деталь (part) или её штатное место (rest). */
+export type Hold = 'cam' | 'gun' | 'base' | 'home' | `part:${string}` | `rest:${string}`;
 /** Как рука берёт предмет: место ладони и поворот кисти в системе предмета, поза до касания. Пальцы сомкнутся сами. */
 export interface Grab {
   p?: readonly [number, number, number]; r: readonly [number, number, number]; f: FingerPose;
@@ -51,6 +55,11 @@ export interface Grab {
   /** Только коснуться: в точке p — кончик указательного. */
   tip?: boolean;
   thumb?: readonly [number, number];
+  /**
+   * Погладить живое: пальцы ложатся не на одну деталь, а на всё оружие, каким оно бывает в эту долю перезарядки (−1 — в покое).
+   * Место и поворот — по-прежнему в системе детали, к которой привязан ключ.
+   */
+  live?: number;
 }
 /** Готовый хват под конкретную кисть: место кисти в предмете и предмета в кисти. */
 export interface Fit { pose: Pose; p: THREE.Vector3; q: THREE.Quaternion; op: THREE.Vector3; oq: THREE.Quaternion }
@@ -65,6 +74,8 @@ export interface HandKey {
   /** Выгиб пути к этому ключу, метры в системе камеры. */
   arc?: readonly [number, number, number];
 }
+/** Рука заходит не от бедра: сдвиг плеча и сторона локтя, до доли until клипа. */
+export interface Reach { shoulder: readonly [number, number, number]; pole: readonly [number, number, number]; until: number }
 export interface HandState { pos: THREE.Vector3; quat: THREE.Quaternion; fingers: Pose }
 export const handState = (): HandState => ({ pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fingers: POSES.rest });
 
@@ -113,13 +124,17 @@ export interface Clip {
   /** Секунды; для перезарядки и доставания ход приходит из симуляции. */
   dur?: number;
   gun?: Track; L?: HandTrack; R?: HandTrack;
+  /** Правая рука заходит со стороны. */
+  reachR?: Reach;
+  /** Локоть левой руки по точкам вида [x, y, z, насколько подчинён 0..1]: предплечье тянется к нему, даже если для этого чуть удлинится. */
+  elbowL?: Track;
   carry?: readonly Carry[];
   fade?: number;
   /** Все хваты клипа с предметом, к которому они относятся: подбираются заранее, при выборе героя. */
   grabs: readonly { grab: Grab; part?: string; item?: string }[];
 }
-export const clip = (o: { dur?: number; gun?: readonly (readonly number[])[]; L?: readonly HandKey[]; R?: readonly HandKey[]; carry?: readonly Carry[]; fade?: number }): Clip => ({
-  dur: o.dur, carry: o.carry, fade: o.fade,
+export const clip = (o: { dur?: number; gun?: readonly (readonly number[])[]; L?: readonly HandKey[]; R?: readonly HandKey[]; reachR?: Reach; elbowL?: readonly (readonly number[])[]; carry?: readonly Carry[]; fade?: number }): Clip => ({
+  dur: o.dur, carry: o.carry, fade: o.fade, reachR: o.reachR, elbowL: o.elbowL && new Track(o.elbowL),
   grabs: [...(o.carry ?? []).filter((c) => c.grab).map((c) => ({ grab: c.grab!, part: c.part, item: c.item })), ...[...(o.L ?? []), ...(o.R ?? [])].filter((k) => k.grab).map((k) => ({ grab: k.grab!, part: k.on.includes(':') ? k.on.slice(5) : undefined }))],
   gun: o.gun && new Track(o.gun), L: o.L && new HandTrack(o.L), R: o.R && new HandTrack(o.R),
 });

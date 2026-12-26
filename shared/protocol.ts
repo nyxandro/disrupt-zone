@@ -112,6 +112,8 @@ export interface ClientMessages {
 export interface JoinOptions {
   name: string;
   hero: number;
+  /** Из какой сборки страница (shared/build.ts); прикладывает Session. */
+  build?: string | null;
   /** Для создания комнаты. */
   title?: string;
   map?: string;

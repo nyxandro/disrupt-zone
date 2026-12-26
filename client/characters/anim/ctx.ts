@@ -21,6 +21,8 @@ export interface Ctx {
   gunW: number;
   /** Вытянутые пальцы по рукам [левая, правая]: указательный и большой (знак «L»), 0..1. */
   readonly point: [number, number]; readonly thumb: [number, number];
+  /** Раскрытая ладонь, 0..1: гладит. */
+  readonly open: [number, number];
   /** Рот поверх речи: смех, крик. */
   mouth: number;
   /** Выражение от слоёв тела; сильнейшее по приоритету решает персонаж. */
@@ -60,6 +62,16 @@ export function handOnPart(c: Ctx, side: 0 | 1, name: string, x: number, y: numb
   if (!part) throw new Error(`ANIM_PART_MISSING: у оружия ${c.f.weapon} нет детали «${name}»`);
   v.set(x, y, z).applyQuaternion(part.quaternion).add(part.position).multiplyScalar(gun.k).applyQuaternion(gun.q).add(gun.p);
   c.sk.goals[side].mix(v, w);
+}
+const qp = new THREE.Quaternion(), LAY = new THREE.Quaternion(), basis = new THREE.Matrix4(), bx = new THREE.Vector3(0, -1, 0), by = new THREE.Vector3(), bz = new THREE.Vector3();
+/**
+ * Левая ладонь плашмя на детали, у которой +Y — наружу от поверхности, −Z — вперёд: lay — на сколько радиан пальцы
+ * довёрнуты от «поперёк» к «назад», up — зазор до середины кисти.
+ */
+export function palmOnPart(c: Ctx, name: string, lay: number, up: number, w: number): void {
+  handOnPart(c, LEFT, name, 0, up, 0, w);
+  by.set(-Math.cos(lay), 0, -Math.sin(lay)); bz.crossVectors(bx, by); LAY.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
+  c.sk.goals[LEFT].orient(qp.copy(gun.q).multiply(gun.parts[name].quaternion).multiply(LAY), w);
 }
 /** Обе руки зеркально: x — наружу. */
 export function hands(c: Ctx, s: Space, x: number, y: number, z: number, w: number, ex: number, ey: number, ez: number): void {

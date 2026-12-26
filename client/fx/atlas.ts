@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FONT, INK, TAU, blobPath, hand, inked, packAtlas, radial, seeded, starPath, word, type AtlasOut, type G, type Sprite } from './draw';
 import { coffeeGlob, coffeeJet, coffeeSplat } from './coffeeArt';
 import { drawGenArt } from './genart';
+import { banStamp, shoeHot, shoeMask } from './shoeArt';
 
 const S = 128;
 const sq = (draw: (g: G, w: number, h: number) => void): Sprite => [S, S, draw];
@@ -179,6 +180,7 @@ const SPRITES = {
   // бред и комиксные выкрики
   wFact: say('ФАКТ!', '#ff4fa3'), wSource: say('источник: я', '#7b3ff2', 512), wSure: say('100% уверен', '#10a37f', 512), wAgi: say('AGI!!!', '#22d3ee'), wGreat: say('отличный вопрос!', '#ff6b35', 512), wYear: say('ГОСТ 2077', '#3d7bff'), wPizza: say('клей в пиццу', '#ff3b47', 512),
   wBah: say('БДЫЩ!', '#ff6b35', 384, -0.06), wKlac: say('КЛАЦ!', '#22d3ee', 384, 0.05), wHead: say('ПО ЧИПУ!', '#ff3b47', 448), wUvolen: say('УВОЛЕН', '#ff3b47', 448, -0.04), wPsss: say('ПС-С-С', '#ffd400', 384, 0.05), wRobot: say('Я НЕ РОБОТ', '#2f6fed', 512), wBul: say('БУЛЬК', '#3d9bff', 384), wPerf: say('RTX ON', '#7cff5b', 384),
+  shoe: shoeHot, shoeMask, wBan: say('БАН!', '#ff1a14', 384, -0.05), wBanHot: say('БАН!', '#ffc400', 384, 0.04), wIgogo: say('ИГО-ГО!', '#ff8a1c', 384, 0.05), wZaban: banStamp,
   gen: [512, 512, drawGenArt],
 } satisfies Record<string, Sprite>;
 

@@ -11,6 +11,7 @@ import type { ArmMaterial } from './armMat';
 import type { ArmPlan } from './heroArms';
 import { BONE, Digit, type HandPlan } from './shape';
 import { POSES, POSE_SIZE, THUMB, type Pose } from './poses';
+import type { Reach } from './anim';
 
 export const FORE = 0.33, UPPER = 0.32;
 /** Где в кисти проходит ось зажатой рукояти. */
@@ -67,6 +68,10 @@ export class Arm {
   loose = 0;
   /** Плечо отстаёт от поворота камеры, поэтому предплечье качается само по себе. */
   readonly drift = new THREE.Vector3();
+  /** Откуда заходит рука: сдвиг плеча и сторона, куда смотрит локоть. Обычно — от бедра, локтем вниз и наружу. */
+  private readonly from = new THREE.Vector3(); private readonly bow = new THREE.Vector3();
+  /** Точка, где клип держит локоть, и насколько он ей подчинён. */
+  private readonly pinned = new THREE.Vector3(); private pin = 0;
   rig!: HandRig;
   triangles = 0;
   private bones: THREE.Bone[] = []; private skin: THREE.SkinnedMesh | null = null;
@@ -76,6 +81,20 @@ export class Arm {
   constructor(left: boolean, private material: ArmMaterial) {
     this.side = left ? -1 : 1;
     if (left) this.shoulder.set(-0.2, -0.52, -0.16); else this.shoulder.set(0.28, -0.42, 0.07);
+    this.reach(null, 0, true);
+  }
+
+  /** Плавно увести плечо и локоть; null — обратно к бедру. */
+  reach(r: Reach | null, dt: number, now = false) {
+    const k = now ? 1 : 1 - Math.exp(-14 * dt);
+    if (r) { this.from.lerp(a.fromArray(r.shoulder), k); this.bow.lerp(b.fromArray(r.pole), k); } else { this.from.lerp(a.set(0, 0, 0), k); this.bow.lerp(b.set(0.3 * this.side, -1, -0.25), k); }
+  }
+
+  /** Плавно увести локоть в точку to = [x, y, z, доля]; null — отпустить на обычное место. */
+  hold(to: Float32Array | null, dt: number, now = false) {
+    // Уводим не медленнее, чем движется сама кисть, иначе локоть отстанет и мелькнёт в кадре.
+    if (to) { this.pinned.set(to[0], to[1], to[2]); this.pin = now ? to[3] : Math.min(to[3], this.pin + dt * 14); }
+    else if (now || (this.pin *= Math.exp(-20 * dt)) < 0.002) this.pin = 0;
   }
 
   dress(plan: ArmPlan, team: TeamId) {
@@ -108,16 +127,22 @@ export class Arm {
   snapFingers() { this.pose.set(this.target); }
 
   update(dt: number, t = 0) {
-    const [upper, fore, wrist, hand, bend] = this.bones, s = this.side;
+    const [upper, fore, wrist, hand, bend] = this.bones;
     hand.position.copy(this.pos); hand.quaternion.copy(this.quat);
-    // Локоть вниз и наружу; плечо подтягивается, если до цели не достать.
-    root.copy(this.shoulder).add(this.drift); dir.subVectors(this.pos, root);
+    // Локоть отходит, куда велено; плечо подтягивается, если до цели не достать.
+    root.copy(this.shoulder).add(this.drift).add(this.from); dir.subVectors(this.pos, root);
     const max = (FORE + UPPER) * 0.985; let d = dir.length();
     if (d > max) { this.tmpShoulder.copy(root).addScaledVector(dir, (d - max) / d); d = max; } else this.tmpShoulder.copy(root);
     d = Math.max(d, 0.08); dir.normalize();
     const x = (UPPER * UPPER - FORE * FORE + d * d) / (2 * d), h = Math.sqrt(Math.max(0, UPPER * UPPER - x * x));
-    pole.set(0.3 * s, -1, -0.25).addScaledVector(dir, -(0.3 * s * dir.x - dir.y - 0.25 * dir.z)).normalize();
+    pole.copy(this.bow).addScaledVector(dir, -this.bow.dot(dir)).normalize();
     elbow.copy(this.tmpShoulder).addScaledVector(dir, x).addScaledVector(pole, h);
+    fore.scale.z = 1;
+    if (this.pin) {
+      // Удержанный локоть бывает дальше длины предплечья: оно немного вытягивается, но короче своего не становится.
+      dir.copy(elbow).lerp(this.pinned, this.pin).sub(this.pos); const len = Math.max(FORE, dir.length());
+      elbow.copy(this.pos).addScaledVector(dir.normalize(), len); fore.scale.z = len / FORE;
+    }
     pole.set(0, 1, 0).applyQuaternion(this.quat);
     aim(fore, elbow, this.pos, pole); aim(upper, this.tmpShoulder, elbow, pole);
     wrist.position.copy(this.pos); wrist.quaternion.slerpQuaternions(fore.quaternion, hand.quaternion, 0.5);

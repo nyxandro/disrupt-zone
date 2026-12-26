@@ -1,9 +1,9 @@
 /** Как держат каждое оружие, как оно отдаёт, как его достают и разглядывают. */
-import { clip, type Clip, type HandKey } from './anim';
+import { clip, type Clip, type HandKey, type P6, rel } from './anim';
 import type { FingerPose } from './poses';
+import { DARIO, HORSE_CLIPS } from './horse';
 import { BOTTLE, home, POKE, RELOADS } from './reloads';
 
-type P6 = readonly [number, number, number, number, number, number];
 type V = readonly [number, number, number];
 
 /** Центр хвата, поворот кисти, поза до касания и место подушечки большого пальца на дальней стороне. */
@@ -20,12 +20,14 @@ export interface Kit {
   /** Вес: насколько лениво оружие догоняет камеру. */
   weight: number;
   draw: Clip; inspect: Clip; reload?: Clip;
+  /** На бегу кивает в такт шагам, градусы: скачет. */
+  gallop?: number;
+  /** Своя реакция на пустую обойму вместо обычной встряски. */
+  dry?: Clip;
 }
 
 const RIFLE = { p: [0.002, -0.02, 0.01], r: [-8, 14, 0], f: 'around', thumb: [0.026, -0.004] } as const;
 const VERT = { p: [0, -0.008, 0], r: [16, -34, 6], f: 'around', thumb: [0.022, -0.006] } as const;
-/** Ключ заданной позы переводим в добавку к исходной: клип прибавляется к позе «у бедра». */
-export const rel = (hip: P6, keys: readonly (readonly number[])[]) => keys.map((k) => [k[0], ...hip.map((h, i) => k[i + 1] - h)]);
 const GRIP_SHADE = [0, 0.03, 0.002, 0, -0.06, 0.02, 0.019] as const;
 const Z6 = [0, 0, 0, 0, 0, 0] as const;
 
@@ -103,5 +105,11 @@ export const KITS: readonly Kit[] = [
     inspect: clip({ dur: 3.6,
       gun: rel(KEYB, [[0, ...KEYB], [0.13, 0.25, -0.135, -0.52, 4, 88, 2], [0.5, 0.25, -0.14, -0.52, 2, 90, -2], [0.62, 0.25, -0.12, -0.5, 12, 86, 6], [0.72, 0.24, -0.15, -0.5, 30, 80, 60], [0.82, 0.24, -0.16, -0.48, 40, 50, 30], [1, ...KEYB]]),
       L: [home(0), { t: 0.13, on: 'gun', p: [-0.075, -0.02, -0.4], r: [60, -80, -60], f: 'claw' }, ...[0, 1, 2, 3, 4, 5].map((i): HandKey => ({ t: 0.18 + i * 0.055, on: 'gun', p: [i & 1 ? -0.075 : -0.055, 0.01 - (i % 3) * 0.02, -0.42 + i * 0.045], r: [60, -80, -60 + (i & 1) * 12], f: i & 1 ? 'claw' : 'ball' })), { t: 0.56, on: 'gun', p: [-0.1, 0, -0.2], r: [60, -80, -60], f: 'spread' }, home(0.75), home(1)] }),
+  },
+  { // 6 Дариолет: одной рукой, левая свободна и нужна для ласки. Клипы — в horse.ts
+    shade: [GRIP_SHADE],
+    hip: DARIO, sprint: [0.2, -0.29, -0.45, -8, 44, 14], left: { p: [-0.25, -0.295, -0.43], r: [4, -20, -42], f: 'rest', guard: true }, right: RIFLE, weight: 0.8,
+    kick: { back: 1.9, up: 1.3, pitch: 560, roll: 50, stiff: 260, damp: 19 }, gallop: 7,
+    ...HORSE_CLIPS,
   },
 ];

@@ -54,6 +54,8 @@ export class Holder {
   private readonly fore = new THREE.Vector3();
   private foreOn = 0;
   private lean = 0;
+  /** Сколько ещё докрутить на пальце, радианы. */
+  private spin = 0;
   /** Правая рука свободно качается вместе с оружием (бег с клавиатурой). */
   pump = 0;
 
@@ -148,6 +150,7 @@ export class Holder {
       fr[5] += h.flip * (1 - seg(d, 0.2, 0.85)); fr[3] += over; fr[2] -= over * 0.35;
       this.inHand.scale.multiplyScalar(this.shown === this.current ? Math.max(0.05, seg(this.sinceDraw, SWAP, SWAP + 0.09)) : 1 - 0.9 * this.sinceDraw / SWAP);
     }
+    this.spin = d < 1 && h.twirl ? -h.twirl * (1 - seg(d, 0.1, 0.78)) : 0;
     if (c.gunW > 0) for (let i = 0; i < 6; i++) fr[i] += (c.gunTo[i] - fr[i]) * c.gunW;
     if (this.old >= 0 && this.sinceDraw < 0.13) { const k = seg(this.sinceDraw, 0, 0.13); for (let i = 0; i < 6; i++) fr[i] = this.from[i] + (fr[i] - this.from[i]) * k; }
     for (let i = 0; i < 6; i++) this.last[i] = fr[i];
@@ -165,6 +168,8 @@ export class Holder {
     qb.copy(qa); if (h.grip === 'pistol') qb.multiply(PISTOL);
     if (keep > 0.01) g.orient(qb, keep);
     gun.q.copy(qa);
+    // Крутится само оружие, а не кисть: рука держит палец в скобе
+    if (this.spin) gun.q.multiply(quat(qb, this.spin, 0, 0));
   }
 
   /** Правая рука решена: оружие теперь там, где ладонь. Левая ложится на цевьё. release — насколько левая занята другим. */

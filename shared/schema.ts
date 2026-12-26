@@ -25,6 +25,7 @@ export const Score = schema({
 }, 'Score');
 export type Score = SchemaType<typeof Score>;
 
+/** Полей ровно 63 — больше схема не вмещает. Новому полю места нет: ищи свободные биты в spare или заводи вложенную схему, как Score. */
 export const Player = schema({
   // кто это
   id: t.string(),
@@ -41,7 +42,7 @@ export const Player = schema({
   alive: t.boolean().default(false), frozen: t.boolean().default(false),
   weapon: t.uint8().default(0),
   ammo0: t.uint8().default(WEAPONS[0].mag), ammo1: t.uint8().default(WEAPONS[1].mag), ammo2: t.uint8().default(WEAPONS[2].mag),
-  ammo3: t.uint8().default(WEAPONS[3].mag), ammo4: t.uint8().default(WEAPONS[4].mag),
+  ammo3: t.uint8().default(WEAPONS[3].mag), ammo4: t.uint8().default(WEAPONS[4].mag), ammo6: t.uint8().default(WEAPONS[6].mag),
   spare: t.uint32().default(FULL_SPARE),
   cdT: t.uint16().default(0), reloadT: t.uint16().default(0), drawT: t.uint8().default(0),
   swingT: t.uint8().default(0), heavy: t.boolean().default(false),

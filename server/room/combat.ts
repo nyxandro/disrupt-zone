@@ -2,7 +2,7 @@ import { CAPTCHA_BLIND, PEE, PLAYER, TICK_MS, TILT_TICKS, sec } from '../../shar
 import { killLine, tauntLine } from '../../shared/phrases';
 import type { FxEvent, ShotHit, V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
-import { lookDir, spreadDir } from '../../shared/sim/math';
+import { clamp, lookDir, spreadDir } from '../../shared/sim/math';
 import { CAPTCHA_RADIUS, launch, stepProjectile, type Projectile, type ProjectileKind } from '../../shared/sim/projectile';
 import { eyeHeight, type SimEvent } from '../../shared/sim/step';
 import { rayPlayer } from '../../shared/sim/world';
@@ -137,6 +137,7 @@ export class Combat {
   /** Насколько слабее попадание на расстоянии t. */
   private falloff(w: WeaponDef, t: number): number {
     if (w.id === W.HALLU) return Math.max(0.3, 1 - Math.max(0, t - 7) / 22);
+    if (w.far) { const { from, to, damage } = w.far; return 1 - (1 - damage / w.damage) * clamp((t - from) / (to - from), 0, 1); }
     // Пулемёт вдали слабее: на той дистанции хозяйка — рельса.
     return w.id === W.TOKEN ? 1 - Math.min(0.3, Math.max(0, t - 15) / 50) : 1;
   }

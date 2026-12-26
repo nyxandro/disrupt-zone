@@ -38,7 +38,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
         else if (h.what === 'world') { fx.impact(e.w, h.p, h.n); }
       }
       const last = e.hits.at(-1);
-      if (last?.what === 'world') audio.play('impactWall', { at: last.p, vol: 0.4 });
+      if (last?.what === 'world') a.knock(e.w, from, last.p, 0.4);
       return;
     }
     case 'swing':
@@ -158,7 +158,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
     }
     case 'jump': if (e.id !== me) { a.avatars.get(e.id)?.view.play({ k: 'jump' }); audio.play('jump', { at: a.where(e.id), vol: 0.35 }); } return;
     case 'land': if (e.id !== me) { a.avatars.get(e.id)?.view.play({ k: 'land', speed: e.speed }); audio.play('land', { at: a.where(e.id), vol: 0.5 }); } return;
-    case 'reload': if (e.id !== me) audio.play('reloadStart', { at: a.where(e.id), vol: 0.5 }); return;
+    case 'reload': if (e.id !== me && e.w !== W.DARIOLET) audio.play('reloadStart', { at: a.where(e.id), vol: 0.5 }); return;
     case 'taunt': a.speak(e.id, e.line); a.tauntSound(e.id, e.taunt); return;
     case 'pickup': {
       const p = a.session.state.pickups[e.i];

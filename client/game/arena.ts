@@ -10,12 +10,14 @@ import { rayPlayer } from '../../shared/sim/world';
 import { W, WEAPONS } from '../../shared/weapons';
 import type { HudFrame, PlayerRow, SoundId, ViewModelFrame } from '../contracts';
 import { CLAPS } from '../characters/anim/dances';
+import { shoeTime } from '../fx/horseshoe';
 import { LIQUIDS } from '../fx/streams';
 import { Spring, damp } from '../gfx/kit';
 import type { Session } from '../net/session';
 import { buildProjectileModel } from '../weapons/models';
 import type { Parts } from './parts';
 import { Avatar, drawProgress, reloadProgress, type Pose } from './players';
+import { HorseTalk } from './horse';
 import { Projectiles } from './projectiles';
 import { StoryLayer } from '../story/layer';
 import type { PropStage } from '../net/sync';
@@ -36,6 +38,7 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 export class Arena {
   readonly avatars = new Map<string, Avatar>();
   readonly projectiles: Projectiles;
+  private readonly horse = new HorseTalk(this);
   /** Всё, чего нет в дедматче; в нём — null. */
   readonly story: StoryLayer | null;
   /** Глаза игрока в мире. */
@@ -128,6 +131,7 @@ export class Arena {
     this.avatars.get(id)?.dispose(this.parts.physics);
     this.avatars.delete(id);
     this.plates.delete(id);
+    this.horse.forget(id);
     this.story?.removePlayer(id);
     this.parts.ui.removeNameplate(id);
   }
@@ -139,15 +143,17 @@ export class Arena {
     if (!p) return;
     const s = this.parts.audio.say(line, p.hero as HeroId, id === this.session.id ? undefined : this.where(id));
     this.avatars.get(id)?.view.play({ k: 'talk', seconds: s });
-    if (id !== this.session.id) this.parts.ui.bubble(id, line, p.team, Math.max(2.2, s));
+    if (id !== this.session.id) this.bubble(id, line, p.team, Math.max(2.2, s));
   }
 
   onChat(m: ChatMsg) {
     this.parts.ui.chat(m);
     if (m.system) return;
     this.parts.audio.play('chat', { vol: 0.4 });
-    if (m.id !== this.session.id) this.parts.ui.bubble(m.id, m.text, m.team, 3.5);
+    if (m.id !== this.session.id) this.bubble(m.id, m.text, m.team, 3.5);
   }
+  /** Собственные слова игрока над его головой. */
+  private bubble(id: string, text: string, team: number, seconds: number) { this.horse.hush(id, seconds); this.parts.ui.bubble(id, text, team, seconds); }
 
   taunt(id: number) { this.tauntQueued = id; }
 
@@ -157,6 +163,11 @@ export class Arena {
     const pitch = voicePitch(this.session.state.players.get(id)?.hero);
     if (taunt === 7) for (const s of CLAPS) this.after(s, () => this.parts.audio.play('clap', { at }));
     else this.parts.audio.play(taunt === 8 ? 'sad' : 'laugh', { at, vol: 0.6, pitch });
+  }
+  /** Стук пули о стену. Подкова летит на глазах, поэтому и стучит, когда долетит. */
+  knock(weapon: number, from: THREE.Vector3, at: V3, vol: number) {
+    const play = () => this.parts.audio.play('impactWall', { at, vol });
+    if (weapon === W.DARIOLET) this.after(shoeTime(from.distanceTo(v2.set(...at))), play); else play();
   }
   /** reach — на каком расстоянии тряска сходит на нет, м. */
   shake(p: V3, k: number, reach = 16) { this.shakeK = Math.min(1, this.shakeK + k * Math.max(0, 1 - Math.hypot(p[0] - this.eye.x, p[1] - this.eye.y, p[2] - this.eye.z) / reach)); }
@@ -201,7 +212,7 @@ export class Arena {
           if (mob) { end = mob.t; body = true; }
           const p: V3 = [ex + d.x * end, ey + d.y * end, ez + d.z * end];
           fx.tracer(e.w, v1, v3.set(p[0], p[1], p[2]));
-          if (wall && !body) { fx.impact(e.w, p, [wall.nx, wall.ny, wall.nz]); if (i === 0) audio.play('impactWall', { at: p, vol: 0.35 }); }
+          if (wall && !body) { fx.impact(e.w, p, [wall.nx, wall.ny, wall.nz]); if (i === 0) this.knock(e.w, v1, p, 0.35); }
         }
         return;
       }
@@ -216,8 +227,9 @@ export class Arena {
         this.shakeK = Math.min(1, this.shakeK + (e.heavy ? 0.5 : 0.2));
       } return;
       case 'dry': vm.play({ k: 'dry' }); audio.play('dry'); return;
-      case 'reload': audio.play('reloadStart', { vol: 0.7 }); return;
-      case 'reloaded': audio.play('reloadEnd', { vol: 0.7 }); return;
+      // Лошадь заряжают лаской: железом не клацает, голос подаёт сама (horse.ts).
+      case 'reload': if (e.w !== W.DARIOLET) audio.play('reloadStart', { vol: 0.7 }); return;
+      case 'reloaded': if (e.w !== W.DARIOLET) audio.play('reloadEnd', { vol: 0.7 }); return;
       case 'draw': audio.play('draw', { vol: 0.5 }); input.slot = e.w; return;
       case 'throw':
         vm.play({ k: 'throw', what: e.what }); audio.play('throw');
@@ -278,6 +290,7 @@ export class Arena {
         if (src.weapon === W.COOLER) this.water(a, own, dt);
         else if (src.weapon === W.TOKEN) audio.loop('token', p.id, { at: own ? undefined : [o.x, o.y + 1.3, o.z], vol: 0.5 });
       }
+      this.horse.follow(a, src, own);
       if (!own) this.nameplate(a);
     }
     story?.update(dt);
@@ -433,6 +446,7 @@ export class Arena {
     if (renderer.frontCamera.fov !== renderer.camera.fov) { renderer.frontCamera.fov = renderer.camera.fov; renderer.frontCamera.updateProjectionMatrix(); }
     renderer.frontCamera.updateMatrixWorld();
     if (inHands) vm.update(dt, this.t, f);
+    this.horse.hold(inHands);
   }
 
   /** Ники: своих видно всегда, чужих — только в прямой видимости. */
@@ -528,7 +542,7 @@ export class Arena {
 
   dispose() {
     const { fx, physics, screen, ui, vm, world, worldView, renderer, input } = this.parts;
-    this.story?.dispose();
+    this.story?.dispose(); this.horse.dispose();
     for (const id of [...this.avatars.keys()]) this.removePlayer(id);
     this.projectiles.clear();
     fx.clear(); physics.clear(); screen.clear();

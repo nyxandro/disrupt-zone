@@ -9,6 +9,7 @@ import { MOB, mobPoint, nearMob, rayMob, type HitPart } from '../../../shared/st
 import { TAUNTS } from '../../../shared/taunts';
 import { W, WEAPONS } from '../../../shared/weapons';
 import { Aim, arcClear, flightTime, peePitch, pitchTo, throwPitch, yawTo } from '../../bots/aim';
+import { braced, settled } from '../../bots/arsenal';
 import { chance, rint, type Skill } from '../../bots/skill';
 import type { MobBody } from '../api';
 import type { Mobs } from '../host';
@@ -31,9 +32,9 @@ export interface Foe {
 /** Кого убирать первым: начальник бодрит остальных, спамер слепит, тролль бьёт издалека. */
 const URGENT: Record<string, number> = { chief: 1.3, troll: 1.2, spammer: 0.9, turret: 0.5, drone: 0.4, top: 0.3 };
 /** Дальности: [начало, полная сила с, полная сила до, конец]. */
-const REACH: readonly (readonly [number, number, number, number])[] = [[0, 2.5, 22, 60], [-1, 0, 6.5, 15], [6, 14, 80, 180], [6.2, 8, 24, 42], [0, 1.5, 8, 11.5], [-1, 0, 2.3, 4]];
+const REACH: readonly (readonly [number, number, number, number])[] = [[0, 2.5, 22, 60], [-1, 0, 6.5, 15], [6, 14, 80, 180], [6.2, 8, 24, 42], [0, 1.5, 8, 11.5], [-1, 0, 2.3, 4], [1.5, 5, 18, 36]];
 /** Какую дистанцию держать с этим оружием. */
-const KEEP: readonly (readonly [number, number])[] = [[6, 17], [2.2, 5.5], [12, 40], [8.5, 20], [3, 7.5], [0, 1.1]];
+const KEEP: readonly (readonly [number, number])[] = [[6, 17], [2.2, 5.5], [12, 40], [8.5, 20], [3, 7.5], [0, 1.1], [5, 18]];
 const SCAN = 6;
 /** Ближе этого базука калечит и хозяина. */
 const ROCKET_SAFE = 5.9;
@@ -178,6 +179,8 @@ export class Gunner {
         case W.RAIL: v *= tough ? 0.95 : s.hp > 60 ? 0.7 : 0.25; break;
         case W.DIFFUSER: v *= 0.25 + near * 0.35 + (f.shield ? 0.9 : 0) + (tough ? 0.5 : 0) + (armored ? 0.35 : 0); break;
         case W.COOLER: v *= electric && !stunned ? 1.25 : 0.3; break;
+        // Семь тяжёлых пуль — на крепкую цель; мелочь дешевле выкосить очередью.
+        case W.DARIOLET: v *= armored && f.mult <= 1 ? 0.5 : tough ? 0.95 : s.hp > 45 ? 0.85 : 0.5; break;
         // Пластиком с размаху щит ломается с одного удара, мелочь под ногами давим им же.
         case W.KEYBOARD: v *= f.shield ? 1.1 : s.hp < 60 && this.crowd < 4 ? 0.75 : def.boss ? 0.15 : 0.4; break;
       }
@@ -197,8 +200,8 @@ export class Gunner {
   /** Что нести, пока тихо: сперва то, что пора дозарядить. */
   rest(self: Player): void {
     if (self.reloadT > 0) return;
-    for (const w of [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER]) if (getSpare(self, w) > 0 && getAmmo(self, w) < WEAPONS[w].mag * (w === self.weapon ? 0.75 : 0.4)) { this.slot = w; return; }
-    this.slot = hasRounds(self, W.TOKEN) ? W.TOKEN : hasRounds(self, W.HALLU) ? W.HALLU : hasRounds(self, W.RAIL) ? W.RAIL : W.KEYBOARD;
+    for (const w of [W.TOKEN, W.HALLU, W.RAIL, W.DARIOLET, W.DIFFUSER]) if (getSpare(self, w) > 0 && getAmmo(self, w) < WEAPONS[w].mag * (w === self.weapon ? 0.75 : 0.4)) { this.slot = w; return; }
+    this.slot = hasRounds(self, W.TOKEN) ? W.TOKEN : hasRounds(self, W.HALLU) ? W.HALLU : hasRounds(self, W.DARIOLET) ? W.DARIOLET : hasRounds(self, W.RAIL) ? W.RAIL : W.KEYBOARD;
   }
 
   // ───────────── ход боя ─────────────
@@ -286,12 +289,13 @@ export class Gunner {
       this.strafeUntil = t + rint(20, 56);
       if (!f.shield && chance(0.65)) this.strafe = -this.strafe;
       this.strafing = chance(melee ? 0.2 : this.skill.strafe);
-      this.hop = !melee && this.slot !== W.RAIL && chance(this.skill.hop * 0.6);
+      this.hop = !melee && this.slot !== W.RAIL && this.slot !== W.DARIOLET && chance(this.skill.hop * 0.6);
     }
     const appr = t < this.flashUntil ? (f.gap < 10 ? -1 : 0) : f.gap > far ? 1 : f.gap < near ? -1 : 0;
     // Щит: обходим по кругу, не меняя стороны, пока не увидим бок.
     const round = f.shield && !melee;
     if (this.slot === W.RAIL && f.gap > 9 && self.cdT < 16 && self.reloadT === 0 && appr >= 0 && f.seen && !round) return;
+    if (this.slot === W.DARIOLET && f.gap > 4 && braced(self) && appr >= 0 && f.seen && !round) return;
     let mx = ax * appr, mz = az * appr;
     if (this.strafing || round) { const k = round ? 1.6 : 1; mx += -az * this.strafe * k; mz += ax * this.strafe * k; }
     const l = Math.hypot(mx, mz);
@@ -339,6 +343,7 @@ export class Gunner {
       case W.HALLU: if (f.gap > 14) return; tol = Math.max(0.06, f.size * 1.2 / d); break;
       case W.DIFFUSER: if (f.gap < ROCKET_SAFE || !this.muzzle(self)) return; tol = Math.max(0.05, f.size * 0.6 / d); break;
       case W.COOLER: tol = Math.max(0.08, f.size * 1.4 / d); break;
+      case W.DARIOLET: if (!settled(self, d, f.size * 1.3)) return; tol = Math.max(0.018, f.size * 0.8 / d); break;
       case W.TOKEN:
         if (d > 24) this.keys |= BTN.ALT;
         if (self.shots !== this.lastShots) { this.lastShots = self.shots; this.burst++; }

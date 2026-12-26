@@ -1,8 +1,8 @@
 /** Удары клавиатурой. Время в секундах: момент контакта совпадает с тиком удара из shared/weapons. */
 import { TICK_RATE } from '../../../shared/config';
 import { W, WEAPONS } from '../../../shared/weapons';
-import { clip, type Clip, type Grab, type HandKey } from './anim';
-import { KEYB, rel } from './kits';
+import { clip, type Clip, type Grab, type HandKey, rel } from './anim';
+import { KEYB } from './kits';
 
 const home = (t: number): HandKey => ({ t, on: 'home' });
 

@@ -1,5 +1,6 @@
 /** Общее для дедматча и прохождения: вход людей, их нажатия, чат, рассылка событий и состояния. Правила — у наследников. */
 import { Room, ServerError, matchMaker, type Client, type RewindView, type StepContext } from '@colyseus/core';
+import { BUILD } from '../../shared/build';
 import { MAX_CHAT_LEN, MAX_NAME_LEN, MAX_REWIND_MS, MAX_ROOMS, ROOM_NAME, STORY_ROOM, TICK_RATE } from '../../shared/config';
 import { HEROES } from '../../shared/heroes';
 import type { MapDef } from '../../shared/maps/types';
@@ -71,6 +72,7 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
   // ───────────── люди ─────────────
 
   onAuth(_client: Client, o: JoinOptions) {
+    if (BUILD && o?.build !== BUILD) throw new ServerError(400, 'GAME_OUTDATED: Вышла новая версия игры. Обнови страницу.');
     if (clean(o?.name, MAX_NAME_LEN).length < 2) throw new ServerError(400, 'NAME_TOO_SHORT: Нужен ник хотя бы из двух букв.');
     if (!isHero(o.hero)) throw new ServerError(400, 'HERO_UNKNOWN: Выбери героя из списка.');
     return true;

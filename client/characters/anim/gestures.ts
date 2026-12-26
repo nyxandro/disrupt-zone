@@ -20,6 +20,9 @@ const lower = (c: Ctx, w: number) => {
   if (c.f.weapon === 5) gunPose(c, 0.33, -0.5, -0.08, -0.6, -0.15, 0.1, w); else gunPose(c, 0.24, -0.38, -0.16, -0.7, 0.35, 0.15, w);
 };
 
+/** Ноги вместе с телом отрываются от пола. */
+const lift = (c: Ctx, h: number) => { const { p } = c; p[C.hy] += h; p[C.ly] += h; p[C.ry] += h; p[C.lp] -= h * 4; p[C.rp] -= h * 4; };
+
 export const COMMON: readonly Gesture[] = [
   { // Чешет зад: вдумчиво, с чувством
     name: 'scratch', dur: 2.4, fade: 0.35, face: 'smug',
@@ -104,10 +107,16 @@ export const GUN_GESTURES: readonly (readonly Gesture[])[] = [
     body(c, t, w) { const { p } = c, k = plateau(t, 0.4, 0.55, 2, 2.2), ent = hump(t, 2.05, 2.35); gunPose(c, 0.22, -0.27, -0.27, 0.05, 1.35, -1.45, w); p[C.gy] -= (0.006 * abs(sin(t * 24)) * k + 0.03 * ent) * w; p[C.look] -= 0.9 * w; p[C.dp] -= 0.42 * w; p[C.dw] += 0.12 * sin(t * 6) * k * w; p[C.cp] -= 0.12 * w; p[C.dp] += 0.3 * plateau(t, 2.3, 2.45, 2.6, 2.75) * w; },
     hands(c, t, w) { const k = plateau(t, 0.4, 0.55, 2, 2.2), up = abs(sin(t * 12)) * k + 1.4 * (1 - k) * (1 - hump(t, 2.05, 2.35)); hand(c, LEFT, 'gun', -0.09 - 0.05 * up, 0.04 * sin(t * 7), -0.3 + 0.12 * sin(t * 4.3), w).aimElbow(-0.95, -0.1, 0.2, w).wrist(-0.2, 0.3, 0, 0, w); },
   }],
+  [{ // Лошадь нашёптывает на ухо. Он кивает
+    name: 'whisper', dur: 3.2, fade: 0.35, face: 'smug',
+    body(c, t, w) { const { p } = c, near = plateau(t, 0.4, 0.75, 2.5, 2.85), nod = plateau(t, 1.5, 1.6, 2.3, 2.45) * sin(t * 13), psst = near * sin(t * 21) * plateau(t, 0.8, 0.9, 1.4, 1.5); gunPose(c, 0.53 + 0.04 * (1 - near), 0.12, -0.13, 0.1, 1.8, -0.05, w); p[C.gr] += 0.05 * psst * w; p[C.gp] += 0.05 * psst * w; p[C.look] -= 0.7 * w; p[C.dr] -= 0.24 * near * w; p[C.dw] -= 0.1 * near * w; p[C.dp] += (0.05 + 0.13 * nod) * w; p[C.cr] -= 0.09 * near * w; p[C.hx] += 0.03 * w; },
+    hands(c, _t, w) { hand(c, LEFT, 'hips', -c.m.waist - 0.04, 0.07, 0.02, w).aimElbow(-1, 0, 0.5, w).wrist(-0.9, 0.5, 0, 0, w); },
+  }, { // Скачет верхом на пистолете
+    name: 'ride', dur: 2.6, fade: 0.25, face: 'laugh',
+    body(c, t, w) { const { p } = c, u = t * 2.9, k = u % 1, h = Math.max(0, sin(k * PI * 1.3 - 0.3)), dn = 1 - Math.min(1, h * 3); lift(c, 0.09 * h * w); p[C.hy] -= 0.09 * dn * w; p[C.lx] -= 0.05 * w; p[C.rx] += 0.05 * w; p[C.lk] += 0.35 * w; p[C.rk] += 0.35 * w; p[C.sq] += (0.03 - 0.06 * dn) * w; gunPose(c, 0.03, -0.36, -(c.m.chestFront + 0.2), 0.3, 0, 0, w); p[C.gp] += (0.25 * h - 0.2 * dn) * w; p[C.gy] += 0.03 * h * w; p[C.sp] -= 0.1 * w; p[C.cp] -= (0.08 + 0.06 * dn) * w; p[C.dp] += 0.12 * w; c.mouth = Math.max(c.mouth, 0.5 * h * w); },
+    hands(c, t, w) { const a = t * 15; hand(c, LEFT, 'chest', -0.3 + 0.08 * cos(a), 0.36 + 0.05 * sin(a), 0.02, w).aimElbow(-1, 0.1, 0.1, w).wrist(0, 0.4 * sin(a), 0, 0.4 * cos(a), w); },
+  }],
 ];
-
-/** Ноги вместе с телом отрываются от пола. */
-const lift = (c: Ctx, h: number) => { const { p } = c; p[C.hy] += h; p[C.ly] += h; p[C.ry] += h; p[C.lp] -= h * 4; p[C.rp] -= h * 4; };
 
 export const WARM: readonly Gesture[] = [
   { // Прыжочки боксёра, руки болтаются

@@ -9,6 +9,7 @@ import { railGun } from './models/rail';
 import { diffuserGun } from './models/diffuser';
 import { coolerGun } from './models/cooler';
 import { keyboard } from './models/melee';
+import { darioletGun } from './models/dariolet';
 import { buildFlying } from './models/projectiles';
 
 function make(weapon: number, team: TeamId, fp: boolean): WeaponModel {
@@ -19,6 +20,7 @@ function make(weapon: number, team: TeamId, fp: boolean): WeaponModel {
     case W.DIFFUSER: return diffuserGun(team, fp);
     case W.COOLER: return coolerGun(team, fp);
     case W.KEYBOARD: return keyboard(team, fp);
+    case W.DARIOLET: return darioletGun(team, fp);
     default: throw new Error(`WEAPON_MODEL_UNKNOWN: нет модели оружия с номером ${weapon}`);
   }
 }

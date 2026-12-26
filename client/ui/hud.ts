@@ -1,6 +1,6 @@
 /** Приборы боя: счёт, здоровье, пузырь, патроны, откаты, состояния. Вызывается каждый кадр, DOM трогает по делу. */
 import { CAPTCHA_CD, MUG_CD, PEE, PLAYER, TEAMS, TEAM_SIZE, TICK_RATE } from '../../shared/config';
-import { WEAPONS } from '../../shared/weapons';
+import { W, WEAPONS } from '../../shared/weapons';
 import type { HudFrame } from '../contracts';
 import type { Ctx } from './context';
 import { clock, Flag, h, Live, markup, Mover } from './dom';
@@ -92,7 +92,7 @@ export function createHud(ctx: Ctx) {
   const ammo = new Live(h('b', 'dz-ammo-n')), mag = new Live(h('span', 'dz-ammo-m')), wName = new Live(h('span', 'dz-ammo-w')), wDesc = new Live(h('span', 'dz-ammo-d'));
   const rlText = new Live(h('span', 'dz-rl-t')), rlBar = h('i');
   const rl = h('div', 'dz-rl', rlText.el, h('div', 'dz-rl-b', rlBar));
-  const ammoBox = h('div', 'dz-ammo', h('div', 'dz-ammo-r', ammo.el, mag.el), wName.el, wDesc.el, h('span', 'dz-ammo-x', 'Пусто. Бери другое: 1–6'), rl);
+  const ammoBox = h('div', 'dz-ammo', h('div', 'dz-ammo-r', ammo.el, mag.el), wName.el, wDesc.el, h('span', 'dz-ammo-x', 'Пусто. Бери другое: 1–7'), rl);
   const rlOn = new Flag(ammoBox, 'is-rl'), dry = new Flag(ammoBox, 'is-dry'), melee = new Flag(ammoBox, 'is-melee'), told = new Flag(ammoBox, 'is-told'), empty = new Flag(ammoBox, 'is-empty');
   /** Шутку про оружие показываем первые два раза, дальше она мешала бы. */
   const jokes = new Map<number, number>();
@@ -100,6 +100,8 @@ export function createHud(ctx: Ctx) {
   const rlMove = new Mover(rlBar, 0.01, (v) => `scaleX(${v})`);
   const mug = cooldown('G', weaponIcon(21), 'Кружка', MUG_CD / TICK_RATE), cap = cooldown('Q', weaponIcon(22), 'Капча', CAPTCHA_CD / TICK_RATE);
   let weapon = -1;
+  /** Что говорит лошадь, пока её гладят: вместо строки «перезаряжаю». */
+  let words = '';
 
   // Ожидание и отсчёт.
   const wTitle = new Live(h('h2', 'dz-h2')), wText = new Live(h('p')), wHost = new Live(h('p', 'dz-wait-host'));
@@ -138,6 +140,7 @@ export function createHud(ctx: Ctx) {
 
   return {
     el,
+    horse(line: string) { words = line; },
     update(f: HudFrame, now: number) {
       sight.update(f); scope.update(f);
       zoomed.set(f.alive && f.zoom && f.weapon === 2);
@@ -190,7 +193,7 @@ export function createHud(ctx: Ctx) {
       empty.set(none);
       const reloading = f.reload >= 0 && w.reloadText !== '';
       rlOn.set(reloading);
-      if (reloading) { rlText.set(w.reloadText); rlMove.set(Math.min(1, f.reload)); }
+      if (reloading) { rlText.set(weapon === W.DARIOLET ? words : w.reloadText); rlMove.set(Math.min(1, f.reload)); }
       mug.set(f.mugCd); cap.set(f.captchaCd);
 
       waiting(f);

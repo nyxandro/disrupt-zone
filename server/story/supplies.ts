@@ -3,7 +3,7 @@ import { JET, PICKUP_PLACES, sec } from '../../shared/config';
 import type { PickupKind } from '../../shared/maps/types';
 import type { V3 } from '../../shared/protocol';
 import { Pickup, type Player } from '../../shared/schema';
-import { GEAR, getSpare } from '../../shared/sim/step';
+import { fillGuns, GEAR, getSpare, setSpare } from '../../shared/sim/step';
 import { W, WEAPONS } from '../../shared/weapons';
 import { eat, touches } from '../room/pickups';
 import type { Crew } from './crew';
@@ -20,11 +20,12 @@ const HIDE_AFTER = sec(1);
 const HIDDEN = -1000;
 /** Пол настолько ниже отряда — уже не пол, а дно: за добычей туда не полезут. */
 const DEEP = 5;
-/** Запас прохождения, обойм сверх той, что в стволе; коробка даёт нашедшему две, товарищам по одной. */
+/** Запас прохождения, обойм сверх той, что в стволе, но не меньше того, с чем появляются; коробка даёт нашедшему две, товарищам по одной. */
 const SPARE_MAGS = 4;
 const BOX_MAGS = 2;
 const SHARED_MAGS = 1;
-const GUNS = [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER] as const;
+const GUNS = [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER, W.DARIOLET] as const;
+const most = (w: number) => Math.max(SPARE_MAGS, WEAPONS[w].mags - 1) * WEAPONS[w].mag;
 
 export class Supplies {
   /** Тик, когда припас карты вернётся; добыча — когда пропадёт, а уже забранная — когда спрячется. */
@@ -107,7 +108,7 @@ export class Supplies {
 /** Добавить обойм ко всем стволам, у кулера — долить бак. false — и так под завязку. */
 function load(p: Player, mags: number): boolean {
   const before = p.spare, water = p.ammo4;
-  p.spare = GUNS.reduce<number>((sum, w) => sum + Math.min(SPARE_MAGS * WEAPONS[w].mag, getSpare(p, w) + mags * WEAPONS[w].mag) * 256 ** w, 0);
+  for (const w of GUNS) setSpare(p, w, Math.min(most(w), getSpare(p, w) + mags * WEAPONS[w].mag));
   p.ammo4 = Math.min(WEAPONS[W.COOLER].mag, water + (WEAPONS[W.COOLER].mag * mags) / BOX_MAGS);
   return p.spare !== before || p.ammo4 !== water;
 }
@@ -116,7 +117,7 @@ function load(p: Player, mags: number): boolean {
 export function lootFor(squad: readonly Player[], hp: number, rnd: number): PickupKind {
   const n = squad.length || 1;
   const hurt = squad.reduce((s, p) => s + 1 - p.hp / 100, 0) / n;
-  const dry = 1 - squad.reduce((s, p) => s + GUNS.reduce<number>((t, w) => t + getSpare(p, w) / (SPARE_MAGS * WEAPONS[w].mag), 0) / GUNS.length, 0) / n;
+  const dry = 1 - squad.reduce((s, p) => s + GUNS.reduce<number>((t, w) => t + getSpare(p, w) / most(w), 0) / GUNS.length, 0) / n;
   const bag: [PickupKind, number][] = [['ammo', 0.25 + dry * 2], [hp >= 300 ? 'shawarma' : 'doshik', 0.15 + hurt * 2], ['coffee', 0.15], ['energy', 0.15]];
   let at = rnd * bag.reduce((s, [, w]) => s + w, 0);
   for (const [kind, w] of bag) if ((at -= w) <= 0) return kind;
@@ -126,7 +127,6 @@ export function lootFor(squad: readonly Player[], hp: number, rnd: number): Pick
 /** Здоровье и патроны до полного. */
 export function refill(h: StoryHost, p: Player): void {
   h.combat.heal(p, 100);
-  p.ammo0 = WEAPONS[0].mag; p.ammo1 = WEAPONS[1].mag; p.ammo2 = WEAPONS[2].mag; p.ammo3 = WEAPONS[3].mag; p.ammo4 = WEAPONS[4].mag;
-  p.reloadT = 0;
-  load(p, SPARE_MAGS);
+  fillGuns(p); p.reloadT = 0;
+  for (const w of GUNS) setSpare(p, w, most(w));
 }

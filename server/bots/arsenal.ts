@@ -1,5 +1,5 @@
 import type { Player } from '../../shared/schema';
-import { getAmmo, getSpare, hasRounds } from '../../shared/sim/step';
+import { currentSpread, getAmmo, getSpare, hasRounds } from '../../shared/sim/step';
 import { W, WEAPONS } from '../../shared/weapons';
 import { CRAZE_PEE, type Persona, type Skill } from './skill';
 
@@ -11,15 +11,21 @@ const USE: readonly (readonly [number, number, number, number, number])[] = [
   [5.5, 8, 20, 34, 0.82],
   [1, 2.5, 7.5, 12, 0.64],
   [-1, 0, 2.2, 4.6, 0.95],
+  [1.5, 5, 18, 34, 0.9],
 ];
 
 /** Дистанция, которую бот старается держать с этим оружием: [ближе — отходить, дальше — подходить]. */
-export const KEEP: readonly (readonly [number, number])[] = [[6, 19], [1.5, 5], [13, 45], [8.5, 19], [2.6, 7], [0, 0.9]];
+export const KEEP: readonly (readonly [number, number])[] = [[6, 19], [1.5, 5], [13, 45], [8.5, 19], [2.6, 7], [0, 0.9], [5, 18]];
 
 const fit = (w: number, d: number) => {
   const [a, b, c, e] = USE[w];
   return d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d > c ? (e - d) / (e - c) : 1;
 };
+
+/** Дариолет мажет на ходу: шаг вбок сразу после выстрела, а к следующему пора замереть. */
+export const braced = (p: Player) => p.reloadT === 0 && p.cdT < 8 && p.bloom < 0.05;
+/** Разброс Дариолета сжался до цели такой полуширины: вдали между выстрелами выходит пауза. Осмеянный палит не глядя. */
+export const settled = (p: Player, d: number, half: number) => p.tiltT > 0 || currentSpread(p) < Math.max(0.02, half / d);
 
 export interface FightView { dist: number; back: boolean; weak: boolean; grounded: boolean; blind: boolean; glass: boolean; above: boolean }
 
@@ -55,7 +61,7 @@ export function pickWeapon(self: Player, v: FightView, k: Skill, who: Persona): 
 /** С чем ходить, пока врагов не видно: сперва то, что пора дозарядить, потом любимое. */
 export function carryWeapon(self: Player, who: Persona, rush: boolean): number {
   if (self.reloadT > 0) return self.weapon;
-  for (const w of [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER, W.COOLER]) {
+  for (const w of [W.TOKEN, W.HALLU, W.RAIL, W.DARIOLET, W.DIFFUSER, W.COOLER]) {
     if (getSpare(self, w) > 0 && getAmmo(self, w) < WEAPONS[w].mag * (w === self.weapon ? 0.7 : 0.4)) return w;
   }
   if (who.craze === CRAZE_PEE) return W.HALLU;
@@ -63,7 +69,7 @@ export function carryWeapon(self: Player, who: Persona, rush: boolean): number {
   if (rush) return W.KEYBOARD;
   // Издалека без разведки ходят с тем, что годится на любой дистанции.
   let best = W.KEYBOARD as number, bs = -1;
-  for (const w of [W.TOKEN, W.HALLU, W.DIFFUSER, W.RAIL, W.COOLER]) {
+  for (const w of [W.TOKEN, W.DARIOLET, W.HALLU, W.DIFFUSER, W.RAIL, W.COOLER]) {
     if (!hasRounds(self, w)) continue;
     const s = who.fav[w] * (w === W.TOKEN ? 1.25 : w === W.COOLER ? 0.6 : 1);
     if (s > bs) { bs = s; best = w; }

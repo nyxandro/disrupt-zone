@@ -52,6 +52,8 @@ function span(def: MobDef): number {
   spans.set(def, r);
   return r;
 }
+/** Обычные пули: броня и щит их почти не чувствуют. */
+const BULLETS: ReadonlySet<number> = new Set([W.TOKEN, W.HALLU, W.DARIOLET]);
 /** Урон не в конкретную зону: замыкание. */
 const BODY: HitPart = { x: 0, y: 0, z: 0, mult: 1 };
 const pick = <T>(a: readonly T[], k: number): T => a[Math.min(a.length - 1, Math.floor(k * a.length))];
@@ -347,7 +349,7 @@ export class MobSystem implements Mobs, Harm {
     let k = zone.mult;
     // Дробью в голову пришлась только часть заряда: зона первой дробины — туловище.
     if (hit.crit && !zone.crit) k *= 1.25;
-    if (def.traits?.includes('armored') && !zone.crit && (weapon === W.TOKEN || weapon === W.HALLU)) k *= 0.5;
+    if (def.traits?.includes('armored') && !zone.crit && BULLETS.has(weapon)) k *= 0.5;
     if (u.has(MOB.STUN)) k *= 1.5;
     const sum = dmg * k;
     if (sum <= 0) { if (!stream) host.fx({ k: 'mobHurt', id, by: told, dmg: 0, crit: false, shield: true, w: weapon, p: hit.at }); return; }
@@ -372,7 +374,7 @@ export class MobSystem implements Mobs, Harm {
   /** Удар в щит: пули его царапают (полная обойма токеномёта), взрыв и клавиатура с размаху — крушат. */
   private dent(u: Unit, by: Player | null, dmg: number, weapon: number, hit: { at: V3; dir: V3; push: number }): void {
     const { host } = this, heavy = weapon === W.KEYBOARD && dmg >= WEAPONS[W.KEYBOARD].melee!.heavyDamage;
-    u.shield -= dmg * (weapon === W.DIFFUSER || heavy ? 2.6 : weapon === W.TOKEN || weapon === W.HALLU || weapon === W.COOLER ? 0.42 : 1);
+    u.shield -= dmg * (weapon === W.DIFFUSER || heavy ? 2.6 : BULLETS.has(weapon) || weapon === W.COOLER ? 0.42 : 1);
     if (weapon !== CAUSE.PEE) host.fx({ k: 'mobHurt', id: u.id, by: by?.id ?? '', dmg: Math.max(1, Math.round(dmg)), crit: false, shield: true, w: weapon, p: hit.at });
     this.shove(u, hit.dir, hit.push * 0.35, weapon === W.COOLER);
     if (u.shield > 0) return;

@@ -53,7 +53,7 @@ export class Character implements CharacterView {
     this.face = new Face(rig);
     this.fingers = new Fingers(rig, m.hand);
     // Кадр появится в первом update; до него слои не вызываются.
-    this.c = { p: makePose(), sk: this.sk, m, loco: this.loco, f: null as unknown as CharacterFrame, t: 0, dt: 0, spin: 0, gunTo: new Float64Array(6), gunW: 0, point: [0, 0], thumb: [0, 0], mouth: 0, face: null };
+    this.c = { p: makePose(), sk: this.sk, m, loco: this.loco, f: null as unknown as CharacterFrame, t: 0, dt: 0, spin: 0, gunTo: new Float64Array(6), gunW: 0, point: [0, 0], thumb: [0, 0], open: [0, 0], mouth: 0, face: null };
   }
 
   private reset(): void {
@@ -94,7 +94,7 @@ export class Character implements CharacterView {
     }
     if (!this.wasAlive) { this.wasAlive = true; this.reset(); if (this.born) this.react.spawn(); this.born = false; }
     dt = Math.min(dt, 0.1);
-    c.f = f; c.t = t; c.dt = dt; c.spin = 0; c.gunW = 0; c.point[0] = c.point[1] = c.thumb[0] = c.thumb[1] = 0; c.mouth = 0; c.face = null;
+    c.f = f; c.t = t; c.dt = dt; c.spin = 0; c.gunW = 0; c.point[0] = c.point[1] = c.thumb[0] = c.thumb[1] = c.open[0] = c.open[1] = 0; c.mouth = 0; c.face = null;
 
     const { taunts, idle, actions, pee, react } = this;
     taunts.step(c); pee.step(c); actions.step(c); react.step(c); idle.step(c, taunts.weight + pee.weight + actions.busy + holder.aim);
@@ -124,7 +124,7 @@ export class Character implements CharacterView {
     reloadHands(c); actions.hands(c); pee.hands(c); idle.hands(c); taunts.hands(c); react.hands(c);
     sk.arm(RIGHT); sk.arm(LEFT); sk.commit();
     holder.attach(c);
-    this.fingers.show(c.point, c.thumb);
+    this.fingers.show(c.point, c.thumb, c.open);
 
     const g = this.gunState, w = WEAPONS[f.weapon];
     if (f.reload >= 0.97) this.ammo[f.weapon] = w.mag;

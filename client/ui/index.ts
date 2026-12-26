@@ -1,5 +1,6 @@
 /** Сборка интерфейса: какие экраны видны и куда идут команды игры. */
 import { TEAMS } from '../../shared/config';
+import { HORSE_ID } from '../../shared/phrases';
 import { PALETTE } from '../gfx/kit';
 import type { CreateUI, HudFrame, RoomRow, StoryProgress, UI, WindowState } from '../contracts';
 import './base.css';
@@ -127,7 +128,11 @@ export const createUI: CreateUI = (root, actions) => {
       // На итогах уровня важна одна новость: следующий уровень не открылся.
       if (kind === 'warn' && sub) { const e = explain(sub); finish.retry(); errors.show(e.code, e.text); }
     },
-    bubble: plates.say,
+    bubble(id, text, team, seconds) {
+      // Лошадь в своей руке говорит дважды: пузырём у морды и строкой перезарядки.
+      if (id === HORSE_ID) hud.horse(text);
+      plates.say(id, text, team, seconds);
+    },
     nameplate: plates.place,
     removeNameplate: plates.free,
     death(e) { death.show(e, profile.name); },
