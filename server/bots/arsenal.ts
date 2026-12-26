@@ -30,10 +30,10 @@ export const settled = (p: Player, d: number, half: number) => p.tiltT > 0 || cu
 export interface FightView { dist: number; back: boolean; weak: boolean; grounded: boolean; blind: boolean; glass: boolean; above: boolean }
 
 /** Лучшее оружие для этой секунды боя. Текущее получает фору, чтобы бот не перебирал карманы. */
-export function pickWeapon(self: Player, v: FightView, k: Skill, who: Persona): number {
+export function pickWeapon(self: Player, v: FightView, k: Skill, who: Persona, kit: readonly number[]): number {
   let best = W.KEYBOARD as number, bs = -1;
   const easy = v.back || v.weak || v.blind || self.tiltT > 0;
-  for (let w = 0; w < WEAPONS.length; w++) {
+  for (const w of kit) {
     const def = WEAPONS[w];
     const mad = w === who.craze;
     // Помешанный начинает охоту с этим оружием издалека; со спины с клавиатурой подкрадываются и здоровые.
@@ -59,10 +59,10 @@ export function pickWeapon(self: Player, v: FightView, k: Skill, who: Persona): 
 }
 
 /** С чем ходить, пока врагов не видно: сперва то, что пора дозарядить, потом любимое. */
-export function carryWeapon(self: Player, who: Persona, rush: boolean): number {
+export function carryWeapon(self: Player, who: Persona, rush: boolean, kit: readonly number[]): number {
   if (self.reloadT > 0) return self.weapon;
   for (const w of [W.TOKEN, W.HALLU, W.RAIL, W.DARIOLET, W.DIFFUSER, W.COOLER]) {
-    if (getSpare(self, w) > 0 && getAmmo(self, w) < WEAPONS[w].mag * (w === self.weapon ? 0.7 : 0.4)) return w;
+    if (kit.includes(w) && getSpare(self, w) > 0 && getAmmo(self, w) < WEAPONS[w].mag * (w === self.weapon ? 0.7 : 0.4)) return w;
   }
   if (who.craze === CRAZE_PEE) return W.HALLU;
   if (who.craze >= 0 && (WEAPONS[who.craze].melee || hasRounds(self, who.craze))) return who.craze;
@@ -70,7 +70,7 @@ export function carryWeapon(self: Player, who: Persona, rush: boolean): number {
   // Издалека без разведки ходят с тем, что годится на любой дистанции.
   let best = W.KEYBOARD as number, bs = -1;
   for (const w of [W.TOKEN, W.DARIOLET, W.HALLU, W.DIFFUSER, W.RAIL, W.COOLER]) {
-    if (!hasRounds(self, w)) continue;
+    if (!kit.includes(w) || !hasRounds(self, w)) continue;
     const s = who.fav[w] * (w === W.TOKEN ? 1.25 : w === W.COOLER ? 0.6 : 1);
     if (s > bs) { bs = s; best = w; }
   }

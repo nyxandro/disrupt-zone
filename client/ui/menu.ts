@@ -54,7 +54,7 @@ export function heroGrid(ctx: Ctx, onPick: (hero: number) => void, full: boolean
   return { el, set };
 }
 
-export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
+export function createMenu(ctx: Ctx, profile: { name: string; hero: number }, news: HTMLElement) {
   const say = new Live(h('p', 'dz-ai-t')), who = new Live(h('span', 'dz-ai-who'));
   const ai = h('div', 'dz-ai', speakerFace('clip', 'dz-ai-f'), who.el, say.el);
   ai.setAttribute('aria-live', 'polite');
@@ -154,7 +154,7 @@ export function createMenu(ctx: Ctx, profile: { name: string; hero: number }) {
       ai,
       h('div', 'dz-composer', h('div', 'dz-composer-n', nickLabel, h('div', 'dz-field-r', nick, dice)), ...story.fields, play, create.go, story.go)),
     badge,
-    h('div', 'dz-corner', h('div', 'dz-inv', people.el), h('div', 'dz-win', setup, full)));
+    h('div', 'dz-corner', h('div', 'dz-inv', people.el), h('div', 'dz-win', news, setup, full)));
   open('heroes');
   people.set('Ищу комнаты…');
   count.set('');

@@ -137,6 +137,7 @@ class App {
     this.building = false;
     this.toMenu();
     ui.setProgress(this.saved.story);
+    ui.setNews(this.saved.seen);
     ui.loading(null);
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -399,6 +400,7 @@ class App {
       toggleFullscreen,
       install: () => install(() => this.showWindow()),
       sound: (id) => this.audio.play(id, { vol: 0.5 }),
+      readNews: (version) => { this.saved.seen = version; save(this.saved); },
     };
   }
 }

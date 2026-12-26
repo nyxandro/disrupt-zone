@@ -10,6 +10,7 @@ import './hud.css';
 import './screens.css';
 import './story.css';
 import './finish.css';
+import './news.css';
 import { createContext, explain } from './context';
 import { createCinema, createDialog } from './dialog';
 import { Flag, h } from './dom';
@@ -22,6 +23,7 @@ import { storyOf } from './mapart';
 import { createMenu } from './menu';
 import { createErrors, createLoading } from './overlays';
 import { createPause } from './pause';
+import { createNews } from './news';
 import { createPlates } from './plates';
 import { createScoreboard } from './scoreboard';
 import { createStoryHud } from './storyhud';
@@ -38,10 +40,10 @@ export const createUI: CreateUI = (root, actions) => {
   const plates = createPlates(), hud = createHud(ctx), feed = createKillFeed(), chat = createChat(ctx);
   const announcer = createAnnouncer(), wheel = createWheel(ctx), board = createScoreboard();
   const death = createDeath(), results = createResults(), loading = createLoading();
-  const story = createStoryHud(), dialog = createDialog(), cinema = createCinema(), finish = createFinish(ctx);
+  const story = createStoryHud(), dialog = createDialog(), cinema = createCinema(), finish = createFinish(ctx), news = createNews(ctx);
   const game = h('div', 'dz-game', plates.el, story.el, hud.el, cinema.el, feed.el, chat.el, death.el, dialog.el, announcer.el, wheel.el, board.el, results.el, finish.el);
   game.hidden = true;
-  el.append(game, loading.el, errors.el);
+  el.append(game, news.el, loading.el, errors.el);
   root.append(el);
   // Пустые места интерфейса пропускают щелчки к холсту игры.
   root.style.pointerEvents = 'none';
@@ -65,7 +67,7 @@ export const createUI: CreateUI = (root, actions) => {
       ctx.loadSettings(settings);
       profile.name = p.name; profile.hero = p.hero;
       if (!menu) {
-        menu = createMenu(ctx, profile);
+        menu = createMenu(ctx, profile, news.button);
         pause = createPause(ctx, (hero) => { profile.hero = hero; actions.setProfile({ ...profile }); });
         game.before(menu.el); game.append(pause.el);
         if (rooms) menu.setRooms(rooms);
@@ -80,8 +82,10 @@ export const createUI: CreateUI = (root, actions) => {
       plates.clear(); feed.clear(); chat.clear(); announcer.clear();
     },
     setRooms(list) { rooms = list; menu?.setRooms(list); },
+    setNews: news.set,
     setWindow(w) { win = w; menu?.setWindow(w); },
     showGame() {
+      news.close();
       if (menu) menu.el.hidden = true;
       game.hidden = false;
       dialog.clear(); ui.cinema(null);

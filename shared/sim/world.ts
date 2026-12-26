@@ -43,6 +43,8 @@ export class World {
   readonly hazards: readonly { def: HazardDef; path: Path | null }[];
   /** Тик, на который сейчас расставлены площадки. */
   clock = 0;
+  /** Каким оружием здесь можно пользоваться: набор режима, ставит комната. */
+  kit: readonly number[] = [];
 
   /** Блок временно убран: открытые ворота, разбитый предмет. */
   private readonly gone: Uint8Array;

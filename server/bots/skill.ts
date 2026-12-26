@@ -70,7 +70,7 @@ export interface Persona {
 /** Блажь «обоссать всех»: лезет вплотную не бить, а поливать. */
 export const CRAZE_PEE = 100;
 /** Что бывает блажью и как часто: ради смеха чаще ближний бой и вода. */
-const CRAZES = [W.KEYBOARD, W.KEYBOARD, W.KEYBOARD, W.COOLER, W.COOLER, W.DIFFUSER, W.HALLU, CRAZE_PEE, CRAZE_PEE];
+const CRAZES = [W.KEYBOARD, W.KEYBOARD, W.KEYBOARD, W.COOLER, W.COOLER, W.DARIOLET, W.HALLU, CRAZE_PEE, CRAZE_PEE];
 
 export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export const rint = (a: number, b: number) => Math.floor(rnd(a, b + 1));

@@ -1,4 +1,5 @@
 import { HEROES } from '../../shared/heroes';
+import { VERSION } from '../changelog';
 import { MAX_NAME_LEN } from '../../shared/config';
 import type { Settings, StoryProgress } from '../contracts';
 import type { StoryResult } from '../../shared/protocol';
@@ -6,10 +7,11 @@ import type { LevelKey } from '../../shared/maps/types';
 import { LEVELS } from '../../shared/story';
 
 const KEY = 'disrupt-zone';
-interface Saved { name: string; hero: number; settings: Settings; /** Лучшее по каждому пройденному уровню. */ story: StoryProgress }
+interface Saved { name: string; hero: number; settings: Settings; /** Лучшее по каждому пройденному уровню. */ story: StoryProgress; /** Про какую версию уже прочитано «Что нового». */ seen: string }
 
 const initial = (): Saved => ({
-  name: '', hero: Math.floor(Math.random() * HEROES.length), story: {},
+  // Новичку всё в игре новое: окно с изменениями ему ни к чему.
+  name: '', hero: Math.floor(Math.random() * HEROES.length), story: {}, seen: VERSION,
   settings: { sensitivity: 1, fov: 85, quality: 'medium', master: 0.8, music: 0.35, voice: 0.9, invertY: false, showFps: true, fullscreen: true },
 });
 
@@ -25,6 +27,8 @@ export function load(): Saved {
       hero: typeof s.hero === 'number' && HEROES[s.hero] ? s.hero : base.hero,
       settings: { ...base.settings, ...s.settings },
       story: readProgress(s.story),
+      // Записи без версии сделаны до того, как версии появились.
+      seen: typeof s.seen === 'string' ? s.seen : '',
     };
   } catch (e) {
     console.warn('SETTINGS_BROKEN: сохранённые настройки не читаются, начинаем с чистых', e);

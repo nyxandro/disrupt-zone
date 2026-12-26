@@ -294,7 +294,8 @@ export interface PlayerRow {
 export interface HudFrame {
   phase: string; secondsLeft: number; scoreA: number; scoreB: number; scoreLimit: number; myTeam: number;
   alive: boolean; hp: number; respawnIn: number;
-  /** ammo — в стволе, spare — в запасе. */
+  /** Набор режима по клавишам; ammo — в стволе, spare — в запасе. */
+  kit: readonly number[];
   weapon: number; ammo: number; mag: number; spare: number; reload: number;
   bladder: number; mugCd: number; captchaCd: number;
   pee: number; wet: number; tilt: number; blind: number; boost: number; slow: number;
@@ -336,6 +337,8 @@ export interface UiActions {
   /** Поставить игру на компьютер как приложение. */
   install(): Promise<void>;
   sound(id: SoundId): void;
+  /** Игрок прочитал, что нового в этой версии. */
+  readNews(version: string): void;
 }
 
 export interface UI {
@@ -344,6 +347,8 @@ export interface UI {
   setRooms(rooms: RoomRow[]): void;
   setWindow(w: WindowState): void;
   setProgress(p: StoryProgress): void;
+  /** Про какую версию игрок уже читал (client/changelog.ts); вышла новее — «Что нового» откроется само. */
+  setNews(seen: string): void;
   /** Экран боя. Меню паузы открывается, когда мышь отпущена. */
   showGame(): void;
   setPaused(paused: boolean): void;

@@ -82,7 +82,7 @@ export class Fight {
       this.temptations(self, foe, v, t);
     }
     if (t >= this.weaponUntil || (WEAPONS[b.slot].mag > 0 && getAmmo(self, b.slot) === 0 && self.reloadT === 0)) {
-      const w = pickWeapon(self, v, k, b.who);
+      const w = pickWeapon(self, v, k, b.who, b.world.kit);
       if (w !== b.slot) this.aimHead = chance(k.headChance);
       b.slot = w;
       this.weaponUntil = t + rint(50, 110);

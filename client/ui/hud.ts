@@ -83,16 +83,24 @@ export function createHud(ctx: Ctx) {
   });
 
   // Полоса оружия.
-  const slots = WEAPONS.map((w) => {
-    const el = h('div', 'dz-slot', h('b', '', String(w.id + 1)), weaponIcon(w.id));
-    return { el, on: new Flag(el, 'is-on') };
-  });
+  const slotBar = h('div', 'dz-slots');
+  let kit: readonly number[] = [], slots: { id: number; on: Flag }[] = [];
+  const lay = (next: readonly number[]) => {
+    kit = next;
+    slots = kit.map((id, i) => {
+      const el = h('div', 'dz-slot', h('b', '', String(i + 1)), weaponIcon(id));
+      if (i === 0) slotBar.replaceChildren(el); else slotBar.append(el);
+      return { id, on: new Flag(el, 'is-on') };
+    });
+    spent.set(`Пусто. Бери другое: 1–${kit.length}`); weapon = -1;
+  };
 
   // Патроны.
   const ammo = new Live(h('b', 'dz-ammo-n')), mag = new Live(h('span', 'dz-ammo-m')), wName = new Live(h('span', 'dz-ammo-w')), wDesc = new Live(h('span', 'dz-ammo-d'));
+  const spent = new Live(h('span', 'dz-ammo-x'));
   const rlText = new Live(h('span', 'dz-rl-t')), rlBar = h('i');
   const rl = h('div', 'dz-rl', rlText.el, h('div', 'dz-rl-b', rlBar));
-  const ammoBox = h('div', 'dz-ammo', h('div', 'dz-ammo-r', ammo.el, mag.el), wName.el, wDesc.el, h('span', 'dz-ammo-x', 'Пусто. Бери другое: 1–7'), rl);
+  const ammoBox = h('div', 'dz-ammo', h('div', 'dz-ammo-r', ammo.el, mag.el), wName.el, wDesc.el, spent.el, rl);
   const rlOn = new Flag(ammoBox, 'is-rl'), dry = new Flag(ammoBox, 'is-dry'), melee = new Flag(ammoBox, 'is-melee'), told = new Flag(ammoBox, 'is-told'), empty = new Flag(ammoBox, 'is-empty');
   /** Шутку про оружие показываем первые два раза, дальше она мешала бы. */
   const jokes = new Map<number, number>();
@@ -118,7 +126,7 @@ export function createHud(ctx: Ctx) {
 
   const alive = h('div', 'dz-hud-live',
     h('div', 'dz-left', h('div', 'dz-sts', ...statuses.map((s) => s.el)), h('div', 'dz-vitals', hpBox, peeBox)),
-    h('div', 'dz-slots', ...slots.map((s) => s.el)),
+    slotBar,
     h('div', 'dz-right', h('div', 'dz-cds', mug.el, cap.el), ammoBox));
   const dead = new Flag(alive, 'is-dead');
   const el = h('div', 'dz-hud', scope.el, sight.el, top, alive, wait, count.el, net.el);
@@ -178,7 +186,8 @@ export function createHud(ctx: Ctx) {
         if (on) s.v.num(Math.ceil(s.def.level ? v * 100 : v), s.def.level ? percent : seconds);
       }
 
-      if (f.weapon !== weapon) { weapon = f.weapon; slots.forEach((s, i) => s.on.set(i === weapon)); wName.set(WEAPONS[weapon].name);
+      if (f.kit !== kit) lay(f.kit);
+      if (f.weapon !== weapon) { weapon = f.weapon; for (const s of slots) s.on.set(s.id === weapon); wName.set(WEAPONS[weapon].name);
         const seen = jokes.get(weapon) ?? 0;
         jokes.set(weapon, seen + 1);
         if (seen < 2) { wDesc.set(WEAPONS[weapon].desc); jokeOff = now + 2600; }

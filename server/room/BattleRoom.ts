@@ -9,6 +9,7 @@ import type { ChatMsg, ClientMessages, FxEvent, JoinOptions, RoomMeta } from '..
 import { ArenaState, CmdSchema, Player, type Phase } from '../../shared/schema';
 import { retime, stepPlayer, type Cmd, type SimEvent } from '../../shared/sim/step';
 import { World } from '../../shared/sim/world';
+import { loadout } from '../../shared/weapons';
 import type { ModeRules } from '../modes';
 import { Body } from './body';
 import { PropBreaker } from './breakables';
@@ -53,7 +54,7 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
     const open = [...await matchMaker.query({ name: ROOM_NAME }), ...await matchMaker.query({ name: STORY_ROOM })];
     if (open.filter((r) => r.roomId !== this.roomId && r.roomId !== from).length >= MAX_ROOMS) throw new ServerError(503, 'SERVER_FULL: Свободных комнат больше нет. Заходи в одну из открытых или подожди, пока кто-нибудь доиграет.');
     this.rules = rules;
-    this.world = new World(map);
+    this.world = new World(map); this.world.kit = loadout(rules.id);
     this.state.title = title; this.state.map = map.id; this.state.mode = rules.id;
     this.props = new PropBreaker(this);
     this.combat = new Combat(this);

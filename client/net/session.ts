@@ -5,6 +5,7 @@ import type { ClientMessages, JoinOptions, RoomMeta, ServerMessages } from '../.
 import { CmdSchema, type ArenaState, type Player } from '../../shared/schema';
 import { SIM_FIELDS, stepPlayer, type Cmd, type SimEvent, type SimPlayer } from '../../shared/sim/step';
 import type { World } from '../../shared/sim/world';
+import { loadout } from '../../shared/weapons';
 import type { RoomRow } from '../contracts';
 import { gated, syncWorld, type Hooks, type PropStage } from './sync';
 
@@ -153,6 +154,7 @@ export class Session {
     room.onLeave((code) => { gone = true; ev.onLeave(code); });
     let world: World;
     try { world = await prepare(room.state.map); } catch (e) { void room.leave(); throw e; }
+    world.kit = loadout(room.state.mode);
     if (gone) throw new GameError('ROOM_LOST', 'Связь с комнатой пропала, пока строилась арена. Попробуй зайти ещё раз.');
 
     const input = room.input({ type: CmdSchema });

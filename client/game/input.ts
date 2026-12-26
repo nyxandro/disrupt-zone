@@ -1,4 +1,4 @@
-import { WEAPONS } from '../../shared/weapons';
+import { W } from '../../shared/weapons';
 import { BTN } from '../../shared/sim/step';
 import { clamp, wrapAngle } from '../../shared/sim/math';
 
@@ -39,7 +39,9 @@ export class Input {
   private held = 0;
   /** Короткие нажатия между тиками: живут, пока их не заберёт хотя бы один тик. */
   private latch = 0;
-  private lastSlot = 5;
+  /** Набор режима: место в списке — клавиша. */
+  private kit: readonly number[] = [];
+  private lastSlot: number = W.KEYBOARD;
   private wheelOpen = false;
   private wheelAcc = 0;
 
@@ -87,6 +89,9 @@ export class Input {
   holds(bits: number): boolean { return ((this.held | this.latch) & bits) !== 0; }
   endFrame() { this.turnX = 0; this.turnY = 0; }
 
+  /** Новый бой: другой набор оружия, а прежнее «прошлое» могло остаться от другого режима. */
+  arm(kit: readonly number[], weapon: number) { this.kit = kit; this.slot = weapon; this.lastSlot = W.KEYBOARD; }
+
   look(yaw: number, pitch: number) { this.yaw = yaw; this.pitch = pitch; }
   kick(up: number, side: number) { this.pitch = clamp(this.pitch + up, -1.54, 1.54); this.yaw = wrapAngle(this.yaw + side); }
 
@@ -94,8 +99,8 @@ export class Input {
     if (down) { this.held |= bit; this.latch |= bit; } else this.held &= ~bit;
   }
 
-  private select(slot: number) {
-    if (slot === this.slot) return;
+  private select(slot: number | undefined) {
+    if (slot === undefined || slot === this.slot) return;
     this.lastSlot = this.slot; this.slot = slot;
   }
 
@@ -111,8 +116,8 @@ export class Input {
     if (e.code === 'Tab') { this.hooks.score(down); return; }
     if (e.code === 'KeyT') { this.wheelOpen = down; this.hooks.wheel(down); return; }
     if (!down) return;
-    const digit = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
-    if (digit) this.select(Number(digit[1]) - 1);
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (digit) this.select(this.kit[Number(digit[1]) - 1]);
     else if (e.code === 'KeyX') this.select(this.lastSlot);
     else if (e.code === 'KeyY') this.hooks.inspect();
     else if (e.code === 'Enter') this.hooks.chat();
@@ -140,8 +145,8 @@ export class Input {
     if (!this.enabled || !this.locked) return;
     this.wheelAcc += e.deltaY;
     if (Math.abs(this.wheelAcc) < 40) return;
-    const n = WEAPONS.length;
-    this.select((this.slot + (this.wheelAcc > 0 ? 1 : -1) + n) % n);
+    const n = this.kit.length;
+    this.select(this.kit[(this.kit.indexOf(this.slot) + (this.wheelAcc > 0 ? 1 : -1) + n) % n]);
     this.wheelAcc = 0;
   }
 }

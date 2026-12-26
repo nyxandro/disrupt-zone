@@ -65,7 +65,7 @@ class Brain implements BotBrain {
     this.spawnYaw = self.yaw;
     b.senses.reset(); b.mover.reset(); this.fight.reset(); this.leisure.reset();
     rollTaste(b.who, b.skill);
-    b.slot = carryWeapon(self, b.who, false);
+    b.slot = carryWeapon(self, b.who, false, b.world.kit);
     this.mode = 'roam'; this.foe = null; this.trail = null; this.pickup = -1;
     this.kills = self.score.kills; this.hurtNews = false; this.hurtTick = -1e9;
     this.noRetreatUntil = 0; this.noHealUntil = 0; this.lapseUntil = 0; this.nextLapse = 0; this.panicUntil = 0; this.quietSince = 0;
@@ -206,7 +206,7 @@ class Brain implements BotBrain {
     // Врага не видно: достать и зарядить то, с чем пойдём дальше.
     if (!this.foe && t - this.quietSince > 40 && self.swingT === 0) {
       const calm = t - this.quietSince > sec(4) && this.mode === 'roam' && !this.trail;
-      b.slot = carryWeapon(self, b.who, calm && this.leisure.rush && b.mover.moving);
+      b.slot = carryWeapon(self, b.who, calm && this.leisure.rush && b.mover.moving, b.world.kit);
     }
   }
 

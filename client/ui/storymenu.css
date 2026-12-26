@@ -3,7 +3,7 @@
 .dz-menu.is-wide .dz-lid { width: calc(var(--u) * 1216); }
 .dz-badge { transition: opacity .15s, transform .25s; }
 .dz-menu.is-wide .dz-badge { opacity: 0; transform: translateX(calc(var(--u) * 60)) rotate(4deg); }
-.dz-menu.is-wide .dz-corner { display: flex; flex-direction: row-reverse; align-items: center; }
+.dz-menu.is-wide .dz-corner { top: calc(var(--u) * 16); gap: calc(var(--u) * 7); }
 .dz-tabs { align-items: center; }
 .dz-tab { position: relative; }
 .dz-tab-new { position: absolute; right: calc(var(--u) * -2); top: calc(var(--u) * -11); padding: calc(var(--u) * 2) calc(var(--u) * 6) calc(var(--u) * 1); border-radius: calc(var(--u) * 6); background: var(--pink); color: var(--ink); font-size: calc(var(--u) * 11.5); letter-spacing: .04em; line-height: 1.1; transform: rotate(6deg); }

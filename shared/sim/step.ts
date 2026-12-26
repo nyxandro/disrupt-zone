@@ -182,7 +182,7 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
     s.cdT = m.cooldown; s.swingT = m.melee!.hitTick;
     s.shots = (s.shots + 1) & 0xffff;
     emit({ k: 'swing', w: QUICK_WEAPON, heavy: false });
-  } else if (slot !== s.weapon && slot >= 0 && slot < WEAPONS.length && s.swingT === 0 && !s.taunt && !(s.quick && s.cdT > QUICK_HOLD)) {
+  } else if (slot !== s.weapon && world.kit.includes(slot) && s.swingT === 0 && !s.taunt && !(s.quick && s.cdT > QUICK_HOLD)) {
     coolGun(s);
     s.weapon = slot; s.quick = false; s.drawT = WEAPONS[slot].draw; s.reloadT = 0; s.bloom = 0;
     s.cdT = Math.max(Math.min(s.cdT, 12), slot === s.gunW ? s.gunCd : 0);

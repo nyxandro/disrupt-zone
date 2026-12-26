@@ -97,7 +97,7 @@ export class Arena {
     this.projectiles = new Projectiles(parts.renderer.scene, parts.world, parts.fx, buildProjectileModel);
     for (const p of session.state.players.values()) this.addPlayer(p);
     parts.worldView.resetGlass(parts.world.broken);
-    parts.input.slot = session.self.weapon;
+    parts.input.arm(parts.world.kit, session.self.weapon);
     parts.input.look(session.self.yaw, 0);
     this.feet.copy(session.self);
     this.story = session.state.mode === 'story' ? new StoryLayer(this) : null;
@@ -530,7 +530,7 @@ export class Arena {
     const f: HudFrame = {
       phase: st.phase, secondsLeft: this.secondsLeft, scoreA: st.scoreA, scoreB: st.scoreB, scoreLimit: st.scoreLimit, myTeam: self.team,
       alive: self.alive, hp: self.hp, respawnIn: self.alive ? 0 : Math.max(0, (self.respawnAt - this.session.serverNow) / 1000),
-      weapon: s.weapon, ammo: getAmmo(s, s.weapon), mag: WEAPONS[s.weapon].mag, spare: getSpare(s, s.weapon), reload: reloadProgress(s.weapon, s.reloadT),
+      kit: this.parts.world.kit, weapon: s.weapon, ammo: getAmmo(s, s.weapon), mag: WEAPONS[s.weapon].mag, spare: getSpare(s, s.weapon), reload: reloadProgress(s.weapon, s.reloadT),
       bladder: s.bladder / 100, mugCd: s.mugT / MUG_CD, captchaCd: s.capT / CAPTCHA_CD,
       pee: self.pee / 100, wet: self.wet / 100, tilt: s.tiltT / TICK_RATE, blind: self.alive ? self.blindT / TICK_RATE : 0, boost: s.boostT / TICK_RATE, slow: s.slowT / TICK_RATE,
       streak: self.score.streak, zoom: s.zoom && this.third < 0.1, spread: currentSpread(s),

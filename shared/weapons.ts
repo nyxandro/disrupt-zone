@@ -1,6 +1,6 @@
 import { sec } from './config';
 
-/** id оружия = номер клавиши минус один. */
+/** Номер оружия: по нему лежат модели, патроны и фразы. На какой оно клавише, решает набор режима (LOADOUT). */
 export const W = { TOKEN: 0, HALLU: 1, RAIL: 2, DIFFUSER: 3, COOLER: 4, KEYBOARD: 5, DARIOLET: 6 } as const;
 export type WeaponId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 /** Причины смерти, которые не являются оружием в руках. */
@@ -98,6 +98,20 @@ export const WEAPONS: readonly WeaponDef[] = [
     moveMult: 1.05, zoomFov: 0, reloadText: 'Глажу лошадь…',
   },
 ];
+
+/**
+ * Что можно взять в руки в каждом режиме (ключи — id из server/modes.ts); место в списке — клавиша.
+ * Набор лежит в World, и по нему сверяется stepPlayer: лишнего не достать ни кнопкой, ни подправленным клиентом.
+ */
+const LOADOUT: Record<string, readonly WeaponId[]> = {
+  deathmatch: [W.TOKEN, W.HALLU, W.RAIL, W.DARIOLET, W.COOLER, W.KEYBOARD],
+  story: [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER, W.COOLER, W.KEYBOARD, W.DARIOLET],
+};
+export function loadout(mode: string): readonly WeaponId[] {
+  const kit = LOADOUT[mode];
+  if (!kit) throw new Error(`LOADOUT_UNKNOWN: у режима «${mode}» нет набора оружия`);
+  return kit;
+}
 
 export const weaponName = (cause: number): string => {
   if (cause < WEAPONS.length) return WEAPONS[cause].short;
