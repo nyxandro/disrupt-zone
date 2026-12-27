@@ -31,7 +31,8 @@ export const lobby: Section = {
     s.goal('Поднимись к охране и выключи лазер', { hint: 'Лестница справа от входа. Кнопка — E', at: [-38.6, 6, 17.2], icon: 'use' });
     s.go((function* () {
       yield* s.reach({ box: [-40, 1.5, 15, -32, 9, 34.6] }, 'any');
-      s.wave([{ kind: 'intern', at: [[-35, 5, 24], [-37.6, 5, 20]], n: 2, how: 'poof' }]);
+      s.wave([{ kind: 'intern', at: [[-35, 5, 24], [-37.6, 5, 20]], n: 2 }]);
+      s.say('clip', 'Видите люк «НАЙМ»? Корпорация набирает персонал прямо из пола. Не стойте на крышке: подбросит вместе с вакансией.');
     })());
     yield* s.use('a_open');
     s.set('a_turn', true); s.cue('gate');
@@ -42,7 +43,7 @@ export const lobby: Section = {
     s.goal('Расчисти проход', { hint: 'Круг на полу — сейчас туда прилетит. Выбегай', icon: 'kill' });
     const second = s.wave([
       { kind: 'intern', at: [[-55, 0, 9.4], [-43, 0, 9.4], [-60, 0, 12], [-38, 0, 10.6]], n: 4, how: 'drop' },
-      { kind: 'hr:stamper', at: [-49, 0, 9.6], n: 1, how: 'poof' },
+      { kind: 'hr:stamper', at: [-49, 0, 9.6], n: 1 },
     ]);
     yield* second.cleared();
     s.mood('explore'); s.set('a_exit', true);
@@ -60,8 +61,8 @@ export const waiting: Section = {
     yield* s.reach({ box: [-58, 0, -11, -38, 4, 0.6] }, 'any');
     s.mood('fight');
     const shields = s.wave([
-      { kind: 'hr', at: [[-44, 0, -5.6], [-52, 0, -9.2]], n: 1.5, how: 'poof' },
-      { kind: 'intern', at: [[-49, 0, -12.6], [-40, 0, -9]], n: 2, how: 'poof' },
+      { kind: 'hr', at: [[-44, 0, -5.6], [-52, 0, -9.2]], n: 1.5 },
+      { kind: 'intern', at: [[-49, 0, -12.6], [-40, 0, -9]], n: 2 },
     ], { max: 6 });
     s.say('clip', 'Эйчарки! Их щит обычные пули не берут. Зайди сбоку, пальни через ленту соседнего ряда или бахни диффузором.');
     s.goal('Сломай строй эйчарок', { hint: 'Стреляй сбоку. Щит ломают диффузор (4) и клавиатура с размаху (6, правая кнопка)', icon: 'kill' });
@@ -85,8 +86,8 @@ function* queue(s: Stage): Flow {
   s.goal('Держи «СЛЕДУЮЩИЙ!» и отбивайся', { hint: s.size > 1 ? 'Держи E у терминала. Вдвоём листается быстрее, остальные прикрывают' : 'Держи E у терминала. Отойдёшь — счётчик потихоньку покатится назад', at: [-49, 1, -14.2], icon: 'defend' });
   s.mood('fight');
   const angry = s.wave([
-    { kind: 'intern', at: [[-63, 0, 4.8], [-35, 0, 4.8], [-64, 0, -12.8], [-34, 0, -12.8]], n: 6, how: 'poof' },
-    { kind: 'spammer', at: [[-61, 0, -13], [-37, 0, -12.6]], n: 1, how: 'poof' },
+    { kind: 'intern', at: [[-63, 0, 4.8], [-35, 0, 4.8], [-64, 0, -12.8], [-34, 0, -12.8]], n: 6 },
+    { kind: 'spammer', at: [[-61, 0, -13], [-37, 0, -12.6]], n: 1 },
   ], { max: 3 + s.size, every: 2.4 });
   const state = () => s.used('b_next');
   s.go((function* () {
@@ -108,10 +109,10 @@ function* wedge(s: Stage): Flow {
   let wedged = false;
   s.go((function* () { while (!wedged) { s.set('b_door', s.used('b_lever')); yield; } })());
   s.arm('b_lever', true);
-  const inside = s.wave([{ kind: 'intern', at: [[-56, 0, -26.4], [-63.6, 0, -26]], n: 2, how: 'poof' }]);
+  const inside = s.wave([{ kind: 'intern', at: [[-56, 0, -26.4], [-63.6, 0, -26]], n: 2 }]);
   s.go((function* () {
     yield* s.until(() => s.used('b_lever'));
-    s.mood('fight'); s.wave([{ kind: 'hr', at: [[-37, 0, -32], [-35, 0, -34.4]], n: 1.5, how: 'poof', yaw: Math.PI / 2 }]);
+    s.mood('fight'); s.wave([{ kind: 'hr', at: [[-37, 0, -32], [-35, 0, -34.4]], n: 1.5, yaw: Math.PI / 2 }]);
   })());
   while (!s.used('b_lock')) {
     // Кто-то уже за дверью — рычаг больше не нужен, осталось дотянуться до стула.

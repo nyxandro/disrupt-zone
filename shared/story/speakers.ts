@@ -14,3 +14,13 @@ export const SPEAKERS = {
   bill: { name: 'Счёт за облако', color: '#22d3ee', pitch: 0.5, rate: 0.85 },
 } satisfies Record<string, Speaker>;
 export type SpeakerKey = keyof typeof SPEAKERS;
+
+/** Чьим голосом босс кричит посреди боя: ключ моба → говорящий. Рядовые мобы молчат, им голос не положен. */
+const BOSS_VOICE: Readonly<Record<string, SpeakerKey>> = {
+  'hr:boss': 'hr', 'cables:worm': 'legacy', 'slop:hand': 'hand', 'train:deadline': 'deadline', 'vc:bull': 'bull', 'cloud:bill': 'bill', 'core:director': 'director',
+};
+export function bossVoice(kind: string): SpeakerKey {
+  const who = BOSS_VOICE[kind];
+  if (!who) throw new Error(`BOSS_VOICE_MISSING: боссу «${kind}» не назначен голос в shared/story/speakers.ts`);
+  return who;
+}

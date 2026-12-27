@@ -131,10 +131,10 @@ export interface Clip {
   carry?: readonly Carry[];
   fade?: number;
   /** Все хваты клипа с предметом, к которому они относятся: подбираются заранее, при выборе героя. */
-  grabs: readonly { grab: Grab; part?: string; item?: string }[];
+  grabs: readonly { grab: Grab; part?: string; item?: string; right?: boolean }[];
 }
 export const clip = (o: { dur?: number; gun?: readonly (readonly number[])[]; L?: readonly HandKey[]; R?: readonly HandKey[]; reachR?: Reach; elbowL?: readonly (readonly number[])[]; carry?: readonly Carry[]; fade?: number }): Clip => ({
   dur: o.dur, carry: o.carry, fade: o.fade, reachR: o.reachR, elbowL: o.elbowL && new Track(o.elbowL),
-  grabs: [...(o.carry ?? []).filter((c) => c.grab).map((c) => ({ grab: c.grab!, part: c.part, item: c.item })), ...[...(o.L ?? []), ...(o.R ?? [])].filter((k) => k.grab).map((k) => ({ grab: k.grab!, part: k.on.includes(':') ? k.on.slice(5) : undefined }))],
+  grabs: [...(o.carry ?? []).filter((c) => c.grab).map((c) => ({ grab: c.grab!, part: c.part, item: c.item })), ...[o.L ?? [], o.R ?? []].flatMap((keys, right) => keys.filter((k) => k.grab).map((k) => ({ grab: k.grab!, part: k.on.includes(':') ? k.on.slice(5) : undefined, right: !!right })))],
   gun: o.gun && new Track(o.gun), L: o.L && new HandTrack(o.L), R: o.R && new HandTrack(o.R),
 });

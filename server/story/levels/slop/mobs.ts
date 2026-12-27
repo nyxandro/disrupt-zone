@@ -70,7 +70,7 @@ export class Shrimp extends Mind {
   private hurtMost(m: MobBody, s: Stage): MobBody | null {
     let best: MobBody | null = null, low = 0.85;
     for (const o of s.mobs) {
-      if (o === m || !o.alive || o.def.boss || o.def.key === 'slop:shrimp' || o.s.flags & MOB.ALLY || Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) > 15) continue;
+      if (o === m || !o.alive || o.def.boss || o.def.key === 'slop:shrimp' || o.s.flags & (MOB.ALLY | MOB.INSIDE) || Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) > 15) continue;
       const k = o.hp / o.s.maxHp;
       if (k < low && s.world.sees(m.s.x, m.s.y + 1.6, m.s.z, o.s.x, o.s.y + 0.6, o.s.z)) { low = k; best = o; }
     }

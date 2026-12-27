@@ -4,17 +4,19 @@ import { BUILD } from '../../shared/build';
 import { MAX_CHAT_LEN, MAX_NAME_LEN, MAX_REWIND_MS, MAX_ROOMS, ROOM_NAME, STORY_ROOM, TICK_RATE } from '../../shared/config';
 import { HEROES } from '../../shared/heroes';
 import type { MapDef } from '../../shared/maps/types';
-import { BOT_NAMES, botChat } from '../../shared/phrases';
+import { BOT_NAMES, botChat, type BotChatKind } from '../../shared/phrases';
 import type { ChatMsg, ClientMessages, FxEvent, JoinOptions, RoomMeta } from '../../shared/protocol';
 import { ArenaState, CmdSchema, Player, type Phase } from '../../shared/schema';
 import { retime, stepPlayer, type Cmd, type SimEvent } from '../../shared/sim/step';
 import { World } from '../../shared/sim/world';
+import { VOICE_MSG } from '../../shared/voice';
 import { loadout } from '../../shared/weapons';
 import type { ModeRules } from '../modes';
 import { Body } from './body';
 import { PropBreaker } from './breakables';
 import { Combat } from './combat';
 import type { CombatHost, MobTargets } from './host';
+import { VoiceRelay } from './voice';
 
 const RECONNECT_SEC = 20;
 /** Сколько накопленных нажатий можно догнать за раз после сетевой заминки. */
@@ -41,9 +43,12 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
   combat!: Combat;
   protected readonly bodies = new Map<string, Body>();
   protected queue: FxEvent[] = [];
+  private readonly voice = new VoiceRelay(this);
   private metaKey = '';
   private crashed = false;
   private botSeq = 0;
+  /** До какого мига боты в чат не пишут. */
+  private hushUntil = 0;
   private readonly idle: Cmd = { buttons: 0, yaw: 0, pitch: 0, slot: 0, taunt: 0 };
 
   /**
@@ -111,6 +116,11 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
       this.say({ id: p.id, name: p.name, team: p.team, text, dead: !p.alive });
     });
     this.on('ping', (p, m) => { if (Number.isFinite(m)) p.ping = Math.max(0, Math.min(999, Math.round(m))); });
+    this.on('hear', (p, m) => this.voice.listen(p, m !== false));
+    this.onMessageBytes(VOICE_MSG, (client: Client, bytes: unknown) => {
+      const p = this.state.players.get(client.sessionId);
+      if (p) this.voice.take(p, bytes);
+    });
   }
 
   protected newPlayer(id: string, name: string, hero: number, team: number, bot: boolean): Player {
@@ -133,11 +143,19 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
     return this.newPlayer(`bot-${++this.botSeq}`, pick(names), pick(heroes), team, true);
   }
 
-  protected botSays(p: Player, kind: Parameters<typeof botChat>[0]) {
+  /**
+   * Единственный путь ботов в чат: после реплики любого из них остальные молчат rules.botHushMs. Пишет не сразу, будто печатает.
+   * last — прощание в конце боя: одна реплика, паузу она не ждёт.
+   */
+  botSays(p: Player, text: string, last = false) {
+    const now = this.now(), typing = 500 + Math.random() * 1400;
+    if (now < this.hushUntil && !last) return;
+    this.hushUntil = now + typing + this.rules.botHushMs;
     this.clock.setTimeout(() => {
-      if (this.state.players.has(p.id)) this.say({ id: p.id, name: p.name, team: p.team, text: botChat(kind, p.hero, this.world.map.id), dead: !p.alive });
-    }, 500 + Math.random() * 1400);
+      if (this.state.players.has(p.id)) this.say({ id: p.id, name: p.name, team: p.team, text, dead: !p.alive });
+    }, typing);
   }
+  protected botChats(p: Player, kind: BotChatKind, last = false) { this.botSays(p, botChat(kind, p.hero, this.world.map.id), last); }
 
   /** Вошедшему посреди боя: снаряды, которые уже летят. */
   protected showFlying(client: Client) {
@@ -177,10 +195,16 @@ export abstract class BattleRoom extends Room<{ state: ArenaState; metadata: Roo
   /** Один тик комнаты; в конце наследник зовёт flush(). */
   protected abstract step(ctx: StepContext): void;
 
-  /** События раньше состояния: кукла должна узнать силу удара до того, как увидит смерть. */
+  /**
+   * События раньше состояния: кукла должна узнать силу удара до того, как увидит смерть. Голос последним: игра важнее.
+   * Всё за тик уходит каждому одной записью в сеть, поэтому голос не дробит обновления игры на лишние пакеты.
+   */
   protected flush() {
-    if (this.queue.length) { this.broadcast('fx', this.queue); this.queue = []; }
-    this.broadcastPatch();
+    this.batchMessages(() => {
+      if (this.queue.length) { this.broadcast('fx', this.queue); this.queue = []; }
+      this.broadcastPatch();
+      this.voice.flush();
+    });
   }
 
   /**

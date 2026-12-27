@@ -116,7 +116,7 @@ export class Bull implements MobBrain {
   private call(m: MobBody, s: Stage): void {
     this.crew = this.crew.filter((x) => x.alive);
     const n = Math.min(3, s.size) + (this.phase > 2 ? 1 : 0) - this.crew.length, doors: V3[] = [[47, PIT.y, -4], [47, PIT.y, 39], [82, PIT.y, -4], [82, PIT.y, 39]];
-    for (let i = 0; i < n; i++) this.crew.push(s.spawn(i % 3 === 1 && this.phase > 2 ? 'vc:bandit' : i % 2 ? 'intern' : 'vc:shark', doors[(i + this.rounds) % 4], { how: 'poof' }));
+    for (let i = 0; i < n; i++) this.crew.push(s.spawn(i % 3 === 1 && this.phase > 2 ? 'vc:bandit' : i % 2 ? 'intern' : 'vc:shark', doors[(i + this.rounds) % 4]));
     s.emote(m, 'say', { line: 'Инвесторы! Докупаем!' });
   }
 

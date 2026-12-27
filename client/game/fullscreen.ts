@@ -7,7 +7,7 @@ const keyboard = () => (navigator as Navigator & { keyboard?: Partial<KeyboardLo
 
 /** Клавиши игры, у которых с Ctrl есть своя работа в браузере, и Esc: иначе он сбрасывал бы полный экран на каждой паузе. */
 const GAME_KEYS = [
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyG', 'KeyQ', 'KeyT', 'KeyC', 'KeyV', 'KeyX', 'KeyY', 'KeyN',
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyF', 'KeyG', 'KeyQ', 'KeyT', 'KeyC', 'KeyB', 'KeyV', 'KeyX', 'KeyY', 'KeyN',
   'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'ControlLeft', 'ShiftLeft', 'Tab', 'Escape',
 ];
 

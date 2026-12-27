@@ -4,7 +4,7 @@ import type { BotLevel } from './types';
 
 /** Чем отличаются уровни. Физика и видимость у всех честные, разница только в руках и голове. */
 export interface Skill {
-  /** Тиков от появления врага в кадре до первого действия. */
+  /** Тиков, чтобы сообразить, что делать с замеченным врагом. */
   reactMin: number; reactMax: number;
   /** Косинус половины угла обзора. */
   fov: number;
@@ -28,28 +28,46 @@ export interface Skill {
   craze: number;
 }
 
-export const SKILLS: Record<BotLevel, Skill> = {
+/**
+ * Глаза и память бота дедматча. Встреча идёт по шагам: разглядел (notice) → сообразил (react) → довернул (turnMax) → пристрелялся
+ * (settle). У напарников истории своё зрение, поэтому в общий Skill это не входит.
+ */
+export interface BotSkill extends Skill {
+  /** Тиков, чтобы разглядеть врага прямо перед собой; на краю зрения, вдали и сквозь листву дольше (senses.ts). */
+  notice: number;
+  /** О невидимом известна только сторона: ошибка направления, рад, и раз в сколько тиков слух её уточняет. */
+  blur: number; refresh: number;
+  /** Как часто встаёт перед дальней стрельбой, а не поливает на бегу. */
+  poise: number;
+  /** Шанс вздрогнуть и подпрыгнуть, столкнувшись нос к носу. */
+  startle: number;
+}
+
+export const SKILLS: Record<BotLevel, BotSkill> = {
   0: {
-    reactMin: 32, reactMax: 56, fov: Math.cos(0.85), hearing: 0.55,
-    gain: 6, turnMax: 4.2, turnAccel: 26, follow: 0.45,
+    notice: 18, blur: 0.42, refresh: sec(1), poise: 0.7, startle: 0.25,
+    reactMin: 26, reactMax: 44, fov: Math.cos(0.85), hearing: 0.55,
+    gain: 6, turnMax: 3.5, turnAccel: 21, follow: 0.45,
     errStart: 0.17, errEnd: 0.062, settle: 85, headChance: 0.04, retreatHp: 22,
     strafe: 0.45, hop: 0.3, throwChance: 0.3, sense: 0.45, lapse: sec(13), burst: 0, craze: 0.5,
   },
   1: {
-    reactMin: 17, reactMax: 29, fov: Math.cos(1.05), hearing: 0.85,
-    gain: 10, turnMax: 7.5, turnAccel: 60, follow: 0.75,
+    notice: 14, blur: 0.28, refresh: sec(0.67), poise: 1, startle: 0,
+    reactMin: 17, reactMax: 27, fov: Math.cos(1.05), hearing: 0.85,
+    gain: 10, turnMax: 5.24, turnAccel: 44, follow: 0.75,
     errStart: 0.1, errEnd: 0.031, settle: 55, headChance: 0.14, retreatHp: 36,
     strafe: 0.8, hop: 0.22, throwChance: 0.45, sense: 0.8, lapse: 0, burst: 9, craze: 0.42,
   },
   2: {
-    reactMin: 10, reactMax: 17, fov: Math.cos(1.2), hearing: 1.1,
-    gain: 15, turnMax: 11, turnAccel: 120, follow: 0.92,
+    notice: 8, blur: 0.175, refresh: sec(0.42), poise: 1, startle: 0,
+    reactMin: 12, reactMax: 18, fov: Math.cos(1.2), hearing: 1.1,
+    gain: 15, turnMax: 7.5, turnAccel: 80, follow: 0.92,
     errStart: 0.06, errEnd: 0.015, settle: 34, headChance: 0.34, retreatHp: 44,
     strafe: 0.95, hop: 0.16, throwChance: 0.6, sense: 1, lapse: 0, burst: 7, craze: 0.26,
   },
 };
 
-export function skillOf(level: number): Skill {
+export function skillOf(level: number): BotSkill {
   const s = SKILLS[level as BotLevel];
   if (!s) throw new Error(`BOT_UNKNOWN_LEVEL: нет сложности ботов ${level}, есть 0, 1 и 2`);
   return s;

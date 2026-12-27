@@ -58,7 +58,7 @@ const door: Make = ({ id, scene }) => {
   leaf.position.set(w / 2, h / 2, 0); hinge.position.x = -w / 2; hinge.add(leaf);
   const root = group(hinge), a = HOUSES[n].rot * Math.PI / 2; hinge.rotation.order = 'YXZ'; const inner = group(hinge); inner.rotation.y = a; root.add(inner);
   let open = 0;
-  return { root, update(dt, t, k) { const wrong = st.odd?.[n] === ODD.indexOf('door'); leaf.rotation.z = wrong ? Math.PI : 0; open = damp(open, k > 0.5 ? 1 : 0, 6, dt); hinge.rotation.y = -open * 1.9 + (st.out >> n & 1 ? Math.sin(t * 2 + n) * 0.06 : 0); } };
+  return { root, update(dt, t, k) { const wrong = st.odd?.[n] === ODD.indexOf('door'); leaf.rotation.z = wrong ? Math.PI : 0; open = damp(open, k > 0.5 ? 1 : 0, 6, dt); const { scratch: q } = st, jolt = q.n === n && st.t < q.till ? Math.abs(Math.sin(t * 34)) * 0.16 : 0; hinge.rotation.y = -open * 1.9 - jolt * (1 - open) + (st.out >> n & 1 ? Math.sin(t * 2 + n) * 0.06 : 0); } };
 };
 
 /** Зубы идола: верхние уходят вверх, нижние вниз. */

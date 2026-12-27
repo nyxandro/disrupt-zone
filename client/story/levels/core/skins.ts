@@ -3,6 +3,7 @@
  * чёрное с красными жилами — файрвол; цветное — воспоминания.
  */
 import type { Skin } from '../../../world/skins/types';
+import { brick as masonry, cloth, earth, metal, pixel, plaster, stone } from '../../../world/skins/crumbs';
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 import { DESK } from '../../../../shared/story/levels/core/layout';
@@ -113,13 +114,13 @@ const hull = () => canvasTexture(1024, 1024, (g, w, h) => { const m = h / 4; fil
 const marble = () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#f4e7d6', 0, 0, w, h); const n = 2, c = w / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) fill(g, (x + y) % 2 ? '#fff3e4' : '#ecd9c6', x * c, y * c, c, c); const r = rng(15); for (let i = 0; i < 26; i++) { let x = r() * w, y = r() * h; g.strokeStyle = i % 4 ? 'rgba(190,130,150,.24)' : 'rgba(214,160,70,.6)'; g.lineWidth = 1.5 + r() * 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.35) * 110; y += (r() - 0.5) * 110; g.lineTo(x, y); } g.stroke(); } for (let i = 0; i < n; i++) { fill(g, '#d9a441', i * c - 4, 0, 8, h); fill(g, '#d9a441', 0, i * c - 4, w, 8); } grain(g, w, h, 5); });
 
 export const CORE_SKINS: Record<string, Skin> = {
-  white: { u: 4, v: 4, rough: 0.34, map: white }, slab: { u: 4, v: 4, rough: 0.42, map: slab, glowMap: slabGlow, glow: 0.9 }, unlit: { u: 4, v: 4, rough: 0.14, map: unlit }, grid: { u: 1, v: 1, rough: 0.5, map: grid },
-  dark: { u: 5, v: 5, rough: 0.16, map: dark, glowMap: darkGlow, glow: 1.5 }, brick: { u: 3, v: 3.5, rough: 0.6, map: brick, glowMap: brickGlow, glow: 1.25 },
-  carpet: { u: 1.6, v: 1.6, rough: 0.9, flat: true, map: carpet }, paper: { u: 8, v: 8, rough: 0.55, map: paper }, table: { u: 6, v: 4, rough: 0.12, map: table, glowMap: tableGlow, glow: 1.2 },
-  desk: { u: DESK_W, v: DESK_H, rough: 0.3, map: wallpaper }, taskbar: { u: 5.4, v: 1.4, rough: 0.4, map: taskbar }, case: { u: 2, v: 2, rough: 0.34, metal: 0.4, map: chassis },
-  mint: { u: 2, v: 2, rough: 0.22, map: gloss('#8fe8cf', '#b8f5e2', 'rgba(20,110,90,.35)') }, pink: { u: 4, v: 3.6, rough: 0.6, map: pink }, pinkTrim: { u: 1, v: 1, rough: 0.24, map: gloss('#ff5f9e', '#ff7db0', 'rgba(120,10,60,.4)', 1) },
-  moss: { u: 3, v: 1.6, rough: 0.9, flat: true, map: soil }, mossTop: { u: 5, v: 5, rough: 1, flat: true, map: moss },
-  roof: { u: 4, v: 4, rough: 0.5, map: roof }, hull: { u: 8, v: 4, rough: 0.45, map: hull }, marble: { u: 3, v: 3, rough: 0.2, map: marble },
+  white: { crumb: pixel(), u: 4, v: 4, rough: 0.34, map: white }, slab: { crumb: pixel(['#101014', '#ffffff', '#38ff8a']), u: 4, v: 4, rough: 0.42, map: slab, glowMap: slabGlow, glow: 0.9 }, unlit: { crumb: pixel(['#101014', '#3a3a44']), u: 4, v: 4, rough: 0.14, map: unlit }, grid: { crumb: pixel(['#d0d0d8', '#101014']), u: 1, v: 1, rough: 0.5, map: grid },
+  dark: { crumb: pixel(['#101014', '#3a3a5a', '#5fa8ff']), u: 5, v: 5, rough: 0.16, map: dark, glowMap: darkGlow, glow: 1.5 }, brick: { crumb: masonry(['#ff4a2c', '#ffb03a', '#8a1a14'], 0.5, 0.25, '#ffcf5c'), u: 3, v: 3.5, rough: 0.6, map: brick, glowMap: brickGlow, glow: 1.25 },
+  carpet: { crumb: cloth(['#3a3a44', '#6a6a78']), u: 1.6, v: 1.6, rough: 0.9, flat: true, map: carpet }, paper: { crumb: cloth(['#fbfbf6', '#e4e4dc'], ['#d8d8d0', '#101014'], { extra: 'paper' }), u: 8, v: 8, rough: 0.55, map: paper }, table: { crumb: pixel(['#1a1a2a', '#5fa8ff', '#ffffff']), u: 6, v: 4, rough: 0.12, map: table, glowMap: tableGlow, glow: 1.2 },
+  desk: { crumb: pixel(['#2f8fae', '#8fe8ff', '#ffffff']), u: DESK_W, v: DESK_H, rough: 0.3, map: wallpaper }, taskbar: { crumb: pixel(['#3d7bff', '#ffffff', '#8fb8ff'], 0.05, ['#101014', '#ffffff'], { extra: 'key' }), u: 5.4, v: 1.4, rough: 0.4, map: taskbar }, case: { crumb: metal(['#b8b8c4', '#e4e4ec']), u: 2, v: 2, rough: 0.34, metal: 0.4, map: chassis },
+  mint: { crumb: plaster(['#8fe8cf', '#b8f5e2'], '#e8798f'), u: 2, v: 2, rough: 0.22, map: gloss('#8fe8cf', '#b8f5e2', 'rgba(20,110,90,.35)') }, pink: { crumb: plaster(['#ff9cbf', '#ffd6e2'], '#e8798f'), u: 4, v: 3.6, rough: 0.6, map: pink }, pinkTrim: { crumb: plaster(['#ff5f9e', '#ff7db0'], '#e8798f'), u: 1, v: 1, rough: 0.24, map: gloss('#ff5f9e', '#ff7db0', 'rgba(120,10,60,.4)', 1) },
+  moss: { crumb: earth(['#b03a94', '#ff8a5a', '#7a2f9a'], ['#8f2f9f', '#5a248a']), u: 3, v: 1.6, rough: 0.9, flat: true, map: soil }, mossTop: { crumb: earth(['#8fdc3a', '#3fae5a'], ['#8f2f9f', '#5a248a'], { extra: 'petal' }), u: 5, v: 5, rough: 1, flat: true, map: moss },
+  roof: { crumb: earth(['#ffffff', '#dbe9ff'], ['#c9dafc', '#6a7494'], { extra: 'snow' }), u: 4, v: 4, rough: 0.5, map: roof }, hull: { crumb: metal(['#d8483c', '#f0dcc0']), u: 8, v: 4, rough: 0.45, map: hull }, marble: { crumb: stone(['#f0dfbd', '#fff8e6', '#c9a06a'], ['#fff4dc', '#b98a54']), u: 3, v: 3, rough: 0.2, map: marble },
 };
 /** Верх плит: белый; у боков плит — код. */
 export const CORE_SIDES = {

@@ -5,6 +5,7 @@ import { ease } from '../gfx/kit';
 import { FONT, INK, TAU, blobPath, packAtlas, radial, seeded, starPath, type AtlasOut, type G, type Sprite } from './draw';
 import { ATLAS_SAMPLE } from './particles';
 import { atlasTexture } from './atlas';
+import { POCK_SPRITES } from './chipArt';
 import { coffeeRuns, coffeeSplat } from './coffeeArt';
 import { cover, type Reach, type Rect } from './cover';
 import { shoeBurn } from './shoeArt';
@@ -79,11 +80,13 @@ const SPRITES = {
       g.fillStyle = 'rgba(255,255,255,.5)'; g.font = `900 19px ${FONT}`; g.fillText(c, px, py + 1);
     })); g.restore();
   }),
-  shoeBurn,
+  shoeBurn, ...POCK_SPRITES,
   crackBig: sq(128, (g) => { crack(g, 41, 5, 60, 11); radial(g, 64, 64, 16, [[0, INK], [1, 'rgba(27,26,43,0)']]); }),
   confetti: sq(128, (g) => { const r = seeded(3); starPath(g, 64, 64, 6, 1, 1); for (let i = 0; i < 26; i++) { g.save(); g.translate(12 + r() * 104, 12 + r() * 104); g.rotate(r() * 6); g.fillStyle = `hsl(${r() * 360},95%,62%)`; g.fillRect(-6, -3, 12, 6); g.restore(); } }),
 } satisfies Record<string, Sprite>;
 export type DecalCell = keyof typeof SPRITES;
+/** Дырки от пуль лежат в атласе подряд. */
+const POCKS = Object.keys(POCK_SPRITES).length, POCK_FROM = Object.keys(SPRITES).indexOf(Object.keys(POCK_SPRITES)[0]);
 
 let atlas: (AtlasOut<DecalCell> & { texture: THREE.CanvasTexture }) | null = null;
 function decalAtlas() {
@@ -159,7 +162,7 @@ export class Decals {
     d[o] = x + nx * 0.006; d[o + 1] = y + ny * 0.006; d[o + 2] = z + nz * 0.006;
     d[o + D.NX] = nx; d[o + D.NY] = ny; d[o + D.NZ] = nz;
     d[o + D.H] = fit; d[o + D.W] = fit * a.aspect[c]; d[o + D.ROT] = rot;
-    d[o + D.AGE] = 0; d[o + D.LIFE] = life; d[o + D.ALPHA] = alpha; d[o + D.TARGET] = fit; d[o + D.LIQUID] = 0; d[o + D.MAX] = fit; d[o + D.GROW] = 0;
+    d[o + D.AGE] = 0; d[o + D.LIFE] = life; d[o + D.ALPHA] = alpha; d[o + D.TARGET] = fit; d[o + D.LIQUID] = 0; d[o + D.MAX] = fit; d[o + D.GROW] = 0; d[o + D.CELL] = c;
     this.uv.array.set(a.rects.subarray(c * 4, c * 4 + 4), i * 4); this.uv.needsUpdate = true;
     this.look.setXY(i, alpha, rough); this.look.needsUpdate = true;
     this.mesh.setColorAt(i, color); this.mesh.instanceColor!.needsUpdate = true;
@@ -300,11 +303,15 @@ export class Decals {
     this.mesh.count = live; this.mesh.visible = live > 0;
   }
 
-  /** Стереть следы внутри блока: стекло разбилось, трещинам висеть не на чем. */
-  erase(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+  /**
+   * Стереть следы внутри блока: стекло разбилось, деталь отлетела — висеть им не на чем.
+   * pock — только дырки от пуль: на месте выросшей выбоины, где лужи и клеймо подковы остаются.
+   */
+  erase(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, only?: 'pock'): void {
     const d = this.d;
     for (let i = 0; i < this.used; i++) {
       const o = i * N;
+      if (only && !(d[o + D.CELL] >= POCK_FROM && d[o + D.CELL] < POCK_FROM + POCKS)) continue;
       if (d[o] >= x0 && d[o] <= x1 && d[o + 1] >= y0 && d[o + 1] <= y1 && d[o + 2] >= z0 && d[o + 2] <= z1) d[o + D.AGE] = Math.max(d[o + D.AGE], d[o + D.LIFE] - 1e-4);
     }
   }

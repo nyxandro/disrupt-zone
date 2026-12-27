@@ -1,5 +1,5 @@
 /** Голова напарника: что сейчас важнее всего и какие кнопки для этого нажать. */
-import { MOVE, PLAYER, REACH, sec, TICK_RATE } from '../../../shared/config';
+import { CAPTCHA_DIM, MOVE, PLAYER, REACH, sec, TICK_RATE } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
 import type { Pickup, Player } from '../../../shared/schema';
 import { clamp, wrapAngle } from '../../../shared/sim/math';
@@ -8,7 +8,7 @@ import { MOB } from '../../../shared/story/mobs';
 import { W, WEAPONS } from '../../../shared/weapons';
 import { Aim, peePitch, pitchTo, yawTo } from '../../bots/aim';
 import { snapYaw } from '../../bots/mover';
-import { chance, newPersona, rint, rnd, skillOf, type Persona, type Skill } from '../../bots/skill';
+import { chance, rint, rnd, type Skill } from '../../bots/skill';
 import type { Mobs, Orders, StoryHost } from '../host';
 import type { Atlas } from './atlas';
 import type { Dangers } from './danger';
@@ -18,6 +18,7 @@ import type { Job, Jobs } from './jobs';
 import type { BuddyLine } from './lines';
 import type { Hop } from './links';
 import { aside, follow, Prank } from './manners';
+import { buddySkill } from './skill';
 import { Walker, type Turns } from './walker';
 
 /** Общее на весь отряд: одни глаза на приказы, опасности и товарищей. */
@@ -49,7 +50,8 @@ export class BuddyBrain {
 
   private readonly aim = new Aim();
   private readonly skill: Skill;
-  private readonly who: Persona;
+  /** Насколько охотно глумится: у каждого своё. */
+  private readonly toxicity = rnd(0.35, 1);
   private readonly cmd: Cmd = { buttons: 0, yaw: 0, pitch: 0, slot: 0, taunt: 0 };
   private fresh = false;
   private lx = 0; private ly = 0; private lz = 0;
@@ -75,8 +77,7 @@ export class BuddyBrain {
   private lowAt = -1e9;
 
   constructor(private readonly t: Team, private readonly n: number) {
-    this.skill = skillOf(t.host.hard === 2 ? 2 : 1);
-    this.who = newPersona(this.skill);
+    this.skill = buddySkill(t.host.hard);
     this.react = rint(this.skill.reactMin, this.skill.reactMax);
     this.walker = new Walker(t.atlas, t.ground, t, n);
     this.gun = new Gunner(t.ground, t.mobs, this.aim, this.skill, n * 2, () => !t.alone);
@@ -123,7 +124,7 @@ export class BuddyBrain {
     this.patient = null;
     for (const [id, medic] of jobs.medic) if (medic === self.id) this.patient = team.host.state.players.get(id) ?? null;
     const job = jobs.of.get(self.id) ?? null;
-    if (job?.spot !== this.job?.spot && job?.held && chance(0.25) && humans.length) team.say(self, 'hold');
+    if (job?.spot !== this.job?.spot && job?.held && chance(0.1) && humans.length) team.say(self, 'hold');
     this.job = job;
     this.stranded(self, t);
     const next = this.pick(self, t);
@@ -178,7 +179,7 @@ export class BuddyBrain {
     // Убежал вперёд: стоит, оглядывается и ждёт, а не бегает туда-сюда.
     if (point && near && !alone && far < LEASH && this.lead(self, near, point) < LEAD * 1.8) return 'rest';
     if (this.prank.on(t)) return 'fun';
-    if (!seen && t - gun.sawAt > 50 && this.prank.tempted(self, t, alone ? 0.12 : 0.4 * this.who.toxicity, team.corpses)) return 'fun';
+    if (!seen && t - gun.sawAt > 50 && this.prank.tempted(self, t, alone ? 0.12 : 0.4 * this.toxicity, team.corpses)) return 'fun';
     if (!point && this.scout(self, t, near)) return 'go';
     if (alone) return this.goalless(self) ? 'go' : 'rest';
     return near ? 'follow' : 'rest';
@@ -254,7 +255,7 @@ export class BuddyBrain {
     this.meal = null;
     if (t < this.noMealUntil || self.gear & GEAR.CARRY) return false;
     const hurt = self.hp < (seen ? 38 : 72), dry = (stock(self, W.TOKEN) + stock(self, W.HALLU) + stock(self, W.RAIL)) / 3 < 0.4;
-    if (dry && t - this.lowAt > sec(60)) { this.lowAt = t; if (!this.t.alone && chance(0.4)) this.t.say(self, 'low'); }
+    if (dry && t - this.lowAt > sec(60)) { this.lowAt = t; if (!this.t.alone && chance(0.2)) this.t.say(self, 'low'); }
     if (!hurt && !dry) return false;
     let bd = near ? 16 : 26;
     // Здоровому живому соседу еда не нужна, а раненому — нужнее: не вырываем изо рта.
@@ -359,6 +360,8 @@ export class BuddyBrain {
     const { gun, walker } = this, f = gun.foe;
     this.gunFeet = true;
     if (!f) return;
+    // Видно и пора стрелять — дорога подождёт.
+    if (gun.still && !walker.busy) { walker.bide(t); return; }
     // По прямой не подойти — по дорогам.
     if ((!f.seen || (!this.direct && f.gap > 7)) && f.m.def.move !== 'script') {
       // К летающему идём по полу под ним.
@@ -439,7 +442,7 @@ export class BuddyBrain {
     if (forced) { yaw = walker.face; pitch = 0; calm = 1.3; rate = 0; }
     else if (moving && (strict || !shoot)) yaw = snapYaw(yawTo(this.mx, this.mz), yaw);
     // Капча на глазах: целится по памяти и мажет.
-    if (self.blindT > 0) { sigma += 0.09; if (shoot) yaw += Math.sin(t * 0.15 + this.n) * 0.12; }
+    if (self.blindT > CAPTCHA_DIM) { sigma += 0.09; if (shoot) yaw += Math.sin(t * 0.15 + this.n) * 0.12; }
     aim.sway(sigma, t);
     aim.turn(yaw, clamp(pitch, -1.45, 1.45), this.skill, rate, 0, calm);
     if (shoot && foe) gun.trigger(self, t);

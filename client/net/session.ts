@@ -5,6 +5,7 @@ import type { ClientMessages, JoinOptions, RoomMeta, ServerMessages } from '../.
 import { CmdSchema, type ArenaState, type Player } from '../../shared/schema';
 import { SIM_FIELDS, stepPlayer, type Cmd, type SimEvent, type SimPlayer } from '../../shared/sim/step';
 import type { World } from '../../shared/sim/world';
+import { VOICE_MSG } from '../../shared/voice';
 import { loadout } from '../../shared/weapons';
 import type { RoomRow } from '../contracts';
 import { gated, syncWorld, type Hooks, type PropStage } from './sync';
@@ -54,6 +55,8 @@ export interface SessionEvents {
   onAwards(m: ServerMessages['awards']): void;
   onFinish(m: ServerMessages['finish']): void;
   onTravel(m: ServerMessages['travel']): void;
+  /** Чей-то голос или подтверждение, что наш слышно (shared/voice.ts). */
+  onVoice(bytes: Uint8Array): void;
   onPlayerAdd(p: Player): void;
   onPlayerRemove(id: string): void;
   /** Предмет карты цел, побит или разбит; при входе приходит за каждый повреждённый. */
@@ -73,6 +76,8 @@ type ArenaRoomClient = Room<any, ArenaState>;
 const MOB_POSE = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 
 const NOOP = () => {};
+/** Столько байт ждёт отправки у говорящего — связь захлебнулась. */
+const VOICE_JAM = 8 * 1024;
 
 /** Одна игровая комната: ввод, предсказание своего игрока и сглаживание чужих. */
 export class Session {
@@ -138,6 +143,7 @@ export class Session {
     room.onMessage('awards', (m) => ev.onAwards(m));
     room.onMessage('finish', (m) => ev.onFinish(m));
     room.onMessage('travel', (m) => ev.onTravel(m));
+    room.onMessage(VOICE_MSG, (m) => ev.onVoice(m));
 
     const self = await new Promise<Player>((resolve, reject) => {
       const timer = setTimeout(() => { void room.leave(); reject(new GameError('JOIN_TIMEOUT', 'Сервер впустил, но молчит. Попробуй зайти ещё раз.')); }, 8000);
@@ -198,6 +204,18 @@ export class Session {
   }
 
   send<K extends keyof ClientMessages>(k: K, m: ClientMessages[K]) { this.room.send(k, m); }
+
+  /**
+   * Кусочек голоса; false — не ушёл. Без связи не отправляем вовсе: Colyseus сложил бы речь в очередь и после возвращения выпалил старое.
+   * Если сеть не успевает за игрой, голос тоже подождёт: нажатия важнее.
+   */
+  sendVoice(bytes: Uint8Array): boolean {
+    const { connection, reconnection } = this.room;
+    if (this.left || reconnection.isReconnecting || !connection.isOpen) return false;
+    if ((connection.transport as unknown as { ws: WebSocket }).ws.bufferedAmount > VOICE_JAM) return false;
+    this.room.sendBytes(VOICE_MSG, bytes);
+    return true;
+  }
 
   leave() { this.left = true; this.predict.dispose(); void this.room.leave(); }
 }

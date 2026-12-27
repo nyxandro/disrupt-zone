@@ -12,6 +12,8 @@ export interface SlopState {
   pics: number[]; round: number; good: number;
   /** До какого времени плита краснеет, с по часам сцены. */
   bad: Map<number, number>;
+  /** Какая дверь трясётся и до какого времени: за ней коты. */
+  scratch: { n: number; till: number };
   /** Где лежит сид, если его роняли. */
   seedAt: V3 | null;
   /** Сид посажен, но гриб пока стесняется раскрыться. */
@@ -27,6 +29,6 @@ export interface SlopState {
 const all = new WeakMap<LevelScene, SlopState>();
 export function stateOf(s: LevelScene): SlopState {
   let q = all.get(s);
-  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), seedAt: null, bud: false, far: true, rip: 0, t: 0, eye: new THREE.Vector3(NaN, NaN, NaN) }));
+  if (!q) all.set(s, (q = { odd: null, out: 0, pics: [], round: 0, good: 0, bad: new Map(), scratch: { n: -1, till: 0 }, seedAt: null, bud: false, far: true, rip: 0, t: 0, eye: new THREE.Vector3(NaN, NaN, NaN) }));
   return q;
 }

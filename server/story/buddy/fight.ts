@@ -1,15 +1,14 @@
 /** Бой напарника с мобами: кого бить, куда целиться, из чего и как при этом двигаться. */
-import { PLAYER, sec } from '../../../shared/config';
+import { CAPTCHA_DIM, PLAYER, sec } from '../../../shared/config';
 import type { V3 } from '../../../shared/protocol';
 import type { Player } from '../../../shared/schema';
 import { clamp } from '../../../shared/sim/math';
 import { PROJECTILES } from '../../../shared/sim/projectile';
-import { BTN, eyeHeight, getAmmo, getSpare, hasRounds } from '../../../shared/sim/step';
+import { BTN, currentSpread, eyeHeight, GEAR, getAmmo, getSpare, hasRounds } from '../../../shared/sim/step';
 import { MOB, mobPoint, nearMob, rayMob, type HitPart } from '../../../shared/story/mobs';
 import { TAUNTS } from '../../../shared/taunts';
 import { W, WEAPONS } from '../../../shared/weapons';
 import { Aim, arcClear, flightTime, peePitch, pitchTo, throwPitch, yawTo } from '../../bots/aim';
-import { braced, settled } from '../../bots/arsenal';
 import { chance, rint, type Skill } from '../../bots/skill';
 import type { MobBody } from '../api';
 import type { Mobs } from '../host';
@@ -39,9 +38,17 @@ const SCAN = 6;
 /** Ближе этого базука калечит и хозяина. */
 const ROCKET_SAFE = 5.9;
 const SIGHT = 75;
+/** Ближе этого поливают и на бегу. Дальше — встал, дал очередь, перебежал: на ходу пули летят мимо. */
+const STAND = 7;
+/** За сколько тиков до выстрела бросать клавиши: столько гаснет полный ход. */
+const BRAKE = 8;
+/** Столько стоит без единого выстрела, прежде чем поискать место получше. */
+const STUCK = sec(1.3);
 
 const pool: HitPart[] = [];
 const fit = (w: number, d: number) => { const [a, b, c, e] = REACH[w]; return d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d > c ? (e - d) / (e - c) : 1; };
+/** Разброс сжался до цели такой полуширины. Осмеянный палит не глядя, а на тросе и в полёте не остановиться. */
+const steady = (p: Player, d: number, half: number) => p.tiltT > 0 || p.ride > 0 || (!p.grounded && (p.gear & GEAR.JET) > 0) || currentSpread(p) < Math.max(WEAPONS[p.weapon].spread + 0.014, half / d);
 /** Сколько выстрелов осталось из полного боекомплекта, 0..1. */
 export const stock = (p: Player, w: number) => (getAmmo(p, w) + getSpare(p, w)) / (WEAPONS[w].mag * WEAPONS[w].mags);
 
@@ -57,6 +64,9 @@ export class Gunner {
   keys = 0;
   /** Последний раз видел врага. */
   sawAt = -1e9;
+  /** Враг далеко, а ствол вот-вот выстрелит: стоим, ноги никуда не несут. */
+  still = false;
+  private stillFrom = 0; private stillShots = 0; private roamUntil = 0;
 
   private weaponUntil = 0;
   private strafe = 1; private strafing = true; private strafeUntil = 0;
@@ -71,13 +81,21 @@ export class Gunner {
   constructor(private readonly ground: Ground, private readonly mobs: Mobs, private readonly aim: Aim, private readonly skill: Skill, private readonly phase: number,
     /** Рядом живые люди: стреляем с ленцой, чтобы подвиги доставались им. */ private readonly shy: () => boolean) {}
 
-  reset(): void { this.foes.clear(); this.foe = null; this.peeUntil = 0; this.throwing = null; this.weaponUntil = 0; this.flashUntil = 0; }
+  reset(): void { this.foes.clear(); this.foe = null; this.peeUntil = 0; this.throwing = null; this.weaponUntil = 0; this.flashUntil = 0; this.still = false; }
 
   // ───────────── глаза ─────────────
 
   look(self: Player, t: number, guard: Player | null): void {
+    this.scan(self, t, guard);
+    const still = !!this.foe && this.halt(self, this.foe, t);
+    if (!still || !this.still || self.shots !== this.stillShots) { this.stillFrom = t; this.stillShots = self.shots; }
+    // Цель вроде видна, а выстрелить не выходит: косяк, край ящика. Отойдём и попробуем снова.
+    if (still && t - this.stillFrom > STUCK) { this.roamUntil = t + rint(30, 60); this.still = false; return; }
+    this.still = still;
+  }
+  private scan(self: Player, t: number, guard: Player | null): void {
     if ((t + this.phase) % SCAN === 0) {
-      const eye = self.y + eyeHeight(self), blind = self.blindT > 0;
+      const eye = self.y + eyeHeight(self), blind = self.blindT > CAPTCHA_DIM;
       for (const m of this.mobs.list) {
         if (!m.alive || m.s.flags & (MOB.ALLY | MOB.SAFE)) { this.foes.delete(m.id); continue; }
         const flat = Math.hypot(m.s.x - self.x, m.s.z - self.z);
@@ -206,6 +224,19 @@ export class Gunner {
 
   // ───────────── ход боя ─────────────
 
+  private halt(self: Player, f: Foe, t: number): boolean {
+    const w = this.slot, def = WEAPONS[w];
+    if (!f.seen || (f.shield && w !== W.DIFFUSER) || !self.grounded || self.weapon !== w || self.drawT > BRAKE || self.reloadT > 0 || t < Math.max(this.flashUntil, this.peeUntil, this.roamUntil)) return false;
+    // Между выстрелами и очередями бегаем, к следующим успеваем встать.
+    if (!(w === W.TOKEN ? t >= this.burstRest - BRAKE : w === W.RAIL ? self.cdT < BRAKE * 2 : w === W.DARIOLET ? self.cdT < BRAKE && self.bloom < 0.05 : (w === W.HALLU || w === W.DIFFUSER) && self.cdT < BRAKE)) return false;
+    const [near, far] = KEEP[w];
+    if (f.gap <= STAND) return w === W.DARIOLET && f.gap > Math.max(4, near);
+    // Совсем далеко — сперва подбежать; в исполина попадёшь и на бегу.
+    return f.gap < far * 1.6 && this.width(f) / f.gap < def.spread + def.spreadMove;
+  }
+  /** Какой разброс цель ещё прощает: полуширина с запасом, м. */
+  private width(f: Foe): number { return f.size * 1.3; }
+
   /** free — ногами распоряжается бой; иначе только целимся. */
   plan(self: Player, t: number, free: boolean): void {
     const f = this.foe!;
@@ -289,13 +320,12 @@ export class Gunner {
       this.strafeUntil = t + rint(20, 56);
       if (!f.shield && chance(0.65)) this.strafe = -this.strafe;
       this.strafing = chance(melee ? 0.2 : this.skill.strafe);
-      this.hop = !melee && this.slot !== W.RAIL && this.slot !== W.DARIOLET && chance(this.skill.hop * 0.6);
+      this.hop = !melee && f.gap < STAND && this.slot !== W.RAIL && this.slot !== W.DARIOLET && chance(this.skill.hop * 0.6);
     }
     const appr = t < this.flashUntil ? (f.gap < 10 ? -1 : 0) : f.gap > far ? 1 : f.gap < near ? -1 : 0;
     // Щит: обходим по кругу, не меняя стороны, пока не увидим бок.
     const round = f.shield && !melee;
-    if (this.slot === W.RAIL && f.gap > 9 && self.cdT < 16 && self.reloadT === 0 && appr >= 0 && f.seen && !round) return;
-    if (this.slot === W.DARIOLET && f.gap > 4 && braced(self) && appr >= 0 && f.seen && !round) return;
+    if (this.still) return;
     let mx = ax * appr, mz = az * appr;
     if (this.strafing || round) { const k = round ? 1.6 : 1; mx += -az * this.strafe * k; mz += ax * this.strafe * k; }
     const l = Math.hypot(mx, mz);
@@ -334,6 +364,7 @@ export class Gunner {
     if (self.reloadT > 0 || !f.seen || d > def.range * (def.kind === 'stream' ? 0.9 : 1)) return;
     // В щит палить бессмысленно, разве что взрывом.
     if (f.shield && self.weapon !== W.DIFFUSER && f.gap > 3) return;
+    if (def.kind !== 'stream' && (d > STAND || self.weapon === W.DARIOLET) && !steady(self, d, this.width(f))) return;
     let tol = Math.max(0.026, f.size / d);
     switch (self.weapon) {
       case W.RAIL:
@@ -343,13 +374,13 @@ export class Gunner {
       case W.HALLU: if (f.gap > 14) return; tol = Math.max(0.06, f.size * 1.2 / d); break;
       case W.DIFFUSER: if (f.gap < ROCKET_SAFE || !this.muzzle(self)) return; tol = Math.max(0.05, f.size * 0.6 / d); break;
       case W.COOLER: tol = Math.max(0.08, f.size * 1.4 / d); break;
-      case W.DARIOLET: if (!settled(self, d, f.size * 1.3)) return; tol = Math.max(0.018, f.size * 0.8 / d); break;
+      case W.DARIOLET: tol = Math.max(0.018, f.size * 0.8 / d); break;
       case W.TOKEN:
         if (d > 24) this.keys |= BTN.ALT;
         if (self.shots !== this.lastShots) { this.lastShots = self.shots; this.burst++; }
         if (t < this.burstRest) return;
         // Палец устаёт: очередь, вдох, очередь. Вплотную жмут дольше.
-        if (this.burst >= this.burstMax) { this.burst = 0; this.burstMax = this.skill.burst + rint(-2, 4) + (d < 7 ? 6 : 0); this.burstRest = t + rint(8, 18) * (this.shy() ? 2 : 1); return; }
+        if (this.burst >= this.burstMax) { this.burst = 0; this.burstMax = this.skill.burst + rint(-2, 4) + (d < 7 ? 6 : 0); this.burstRest = t + (d > STAND ? rint(16, 28) : rint(8, 18)) * (this.shy() ? 2 : 1); return; }
         break;
     }
     if (off < tol) this.keys |= BTN.FIRE;

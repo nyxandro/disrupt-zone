@@ -138,15 +138,13 @@ export class ArenaRoom extends BattleRoom {
   onHurt(victim: Player, by: string) { this.brains.get(victim.id)?.onHurt(by, this.tick); }
 
   onSoaked(victim: Player, by: Player) {
-    if (victim.bot && Math.random() < 0.7) this.botSays(victim, 'soaked');
-    else if (by.bot && Math.random() < 0.2) this.botSays(by, 'kill');
+    if (victim.bot && Math.random() < 0.25) this.botChats(victim, 'soaked');
+    else if (by.bot && Math.random() < 0.05) this.botChats(by, 'kill');
   }
 
   onKill(victim: Player, killer: Player | null, _weapon: number) {
-    if (killer) {
-      if (killer.bot && Math.random() < 0.18) this.botSays(killer, 'kill');
-    }
-    if (victim.bot && Math.random() < 0.15) this.botSays(victim, 'death');
+    if (killer?.bot && Math.random() < 0.04) this.botChats(killer, 'kill');
+    if (victim.bot && Math.random() < 0.03) this.botChats(victim, 'death');
     this.publishMeta();
     if (this.state.phase === 'playing' && Math.max(this.state.scoreA, this.state.scoreB) >= this.state.scoreLimit) this.finish();
   }
@@ -159,7 +157,7 @@ export class ArenaRoom extends BattleRoom {
     const point = this.pickSpawn(p, phase === 'playing');
     resetForSpawn(p, b, point, phase === 'playing' ? this.rules.spawnShieldTicks : 0, phase === 'countdown');
     this.brains.get(p.id)?.onSpawn(p);
-    if (p.bot && phase === 'playing' && Math.random() < 0.07) this.botSays(p, 'spawn');
+    if (p.bot && phase === 'playing' && Math.random() < 0.01) this.botChats(p, 'spawn');
     this.fx({ k: 'spawn', id: p.id, p: [point.x, point.y, point.z], yaw: point.yaw });
   }
 
@@ -212,7 +210,7 @@ export class ArenaRoom extends BattleRoom {
     this.broadcast('awards', awards([...s.players.values()]), { afterNextPatch: true });
     const bots = [...s.players.values()].filter((p) => p.bot);
     const talker = bots[Math.floor(Math.random() * bots.length)];
-    if (talker) this.botSays(talker, talker.team === s.winner ? 'win' : 'lose');
+    if (talker) this.botChats(talker, talker.team === s.winner ? 'win' : 'lose', true);
   }
 
   private flow() {
@@ -260,10 +258,10 @@ export class ArenaRoom extends BattleRoom {
   /** Время от времени кто-нибудь из ботов несёт чушь. */
   private chatter() {
     if (this.state.phase !== 'playing' || this.tick < this.chatterAt) return;
-    this.chatterAt = this.tick + sec(25 + Math.random() * 15);
+    this.chatterAt = this.tick + sec(90 + Math.random() * 60);
     const bots = [...this.state.players.values()].filter((p) => p.bot && p.alive);
     const p = bots[Math.floor(Math.random() * bots.length)];
-    if (p) this.botSays(p, 'idle');
+    if (p) this.botChats(p, 'idle');
   }
 
   // ───────────── подборы ─────────────
@@ -271,7 +269,7 @@ export class ArenaRoom extends BattleRoom {
   private takePickups(p: Player) {
     this.state.pickups.forEach((k: Pickup, i: number) => {
       const kind = k.kind as PickupKind;
-      if (!k.active || !touches(p, k) || !eat(this.combat, p, kind)) return;
+      if (!k.active || !touches(p, k) || !eat(this.combat, p, kind, this.rules)) return;
       k.active = false;
       this.pickupAt[i] = this.tick + PICKUP_RESPAWN[kind];
       this.fx({ k: 'pickup', id: p.id, i, kind });

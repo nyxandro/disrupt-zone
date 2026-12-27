@@ -7,6 +7,7 @@ import type { World } from '../../shared/sim/world';
 import { MOB, type HitPart, type MobDef } from '../../shared/story/mobs';
 import { DROP, JUMP, newPath, WALK, type Path } from '../bots/nav';
 import type { MobBody, MobBrain, MobRef } from './api';
+import type { Gate } from './entry';
 import type { StoryHost } from './host';
 
 /** Ближе этого по горизонтали цель считается стоящей ровно над мобом или под ним, м. */
@@ -33,10 +34,10 @@ export class Unit implements MobBody, MobRef {
 
   /** Прочность щита; Infinity — не ломается. */
   shield = 0; shieldMax = 0; shieldUp = false;
-  /** Ещё летит с потолка на пол. */
-  landing = false;
+  /** Выход, через который он появляется; null — уже на сцене. */
+  gate: Gate | null = null;
   /** До какого тика действует; 0 — нет. */
-  bornUntil = 0; stunUntil = 0; blindUntil = 0; wetUntil = 0; soakUntil = 0; allyUntil = 0; tauntUntil = 0; dazeUntil = 0;
+  stunUntil = 0; blindUntil = 0; wetUntil = 0; soakUntil = 0; allyUntil = 0; tauntUntil = 0; dazeUntil = 0;
   /** До этого тика замыкание не повторится: передышка. */
   shockFree = 0;
   /** Накопленные секунды под струёй. */
@@ -61,6 +62,8 @@ export class Unit implements MobBody, MobRef {
   constructor(private readonly clock: { readonly tick: number }, readonly s: Mob, readonly def: MobDef, readonly brain: MobBrain, /** Порядковый номер: разводит дорогие проверки по разным тикам. */ readonly n: number, public hp: number) {}
   get id(): string { return this.s.id; }
   get actT(): number { return this.clock.tick - this.s.actAt - this.held; }
+  /** Ещё не вылез: ни толкнуть, ни ранить, ни увидеть. */
+  get inside(): boolean { return this.gate?.stage === 'warn'; }
   has(bit: number): boolean { return (this.s.flags & bit) !== 0; }
   set(bit: number, on: boolean): void { const f = on ? this.s.flags | bit : this.s.flags & ~bit; if (f !== this.s.flags) this.s.flags = f; }
   /** Во сколько раз быстрее или медленнее обычного ходит прямо сейчас. */
@@ -295,13 +298,13 @@ export class Motion {
     for (let i = 0; i < n; i++) { const u = units[i]; xs[i] = u.s.x; ys[i] = u.s.y; zs[i] = u.s.z; u.sepX = u.sepZ = 0; }
     for (let i = 0; i < n; i++) {
       const a = units[i], ma = weight(a);
-      if (a.def.move === 'script' || !a.alive) continue;
+      if (a.def.move === 'script' || !a.alive || a.inside) continue;
       for (let j = i + 1; j < n; j++) {
         const dx = xs[j] - xs[i];
         if (dx > 3 || dx < -3) continue;
         const b = units[j], dz = zs[j] - zs[i], r = (a.def.half + b.def.half) * 1.08;
         const d2 = dx * dx + dz * dz;
-        if (d2 >= r * r || b.def.move === 'script' || !b.alive) continue;
+        if (d2 >= r * r || b.def.move === 'script' || !b.alive || b.inside) continue;
         if (ys[j] > ys[i] + a.def.height || ys[i] > ys[j] + b.def.height) continue;
         const mb = weight(b), all = ma + mb;
         if (all === Infinity && ma === mb) continue;
@@ -327,7 +330,7 @@ export class Motion {
   step(u: Unit): void {
     const { s, def } = u, { world, tick } = this.h;
     if (u.loose > 0) u.loose--;
-    if (def.move === 'script') return;
+    if (def.move === 'script' || u.inside) return;
     if (def.move === 'fly') { this.fly(u); return; }
     const idle = u.want === 0 && u.sepX === 0 && u.sepZ === 0 && u.vx * u.vx + u.vz * u.vz < 1e-3;
     // Стоящему незачем каждый тик ощупывать пол; но ворота под ним могли и открыться.

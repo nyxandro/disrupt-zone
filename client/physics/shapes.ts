@@ -5,10 +5,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { DebrisKind } from '../contracts';
 import { PALETTE, canvasTexture } from '../gfx/kit';
+import { goodsDefs, type GoodsKind } from './goods';
 
 /** Крошка разбитой мебели: щепа, пластик, жесть, поролон, перья, листья, платы, камень, земля, лоскуты и рыбки из аквариума. */
 export type CrumbKind = 'splinter' | 'chip' | 'scrap' | 'foam' | 'feather' | 'leaf' | 'board' | 'stone' | 'soil' | 'rag' | 'fish';
-export type AnyDebris = DebrisKind | CrumbKind;
+export type AnyDebris = DebrisKind | CrumbKind | GoodsKind;
 
 export interface DebrisDef {
   capacity: number;
@@ -186,6 +187,7 @@ const C = RAPIER.ColliderDesc;
 
 export function debrisDefs(): Record<AnyDebris, DebrisDef> {
   return {
+    ...goodsDefs(),
     key: {
       capacity: 90, geometry: keycap(), material: std({ map: lettersMap(), roughness: 0.5 }), cells: [4, 2], colors: ['#fff3df', '#fff3df', '#3a3d4d', '#ff6b35', '#22d3ee', '#7cff5b', '#ff4fa3'], scale: [0.95, 1.25], warp: 0,
       collider: (s) => C.cuboid(0.024 * s, 0.014 * s, 0.024 * s), mass: 0.02, friction: 0.6, bounce: 0.45, life: 11, spread: 1.9, spin: 22, gravity: 1, drag: 0.1, shadow: false,

@@ -1,5 +1,6 @@
 /** Покрытия Центра выставления счетов: мраморный фасад, залы, полы. Острова рисуются отдельно (isles.ts). */
 import type { ExtraSkin, Skin } from '../../../world/skins/types';
+import { gold as goldleaf, plaster, stone, tile } from '../../../world/skins/crumbs';
 import type { SurfaceMat } from '../../../../shared/maps/types';
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, plainSkin, rng, type G } from '../../../world/skins/paint';
@@ -40,10 +41,10 @@ const step = () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#fbf1ec', 0, 
 const gold = () => canvasTexture(256, 256, (g, w, h) => { fill(g, GOLD, 0, 0, w, h); const r = rng(4); for (let i = 0; i < 140; i++) fill(g, r() > 0.5 ? 'rgba(255,250,220,.22)' : 'rgba(150,80,20,.18)', 0, r() * h, w, 1 + r() * 2); grain(g, w, h, 6); });
 
 export const SKINS: Record<string, Skin> = {
-  isle: plainSkin('#f3e6ec', 2),
-  facade: { u: 6, v: TALL, rough: 0.55, map: facade }, inner: { u: 6, v: TALL, rough: 0.8, flat: true, map: inner },
-  floor: { u: 4.8, v: 4.8, rough: 0.2, metal: 0.02, map: floor }, ceil: { u: 3, v: 3, rough: 1, flat: true, map: ceil }, step: { u: 2, v: 2, rough: 0.4, map: step }, post: { u: 2, v: 2, rough: 0.4, map: step },
-  gold: { u: 1, v: 1, rough: 0.28, metal: 0.55, map: gold },
+  isle: plainSkin('#f3e6ec', stone(['#f3e6ec', '#ffffff', '#cbb6cc'], ['#ffffff', '#b9a0c4'], { extra: 'fluff', bare: true }), 2),
+  facade: { crumb: stone(['#fdf5f0', '#f1e6ee', '#cfa6b8'], ['#ffffff', '#b9a0c4'], { extra: 'fluff' }), u: 6, v: TALL, rough: 0.55, map: facade }, inner: { crumb: plaster(['#b9a0dc', '#f3e2d6', '#d4c2ee'], '#d8b0bc'), u: 6, v: TALL, rough: 0.8, flat: true, map: inner },
+  floor: { crumb: tile(['#fff3e8', '#a78bd0', '#f6e6de'], 1.2, 1.2, ['#cbb6cc', '#8f7aa8']), u: 4.8, v: 4.8, rough: 0.2, metal: 0.02, map: floor }, ceil: { crumb: plaster(['#e8d2c4', '#4a4590'], '#d8b0bc'), u: 3, v: 3, rough: 1, flat: true, map: ceil }, step: { crumb: stone(['#fbf1ec', '#d4aebc'], ['#ffffff', '#b9a0c4']), u: 2, v: 2, rough: 0.4, map: step }, post: { crumb: stone(['#fbf1ec', '#d4aebc'], ['#ffffff', '#b9a0c4']), u: 2, v: 2, rough: 0.4, map: step },
+  gold: { crumb: goldleaf(), u: 1, v: 1, rough: 0.28, metal: 0.55, map: gold },
 };
 const cap = (top: string, bottom?: string): { top?: SurfaceMat | ExtraSkin; bottom?: SurfaceMat | ExtraSkin } => ({ top: `cloud:${top}` as SurfaceMat, ...(bottom ? { bottom: `cloud:${bottom}` as SurfaceMat } : {}) });
 export const SIDES = { facade: cap('step', 'gold'), inner: cap('gold', 'gold'), floor: cap('floor', 'ceil'), ceil: cap('facade', 'ceil') };

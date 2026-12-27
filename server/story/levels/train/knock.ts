@@ -1,6 +1,7 @@
 /** Всё, что пролетает над поездом, бьёт и чужих: балка сметает стажёра с крыши, Дедлайн в запале лупит по своим. */
 import type { V3 } from '../../../../shared/protocol';
 import { hazardAt, type HazardState } from '../../../../shared/sim/machines';
+import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Stage } from '../../api';
 import { sec } from '../../mobs/kit';
 
@@ -14,8 +15,8 @@ export function fling(s: Stage, m: MobBody, v: V3): void {
   s.cue('bonk', { p: [m.s.x, m.s.y + m.def.height * 0.8, m.s.z] });
   s.emote(m, 'say', { line: YELLS[Math.floor(s.rnd() * YELLS.length)] });
 }
-/** Кого можно смести: на ногах и не босс. */
-export const light = (m: MobBody): boolean => m.def.move === 'walk' && !m.def.boss;
+/** Кого можно смести: на ногах, не босс и уже вылез из люка. */
+export const light = (m: MobBody): boolean => m.def.move === 'walk' && !m.def.boss && !(m.s.flags & MOB.INSIDE);
 
 /** Балки и знаки над крышами. told — что сказать, когда смело первого. */
 export function* knocks(s: Stage, told?: string): Flow {

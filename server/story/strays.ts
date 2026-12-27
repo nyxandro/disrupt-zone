@@ -4,6 +4,7 @@
  */
 import { sec } from '../../shared/config';
 import type { SpawnPoint } from '../../shared/maps/types';
+import type { V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
 import { GEAR, eyeHeight } from '../../shared/sim/step';
 import type { MobBody, Zone } from './api';
@@ -24,6 +25,8 @@ const ALONE = sec(8), GIVE_UP = sec(20);
 const CLOSER = 1.5;
 /** Враг, до которого не добраться, приходит сам; ближе и дальше этого к игроку его не ставим. */
 const NEAR = 6, FAR = 13;
+/** Сколько случайных мест предложить на выбор. */
+const TRIES = 24;
 const HINTS = ['Похоже, вы проскочили кнопку. Сейчас верну, держитесь.', 'Вы забыли нажать важное. Бывает. Возвращаю.', 'Кнопка осталась позади, а дороги назад нет. Помочь? Уже помогаю.'];
 const PIT = ['Оттуда своими ногами не выбраться, я проверял. Сейчас достану.', 'Похоже, вы упали в техдолг. Помочь выбраться?', 'Вы нашли место, куда не ступал дизайнер. Возвращаю на маршрут.'];
 
@@ -33,6 +36,8 @@ interface Eyes {
   calls(): readonly Zone[];
   /** Откуда начинается отрезок. */
   base(): SpawnPoint;
+  /** Вывести врага из люка в одном из этих мест. */
+  bring(m: MobBody, at: readonly V3[]): void;
 }
 
 export class Strays {
@@ -126,18 +131,16 @@ export class Strays {
     // Летающего судим только по видимости: дорога к нему по полу нашлась бы и сквозь настил. Пешего ярусом ниже карта считает достижимым, но спуститься удаётся не всегда.
     if (lost < ALONE || (!fly && lost < GIVE_UP && this.walks(feet[0], x, y, z))) return;
     this.lonely.delete(m.id);
-    const p = feet[Math.floor(this.h.rnd() * feet.length)], { nav } = this.atlas, k = this.door(p);
-    if (k < 0) return;
+    const { nav } = this.atlas, near = this.doors(feet[Math.floor(this.h.rnd() * feet.length)]);
+    if (!near.length) return;
     // Летуна вешаем над головой, под низким потолком — насколько влезет.
-    const up = fly ? [2.5, 1.5, 0.5].find((h) => this.h.world.free(nav.x[k], nav.y[k] + h, nav.z[k], m.def.height, m.def.half)) ?? 0 : 0;
-    m.s.x = nav.x[k]; m.s.y = nav.y[k] + up; m.s.z = nav.z[k]; m.vx = m.vy = m.vz = 0;
-    this.h.fx({ k: 'mobSpawn', id: m.id, how: 'poof' });
+    this.eyes.bring(m, near.map((k): V3 => [nav.x[k], nav.y[k] + (fly ? [2.5, 1.5, 0.5].find((h) => this.h.world.free(nav.x[k], nav.y[k] + h, nav.z[k], m.def.height, m.def.half)) ?? 0 : 0), nav.z[k]]));
   }
-  /** Где враг выйдет к игроку: на том же острове, не на голову; на тесном пятачке — где найдётся место. */
-  private door(p: Player): number {
+  /** Где враг может выйти к игроку: на том же острове, не на голову; на тесном пятачке — где найдётся место. Лучшее из них выберут по взгляду отряда. */
+  private doors(p: Player): number[] {
     const { nav, isle, rim } = this.atlas, own = this.atlas.near(p.x, p.y, p.z), all = this.atlas.around(p.x, p.y, p.z, FAR, []).filter((k) => rim[k] === 0 && !this.atlas.onPad(k));
-    const away = (k: number) => Math.hypot(nav.x[k] - p.x, nav.z[k] - p.z), good = all.filter((k) => own >= 0 && isle[k] === isle[own] && away(k) > NEAR);
-    return good.length ? good[Math.floor(this.h.rnd() * good.length)] : all.findLast((k) => away(k) > 1.5) ?? -1;
+    const away = (k: number) => Math.hypot(nav.x[k] - p.x, nav.z[k] - p.z), good = all.filter((k) => own >= 0 && isle[k] === isle[own] && away(k) > NEAR), from = good.length ? good : all.filter((k) => away(k) > 1.5);
+    return Array.from({ length: Math.min(TRIES, from.length) }, () => from[Math.floor(this.h.rnd() * from.length)]);
   }
 
   /** Дойдёт ли; когда судить не по чему — считаем, что да: лишний перенос хуже ожидания. */

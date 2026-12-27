@@ -89,7 +89,7 @@ export class Chief extends Mind {
   }
   onDeath(_m: MobBody, s: Stage): void { for (const x of this.pack) if (x.m.alive) s.flag(x.m, MOB.RAGE, false); this.pack = []; }
   private crew(m: MobBody, s: Stage, r: number): MobBody[] {
-    return s.mobs.filter((o) => o !== m && o.alive && o.def.key !== 'chief' && !o.def.boss && o.def.move === 'walk' && !(o.s.flags & MOB.ALLY) && Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) < r);
+    return s.mobs.filter((o) => o !== m && o.alive && o.def.key !== 'chief' && !o.def.boss && o.def.move === 'walk' && !(o.s.flags & (MOB.ALLY | MOB.INSIDE)) && Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) < r);
   }
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe);

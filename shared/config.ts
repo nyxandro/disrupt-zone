@@ -79,7 +79,7 @@ export const PICKUP_PLACES = 64;
 export const PEE = {
   max: 100,
   drainPerSec: 24,
-  refillPerSec: 5,
+  refillPerSec: 2.5,
   minToStart: 12,
   range: 5.5,
   damagePerSec: 9,
@@ -88,5 +88,11 @@ export const PEE = {
 
 export const MUG_CD = sec(5);
 export const CAPTCHA_CD = sec(14);
-export const CAPTCHA_BLIND = sec(4.5);
+/** Капча в упор слепит игрока столько; последние CAPTCHA_FADE окно тает (кривая — client/fx/overlay/captcha.ts). */
+export const CAPTCHA_BLIND = sec(3.5);
+export const CAPTCHA_FADE = sec(1.5);
+/** Осталось не больше этого — окно закрывает меньше трети картинки, и бот прозревает вместе с человеком. */
+export const CAPTCHA_DIM = sec(0.75);
+/** Мобов истории капча вешает по-своему: от этого числа зависят турели, чат-боты и паузы боссов. */
+export const CAPTCHA_STUN = sec(4.5);
 export const TILT_TICKS = sec(4);

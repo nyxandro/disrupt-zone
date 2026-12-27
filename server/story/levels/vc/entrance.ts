@@ -21,7 +21,7 @@ export const entrance: Section = {
     s.say('director', 'Обнаружены люди без галстука. Охрана, предложите им опцион на выход.');
     s.mood('fight'); s.goal('Отбейся от охраны', { icon: 'kill' });
     const first = s.wave([
-      { kind: 'intern', at: [[-61.6, 0, 8], [-31.6, 0, 9.4], [-52, 0, 29]], n: 3, how: 'poof' },
+      { kind: 'intern', at: [[-61.6, 0, 8], [-31.6, 0, 9.4], [-52, 0, 29]], n: 3 },
       { kind: 'hr', at: [[-55.4, 0, 7], [-36.6, 0, 7.8]], n: 1, how: 'door' },
     ], { every: 1.6 });
     yield* mop(s, first, 70);
@@ -40,7 +40,7 @@ export const entrance: Section = {
     s.goal('Донеси галстук до рамки', { hint: 'Плавник плывёт по полу: стреляй в него или отпрыгни, когда круг под ногами', at: [-41.4, 1.4, 7.6], icon: 'item' });
     const hunt = s.wave([
       { kind: 'vc:shark', at: [[-63.4, 0, 14], [-63.4, 0, 27], [-62.8, 0, 20]], n: 1.4, how: 'drop' },
-      { kind: 'vc:bandit', at: [[-54.6, 0, 14.6], [-37.6, 0, 27.6]], n: 0.7, how: 'door' },
+      { kind: 'vc:bandit', at: [[-54.6, 0, 14.6], [-37.6, 0, 27.6]], n: 0.7 },
     ], { every: 2.2 });
     s.go((function* () { yield* s.wait(6); s.say('clip', 'Венчурные акулы! Ныряют прямо в мрамор. Насмешку не терпят: осмей — вынырнет ругаться.'); })());
     yield* s.use('a_scan');
@@ -62,7 +62,7 @@ function* mats(s: Stage): Flow {
   s.arm('a_vip0', true); s.arm('a_vip1', true);
   s.go((function* () {
     yield* s.until(() => s.used('a_vip0') || s.used('a_vip1'));
-    s.mood('fight'); s.wave([{ kind: 'intern', at: [[-46, 0, 10], [-50, 0, 28], [-41, 0, 28]], n: 2, how: 'poof' }]);
+    s.mood('fight'); s.wave([{ kind: 'intern', at: [[-46, 0, 10], [-50, 0, 28], [-41, 0, 28]], n: 2 }]);
   })());
   for (let both = 0; both < 40;) { both = s.used('a_vip0') && s.used('a_vip1') ? both + 1 : 0; yield; }
   s.arm('a_vip0', false); s.arm('a_vip1', false);

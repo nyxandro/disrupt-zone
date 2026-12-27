@@ -92,7 +92,7 @@ export function createHud(ctx: Ctx) {
       if (i === 0) slotBar.replaceChildren(el); else slotBar.append(el);
       return { id, on: new Flag(el, 'is-on') };
     });
-    spent.set(`Пусто. Бери другое: 1–${kit.length}`); weapon = -1;
+    spent.set(`Пусто. Бери другое: 1–${kit.length} или ищи ящик токенов`); weapon = -1;
   };
 
   // Патроны.
@@ -213,7 +213,7 @@ export function createHud(ctx: Ctx) {
 
       netOn.set(ctx.settings.showFps);
       // Четыре раза в секунду: чаще цифры всё равно не прочитать.
-      if (ctx.settings.showFps && now - netAt > 250) { netAt = now; net.set(`${Math.round(f.fps)} FPS, пинг ${Math.round(f.ping)} мс`); }
+      if (ctx.settings.showFps && now - netAt > 250) { netAt = now; net.set(`${Math.round(f.fps)} FPS, ${f.sharp < 1 ? `чёткость ${percent(Math.round(f.sharp * 100))}, ` : ''}пинг ${Math.round(f.ping)} мс`); }
     },
   };
 }

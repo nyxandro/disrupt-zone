@@ -97,7 +97,8 @@ const muzzle = (v: number) => posed(`camel${v}`, 2.1, 4, (b, pose) => {
 });
 const camel: PropSpec = { variants: 2, base: 0.62, make(b, v) {
   const fur = FUR[v]!, dark = mix(fur, '#6b4526', 0.45), s = { f: 'soft' as const };
-  b.puff(0.62, 0.62, 1.62, fur, 0, 1.12, -0.12, { ...s, p: 2.8, seg: 3 }); b.puff(0.5, 0.56, 0.72, fur, 0, 1.44, -0.16, { ...s, p: 2.2, seg: 3 });
+  // Верблюда убить нельзя: сам он каркас, слетает только груз.
+  b.as('frame', () => { b.puff(0.62, 0.62, 1.62, fur, 0, 1.12, -0.12, { ...s, p: 2.8, seg: 3 }); b.puff(0.5, 0.56, 0.72, fur, 0, 1.44, -0.16, { ...s, p: 2.2, seg: 3 });
   for (const x of [-1, 1]) for (const z of [-0.72, 0.46]) { b.cyl(0.115, 0.075, 0.46, fur, x * 0.2, 0.8, z, { ...s, seg: 8 }); b.puff(0.15, 0.15, 0.15, dark, x * 0.2, 0.55, z + 0.01, { ...s, p: 2, seg: 1 }); b.cyl(0.058, 0.055, 0.48, fur, x * 0.2, 0.31, z, { ...s, seg: 7 }); b.puff(0.18, 0.12, 0.23, HOOF, x * 0.2, 0.06, z + 0.03, { ...s, p: 3, seg: 2 }); }
   // Шея лебедем, голова высокомерная
   b.tube([[0, 1.12, 0.52], [0, 1.02, 0.82], [0, 1.28, 0.98], [0, 1.62, 0.9], [0, 1.84, 0.86]], 0.125, fur, { ...s, seg: 9, rad: 8 }); b.puff(0.26, 0.2, 0.34, dark, 0, 1.06, 0.8, { ...s, p: 2.4, seg: 2 });
@@ -106,7 +107,7 @@ const camel: PropSpec = { variants: 2, base: 0.62, make(b, v) {
     for (const x of [-1, 1]) { b.puff(0.03, 0.022, 0.014, '#5e3a22', x * 0.045, 0.01, 0.262, { ...s, p: 2, seg: 1 }); b.puff(0.06, 0.08, 0.09, '#fffbea', x * 0.106, 0.085, -0.02, { p: 2, seg: 2, f: 'gloss' }); b.puff(0.03, 0.05, 0.05, INK, x * 0.128, 0.08, 0.0, { p: 2, seg: 1, f: 'gloss' }); b.puff(0.05, 0.1, 0.05, fur, x * 0.13, 0.15, -0.17, { ...s, p: 2, seg: 1, r: [0, 0, -x * 0.6] }); }
   });
   // Чуб и хвост
-  b.puff(0.16, 0.07, 0.16, dark, 0, 1.97, 0.86, { ...s, p: 2.4, seg: 1 }); b.tube([[0, 1.26, -0.92], [0, 1.1, -1.05], [0.02, 0.84, -1.07]], 0.024, fur, { ...s, seg: 5, rad: 5 }); b.puff(0.08, 0.17, 0.08, HOOF, 0.02, 0.78, -1.07, { ...s, p: 2.4, seg: 1 });
+  b.puff(0.16, 0.07, 0.16, dark, 0, 1.97, 0.86, { ...s, p: 2.4, seg: 1 }); b.tube([[0, 1.26, -0.92], [0, 1.1, -1.05], [0.02, 0.84, -1.07]], 0.024, fur, { ...s, seg: 5, rad: 5 }); b.puff(0.08, 0.17, 0.08, HOOF, 0.02, 0.78, -1.07, { ...s, p: 2.4, seg: 1 }); }, { whole: true });
   // Попона, тюки с видеокартами и флагман на горбе
   const [cloth, trim] = ([['#b3302c', '#ffd23f'], ['#1f5f8a', '#ffb347']] as const)[v]!;
   b.puff(0.66, 0.5, 0.86, cloth, 0, 1.46, -0.16, { ...s, p: 3, seg: 3 }); for (const x of [-1, 1]) {
@@ -118,7 +119,7 @@ const camel: PropSpec = { variants: 2, base: 0.62, make(b, v) {
   // Уздечка и бирка поставщика
   b.tube([[0.108, 1.815, 1.04], [0, 1.908, 1.05], [-0.108, 1.815, 1.04], [0, 1.725, 1.03]], 0.012, cloth, { seg: 12, rad: 4, closed: true }); b.tube([[0, 1.36, 1.1], [0, 1.3, 1.12]], 0.01, cloth, { seg: 1, rad: 4 }); b.pic(0.24, 0.13, plaque(`camel${v}`, 220, 120, '#ffd23f', v ? ['ОБЛАЧНЫЙ', 'ПРОВАЙДЕР'] : ['DATA', 'CAMEL'], INK, INK), 0, 1.24, 1.125);
 }, live(group, v, seed) {
-  const m = dynamic(new THREE.Mesh(muzzle(v), FINISH.soft)); m.morphTargetInfluences = [0, 0, 0]; m.receiveShadow = true; group.add(m);
+  const m = dynamic(new THREE.Mesh(muzzle(v), FINISH.soft)); m.morphTargetInfluences = [0, 0, 0]; m.receiveShadow = true; m.userData.keep = true; group.add(m);
   return (_dt, t) => {
     const k = m.morphTargetInfluences!, a = t * 4.6 + seed, c = (t + seed * 1.7) % 9, rest = c > 6.6 ? Math.max(0, 1 - (c - 6.6) * 3) : Math.min(1, c * 3), b = (t * 0.27 + seed * 0.31) % 1;
     // Жуёт по кругу, временами замирает и смотрит с презрением

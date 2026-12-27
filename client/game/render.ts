@@ -5,8 +5,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Quality } from '../contracts';
+import { Meter, Tuner, type Verdict } from './adapt';
 import { Shaders, visible } from './shaders';
 import { Uploader } from './upload';
+import { WetGlass } from './wetglass';
 
 /**
  * Две сцены: мир и передний план (руки с оружием или витрина меню).
@@ -22,9 +24,12 @@ export class Renderer {
   readonly frontCamera = new THREE.PerspectiveCamera(72, 1, 0.02, 40);
   private composer: EffectComposer | null = null;
   private readonly probe = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial());
+  /** Вода на стекле: рисуется последней, поверх готового кадра. */
+  readonly glass = new WetGlass();
+  /** Сколько кадров в секунду на самом деле. */
+  readonly pace = new Meter();
+  private readonly tuner = new Tuner();
   private quality: Quality = 'medium';
-  private scale = 1;
-  private slow = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -54,13 +59,14 @@ export class Renderer {
   }
 
   setQuality(q: Quality) {
-    this.quality = q; this.scale = 1; this.slow = 0;
+    this.quality = q; this.tuner.reset(); this.glass.off = false;
     if (this.composer) { for (const p of this.composer.passes) p.dispose(); this.composer.dispose(); this.composer = null; }
     this.gl.shadowMap.enabled = q !== 'low';
     if (q === 'high') {
       const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
       const c = new EffectComposer(this.gl, target);
       c.addPass(new RenderPass(this.scene, this.camera));
+      // Проход поверх мира, но под руками (контур врагов), для «высокого» встаёт сюда; для остальных — в draw().
       const front = new RenderPass(this.front, this.frontCamera);
       front.clear = false; front.clearDepth = true;
       c.addPass(front);
@@ -74,7 +80,7 @@ export class Renderer {
   resize() {
     const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
     const max = this.quality === 'low' ? 1 : 1.5;
-    const ratio = Math.min(devicePixelRatio, max) * this.scale;
+    const ratio = Math.min(devicePixelRatio, max) * this.tuner.scale;
     this.gl.setPixelRatio(ratio);
     this.gl.setSize(w, h, false);
     this.composer?.setPixelRatio(ratio);
@@ -83,16 +89,23 @@ export class Renderer {
     this.camera.updateProjectionMatrix(); this.frontCamera.updateProjectionMatrix();
   }
 
-  /**
-   * Если видеокарта стабильно не тянет, понемногу снижаем чёткость картинки: частота кадров в бою важнее.
-   * Обратно не поднимаем, чтобы картинка не «дышала»; сбрасывает смена качества в настройках.
-   */
-  adapt(dt: number) {
-    if (dt > 0.09 || document.hidden) return;
-    this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
-    if (this.slow < 2.5 || this.scale <= 0.6) return;
-    this.slow = 0; this.scale = Math.max(0.6, this.scale - 0.12);
-    this.resize();
+  /** Доля полной чёткости, которую автокачество оставило сейчас, 0.6..1. */
+  get sharpness(): number { return this.tuner.scale; }
+  /** Облегчённый режим для слабых компьютеров: эффекты и мир экономят, вода не искажает картинку. */
+  get light(): boolean { return this.tuner.light; }
+  /** Начался новый бой: звать под экраном загрузки, чёткость может подняться. */
+  begin(): void { this.retune(() => this.tuner.begin()); }
+  /** Кадр боя длиной sec на самом деле; judge — показателен ли он. Правило — в adapt.ts. */
+  adapt(sec: number, judge: boolean): Verdict | null {
+    if (!judge) { this.tuner.pause(); return null; }
+    return this.retune(() => this.tuner.frame(sec));
+  }
+  private retune<T>(turn: () => T): T {
+    const was = this.tuner.scale, out = turn();
+    this.glass.off = this.tuner.light;
+    // Новый размер пересоздаёт буферы экрана, поэтому только при настоящей перемене.
+    if (this.tuner.scale !== was) this.resize();
+    return out;
   }
 
   /** Заказать видеокарте шейдеры обеих сцен или одного предмета, который ещё не в мире; near — он из переднего плана. */
@@ -123,11 +136,18 @@ export class Renderer {
   }
 
   draw() {
-    if (this.composer) { this.composer.render(); return; }
-    this.gl.autoClear = true;
-    this.gl.render(this.scene, this.camera);
-    this.gl.autoClear = false;
-    this.gl.clearDepth();
-    this.gl.render(this.front, this.frontCamera);
+    const { gl } = this;
+    if (this.composer) this.composer.render();
+    else {
+      gl.autoClear = true;
+      gl.render(this.scene, this.camera);
+      // Место для прохода поверх мира, но под руками: контур врагов. Цепочке «высокого» — в setQuality.
+      gl.autoClear = false;
+      gl.clearDepth();
+      gl.render(this.front, this.frontCamera);
+    }
+    this.glass.draw(gl);
   }
+  /** Собрать под экраном загрузки то, что в бою появится внезапно. Звать сразу после draw(). */
+  rehearse() { this.glass.rehearse(this.gl); }
 }

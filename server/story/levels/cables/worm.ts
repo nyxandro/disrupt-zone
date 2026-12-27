@@ -85,7 +85,7 @@ export class Worm implements MobBrain {
     while (p.p1 < top) { p.p1 += speed * DT; yield; }
     s.strike({ shape: 'circle', at: [d.x, ARENA.y, d.z], r: 3.6, delay: lead, dmg: pain(s, 22), push: 2.2, up: 3.4, look: 'slam', by: m, then: () => s.emote(m, 'bite', { p: [d.x, ARENA.y, d.z] }) });
     while (p.p1 < ARCH_TOP) { p.p1 += speed * DT; p.p4 = Math.min(1, p.p4 + DT * 1.4); yield; }
-    if (s.mobs.length < 5 + s.size) for (let k = 0; k < 1 + Math.floor(s.size / 2); k++) s.spawn('bug', [d.x + (k ? 2 : -2), ARENA.y + 4, d.z + 1.5], { how: 'drop' });
+    if (s.mobs.length < 5 + s.size) for (let k = 0; k < 1 + Math.floor(s.size / 2); k++) s.spawn('bug', [0, 1, 5].map((n): V3 => { const e = DECKS[(i + n) % 6]; return [e.x + (k ? 2 : -2), ARENA.y, e.z + 1.5]; }), { how: 'drop' });
     // Шестьдесят метров туши ещё пройдут над головой: уводим всё быстрее и прячем, только когда хвост ушёл ниже пола.
     while (p.p1 < ARCH_TOP + REAL_LENGTH + 15) { speed = Math.min(26, speed + 5 * DT); p.p1 += speed * DT; p.p4 = Math.max(0, p.p4 - DT * 2); yield; }
   }
@@ -241,7 +241,7 @@ export class Worm implements MobBrain {
     s.act(m, WORM.COIL);
     s.goal('Он кашляет! Огонь в пасть!', { icon: 'kill' });
     for (let t = 0; t < sec(3.4); t++) { this.follow(m, s, 0.8); if (t === sec(1.2)) for (const f of s.squad.slice(0, 2)) s.shoot(m, 'chunk', wormMouth(p), [f.x, f.y, f.z], { dmg: pain(s, 13), blast: 2.2, push: 2.4, speed: 13 }); yield; }
-    if (s.mobs.length < 3 + s.size) { const i = this.pick(s), d = DECKS[(i + 2) % 6]; s.spawn(s.rnd() < 0.5 ? 'virus' : 'cables:cord', [d.x, ARENA.y, d.z], { how: 'drop' }); }
+    if (s.mobs.length < 3 + s.size) { const i = this.pick(s); s.spawn(s.rnd() < 0.5 ? 'virus' : 'cables:cord', [2, 3, 4].map((n): V3 => { const d = DECKS[(i + n) % 6]; return [d.x, ARENA.y, d.z]; }), { how: 'drop' }); }
     yield* this.roar(m, s);
     p.p4 = 1;
   }

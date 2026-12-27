@@ -77,19 +77,24 @@ const counter: PropSpec = { variants: 3, make(b, v) {
 const fridge: PropSpec = { variants: 3, make(b, v) {
   const c = ['#8fe0cf', '#ffb3c9', '#ffd977'][v]!;
   b.box(0.85, 1.86, 0.68, c, 0, 1.02, -0.06, { c: 0.09, f: 'gloss' }); b.box(0.76, 0.1, 0.6, DARK, 0, 0.05, -0.05, { c: 0.02 });
-  b.box(0.82, 1.16, 0.1, c, 0, 0.7, 0.3, { c: 0.045, f: 'gloss' }); b.box(0.82, 0.58, 0.1, c, 0, 1.615, 0.3, { c: 0.045, f: 'gloss' });
+  const shelves = { inside: 'shelves' } as const, grip = (y: number, h: number) => { b.box(0.035, h, 0.03, CHROME, -0.33, y, 0.385, { f: 'metal', c: 0.012 }); for (const s of [-1, 1]) b.box(0.03, 0.03, 0.04, CHROME, -0.33, y + s * (h / 2 - 0.02), 0.36, { f: 'metal', c: 0.006 }); };
+  const magnet = (k: string, x: number, y: number) => b.puff(0.035, 0.035, 0.02, k, x, y, 0.356, { p: 2, seg: 1, f: 'gloss' });
   b.box(0.78, 0.03, 0.06, INK, 0, 1.305, 0.29, { c: 0.004 });
-  for (const [y, h] of [[1.08, 0.3], [1.48, 0.2]] as const) { b.box(0.035, h, 0.03, CHROME, -0.33, y, 0.385, { f: 'metal', c: 0.012 }); for (const s of [-1, 1]) b.box(0.03, 0.03, 0.04, CHROME, -0.33, y + s * (h / 2 - 0.02), 0.36, { f: 'metal', c: 0.006 }); }
-  b.pic(0.28, 0.28, label('noteYogurt'), 0.06, 1.0, 0.3515, { r: [0, 0, 0.05] }); b.pic(0.17, 0.17, label('noteGreen'), 0.28, 0.76, 0.3515, { r: [0, 0, -0.12] }); b.pic(0.24, 0.176, label('resume'), -0.12, 0.68, 0.3515, { r: [0, 0, -0.06] });
-  b.pic(0.14, 0.14, label('stickerCat'), 0.25, 1.68, 0.3515, { r: [0, 0, 0.1] }); b.pic(0.13, 0.13, label('stickerHeart'), 0.05, 1.56, 0.3515, { r: [0, 0, -0.14] }); b.pic(0.13, 0.13, label('stickerBug'), 0.24, 0.42, 0.3515, { r: [0, 0, 0.2] });
-  ([['#ff3b47', 0.06, 1.125], ['#ffd23f', 0.28, 0.83], ['#3d7bff', -0.12, 0.755]] as const).forEach(([k, x, y]) => b.puff(0.035, 0.035, 0.02, k, x, y, 0.356, { p: 2, seg: 1, f: 'gloss' }));
-  b.box(0.24, 0.045, 0.012, CHROME, -0.02, 1.83, 0.352, { f: 'metal', c: 0.005 });
+  b.as('door', () => {
+    b.box(0.82, 1.16, 0.1, c, 0, 0.7, 0.3, { c: 0.045, f: 'gloss' }); grip(1.08, 0.3);
+    b.pic(0.28, 0.28, label('noteYogurt'), 0.06, 1.0, 0.3515, { r: [0, 0, 0.05] }); b.pic(0.17, 0.17, label('noteGreen'), 0.28, 0.76, 0.3515, { r: [0, 0, -0.12] }); b.pic(0.24, 0.176, label('resume'), -0.12, 0.68, 0.3515, { r: [0, 0, -0.06] }); b.pic(0.13, 0.13, label('stickerBug'), 0.24, 0.42, 0.3515, { r: [0, 0, 0.2] });
+    magnet('#ff3b47', 0.06, 1.125); magnet('#ffd23f', 0.28, 0.83); magnet('#3d7bff', -0.12, 0.755);
+  }, shelves);
+  b.as('door', () => {
+    b.box(0.82, 0.58, 0.1, c, 0, 1.615, 0.3, { c: 0.045, f: 'gloss' }); grip(1.48, 0.2);
+    b.pic(0.14, 0.14, label('stickerCat'), 0.25, 1.68, 0.3515, { r: [0, 0, 0.1] }); b.pic(0.13, 0.13, label('stickerHeart'), 0.05, 1.56, 0.3515, { r: [0, 0, -0.14] }); b.box(0.24, 0.045, 0.012, CHROME, -0.02, 1.83, 0.352, { f: 'metal', c: 0.005 });
+  }, shelves);
 } };
 
 const microwave: PropSpec = { variants: 2, base: 0.75, make(b, v) {
   const c = [WHITE, '#ff6b35'][v]!;
   b.box(0.55, 0.3, 0.36, c, 0, 0.165, -0.015, { c: 0.025 }); for (const x of [-0.2, 0.2]) b.box(0.05, 0.02, 0.28, INK, x, 0.01, 0, { c: 0 });
-  b.box(0.37, 0.25, 0.02, DARK, -0.075, 0.165, 0.168, { c: 0.012, f: 'gloss' }); b.box(0.28, 0.16, 0.006, '#ffcf6b', -0.075, 0.168, 0.178, { c: 0.002, f: 'gloss' }); b.box(0.022, 0.22, 0.022, CHROME, 0.095, 0.165, 0.187, { f: 'metal', c: 0.008 });
+  b.as('door', () => { b.box(0.37, 0.25, 0.02, DARK, -0.075, 0.165, 0.168, { c: 0.012, f: 'gloss' }); b.box(0.28, 0.16, 0.006, '#ffcf6b', -0.075, 0.168, 0.178, { c: 0.002, f: 'gloss' }); b.box(0.022, 0.22, 0.022, CHROME, 0.095, 0.165, 0.187, { f: 'metal', c: 0.008 }); }, { inside: 'empty', at: 2 });
   b.pic(0.115, 0.05, display('microwave'), 0.19, 0.262, 0.1665); for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) b.box(0.026, 0.026, 0.008, r === 2 && k === 2 ? '#ff3b47' : '#c7c4d6', 0.157 + k * 0.034, 0.205 - r * 0.04, 0.168, { c: 0 });
   // Силуэт забытого обеда за стеклом
   b.cyl(0.075, 0.05, 0.02, DARK, -0.075, 0.104, 0.186, { seg: 8, s: [1, 1, 0.06], c: 0.004 }); b.puff(0.12, 0.085, 0.006, '#b8562e', -0.075, 0.13, 0.184, { p: 2, seg: 3 }); b.puff(0.05, 0.05, 0.006, '#7cd84e', -0.045, 0.158, 0.183, { p: 2, seg: 2 }); b.pic(0.07, 0.07, label('stickerPoop'), 0.19, 0.06, 0.1665);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAPTCHA_CD, MOVE, MUG_CD, TEAMS, TICK_RATE } from '../../shared/config';
 import { HEROES, type HeroId } from '../../shared/heroes';
-import type { ChatMsg, V3 } from '../../shared/protocol';
+import type { V3 } from '../../shared/protocol';
 import type { PickupKind } from '../../shared/maps/types';
 import type { Pickup, Player } from '../../shared/schema';
 import { lookDir, spreadDir } from '../../shared/sim/math';
@@ -18,13 +18,15 @@ import { buildProjectileModel } from '../weapons/models';
 import type { Parts } from './parts';
 import { Avatar, drawProgress, reloadProgress, type Pose } from './players';
 import { HorseTalk } from './horse';
+import { Words } from './words';
 import { Projectiles } from './projectiles';
 import { StoryLayer } from '../story/layer';
 import type { PropStage } from '../net/sync';
+import { hitSound, rubble } from '../world/rubble';
 
 const RAD = 180 / Math.PI;
-/** Тон криков и смеха подстраивается под голос героя. */
-export const voicePitch = (hero: number | undefined) => (hero === undefined ? 1 : 0.7 + 0.3 * HEROES[hero].voice.pitch);
+/** Тон криков и смеха у каждого героя свой. */
+export const voicePitch = (hero: number | undefined) => (hero === undefined ? 1 : 0.7 + 0.3 * HEROES[hero].pitch);
 /** Быстрее этого — уже бег, а не ходьба: оружие опускается, обзор чуть расширяется. */
 const SPRINTING = MOVE.run * 1.12;
 const ORBIT_DIST = 3.1;
@@ -38,7 +40,8 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3
 export class Arena {
   readonly avatars = new Map<string, Avatar>();
   readonly projectiles: Projectiles;
-  private readonly horse = new HorseTalk(this);
+  readonly horse = new HorseTalk(this);
+  readonly words = new Words(this);
   /** Всё, чего нет в дедматче; в нём — null. */
   readonly story: StoryLayer | null;
   /** Глаза игрока в мире. */
@@ -59,6 +62,8 @@ export class Arena {
   private eyeY = 1.62;
   private bob = 0;
   private roll = 0;
+  /** Насколько залит водой экран, 0..1: догоняет намокание плавно, иначе картинка дёргалась бы от каждой капли. */
+  private soak = 0;
   private fov = 85;
   /** 0 — из глаз, 1 — камера сзади (смерть и насмешки). */
   private third = 0;
@@ -83,9 +88,6 @@ export class Arena {
   private lastPhase = '';
   private lastSecond = -1;
   private pingAt = 0;
-  private fps = 60;
-  private fpsFrames = 0;
-  private fpsTime = 0;
   private rows: PlayerRow[] = [];
   private rowsAt = -1;
   private readonly plates = new Set<string>();
@@ -97,11 +99,13 @@ export class Arena {
     this.projectiles = new Projectiles(parts.renderer.scene, parts.world, parts.fx, buildProjectileModel);
     for (const p of session.state.players.values()) this.addPlayer(p);
     parts.worldView.resetGlass(parts.world.broken);
+    parts.fx.onRubble = (r) => rubble(parts, r);
     parts.input.arm(parts.world.kit, session.self.weapon);
     parts.input.look(session.self.yaw, 0);
     this.feet.copy(session.self);
     this.story = session.state.mode === 'story' ? new StoryLayer(this) : null;
     if (!this.story) parts.audio.music('fight');
+    parts.voice.join(this);
   }
 
   // ───────────── справки для разбора событий ─────────────
@@ -117,7 +121,7 @@ export class Arena {
   /** Сделать через столько секунд; key позволяет передумать. */
   after(seconds: number, run: () => void, key?: string) { this.later.push({ at: this.t + seconds, run, key }); }
   forget(key: string) { const i = this.later.findIndex((x) => x.key === key); if (i >= 0) this.later.splice(i, 1); }
-  /** Показать предмет карты целым, побитым или исчезнувшим, без эффектов: так его видит вошедший посреди боя. */
+  /** Показать предмет карты на этапе разрушения без эффектов: так его видит вошедший посреди боя. */
   setProp(i: number, stage: PropStage) {
     if ((this.props.get(i) ?? 0) === stage) return;
     this.props.set(i, stage); this.parts.worldView.setProp(i, stage);
@@ -131,29 +135,11 @@ export class Arena {
     this.avatars.get(id)?.dispose(this.parts.physics);
     this.avatars.delete(id);
     this.plates.delete(id);
-    this.horse.forget(id);
+    this.horse.forget(id); this.words.forget(id);
     this.story?.removePlayer(id);
+    this.parts.voice.forget(id);
     this.parts.ui.removeNameplate(id);
   }
-
-  /** Реплика: голос, пузырь и движение рта. */
-  speak(id: string, line: string) {
-    if (!line) return;
-    const p = this.session.state.players.get(id);
-    if (!p) return;
-    const s = this.parts.audio.say(line, p.hero as HeroId, id === this.session.id ? undefined : this.where(id));
-    this.avatars.get(id)?.view.play({ k: 'talk', seconds: s });
-    if (id !== this.session.id) this.bubble(id, line, p.team, Math.max(2.2, s));
-  }
-
-  onChat(m: ChatMsg) {
-    this.parts.ui.chat(m);
-    if (m.system) return;
-    this.parts.audio.play('chat', { vol: 0.4 });
-    if (m.id !== this.session.id) this.bubble(m.id, m.text, m.team, 3.5);
-  }
-  /** Собственные слова игрока над его головой. */
-  private bubble(id: string, text: string, team: number, seconds: number) { this.horse.hush(id, seconds); this.parts.ui.bubble(id, text, team, seconds); }
 
   taunt(id: number) { this.tauntQueued = id; }
 
@@ -166,7 +152,7 @@ export class Arena {
   }
   /** Стук пули о стену. Подкова летит на глазах, поэтому и стучит, когда долетит. */
   knock(weapon: number, from: THREE.Vector3, at: V3, vol: number) {
-    const play = () => this.parts.audio.play('impactWall', { at, vol });
+    const sound = hitSound(this.parts.world, from, at) ?? 'impactWall', play = () => this.parts.audio.play(sound, { at, vol });
     if (weapon === W.DARIOLET) this.after(shoeTime(from.distanceTo(v2.set(...at))), play); else play();
   }
   /** reach — на каком расстоянии тряска сходит на нет, м. */
@@ -217,8 +203,9 @@ export class Arena {
         return;
       }
       case 'swing':
-        this.swingLeft = !this.swingLeft;
-        vm.play({ k: 'swing', heavy: e.heavy, left: this.swingLeft });
+        // По V клавиатура всегда летит справа налево, стороны чередует только обычный удар.
+        if (!s.quick) this.swingLeft = !this.swingLeft;
+        vm.play({ k: 'swing', weapon: e.w, quick: s.quick, heavy: e.heavy, left: !s.quick && this.swingLeft });
         audio.play(e.heavy ? 'swingHeavy' : 'swing', { vol: 0.7 });
         return;
       case 'meleeHit': if (this.meleeTouches(e.yaw, e.pitch, WEAPONS[e.w].range, e.heavy)) {
@@ -301,16 +288,20 @@ export class Arena {
     physics.update(dt);
     worldView.update(dt, this.t, renderer.camera);
     fx.update(dt, this.t, renderer.camera);
+    // Степень 1.5: под струёй заливает за полсекунды, а сходит сначала быстро.
+    this.soak = self.alive ? damp(this.soak, (self.wet / 100) ** 1.5, 14, dt) : 0;
+    renderer.glass.set(this.soak, this.t);
     screen.update(dt, {
-      pee: self.alive ? self.pee / 100 : 0, wet: self.alive ? self.wet / 100 : 0, hp: self.hp, tilt: self.alive && sim.tiltT > 0,
+      pee: self.alive ? self.pee / 100 : 0, soak: this.soak, glass: renderer.glass.off ? null : renderer.glass, hp: self.hp, tilt: self.alive && sim.tiltT > 0,
       boost: sim.boostT > 0, dead: !self.alive, zoom: sim.zoom ? 1 : 0,
     });
     audio.listener(this.eye, lookVec(input.yaw, input.pitch));
     // Фоны уровней прохождения записаны тише фонов арен.
     audio.loop(worldView.ambience, 'ambience', { vol: story ? 0.45 : 0.25 });
     audio.update(dt);
+    this.parts.voice.frame(dt);
     if (!story) this.phase();
-    this.hud(dt);
+    this.hud();
     this.parts.ui.story(story ? story.hud(dt) : null);
     if (this.t - this.pingAt > 2) { this.pingAt = this.t; this.session.send('ping', this.session.ping); }
     input.endFrame();
@@ -510,11 +501,8 @@ export class Arena {
     return this.rows;
   }
 
-  private hud(dt: number) {
+  private hud() {
     const st = this.session.state, self = this.session.self, s = this.session.sim;
-    // Честный счёт кадров за полсекунды: усреднение мгновенных значений прячет рывки.
-    this.fpsFrames++; this.fpsTime += dt;
-    if (this.fpsTime >= 0.5) { this.fps = this.fpsFrames / this.fpsTime; this.fpsFrames = 0; this.fpsTime = 0; }
     let aimName = '', aimTeam = 2;
     const d = lookDir(this.parts.input.yaw, this.parts.input.pitch);
     let near = 60;
@@ -534,7 +522,7 @@ export class Arena {
       bladder: s.bladder / 100, mugCd: s.mugT / MUG_CD, captchaCd: s.capT / CAPTCHA_CD,
       pee: self.pee / 100, wet: self.wet / 100, tilt: s.tiltT / TICK_RATE, blind: self.alive ? self.blindT / TICK_RATE : 0, boost: s.boostT / TICK_RATE, slow: s.slowT / TICK_RATE,
       streak: self.score.streak, zoom: s.zoom && this.third < 0.1, spread: currentSpread(s),
-      fps: Math.round(this.fps), ping: this.session.ping, players: this.playerRows(), roomTitle: st.title, map: this.parts.world.map.id,
+      fps: this.parts.renderer.pace.fps, sharp: this.parts.renderer.sharpness, ping: this.session.ping, players: this.playerRows(), roomTitle: st.title, map: this.parts.world.map.id,
       isHost: st.hostId === this.session.id, bots: st.bots, botLevel: st.botLevel, aimName, aimTeam,
     };
     this.parts.ui.hud(f);
@@ -542,6 +530,7 @@ export class Arena {
 
   dispose() {
     const { fx, physics, screen, ui, vm, world, worldView, renderer, input } = this.parts;
+    this.parts.voice.leave();
     this.story?.dispose(); this.horse.dispose();
     for (const id of [...this.avatars.keys()]) this.removePlayer(id);
     this.projectiles.clear();
@@ -551,6 +540,7 @@ export class Arena {
     world.restore(); worldView.resetGlass(world.broken);
     for (const i of this.props.keys()) this.setProp(i, 0);
     input.zoomScale = 1;
+    renderer.glass.dry();
     renderer.camera.rotation.set(0, 0, 0);
   }
 }

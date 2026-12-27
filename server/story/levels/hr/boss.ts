@@ -178,7 +178,7 @@ export class BossBrain implements MobBrain {
     if (m.actT === 1) s.emote(m, 'say', { line: 'На собеседование! Следующие!' });
     if (m.actT === 48) {
       const doors: V3[] = [[15, OFFICE.y, -8], [15, OFFICE.y, 30], [43.6, OFFICE.y, -9.4], [43.6, OFFICE.y, 31.4]], n = s.size, kinds = this.phase === 1 ? ['intern', 'intern', 'hr', 'intern'] : this.phase === 2 ? ['hr', 'hr:stamper', 'intern', 'hr:stamper', 'intern'] : ['hr:stamper', 'intern', 'hr:stamper', 'intern'];
-      kinds.slice(0, 1 + n + (s.hard > 1 ? 1 : 0)).forEach((k, i) => this.crew.push(s.spawn(k, doors[(i + this.calls) % 4], { how: 'poof' })));
+      kinds.slice(0, 1 + n + (s.hard > 1 ? 1 : 0)).forEach((k, i) => this.crew.push(s.spawn(k, doors[(i + this.calls) % 4])));
       this.crewAt = s.tick + sec(26);
     }
     if (m.actT > 80) this.rest(m, s, 1.2);

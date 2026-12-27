@@ -5,11 +5,13 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { V3 } from '../../shared/protocol';
-import { DEBRIS_BIT, groups } from './groups';
+import { asleep, calmOf, DEBRIS_BIT, groups } from './groups';
 
 /** Костей в общей текстуре и сколько кусков держим одновременно: старые уходят первыми. */
 const SLOTS = 128, MAX = 120;
 const SHRINK = 0.5;
+/** Куски меньше этого катаются коробочками, м от середины до края. */
+const SMALL = 0.13;
 
 export interface ChunkPiece {
   /** Середина куска в мире: вершины и точки оболочки лежат относительно неё. */
@@ -22,7 +24,7 @@ export interface ChunkBurst {
   /** Сколько секунд лежать. */
   life: number;
 }
-interface Piece { slot: number; body: RAPIER.RigidBody | null; pose: Float32Array; age: number; life: number; moving: boolean; /** Собирается обратно: домой за столько секунд. */ home: number; wait: number; set: Set }
+interface Piece { slot: number; body: RAPIER.RigidBody | null; pose: Float32Array; age: number; life: number; moving: boolean; calm: number; /** Собирается обратно: домой за столько секунд. */ home: number; wait: number; set: Set }
 interface Set { mesh: THREE.SkinnedMesh; left: number; done?: () => void }
 
 /** Матрицы пишем сами, без дерева костей. */
@@ -57,7 +59,7 @@ export class Chunks {
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(...b.pieces[0].at), 2);
     this.group.add(mesh);
     const set: Set = { mesh, left: slots.length, done };
-    for (const [i, p] of b.pieces.entries()) this.pieces.push({ slot: slots[i], body: null, pose: Float32Array.from([...p.at, 0, 0, 0, 1, ...p.at, 0, 0, 0, 1]), age: 0, life: b.life * (0.7 + Math.random() * 0.6), moving: true, home: 0, wait: 0, set });
+    for (const [i, p] of b.pieces.entries()) this.pieces.push({ slot: slots[i], body: null, pose: Float32Array.from([...p.at, 0, 0, 0, 1, ...p.at, 0, 0, 0, 1]), age: 0, life: b.life * (0.7 + Math.random() * 0.6), moving: true, calm: 0, home: 0, wait: 0, set });
     return set;
   }
 
@@ -67,10 +69,11 @@ export class Chunks {
     const set = this.take(b), mine = this.pieces.filter((p) => p.set === set);
     for (const [i, p] of b.pieces.entries()) {
       const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.at[0], p.at[1], p.at[2]).setLinvel(p.v[0], p.v[1], p.v[2])
-        .setAngvel({ x: p.spin[0], y: p.spin[1], z: p.spin[2] }).setLinearDamping(0.12).setAngularDamping(0.5));
-      // Плоская щепка оболочки не даёт: ей хватает коробки по габариту.
-      const shape = RAPIER.ColliderDesc.convexHull(p.hull) ?? boxOf(p.hull);
-      this.world.createCollider(shape.setMass(p.mass).setFriction(b.friction).setRestitution(b.bounce).setCollisionGroups(groups(DEBRIS_BIT, 0xffff)), body);
+        .setAngvel({ x: p.spin[0], y: p.spin[1], z: p.spin[2] }).setLinearDamping(0.2).setAngularDamping(1.1));
+      // Мелкие друг друга не замечают: куча из сотни кусков иначе считалась бы дольше, чем рисуется весь кадр.
+      // Плоская щепка оболочки не даёт, а у книжки или ручки её не разглядеть: им хватает коробки по габариту, она в разы дешевле.
+      const large = sizeOf(p.hull) > SMALL, shape = (large ? RAPIER.ColliderDesc.convexHull(p.hull) : null) ?? boxOf(p.hull);
+      this.world.createCollider(shape.setMass(p.mass).setFriction(b.friction).setRestitution(b.bounce).setCollisionGroups(groups(DEBRIS_BIT, large ? 0xffff : 0xffff & ~DEBRIS_BIT)), body);
       mine[i].body = body;
     }
   }
@@ -108,7 +111,8 @@ export class Chunks {
       if (p.body.isSleeping()) continue;
       p.body.translation(rv); p.body.rotation(rq);
       const o = p.pose; o[7] = rv.x; o[8] = rv.y; o[9] = rv.z; o[10] = rq.x; o[11] = rq.y; o[12] = rq.z; o[13] = rq.w;
-      p.moving = true;
+      p.moving = true; p.calm = calmOf(o, p.calm);
+      if (asleep(p.calm)) { p.calm = 0; p.body.sleep(); }
       if (rv.y < this.floorY) p.age = p.life;
     }
   }
@@ -150,6 +154,7 @@ export class Chunks {
   clear(): void { for (const p of this.pieces.splice(0)) this.drop(p); }
 }
 
+function sizeOf(p: Float32Array): number { let m = 0; for (let i = 0; i < p.length; i++) m = Math.max(m, Math.abs(p[i])); return m; }
 function boxOf(p: Float32Array): RAPIER.ColliderDesc {
   const h = [0.01, 0.01, 0.01];
   for (let i = 0; i < p.length; i++) h[i % 3] = Math.max(h[i % 3], Math.abs(p[i]));

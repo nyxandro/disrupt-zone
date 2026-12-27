@@ -1,11 +1,13 @@
-import { PLAYER, sec } from '../../shared/config';
+import { CAPTCHA_DIM, PLAYER, sec } from '../../shared/config';
+import type { PickupKind } from '../../shared/maps/types';
 import type { Player } from '../../shared/schema';
 import { clamp } from '../../shared/sim/math';
 import { BTN, eyeHeight, getAmmo, getSpare, type Cmd } from '../../shared/sim/step';
 import type { World } from '../../shared/sim/world';
 import { W, WEAPONS } from '../../shared/weapons';
+import { MODES } from '../modes';
 import { Aim, pitchTo, yawTo } from './aim';
-import { carryWeapon } from './arsenal';
+import { ammoLeft, carryWeapon } from './arsenal';
 import { safeStep, type Body } from './body';
 import { directorFor } from './director';
 import { Fight, headY, pickFoe } from './fight';
@@ -19,7 +21,9 @@ import type { BotBrain, BotContext, BotLevel, CreateBotBrain } from './types';
 type Mode = 'roam' | 'hunt' | 'heal' | 'cover' | 'gloat';
 
 const DECIDE = 6;
-const HEAL_KINDS = new Set(['doshik', 'shawarma']);
+const HEAL_KINDS = new Set(['doshik', 'shawarma']), AMMO_KINDS = new Set(['ammo']);
+/** Запас ниже этой доли — пора завернуть к ящику с токенами, если он по дороге; ниже этой доли всех патронов — идти к нему нарочно. */
+const LOW = 0.4, DRY = 0.3;
 
 class Brain implements BotBrain {
   private readonly b: Body;
@@ -43,6 +47,8 @@ class Brain implements BotBrain {
   private nextLapse = 0; private lapseUntil = 0;
   private panicUntil = 0; private panicX = 0; private panicZ = 0; private panicPee = false;
   private quietSince = 0;
+  /** В укрытии: виден ли край, из-за которого придут. */
+  private edge = false;
 
   constructor(level: BotLevel, world: World) {
     const skill = skillOf(level), dir = directorFor(world), phase = dir.phase();
@@ -96,9 +102,9 @@ class Brain implements BotBrain {
     }
     const peace = ctx.state.phase !== 'playing';
     b.senses.update(self, b.aim.yaw, this.foe, t);
-    if (!peace) this.news(self, t);
+    if (!peace) { this.news(self, t); this.startle(self); }
 
-    if (self.blindT > 0 && !peace) this.blinded(self, t);
+    if (self.blindT > CAPTCHA_DIM && !peace) this.blinded(self, t);
     else {
       if ((t + b.phase) % DECIDE === 0 || (this.foe && !this.foe.p.alive)) this.decide(self, ctx, peace);
       if (this.stupor(self, t)) return this.finish(self, t);
@@ -116,9 +122,8 @@ class Brain implements BotBrain {
       if (by && by.alive && by.team !== self.team && by.id !== self.id) {
         const known = b.senses.find(by.id);
         if (!known?.seen) {
-          // Спину прострелили — видно, откуда, но не точно; обернуться всё равно надо успеть.
-          const d = Math.hypot(by.x - self.x, by.z - self.z);
-          this.trail = b.senses.hear(by, by.x, by.y, by.z, d * 0.08, t);
+          // Спину прострелили — понятно, с какой стороны, но не откуда именно; обернуться всё равно надо успеть.
+          this.trail = b.senses.hear(self, by, by.x, by.y, by.z, t);
           if (this.mode === 'roam' || this.mode === 'gloat') { this.leisure.dropPlans(); this.to('hunt', t); }
         }
       }
@@ -131,6 +136,14 @@ class Brain implements BotBrain {
       for (const c of b.senses.contacts) if (c.seen && c !== corpse) danger = true;
       if (corpse && !corpse.p.alive && !danger && self.hp > 24 && this.leisure.victory(self, corpse, t)) { this.foe = null; this.trail = null; this.to('gloat', t); }
     }
+  }
+
+  /** Столкнулся нос к носу: стажёр подпрыгивает, и сразу видно, что он только что заметил. */
+  private startle(self: Player): void {
+    const { b } = this, c = b.senses.spotted;
+    if (!c || Math.hypot(c.p.x - self.x, c.p.z - self.z) > 4.5 || !chance(b.skill.startle)) return;
+    b.keys |= BTN.JUMP;
+    b.aim.flick(rnd(-3, 3), rnd(1, 3));
   }
 
   private to(mode: Mode, t: number): void {
@@ -161,15 +174,18 @@ class Brain implements BotBrain {
     const angry = self.tiltT > 0;
     const hurt = self.hp < k.retreatHp && !angry && t > this.noRetreatUntil;
     if (this.mode !== 'heal' && !peace && t > this.noHealUntil && (hurt || (!this.foe && self.hp < 70))) {
-      const i = this.findPickup(self, ctx, hurt ? 60 : 16);
+      const i = this.findPickup(self, ctx, HEAL_KINDS, hurt ? 60 : 16);
       if (i >= 0) { this.pickup = i; this.leisure.dropPlans(); this.to('heal', t); } else if (hurt && this.foe && k.sense > 0.6 && this.mode !== 'cover') this.hide(self, this.foe, t);
       if (hurt) this.noRetreatUntil = t + sec(5);
+    } else if (this.mode !== 'heal' && !peace && !this.foe && t > this.noHealUntil && ammoLeft(self, MODES[ctx.state.mode], b.world.kit).all < DRY) {
+      const i = this.findPickup(self, ctx, AMMO_KINDS, 45);
+      if (i >= 0) { this.pickup = i; this.leisure.dropPlans(); this.to('heal', t); }
     }
 
     switch (this.mode) {
       case 'heal': {
         const p = ctx.state.pickups[this.pickup];
-        if (!p || !p.active || (HEAL_KINDS.has(p.kind) && self.hp >= PLAYER.maxHp)) { this.pickup = -1; this.to('roam', t); break; }
+        if (!p || !p.active || !this.needs(self, ctx, p.kind as PickupKind)) { this.pickup = -1; this.to('roam', t); break; }
         // Не добрался или пришёл, а взять не вышло: на время забываем о еде.
         if (b.mover.stuckRow > 2 || (b.mover.arrived && t - this.modeSince > 40)) { this.pickup = -1; this.noHealUntil = t + sec(6); this.to('roam', t); break; }
         b.mover.go(b.nav.nodeAt(p.x, p.y, p.z, 4), t);
@@ -210,7 +226,18 @@ class Brain implements BotBrain {
     }
   }
 
-  /** По дороге попался бодрящий напиток. */
+  /** Пригодится ли сейчас то, что лежит. */
+  private needs(self: Player, ctx: BotContext, kind: PickupKind): boolean {
+    switch (kind) {
+      case 'doshik': case 'shawarma': return self.hp < PLAYER.maxHp;
+      case 'energy': return self.boostT < 60;
+      case 'coffee': return self.bladder < 55;
+      case 'ammo': { const a = ammoLeft(self, MODES[ctx.state.mode], this.b.world.kit); return a.hand < LOW || a.spare < LOW; }
+      case 'jet': return false;
+    }
+  }
+
+  /** По дороге попалось полезное: напиток или патроны. */
   private detour(self: Player, ctx: BotContext, t: number): void {
     if (this.pickup >= 0 || !chance(0.05)) return;
     const { pickups } = ctx.state;
@@ -218,16 +245,16 @@ class Brain implements BotBrain {
       const p = pickups[i];
       if (!p || !p.active || HEAL_KINDS.has(p.kind)) continue;
       const near = Math.hypot(p.x - self.x, (p.y - self.y) * 3, p.z - self.z) < 11;
-      if (near && t > this.noHealUntil && (p.kind === 'energy' ? self.boostT < 60 : self.bladder < 55) && this.b.nav.nodeAt(p.x, p.y, p.z, 4) >= 0) { this.pickup = i; this.leisure.dropPlans(); this.to('heal', t); return; }
+      if (near && t > this.noHealUntil && this.needs(self, ctx, p.kind as PickupKind) && this.b.nav.nodeAt(p.x, p.y, p.z, 4) >= 0) { this.pickup = i; this.leisure.dropPlans(); this.to('heal', t); return; }
     }
   }
 
-  private findPickup(self: Player, ctx: BotContext, reach: number): number {
+  private findPickup(self: Player, ctx: BotContext, kinds: ReadonlySet<string>, reach: number): number {
     const { pickups } = ctx.state;
     let best = -1, bd = reach;
     for (let i = 0; i < pickups.length; i++) {
       const p = pickups[i];
-      if (!p || !p.active || !HEAL_KINDS.has(p.kind)) continue;
+      if (!p || !p.active || !kinds.has(p.kind)) continue;
       let d = Math.hypot(p.x - self.x, (p.y - self.y) * 3, p.z - self.z);
       // Не бежать за едой сквозь врага.
       for (const c of this.b.senses.contacts) if (Math.hypot(p.x - c.x, p.z - c.z) < d * 0.7) d += 14;
@@ -272,7 +299,11 @@ class Brain implements BotBrain {
     if (this.mode === 'cover' && b.mover.arrived) {
       // Спрятался: смотрит туда, откуда придут.
       const c = this.trail;
-      if (c) { b.yaw = yawTo(c.x - self.x, c.z - self.z); b.pitch = 0; b.calm = 0.8; b.keys |= BTN.CROUCH; } else this.leisure.gaze(t, b.aim.yaw);
+      if (!c) { this.leisure.gaze(t, b.aim.yaw); return; }
+      const open = this.leisure.exposed(self, c, t);
+      if (!open && (t + b.phase) % 10 === 0) this.edge = b.mover.back(self);
+      if (open) b.yaw = yawTo(c.x - self.x, c.z - self.z); else if (this.edge) b.yaw = yawTo(b.mover.lookX - self.x, b.mover.lookZ - self.z);
+      b.pitch = 0; b.calm = 0.8; b.keys |= BTN.CROUCH;
       return;
     }
     this.leisure.travel(self, t, this.trail);

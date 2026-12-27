@@ -5,6 +5,7 @@
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 import type { Skin } from '../../../world/skins/types';
+import { cloth, concrete, electro, gold as goldleaf, metal, pixel, plaster, stone, wood } from '../../../world/skins/crumbs';
 import { bandH, bandV, box, disc, lin, ring, seams, shell, star, TAU, veins } from './ink';
 
 const H = 5, GOLD = '#f0bd4e', PALE = '#ffe9b0';
@@ -143,33 +144,33 @@ const ceil: Draw = (g, w, h) => { fill(g, '#2f2b3c', 0, 0, w, h); const n = 2, c
 const ceilGlow: Draw = (g, w, h) => { fill(g, '#000', 0, 0, w, h); for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) { const q = g.createRadialGradient(x * w, y * h, w * 0.05, x * w, y * h, w * 0.15); q.addColorStop(0, 'rgba(255,190,100,.32)'); q.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = q; g.fillRect((x - 0.25) * w, (y - 0.25) * h, w / 2, h / 2); disc(g, '#ffd694', x * w, y * h, w * 0.076); } };
 
 export const VC_SKINS: Record<string, Skin> = {
-  deco: { u: 5, v: H, rough: 0.55, map: tex(1024, 1024, deco), glowMap: tex(16, 1024, decoGlow), glow: 1.3 },
-  decoup: { u: 5, v: H, rough: 1, flat: true, map: tex(1024, 1024, decoup) },
-  drape: { u: 4, v: H, rough: 1, flat: true, map: tex(1024, 1024, drape) },
-  feltwall: { u: 5, v: H, rough: 0.5, map: tex(1024, 1024, feltwall), glowMap: tex(16, 1024, feltwallGlow), glow: 1.4 },
-  walnut: { u: 2.5, v: 2.5, rough: 0.26, map: tex(1024, 1024, walnut) },
-  cells: { u: 3, v: 2.5, rough: 0.4, metal: 0.2, map: tex(1024, 1024, cells) },
-  steel: { u: 3, v: 3, rough: 0.42, metal: 0.25, map: tex(1024, 1024, steel) },
-  ticker: { u: 10, v: H, rough: 0.2, map: tex(1024, 1024, ticker), glowMap: tex(512, 512, tickerGlow), glow: 0.75 },
-  parq: { u: 5, v: 5, rough: 0.14, map: tex(1024, 1024, parq) },
-  marble: { u: 3, v: 3, rough: 0.3, map: tex(1024, 1024, marble('#1f1a26', ['#f0bd4e', '#c98a2a', '#8a7480'], 'rgba(214,160,64,.95)', 3)) },
-  green: { u: 3, v: 3, rough: 0.16, map: tex(1024, 1024, marble('#157a5c', ['#5fd0a4', '#0b4a38', '#d8f0c8', '#f0bd4e'], 'rgba(8,60,44,.8)', 11)) },
-  cream: { u: 2, v: 2, rough: 0.2, map: tex(512, 512, marble('#f0dfbd', ['#c9a06a', '#fff8e6', '#b98a54'], 'rgba(170,120,60,.55)', 17)) },
-  velvet: { u: 2.4, v: 2.4, rough: 1, flat: true, map: tex(512, 512, carpet('#641530', '#4c0e24', 'rgba(214,152,60,.6)', '#e8b85a')) },
-  runner: { u: 2, v: 2, rough: 1, flat: true, map: tex(512, 512, carpet('#0f5f48', '#0a4a38', 'rgba(236,184,92,.75)', '#ffdf9a')) },
-  gold: { u: 1.2, v: 1.2, rough: 0.24, metal: 0.55, map: tex(256, 256, gloss('#f0bd4e', 'rgba(140,80,20,.55)', 'rgba(255,250,215,.7)')) },
-  flute: { u: 1.4, v: 6, rough: 0.3, map: tex(512, 1024, flute) },
-  felt: { u: 4, v: 4, rough: 1, flat: true, map: tex(1024, 1024, felt) },
-  boards: { u: 3.4, v: 3.4, rough: 0.2, map: tex(1024, 1024, boards) },
-  riser: { u: 2, v: 2, rough: 1, flat: true, map: tex(256, 256, riser) },
-  bed: { u: 2, v: 2, rough: 0.5, map: tex(256, 256, gloss('#4a2a22', 'rgba(20,6,4,.6)')) },
-  grid: { u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.1 },
-  gridtop: { u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.6 },
-  shaft: { u: 6, v: 5, rough: 0.8, flat: true, map: tex(1024, 1024, shaft), glowMap: tex(1024, 1024, shaftGlow), glow: 1.3 },
-  goldsea: { u: 4, v: 4, rough: 0.4, metal: 0.3, map: tex(1024, 1024, goldsea), glowMap: tex(1024, 1024, goldseaGlow), glow: 0.9 },
-  pit: { u: 8, v: 8, rough: 0.3, map: tex(1024, 1024, pit), glowMap: tex(1024, 1024, pitGlow), glow: 0.8 },
-  hazard: { u: 1.2, v: 1.2, rough: 0.5, map: tex(512, 512, hazard) },
-  ceil: { u: 5, v: 5, rough: 1, flat: true, map: tex(512, 512, ceil), glowMap: tex(512, 512, ceilGlow), glow: 1.2 },
+  deco: { crumb: stone(['#f0dfbd', '#157a5c', '#f0bd4e'], ['#e0c898', '#8a6a44']), u: 5, v: H, rough: 0.55, map: tex(1024, 1024, deco), glowMap: tex(16, 1024, decoGlow), glow: 1.3 },
+  decoup: { crumb: cloth(['#7f2340', '#94304a', '#f0bd4e']), u: 5, v: H, rough: 1, flat: true, map: tex(1024, 1024, decoup) },
+  drape: { crumb: cloth(['#c22c4c', '#e2506a', '#5a0c22'], ['#3a0a1a', '#8a5a44']), u: 4, v: H, rough: 1, flat: true, map: tex(1024, 1024, drape) },
+  feltwall: { crumb: cloth(['#168060', '#1fa87e', '#c98a2a'], ['#f0dca8', '#8a6a44']), u: 5, v: H, rough: 0.5, map: tex(1024, 1024, feltwall), glowMap: tex(16, 1024, feltwallGlow), glow: 1.4 },
+  walnut: { crumb: wood(['#7a3e24', '#a5633a'], 0.5, '#d9a068'), u: 2.5, v: 2.5, rough: 0.26, map: tex(1024, 1024, walnut) },
+  cells: { crumb: metal(['#c98a2a', '#8f94a8', '#f0bd4e'], '#dfe3ee', { extra: 'bill' }), u: 3, v: 2.5, rough: 0.4, metal: 0.2, map: tex(1024, 1024, cells) },
+  steel: { crumb: metal(['#8f94a8', '#b9bccb']), u: 3, v: 3, rough: 0.42, metal: 0.25, map: tex(1024, 1024, steel) },
+  ticker: { crumb: pixel(['#ff3a4a', '#38f0a0', '#12101c'], 0.05, ['#12101c', '#ff3a4a']), u: 10, v: H, rough: 0.2, map: tex(1024, 1024, ticker), glowMap: tex(512, 512, tickerGlow), glow: 0.75 },
+  parq: { crumb: wood(['#8a4a2a', '#a5633a', '#6a3420'], 0.16, '#d9a068', { flat: true }), u: 5, v: 5, rough: 0.14, map: tex(1024, 1024, parq) },
+  marble: { crumb: stone(['#1f1a26', '#4a4254', '#f0bd4e'], ['#6a6274', '#2a2432']), u: 3, v: 3, rough: 0.3, map: tex(1024, 1024, marble('#1f1a26', ['#f0bd4e', '#c98a2a', '#8a7480'], 'rgba(214,160,64,.95)', 3)) },
+  green: { crumb: stone(['#157a5c', '#5fd0a4', '#0b4a38'], ['#7fc4a8', '#0b4a38']), u: 3, v: 3, rough: 0.16, map: tex(1024, 1024, marble('#157a5c', ['#5fd0a4', '#0b4a38', '#d8f0c8', '#f0bd4e'], 'rgba(8,60,44,.8)', 11)) },
+  cream: { crumb: stone(['#f0dfbd', '#fff8e6', '#c9a06a'], ['#fff4dc', '#b98a54']), u: 2, v: 2, rough: 0.2, map: tex(512, 512, marble('#f0dfbd', ['#c9a06a', '#fff8e6', '#b98a54'], 'rgba(170,120,60,.55)', 17)) },
+  velvet: { crumb: cloth(['#641530', '#e8b85a', '#8a2444']), u: 2.4, v: 2.4, rough: 1, flat: true, map: tex(512, 512, carpet('#641530', '#4c0e24', 'rgba(214,152,60,.6)', '#e8b85a')) },
+  runner: { crumb: cloth(['#0f5f48', '#ffdf9a', '#1f8a6a']), u: 2, v: 2, rough: 1, flat: true, map: tex(512, 512, carpet('#0f5f48', '#0a4a38', 'rgba(236,184,92,.75)', '#ffdf9a')) },
+  gold: { crumb: goldleaf(), u: 1.2, v: 1.2, rough: 0.24, metal: 0.55, map: tex(256, 256, gloss('#f0bd4e', 'rgba(140,80,20,.55)', 'rgba(255,250,215,.7)')) },
+  flute: { crumb: stone(['#f0dfbd', '#fff8e6', '#f0bd4e'], ['#fff4dc', '#b98a54']), u: 1.4, v: 6, rough: 0.3, map: tex(512, 1024, flute) },
+  felt: { crumb: cloth(['#1f7a58', '#2f9a72'], ['#a5633a', '#6a3420']), u: 4, v: 4, rough: 1, flat: true, map: tex(1024, 1024, felt) },
+  boards: { crumb: wood(['#5a2c1c', '#7a3e24'], 0.34, '#d9a068', { flat: true }), u: 3.4, v: 3.4, rough: 0.2, map: tex(1024, 1024, boards) },
+  riser: { crumb: wood(['#4a2418', '#7a3e24'], 0.5, '#d9a068', { flat: true }), u: 2, v: 2, rough: 1, flat: true, map: tex(256, 256, riser) },
+  bed: { crumb: wood(['#4a2a22', '#6a3e30'], 0.5, '#d9a068', { flat: true }), u: 2, v: 2, rough: 0.5, map: tex(256, 256, gloss('#4a2a22', 'rgba(20,6,4,.6)')) },
+  grid: { crumb: electro(['#2a1a3c', '#ff3a9a']), u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.1 },
+  gridtop: { crumb: electro(['#2a1a3c', '#ff3a9a']), u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.6 },
+  shaft: { crumb: concrete(['#3a2438', '#5a3a54']), u: 6, v: 5, rough: 0.8, flat: true, map: tex(1024, 1024, shaft), glowMap: tex(1024, 1024, shaftGlow), glow: 1.3 },
+  goldsea: { crumb: goldleaf(), u: 4, v: 4, rough: 0.4, metal: 0.3, map: tex(1024, 1024, goldsea), glowMap: tex(1024, 1024, goldseaGlow), glow: 0.9 },
+  pit: { crumb: goldleaf(), u: 8, v: 8, rough: 0.3, map: tex(1024, 1024, pit), glowMap: tex(1024, 1024, pitGlow), glow: 0.8 },
+  hazard: { crumb: metal(['#ffc020', '#2a1a20']), u: 1.2, v: 1.2, rough: 0.5, map: tex(512, 512, hazard) },
+  ceil: { crumb: plaster(['#7a3040', '#f0bd4e'], '#8a4a3c'), u: 5, v: 5, rough: 1, flat: true, map: tex(512, 512, ceil), glowMap: tex(512, 512, ceilGlow), glow: 1.2 },
 };
 /** Верх и низ блоков: полки, изнанка балконов, крышки. */
 export const VC_SIDES = {

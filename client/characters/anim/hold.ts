@@ -16,6 +16,8 @@ const PISTOL = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0
 const fr = new Float64Array(6);
 /** Секунды, за которые прежнее оружие исчезает из руки. */
 const SWAP = 0.07;
+/** Секунды, за которые рука переезжает от прежнего оружия к новому: обычно и когда клавиатурой бьют прямо из-под ствола. */
+const BLEND = 0.13, BLEND_QUICK = 0.05;
 /** Чужими глазами двуручное оружие чуть меньше: иначе от приклада до цевья не хватает рук. */
 const GUN = 0.88;
 /** Насколько ладонь может не дойти до середины цевья. */
@@ -42,6 +44,7 @@ export class Holder {
   /** Сколько длится непрерывный огонь: чем дольше, тем сильнее трясёт. */
   heat = 0;
   sinceDraw = 9;
+  private moved = 9; private blend = 0;
   private zoom = 0;
   private readonly back = new Spring(0, 260, 20);
   private readonly climb = new Spring(0, 190, 15);
@@ -77,13 +80,14 @@ export class Holder {
   }
   reset(): void {
     for (const s of [this.back, this.climb, this.side, this.roll, this.torso, this.swayX, this.swayY]) { s.x = 0; s.v = 0; }
-    this.old = -1; this.stow = 0; this.hot = 0; this.aim = 0; this.zoom = 0; this.heat = 0; this.pump = 0; this.lean = 0; this.foreOn = 0;
+    this.old = -1; this.blend = 0; this.stow = 0; this.hot = 0; this.aim = 0; this.zoom = 0; this.heat = 0; this.pump = 0; this.lean = 0; this.foreOn = 0;
   }
 
-  /** Сменилось оружие — переставляем модель; wantStow — руки нужны для другого. */
-  step(c: Ctx, wantStow: boolean, busy: number): void {
+  /** Сменилось оружие — переставляем модель; wantStow — руки нужны для другого; strike — уже бьёт: клавиатура в руке сразу и в полный размер. */
+  step(c: Ctx, wantStow: boolean, busy: number, strike: boolean): void {
     const { f, dt } = c;
-    if (f.weapon !== this.current) { this.old = this.shown; this.current = f.weapon; this.sinceDraw = 0; this.from.set(this.last); } else this.sinceDraw += dt;
+    if (f.weapon !== this.current) { this.old = this.shown; this.current = f.weapon; this.sinceDraw = this.moved = 0; this.blend = this.old < 0 ? 0 : BLEND; this.from.set(this.last); } else { this.sinceDraw += dt; this.moved += dt; }
+    if (strike && this.old >= 0 && WEAPONS[f.weapon].melee && f.draw < 0) { this.old = -1; this.sinceDraw = 9; this.blend = BLEND_QUICK; }
     // Прежнее оружие мгновение доживает в руке, уменьшаясь, потом рука достаёт новое.
     const show = this.old >= 0 && this.sinceDraw < SWAP ? this.old : this.current;
     if (show !== this.shown) {
@@ -152,7 +156,7 @@ export class Holder {
     }
     this.spin = d < 1 && h.twirl ? -h.twirl * (1 - seg(d, 0.1, 0.78)) : 0;
     if (c.gunW > 0) for (let i = 0; i < 6; i++) fr[i] += (c.gunTo[i] - fr[i]) * c.gunW;
-    if (this.old >= 0 && this.sinceDraw < 0.13) { const k = seg(this.sinceDraw, 0, 0.13); for (let i = 0; i < 6; i++) fr[i] = this.from[i] + (fr[i] - this.from[i]) * k; }
+    if (this.moved < this.blend) { const k = seg(this.moved, 0, this.blend); for (let i = 0; i < 6; i++) fr[i] = this.from[i] + (fr[i] - this.from[i]) * k; }
     for (let i = 0; i < 6; i++) this.last[i] = fr[i];
     for (let i = 0; i < 6; i++) fr[i] += p[C.gx + i];
 

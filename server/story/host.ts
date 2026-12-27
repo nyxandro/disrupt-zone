@@ -1,5 +1,5 @@
 /** Внутренние договорённости серверной части прохождения: комната ↔ сцена ↔ мобы ↔ напарники. */
-import type { ChatMsg, V3 } from '../../shared/protocol';
+import type { EntryHow, V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
 import type { Cmd } from '../../shared/sim/step';
 import type { StoryLevel } from '../../shared/story/types';
@@ -8,6 +8,7 @@ import type { Combat } from '../room/combat';
 import type { CombatHost, MobTargets } from '../room/host';
 import type { MobBody, MobBrain, MobRef, ShotOpt, Stage, StrikeOpt } from './api';
 import type { MobShot } from '../../shared/sim/projectile';
+import type { Exits } from './entry';
 
 /** Что комната даёт сцене, мобам и напарникам. */
 export interface StoryHost extends CombatHost {
@@ -22,16 +23,24 @@ export interface StoryHost extends CombatHost {
   rnd(): number;
   /** Идёт ли пролёт камеры: мобы и люди замерли. */
   readonly paused: boolean;
-  /** Сообщение в чат: так разговаривают напарники. */
-  say(m: ChatMsg): void;
+  /** Реплика напарника в чат; комната сама следит, чтобы боты не болтали без умолку. */
+  botSays(p: Player, text: string): void;
 }
 
 /** Мобы, их снаряды и удары по площади. Реализация — server/story/mobsys.ts, класс MobSystem. */
 export interface Mobs extends MobTargets {
+  /** Кого видно: без тех, кто ещё сидит в люке. Так на мобов смотрят оружие, снаряды и напарники. */
   readonly list: readonly MobBody[];
+  /** Все живые, вместе с ещё не вылезшими: по ним сценарий судит, кончился ли бой. */
+  readonly all: readonly MobBody[];
+  readonly exits: Exits;
   /** Ведёт мозги, движение, снаряды, удары и лучи. Раз в тик после игроков. */
   tick(stage: Stage): void;
-  spawn(kind: string, at: V3, o: { yaw?: number; how?: 'poof' | 'drop' | 'door' | 'none'; hp?: number; foe?: Player }): MobRef;
+  /** warn — место уже выбрано через exits, столько тиков открывать выход; без него из точек выбирает сам. */
+  spawn(kind: string, at: V3 | readonly V3[], o: { yaw?: number; how?: EntryHow | 'none'; hp?: number; foe?: Player; warn?: number; close?: boolean }): MobRef;
+  bring(m: MobBody, at: V3 | readonly V3[]): void;
+  /** Убрать без следа: выход закрылся, никто не вышел. */
+  recall(m: MobBody): void;
   /** Убрать всех мобов, снаряды и удары без наград. */
   clear(): void;
   get(id: string): MobBody | undefined;

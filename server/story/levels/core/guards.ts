@@ -2,8 +2,8 @@
 import type { V3 } from '../../../../shared/protocol';
 import type { Player } from '../../../../shared/schema';
 import { ACT } from '../../../../shared/story/common';
-import { mobPoint } from '../../../../shared/story/mobs';
-import type { MobBody, Stage } from '../../api';
+import { MOB, mobPoint } from '../../../../shared/story/mobs';
+import type { MobBody, MobRef, Stage } from '../../api';
 import { ahead, busy, chestY, flat, Mind, sec, spot, standAt, Strafe } from '../../mobs/kit';
 
 /** Курсор: кружит над головой, замирает остриём к цели и кликает по прямой. */
@@ -79,9 +79,11 @@ export class Undoer extends Mind {
   private readonly live = new Map<MobBody, V3>();
   private fallen: Fallen[] = [];
   private target: Fallen | null = null;
+  /** Кого поднимает прямо сейчас: люк уже открывается. */
+  private rising: MobRef | null = null;
   private watch(m: MobBody, s: Stage): void {
     for (const [o, at] of this.live) if (!o.alive) { this.live.delete(o); if (!raised.has(o)) this.fallen.push({ kind: o.def.key, at, tick: s.tick }); }
-    for (const o of s.mobs) if (o !== m && !o.def.boss && o.def.key !== 'core:undo' && o.def.hp < 300 && o.def.key !== 'virusling') this.live.set(o, [o.s.x, o.s.y, o.s.z]);
+    for (const o of s.mobs) if (o !== m && !(o.s.flags & MOB.INSIDE) && !o.def.boss && o.def.key !== 'core:undo' && o.def.hp < 300 && o.def.key !== 'virusling') this.live.set(o, [o.s.x, o.s.y, o.s.z]);
     this.fallen = this.fallen.filter((f) => s.tick - f.tick < sec(MEMORY) && Math.hypot(f.at[0] - m.s.x, f.at[2] - m.s.z) < REACH && standAt(s.world, f.at[0], f.at[1], f.at[2], 1.8) !== null);
   }
   override tick(m: MobBody, s: Stage): void { if (s.tick % 6 === 0) this.watch(m, s); super.tick(m, s); }
@@ -91,17 +93,16 @@ export class Undoer extends Mind {
     if (this.fallen.length) { this.target = this.fallen.shift()!; s.act(m, ACT.SPECIAL); return; }
     if (seen && flat(m, foe) < 20) s.act(m, ACT.WINDUP);
   }
-  /** Отмена смерти: полторы секунды крутит стрелку назад, его можно сбить уроном. */
+  /** Отмена смерти: полторы секунды крутит стрелку назад, а рядом с павшим уже гремит люк. Сбили уроном или убили — люк закрывается пустым. */
   protected override special(m: MobBody, s: Stage): void {
     const f = this.target;
     if (!f) { s.act(m, ACT.IDLE); return; }
     s.face(m, f.at[0], f.at[2], 6);
     if (m.actT === 1) { this.shout(m, s, 'undo', 0.8); s.emote(m, 'mark', { p: f.at }); }
+    if (m.actT === sec(0.5)) { const { m: q } = (this.rising = s.spawn(f.kind, f.at)); q.hp *= 0.6; raised.add(q); this.live.set(q, f.at); }
     if (m.actT < sec(1.7)) return;
-    const r = s.spawn(f.kind, f.at, { how: 'poof' });
-    r.m.hp *= 0.6; raised.add(r.m); this.live.set(r.m, f.at);
     s.emote(m, 'undone', { p: f.at });
-    this.target = null; s.act(m, ACT.RECOVER); this.rest(m, s, 3.6);
+    this.target = this.rising = null; s.act(m, ACT.RECOVER); this.rest(m, s, 3.6);
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
     s.face(m, foe.x, foe.z, 6);
@@ -112,7 +113,9 @@ export class Undoer extends Mind {
   }
   protected override recover(m: MobBody, s: Stage): void { if (m.actT > 26) { s.act(m, ACT.IDLE); this.feet.drop(); } }
   /** Крепко приложили — отмена отменяется. */
-  onHurt(m: MobBody, s: Stage, hit: { dmg: number }): void { if (m.s.act === ACT.SPECIAL && hit.dmg > 30) { this.target = null; s.emote(m, 'flinch'); s.act(m, ACT.RECOVER); this.rest(m, s, 1.6); } }
+  onDeath(_m: MobBody, s: Stage): void { this.shut(s); }
+  private shut(s: Stage): void { if (this.rising) { this.live.delete(this.rising.m); s.recall(this.rising.m); } this.target = this.rising = null; }
+  onHurt(m: MobBody, s: Stage, hit: { dmg: number }): void { if (m.s.act === ACT.SPECIAL && hit.dmg > 30) { this.shut(s); s.emote(m, 'flinch'); s.act(m, ACT.RECOVER); this.rest(m, s, 1.6); } }
 }
 /** Кого уже поднимали: второй раз смерть не отменяется. */
 const raised = new WeakSet<MobBody>();

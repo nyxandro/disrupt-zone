@@ -20,7 +20,7 @@ export interface WeaponDef {
   /** Плавная потеря урона вдали: до from м он полный, на to м и дальше — damage. */
   far?: { from: number; to: number; damage: number };
   pellets: number;
-  /** Разброс в радианах: стоя и добавка на полном ходу. */
+  /** Разброс в радианах: стоя и добавка на полном ходу, одна на все режимы. */
   spread: number;
   spreadMove: number;
   /** Рост разброса за выстрел в очереди, его предел и спад, радианы в секунду. */
@@ -29,7 +29,7 @@ export interface WeaponDef {
   bloomFade: number;
   cooldown: number;
   mag: number;
-  /** Обойм на жизнь, считая ту, что уже в стволе. Пополняются при возрождении. */
+  /** Обойм при появлении, считая ту, что уже в стволе. Пополняются из ящиков с токенами. */
   mags: number;
   reload: number;
   draw: number;
@@ -50,28 +50,28 @@ export const WEAPONS: readonly WeaponDef[] = [
   {
     id: 0, key: 'token', name: 'Токеномёт', short: 'Токеномёт', kind: 'hitscan',
     desc: 'Пулемёт, который жрёт токены. Как и твой бюджет.',
-    damage: 13, headMult: 1.8, pellets: 1, spread: 0.008, spreadMove: 0.022, bloom: 0.0035, bloomMax: 0.045, bloomFade: 0.12,
+    damage: 13, headMult: 1.8, pellets: 1, spread: 0.008, spreadMove: 0.16, bloom: 0.0035, bloomMax: 0.045, bloomFade: 0.12,
     cooldown: 5, mag: 30, mags: 2, reload: sec(2.4), draw: sec(0.4), auto: true, range: 90, kick: 0.011, knockback: 0.4,
     moveMult: 1, zoomFov: 60, reloadText: 'Докупаю токены…',
   },
   {
     id: 1, key: 'hallu', name: 'Галлюциноген 9000', short: 'Галлюциноген', kind: 'hitscan',
     desc: 'Дробовик. Уверенно выдаёт девять ответов, и все мимо.',
-    damage: 12, headMult: 1.4, pellets: 9, spread: 0.062, spreadMove: 0.018, bloom: 0, bloomMax: 0, bloomFade: 0,
+    damage: 12, headMult: 1.4, pellets: 9, spread: 0.062, spreadMove: 0.07, bloom: 0, bloomMax: 0, bloomFade: 0,
     cooldown: 48, mag: 5, mags: 2, reload: sec(2.3), draw: sec(0.5), auto: false, range: 28, kick: 0.055, knockback: 1.1,
     moveMult: 0.97, zoomFov: 0, reloadText: 'Придумываю факты…',
   },
   {
     id: 2, key: 'rail', name: 'Рельса RTX 9090', short: 'Рельса RTX', kind: 'hitscan',
     desc: 'Снайперка из видеокарты. Греет комнату и соперника.',
-    damage: 78, headMult: 2.2, pellets: 1, spread: 0.035, spreadMove: 0.05, bloom: 0, bloomMax: 0, bloomFade: 0,
+    damage: 78, headMult: 2.2, pellets: 1, spread: 0.035, spreadMove: 0.16, bloom: 0, bloomMax: 0, bloomFade: 0,
     cooldown: 78, mag: 5, mags: 2, reload: sec(2.6), draw: sec(0.65), auto: false, range: 200, kick: 0.07, knockback: 7,
     moveMult: 0.9, zoomFov: 26, reloadText: 'Меняю термопасту…',
   },
   {
     id: 3, key: 'diffuser', name: 'Диффузор', short: 'Диффузор', kind: 'projectile',
     desc: 'Базука. Генерирует взрыв с шестью пальцами.',
-    damage: 60, headMult: 1, pellets: 1, spread: 0.004, spreadMove: 0.01, bloom: 0, bloomMax: 0, bloomFade: 0,
+    damage: 60, headMult: 1, pellets: 1, spread: 0.004, spreadMove: 0.05, bloom: 0, bloomMax: 0, bloomFade: 0,
     cooldown: 54, mag: 1, mags: 3, reload: sec(3.4), draw: sec(0.65), auto: false, range: 120, kick: 0.06, knockback: 14,
     moveMult: 0.9, zoomFov: 0, reloadText: 'Рендерю снаряд…', splash: { radius: 5, damage: 85 },
   },

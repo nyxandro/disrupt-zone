@@ -2,6 +2,7 @@
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 import type { Skin } from '../../../world/skins/types';
+import { cloth, earth, stone as rock, wood } from '../../../world/skins/crumbs';
 
 /** Рисовать фигуру так, чтобы на краю листа она продолжалась с другой стороны. */
 const wrap = (g: G, w: number, h: number, x: number, y: number, r: number, draw: () => void) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -r && x + ox < w + r && y + oy > -r && y + oy < h + r) { g.save(); g.translate(x + ox, y + oy); draw(); g.restore(); } };
@@ -45,14 +46,14 @@ const stone = (a: string, b: string, line: string, glyphs: boolean) => canvasTex
 });
 
 export const SLOP_SKINS: Record<string, Skin> = {
-  moss: { u: 5, v: 5, rough: 1, flat: true, map: moss },
-  path: { u: 4, v: 4, rough: 1, flat: true, map: path },
-  soil: { u: 7, v: 7, rough: 1, flat: true, map: soil },
-  bed: { u: 3, v: 3, rough: 1, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#5a2a4a', 0, 0, w, h); const r = rng(9); for (let i = 0; i < 700; i++) { g.fillStyle = ['#7a3a5a', '#46203a', '#a05a6a', '#ffb45a'][Math.floor(r() * (i % 20 ? 3 : 4))]; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 9, 0, 7); g.fill(); } grain(g, w, h, 16); }) },
-  bark: { u: 1.6, v: 1.6, rough: 0.8, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { const n = 5, c = w / n; for (let i = 0; i < n; i++) { fill(g, ['#d8744a', '#e88a5a', '#c9643f', '#f09a68', '#d07048'][i], i * c, 0, c, h); for (let k = 0; k < 7; k++) { g.strokeStyle = k % 2 ? 'rgba(90,20,40,.3)' : 'rgba(255,220,170,.35)'; g.lineWidth = 3; g.beginPath(); for (let y = 0; y <= h; y += 32) g.lineTo(i * c + 10 + k * c * 0.12 + Math.sin((y / h) * 6.283 + k + i) * 5, y); g.stroke(); } fill(g, 'rgba(80,15,40,.6)', i * c, 0, 5, h); } grain(g, w, h, 12); }) },
-  stone: { u: 5, v: 5, rough: 1, flat: true, map: () => stone('#a796dc', '#9484cf', '#5a4a94', true) },
-  tile: { u: 4.4, v: 4.4, rough: 0.5, map: () => stone('#bfaef0', '#ad9be4', '#5f4c9c', false) },
-  tongue: { u: 2, v: 2, rough: 0.35, map: () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#ff5a8a', 0, 0, w, h); const r = rng(3); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(255,190,205,.6)' : 'rgba(190,20,70,.35)'; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 5, 0, 7); g.fill(); } }) },
+  moss: { crumb: earth(['#8fdc3a', '#3fae5a', '#c8ff5a'], ['#8f2f9f', '#5a248a'], { extra: 'petal' }), u: 5, v: 5, rough: 1, flat: true, map: moss },
+  path: { crumb: rock(['#ffd9a8', '#ffc78e', '#f7b688'], ['#e08a5a', '#a03a5a']), u: 4, v: 4, rough: 1, flat: true, map: path },
+  soil: { crumb: earth(['#b03a94', '#ff8a5a', '#ffb45a', '#7a2f9a'], ['#8f2f9f', '#5a248a']), u: 7, v: 7, rough: 1, flat: true, map: soil },
+  bed: { crumb: earth(['#5a2a4a', '#a05a6a'], ['#46203a', '#2a1024'], { extra: 'petal' }), u: 3, v: 3, rough: 1, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#5a2a4a', 0, 0, w, h); const r = rng(9); for (let i = 0; i < 700; i++) { g.fillStyle = ['#7a3a5a', '#46203a', '#a05a6a', '#ffb45a'][Math.floor(r() * (i % 20 ? 3 : 4))]; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 9, 0, 7); g.fill(); } grain(g, w, h, 16); }) },
+  bark: { crumb: wood(['#d8744a', '#e88a5a', '#c9643f'], 0.32, '#ffd9a8'), u: 1.6, v: 1.6, rough: 0.8, flat: true, map: () => canvasTexture(512, 512, (g, w, h) => { const n = 5, c = w / n; for (let i = 0; i < n; i++) { fill(g, ['#d8744a', '#e88a5a', '#c9643f', '#f09a68', '#d07048'][i], i * c, 0, c, h); for (let k = 0; k < 7; k++) { g.strokeStyle = k % 2 ? 'rgba(90,20,40,.3)' : 'rgba(255,220,170,.35)'; g.lineWidth = 3; g.beginPath(); for (let y = 0; y <= h; y += 32) g.lineTo(i * c + 10 + k * c * 0.12 + Math.sin((y / h) * 6.283 + k + i) * 5, y); g.stroke(); } fill(g, 'rgba(80,15,40,.6)', i * c, 0, 5, h); } grain(g, w, h, 12); }) },
+  stone: { crumb: rock(['#a796dc', '#9484cf', '#5ff2e0'], ['#cbbcf4', '#5a4a94']), u: 5, v: 5, rough: 1, flat: true, map: () => stone('#a796dc', '#9484cf', '#5a4a94', true) },
+  tile: { crumb: rock(['#bfaef0', '#ad9be4'], ['#dccff8', '#5f4c9c']), u: 4.4, v: 4.4, rough: 0.5, map: () => stone('#bfaef0', '#ad9be4', '#5f4c9c', false) },
+  tongue: { crumb: cloth(['#ff5a8a', '#ffb0c4', '#d0245c'], ['#c81e54', '#7a0f34'], { extra: 'slime' }), u: 2, v: 2, rough: 0.35, map: () => canvasTexture(256, 256, (g, w, h) => { fill(g, '#ff5a8a', 0, 0, w, h); const r = rng(3); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(255,190,205,.6)' : 'rgba(190,20,70,.35)'; g.beginPath(); g.arc(r() * w, r() * h, 3 + r() * 5, 0, 7); g.fill(); } }) },
 };
 export const SLOP_SIDES = {
   moss: { bottom: 'slop:soil' }, path: { bottom: 'slop:soil' }, bed: { bottom: 'slop:soil' }, soil: { top: 'slop:moss' },

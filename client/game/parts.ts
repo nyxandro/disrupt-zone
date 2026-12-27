@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { AudioEngine, CreateCharacter, Fx, Physics, ScreenFx, Settings, UI, ViewModel, WorldView } from '../contracts';
 import type { World } from '../../shared/sim/world';
 import type { StoryKit } from '../story/kit';
+import type { Voice } from '../voice';
 import type { Input } from './input';
 import type { Renderer } from './render';
 
@@ -14,6 +15,7 @@ export interface Parts {
   physics: Physics;
   screen: ScreenFx;
   audio: AudioEngine;
+  voice: Voice;
   ui: UI;
   input: Input;
   vm: ViewModel;

@@ -1,6 +1,7 @@
 /** Общие приёмы рисования покрытий. */
 import type * as THREE from 'three';
 import { canvasTexture } from '../../gfx/kit';
+import type { Crumb } from './crumbs';
 import type { Skin } from './types';
 
 export type G = CanvasRenderingContext2D;
@@ -38,4 +39,4 @@ export function blotches(g: G, w: number, h: number, count: number, colors: stri
 }
 
 /** Ровный цвет с зерном. */
-export const plainSkin = (color: string, scale = 2, rough = 0.9): Skin => ({ u: scale, v: scale, rough, flat: true, map: (): THREE.Texture => canvasTexture(256, 256, (g, w, h) => { fill(g, color, 0, 0, w, h); blotches(g, w, h, 8, ['rgba(255,255,255,.08)', 'rgba(20,10,40,.08)'], 40, 120); grain(g, w, h, 10); }) });
+export const plainSkin = (color: string, crumb: Crumb, scale = 2, rough = 0.9): Skin => ({ u: scale, v: scale, rough, flat: true, crumb, map: (): THREE.Texture => canvasTexture(256, 256, (g, w, h) => { fill(g, color, 0, 0, w, h); blotches(g, w, h, 8, ['rgba(255,255,255,.08)', 'rgba(20,10,40,.08)'], 40, 120); grain(g, w, h, 10); }) });

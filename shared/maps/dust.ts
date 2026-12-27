@@ -215,6 +215,10 @@ const pickups: PickupSpot[] = [
   { kind: 'doshik', x: -31.4, y: 0, z: -20 },
   { kind: 'doshik', x: 1.6, y: CT, z: -17 },
   { kind: 'doshik', x: 7, y: 0.3, z: 19.2 },
+  { kind: 'ammo', x: -2.2, y: -1.2, z: -4.4 },
+  { kind: 'ammo', x: -18.3, y: 0, z: -19.6 },
+  { kind: 'ammo', x: 13, y: A, z: -34 },
+  { kind: 'ammo', x: -0.9, y: 0, z: 13.4 },
 ];
 
 const WARM = '#ffcf8a', LAMP = '#ffb45e', CYAN = '#3fe0ff', VIOLET = '#a076ff', PINK = '#ff5fa8', LIME = '#a6ff6b';

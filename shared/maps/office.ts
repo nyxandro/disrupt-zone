@@ -250,6 +250,9 @@ const pickups: PickupSpot[] = [
   { kind: 'energy', x: 20.5, y: 0, z: -14.6 },
   { kind: 'coffee', x: -9.6, y: UP, z: -8.4 },
   { kind: 'doshik', x: 9.6, y: UP, z: 8.4 },
+  { kind: 'ammo', x: 0, y: 0, z: 2.9 },
+  { kind: 'ammo', x: -12.5, y: 0, z: 7.7 },
+  { kind: 'ammo', x: 12.5, y: 0, z: -7.7 },
 ];
 
 const WARM = '#ffd9a0', COLD = '#dfeaff', CYAN = '#22d3ee', PINK = '#ff4fa3', VIOLET = '#9b6bff', LIME = '#8dff6b';

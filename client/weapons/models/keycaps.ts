@@ -7,9 +7,11 @@ import { DESK, deskForged, deskTexture, ink } from './deskArt';
 import { type Forge, FX, ownUber, roundRect, type Opt, type UberMaterial } from './forge';
 import { type Knot, rows } from './rings';
 
-/** Клавиатура в системе рукояти: торец у руки, длина, ширина; U — шаг клавиш, YC — середина их поля, PLATE и BASE — высота пластины и низа колпачков. */
-export const KB = { z0: -0.062, len: 0.453, h: 0.184, U: 0.0286, YC: -0.0095, PLATE: 0.0022, BASE: 0.0112 } as const;
+/** Клавиатура в системе хвата: боковое ребро z0 чуть заходит за середину ладони, длина, ширина; U — шаг клавиш, YC — середина их поля, PLATE и BASE — высота пластины и низа колпачков. */
+export const KB = { z0: 0.02, len: 0.453, h: 0.184, U: 0.0286, YC: -0.0095, PLATE: 0.0022, BASE: 0.0112 } as const;
 export const MID = KB.z0 - KB.len / 2;
+/** Место второй ладони: настолько же внутрь от дальнего ребра, насколько первая — от ближнего. */
+export const FAR = KB.z0 * 2 - KB.len;
 
 type Kind = 'alpha' | 'mod' | 'team' | 'copy' | 'ai' | 'space';
 interface Key { u: number; w: number; row: number; name: string; sub: string; kind: Kind }
@@ -136,7 +138,7 @@ export function keyMaterial(): KeyMaterial {
     base.call(m, s, r); s.uniforms.uHit = uHit;
     s.vertexShader = s.vertexShader.replace('attribute vec3 aMat;', 'attribute vec3 aMat; attribute vec4 aKey; uniform vec2 uHit;').replace('vLoc = aLoc;', /* glsl */`vLoc = aLoc;
       { // Волна бежит от места удара; каждая клавиша клюёт на своей пружине и перекашивается по-своему
-        float k = uHit.y * exp(-uHit.x * 7.) * aKey.w, w = uHit.x * (74. + aKey.z * 34.) - length(aKey.xy - vec2(0., -.34)) * 26.;
+        float k = uHit.y * exp(-uHit.x * 7.) * aKey.w, w = uHit.x * (74. + aKey.z * 34.) - length(aKey.xy - vec2(0., -.26)) * 26.;
         transformed.x += k * (.0026 * (.55 - .85 * sin(w)) + (position.y - aKey.x) * .13 * sin(w * .83 + aKey.z * 19.) + (position.z - aKey.y) * .1 * cos(w * .71 + aKey.z * 41.));
       }`);
   };

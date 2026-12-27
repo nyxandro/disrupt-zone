@@ -16,6 +16,8 @@ import { MobsView } from './mobs-view';
 import { Hands } from './use';
 
 const A: V3 = [0, 0, 0], B: V3 = [0, 0, 0];
+/** Ближе этого о выходе за краем экрана предупреждаем стрелкой, м. */
+const HINT_FAR = 15;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class StoryLayer {
@@ -89,6 +91,7 @@ export class StoryLayer {
     const { a, kit } = this, { t } = a, { state } = a.session, { story } = state, s = a.session.sim, { audio, renderer } = a.parts;
     this.mobs.update(dt, t, a.session.farTick);
     kit.machines.update(dt, t, this.clock, story);
+    kit.entries.update(dt, t, a.eye, (id) => story.mobs.has(id));
     kit.life?.update(dt, t, renderer.camera);
     this.gear.update(dt); this.talk.update(dt);
     if (s.grounded) this.bob += Math.hypot(s.vx, s.vz) * dt * 2.2;
@@ -108,6 +111,9 @@ export class StoryLayer {
       marks.goals(cam, story);
       // Раненого товарища видно отовсюду: без него дальше тяжело.
       for (const av of a.avatars.values()) if (av.p !== self && av.p.alive && av.p.downT > 0) marks.add(cam, `down:${av.p.id}`, av.frame.x, av.frame.y + 0.7, av.frame.z, 'down', av.p.name);
+      // Лезут сзади или сбоку: выход слышно, а куда смотреть, покажет стрелка у края.
+      let left = 2;
+      for (const h of this.kit.entries.hints(a.eye, HINT_FAR)) if (left > 0 && marks.edge(cam, h.id, h.x, h.y, h.z, 'hire', 'НАЙМ')) left--;
     }
     const prompt = this.film.playing || a.paused ? null : this.hands.update(dt, sim, self, state.players.values(), story, (b) => a.parts.input.holds(b));
     return this.feed.read(story, state.players.values(), self, sim, serverNow, prompt);
@@ -129,7 +135,7 @@ export class StoryLayer {
   removePlayer(id: string): void { this.riders.delete(id); }
 
   /** Отряд погиб, отрезок начинается заново. */
-  retry(): void { this.talk.clear(); this.film.reset(); this.mobs.sweep(); this.kit.machines.clear(); this.beams.clear(); }
+  retry(): void { this.talk.clear(); this.film.reset(); this.mobs.sweep(); this.kit.machines.clear(); this.kit.entries.clear(); this.beams.clear(); }
 
   dispose(): void {
     const { ui, audio } = this.a.parts;

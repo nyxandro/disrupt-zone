@@ -51,20 +51,6 @@ export function coil(R: number, r: number, len: number, turns: number, seg: numb
 }
 
 /**
- * Изолента, намотанная внахлёст на пруток вдоль Y: один виток ложится на край другого, ступенька видна на свету.
- * r — радиус прутка, wraps — витков, lap — толщина нахлёста.
- */
-export function wrap(r: number, y0: number, y1: number, wraps: number, lap: number, seg: number): THREE.BufferGeometry {
-  const n = wraps * seg, step = (y1 - y0) / wraps, low: Knot[] = [], high: Knot[] = [], edge: Knot[] = [];
-  for (let i = 0; i <= n; i++) {
-    const a = (i / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), y = y0 + (i / seg) * step, w = lap * (1 + 0.5 * Math.sin(i * 1.7));
-    low.push([c * r, Math.min(y, y1), s * r, c, 0.05, s]); high.push([c * (r + w), Math.min(y + step, y1), s * (r + w), c + Math.sin(i * 2.3) * 0.12, 0.05, s + Math.cos(i * 3.1) * 0.12]);
-    edge.push([c * (r + w), Math.min(y + step, y1), s * (r + w), c * 0.4, 1, s * 0.4]);
-  }
-  const under = low.map((k, i): Knot => [k[0], Math.min(k[1] + step, y1), k[2], edge[i][3], 1, edge[i][5]]);
-  return join(rows([low, high], false), rows([edge, under], false));
-}
-/**
  * Гнутая ручка в плоскости XY: сечение — овал, w — вдоль Z, t — в плоскости изгиба, оба могут меняться по длине 0..1.
  */
 export function ear(pts: readonly (readonly [number, number])[], w: (t: number) => number, t: (t: number) => number, seg: number, rad: number): THREE.BufferGeometry {
@@ -86,12 +72,4 @@ export function limb(path: THREE.Curve<THREE.Vector3>, R: (t: number) => number,
   });
   const p = path.getPointAt(1), d = path.getTangentAt(1); if (!open) list.push([[p.x, 0, p.z, d.x, 0, d.z]]);
   return rows(list);
-}
-/** Две поверхности одним куском. */
-export function join(...list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
-  for (const g of list) { const at = pos.length / 3, a = (k: string) => g.getAttribute(k).array as Float32Array; pos.push(...a('position')); nor.push(...a('normal')); uv.push(...a('uv')); for (const i of g.index!.array) idx.push(at + i); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  return g;
 }

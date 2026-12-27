@@ -123,7 +123,8 @@ export const createUI: CreateUI = (root, actions) => {
     tauntMove: wheel.move,
     chatOpen: chat.open,
     get chatFocused() { return chat.focused; },
-    kill: feed.add,
+    kill: feed.kill,
+    prank: feed.prank,
     chat: chat.add,
     announce(text, sub, kind) {
       // На экране итогов всё уже сказано крупно, второй заголовок лёг бы поверх.
@@ -145,6 +146,7 @@ export const createUI: CreateUI = (root, actions) => {
       game.classList.toggle('is-ended', r !== null || finish.open);
       if (r) { death.show(null, ''); announcer.clear(); }
     },
+    micHint(text) { pause?.hint(text); },
     error: errors.show,
     loading: loading.show,
   };

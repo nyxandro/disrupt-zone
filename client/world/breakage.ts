@@ -1,80 +1,124 @@
 /**
- * Битая мебель глазами мира: прячет предмет во всех общих буферах, показывает его треснувшим, отдаёт куски для разлёта
- * и возвращает на место. Сам разлёт, звук и крошка — в shatter.ts.
+ * Битая мебель глазами мира. Знает, что от каждого предмета осталось, прячет отлетевшее во всех общих буферах,
+ * рисует распахнутые дверцы и треснувший каркас отдельной заплаткой, отдаёт куски для разлёта и возвращает всё на место.
+ * Сам разлёт, звук и крошка — в shatter.ts, разбор модели на детали — в details.ts, куски — в carve.ts.
  */
 import * as THREE from 'three';
-import { breakable, type Stuff } from '../../shared/breakables';
+import { GONE, breakable, type PropStage, type Stuff } from '../../shared/breakables';
 import type { MapDef } from '../../shared/maps/types';
 import { propDef } from '../../shared/props';
 import type { V3 } from '../../shared/protocol';
+import type { World } from '../../shared/sim/world';
+import { Carcass, Carcasses, boxOf, massOf, put, sampler, soot, type Anchor, type Chunk, type Place, type Shift } from './carve';
 import type { ContactShadows } from './contact';
-import { cutRough, withCuts } from './cutaway';
-import { fracture, sow, STRIDE, type Cap, type Shard, type Soup } from './fracture';
+import { withCuts } from './cutaway';
+import { boxOfPart, holding, planOf, type Box, type Piece } from './details';
+import { STRIDE } from './fracture';
+import { LiveBits } from './livebits';
 import { layout, Patch } from './patch';
-import { seeded } from './props/build';
+import { FINISH, seeded, type Model } from './props/build';
 import { Puffs } from './puffs';
 import type { StaticMerger } from './statics';
 import { STUFF } from './stuff';
 
-export type Stage = 0 | 1 | 2;
 /** Живая часть предмета: узлы, которые мир обновляет каждый кадр. */
 export interface LivePart { root: THREE.Object3D | null; /** Предмет разбит или ещё не вернулся. */ off?: boolean; /** Побит: работает рывками. */ hurt?: boolean }
-export interface Casters { set(prop: number, on: boolean): void }
-export interface Wares { map: MapDef; merger: StaticMerger; contact: ContactShadows; casters: Casters; live: ReadonlyMap<number, LivePart>; refreshShadow(): void }
+export interface Casters { /** Тень предмета: вся, никакой или по габариту остатка. */ set(prop: number, on: boolean, rest?: THREE.Box3): void }
+export interface Wares { map: MapDef; world: World; merger: StaticMerger; contact: ContactShadows; casters: Casters; live: ReadonlyMap<number, LivePart>; models: readonly (Model | null)[]; refreshShadow(): void }
 
-/** Куски, готовые к полёту: общая сетка и описание каждого. */
+/** Что отлетело за одно событие. */
 export interface Broken {
-  stuff: Stuff; shards: Shard[]; skins: number[];
+  stuff: Stuff; chunks: Chunk[];
+  /** С какого этапа и на какой перешёл предмет. */
+  from: PropStage; to: PropStage;
   /** Габарит предмета в мире. */
   box: THREE.Box3;
-  /** Стёкла и вода предмета: их габарит, если они были. */
+  /** Разбившиеся стёкла и выплеснувшаяся вода: их габарит, если они были. */
   panes: THREE.Box3 | null;
+  /** Где держались отлетевшие детали: следы от пуль на них повисли бы в воздухе. */
+  torn: THREE.Box3[];
 }
-interface Wound { hit: V3; seeds: number[]; axes: readonly [number, number, number]; /** Середины кусков, отлетевших ещё при первом ударе. */ lost: V3[]; next: number; beat: number }
-interface Item { stage: Stage; wound: Wound | null; /** До какого мгновения прятать вернувшийся предмет. */ wait: number; /** Запомненные индексы спрятанных отрезков. */ kept: Uint32Array[] | null }
+/** Что под пулей: насколько далеко ближайшая деталь, какого она цвета и чем отделана. */
+export interface Touched { near: number; color: THREE.Color; finish: 'metal' | 'soft' | 'leaf' | 'plastic' }
 
-const DARK = new THREE.Color('#0c0e18');
-/** Дальше стольких метров разлёт не показываем: предмет просто исчезает, глазом там не разобрать. */
+interface Item {
+  stage: PropStage; body: Carcass | null; hit: V3;
+  /** Отлетевшие детали и осколки каркаса; приоткрытые дверцы и насколько. */
+  gone: Set<number>; lost: Set<number>; open: Map<number, number>;
+  /** Каркас треснул и рисуется заплаткой. */
+  cracked: boolean;
+  /** Колёса отлетели, и кузов лёг на землю: на сколько он опустился, м. */
+  sink: number;
+  bits: LiveBits | null; anchor: Anchor | null;
+  /** До какого мгновения ждать, пока соберётся. */
+  wait: number;
+  /** Запомненные индексы отрезков и какие детали сейчас видны. */
+  kept: Uint32Array[] | null; seen: Uint8Array | null;
+  next: number; beat: number;
+}
+
+/** Дальше стольких метров разлёт не показываем: предмет просто меняется, глазом там не разобрать. */
 const RANGE = 42;
 /** Сколько миллисекунд за кадр тратим на раскол: взрыв посреди офиса ломает десяток предметов разом, остальные рассыплются в следующих кадрах. */
 const BUDGET = 4;
-/** Больше кусков от одного предмета не летит: самая мелочь уходит в крошку. */
+/** Больше кусков от одного предмета за раз не летит: самая мелочь уходит в крошку. */
 const FLY = 14;
-let left = 16;
+/** Какая доля каркаса осыпается к этапам 1–3: у подвижного и у прикрученного. */
+const SHED = [0, 0.07, 0.12, 0.5] as const, SHED_FIXED = [0, 0.04, 0.1, 0.33] as const;
+/** Какая доля живых частей слетает к этапам 1–4. */
+const TEAR = [0, 0.2, 0.55, 0.85, 1] as const, TEAR_FIXED = [0, 0, 0.34, 0.6, 0.6] as const;
+let left = 18;
 const tried = new Set<string>();
-const v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), e = new THREE.Euler();
+const v = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color();
 
 export class Breakage {
   readonly group = new THREE.Group();
   readonly puffs = new Puffs();
   /** Доля кусков и частиц по качеству графики. */
   set detail(k: number) { this.puffs.amount = k; this.fly = Math.round(FLY * Math.max(0.5, k)); }
+  /** Сколько содержимого высыпать: на слабых настройках меньше. */
+  get plenty(): number { return Math.max(0.4, this.puffs.amount); }
   private fly = FLY;
   /** Кто озвучит искры побитой техники: задаёт первый же разбор события. */
   onSpark: ((at: V3) => void) | null = null;
+  /** Предмет снова целый, без события: физике пора вернуть ему прежние блоки. */
+  onHeal: ((i: number) => void) | null = null;
   private readonly items: Item[];
+  /** На ком что-то стоит: верх у такого держится, пока держится он сам. */
+  private readonly bears = new Set<number>();
   /** Материалы кусков: [0] — без картинки. Для летящих — отдельные копии: у них своя программа видеокарты. */
   private readonly skins: { still: THREE.Material; flying: THREE.Material; patch: Patch }[] = [];
   private readonly skinOf = new Map<string, number>();
+  private readonly bodies: Carcasses;
+  /** Габариты деталей по видам предметов: пули спрашивают о них и там, где ничего не сломано. */
+  private readonly boxes = new Map<string, Box[]>();
   /** Стадии, о которых сообщило состояние комнаты. Применяем в конце кадра: вдруг это же событие уже разбирает shatter.ts, и красиво. */
-  private readonly want = new Map<number, Stage>();
+  private readonly want = new Map<number, PropStage>();
   private readonly hurt = new Set<number>();
   private readonly waiting = new Set<number>();
-  /** Разборы событий, которым не хватило времени в своём кадре, и какой стадии они ждут. */
-  private readonly jobs: { i: number; stage: Stage; run: () => void }[] = [];
+  /** Разборы событий, которым не хватило времени в своём кадре. */
+  private readonly jobs: { i: number; run: () => void }[] = [];
   private spent = 0;
   private now = 0;
   private readonly eye = new THREE.Vector3();
 
   constructor(private readonly o: Wares) {
     this.group.name = 'breakage';
-    this.items = o.map.props.map(() => ({ stage: 0, wound: null, wait: 0, kept: null }));
+    this.items = o.map.props.map(() => ({ stage: 0, body: null, hit: [0, 0, 0], gone: new Set(), lost: new Set(), open: new Map(), cracked: false, sink: 0, bits: null, anchor: null, wait: 0, kept: null, seen: null, next: 0, beat: 0 }));
+    for (const [i, p] of o.map.props.entries()) {
+      const d = propDef(p.kind), r = Math.max(d.size[0], d.size[2]) / 2;
+      if (d.solid && (o.map.props.some((q, j) => j !== i && Math.abs(q.y - p.y - d.size[1]) < 0.13 && Math.hypot(q.x - p.x, q.z - p.z) < r) || o.map.pickups.some((q) => Math.abs(q.y - p.y - d.size[1]) < 0.13 && Math.hypot(q.x - p.x, q.z - p.z) < r))) this.bears.add(i);
+    }
     this.skin(null, null);
     for (const [i, p] of o.map.props.entries()) if (breakable(p.kind)) for (const { source, fold } of o.merger.of(i).spans) {
       const { map } = source as THREE.MeshStandardMaterial;
       // Чтение палитры с холста ждёт видеокарту: делаем его сейчас, под экраном загрузки, а не на первом же разбитом мониторе.
       if (textured(source)) this.skin(fold.material, map); else if (map) sampler(map);
     }
+    this.bodies = new Carcasses((m) => {
+      const d = breakable(m.key.slice(0, m.key.lastIndexOf('|')) as never)!;
+      return new Carcass(m, planOf(m, d.stays === true, propDef(m.key.slice(0, m.key.lastIndexOf('|')) as never).wall === true), d.stuff, d.stays === true, { fold: (x) => o.merger.skin(x), skin: (x) => this.skin(o.merger.skin(x).material, x.map) });
+    });
     this.group.add(this.puffs.mesh);
   }
 
@@ -104,257 +148,276 @@ export class Breakage {
    * За вызов — один раскол; false — размялись.
    */
   limber(): boolean {
-    const { props } = this.o.map, i = left > 0 ? props.findIndex((p) => !tried.has(p.kind) && breakable(p.kind)) : -1;
+    const { props } = this.o.map, i = left > 0 ? props.findIndex((p, k) => !tried.has(p.kind) && breakable(p.kind) && this.o.models[k]?.parts.length) : -1;
     if (i < 0) return false;
-    const p = props[i], b = this.split(i, [p.x, p.y + 0.3, p.z], false);
-    tried.add(p.kind);
-    if (b?.shards.length) { this.bundle(b).geometry.dispose(); left--; }
+    tried.add(props[i].kind);
+    const b = this.body(i)!;
+    if (b.shards.length) { this.bundle(b.shards.slice(0, FLY).map((k) => put(k, this.place(i)))).geometry.dispose(); left--; }
     return true;
   }
 
-  private far(i: number): boolean { const p = this.o.map.props[i]; return this.eye.distanceTo(v.set(p.x, p.y, p.z)) > RANGE; }
+  /** Видно ли отсюда, что там сломалось. */
+  near(p: THREE.Vector3): boolean { return this.eye.distanceTo(p) <= RANGE; }
+  private far(i: number): boolean { const p = this.o.map.props[i]; return !this.near(v.set(p.x, p.y, p.z)); }
+  private place(i: number): Place { const p = this.o.map.props[i], { cube, spans } = this.o.merger.of(i); return { x: p.x, y: p.y - this.items[i].sink, z: p.z, yaw: (p.rot ?? 0) * (Math.PI / 2) + (p.yaw ?? 0), cube: spans.length ? cube : null }; }
+  private body(i: number): Carcass | null { const m = this.o.models[i]; return m && m.parts.length ? (this.items[i].body ??= this.bodies.of(m)) : null; }
+  /** Точка мира в координатах модели. */
+  private inside(i: number, p: V3): V3 { const a = this.place(i), c = Math.cos(a.yaw), s = Math.sin(a.yaw), x = p[0] - a.x, z = p[2] - a.z; return [x * c - z * s, p[1] - a.y, x * s + z * c]; }
+  private outside(i: number, b: Box): THREE.Box3 {
+    const a = this.place(i), c = Math.cos(a.yaw), s = Math.sin(a.yaw), out = new THREE.Box3();
+    for (let k = 0; k < 8; k++) { const x = b[k & 1 ? 3 : 0], y = b[k & 2 ? 4 : 1], z = b[k & 4 ? 5 : 2]; out.expandByPoint(v.set(a.x + x * c + z * s, a.y + y, a.z + z * c - x * s)); }
+    return out;
+  }
+  /** За что держится: пол, стена или потолок. Узнаём у самого мира, один раз на предмет. */
+  private anchor(i: number): Anchor {
+    const it = this.items[i]; if (it.anchor) return it.anchor;
+    const p = this.o.map.props[i], d = propDef(p.kind), solid = (y: number, dy: number) => this.o.world.ray(p.x, y, p.z, 0, dy, 0, 0.35, true);
+    return (it.anchor = d.wall ? 'wall' : solid(p.y + 0.1, -1) || solid(p.y + 0.02, -1) ? 'floor' : solid(p.y + d.size[1] - 0.1, 1) ? 'top' : p.y < 0.05 ? 'floor' : 'free');
+  }
 
   /** Разобрать событие сейчас или, если этот кадр уже занят расколом, в ближайший свободный. */
-  queue(i: number, stage: Stage, run: () => void): void {
+  queue(i: number, stage: PropStage, run: () => void): void {
     this.want.delete(i);
-    if (this.spent < BUDGET && !this.jobs.length) this.timed(run); else this.jobs.push({ i, stage, run });
+    const body = stage && !(stage === GONE && this.far(i)) ? this.body(i) : null, prep: { i: number; run: () => void }[] = [];
+    if (body && !body.ready) prep.push({ i, run: () => { void body.shards; } });
+    if (body && !body.linked && stage < GONE) prep.push({ i, run: () => { void body.near; } });
+    // Первый раскол вида — отдельные дела: вместе с разлётом они не уложились бы в кадр. На первом этапе каркас ещё цел, и колем его впрок.
+    const early = stage === 1 && body !== null && body.plan.pieces.length > 0;
+    if (prep.length && !early) this.jobs.push(...prep);
+    if (this.spent < BUDGET && !this.jobs.length) this.timed(run); else this.jobs.push({ i, run });
+    if (early) this.jobs.push(...prep);
   }
   private timed(run: () => void): void { const t = performance.now(); run(); this.spent += performance.now() - t; }
 
   /** Состояние из комнаты: без анимации, как есть. Если о том же придёт событие, оно окажется важнее. */
-  set(i: number, stage: Stage): void {
+  set(i: number, stage: PropStage): void {
     if (!this.items[i]) throw new Error(`PROP_UNKNOWN: предмета с номером ${i} на карте нет`);
     this.want.set(i, stage);
   }
   private settle(): void {
     for (const [i, stage] of this.want) {
-      if (this.jobs.some((j) => j.i === i) || (stage === 1 && this.spent >= BUDGET)) continue;
+      if (this.jobs.some((j) => j.i === i) || (stage > 0 && this.spent >= BUDGET)) continue;
       this.want.delete(i);
       const it = this.items[i], p = this.o.map.props[i];
       if (it.stage === stage) continue;
-      this.turn(i, stage);
-      if (stage === 1) this.timed(() => this.wound(i, [p.x, p.y + propDef(p.kind).size[1] * 0.7, p.z])); else this.show(i, stage === 0);
+      this.timed(() => { if (stage < it.stage) this.heal(i); if (stage) this.hit(i, stage, [p.x, p.y + propDef(p.kind).size[1] * 0.7, p.z], false); });
     }
   }
-  /** Перевести в стадию: прежние трещины и ожидание больше не нужны. */
-  private turn(i: number, stage: Stage): void {
-    const it = this.items[i], live = this.o.live.get(i);
-    if (it.wound) for (const s of this.skins) s.patch.drop(i);
-    it.stage = stage; it.wait = 0; it.wound = null; this.waiting.delete(i); this.hurt.delete(i);
-    if (live) live.hurt = false;
-  }
 
-  /** Побит на глазах: трескается вокруг точки p. Возвращает отлетевшие куски. */
-  crack(i: number, p: V3): Broken | null {
-    if (this.items[i].stage !== 0) return null;
-    this.turn(i, 1);
-    return this.wound(i, p);
-  }
-
-  /** Разбит: всё, что осталось от предмета, кусками. Сам он исчезает. */
-  burst(i: number, p: V3): Broken | null {
-    const it = this.items[i];
-    if (it.stage === 2) return null;
-    const b = this.far(i) ? null : this.split(i, it.wound?.hit ?? p, false), lost = it.wound?.lost;
-    if (b && lost) b.shards = b.shards.filter((s) => !lost.some((l) => Math.hypot(s.x - l[0], s.y - l[1], s.z - l[2]) < 0.03));
-    if (b) {
-      if (b.shards.length > this.fly) b.shards = b.shards.sort((x, y) => mass(y) - mass(x)).slice(0, this.fly);
-      this.soot(b.shards, p, b.box);
+  /** Перевести предмет на этап; возвращает всё, что с него слетело. Пропущенные этапы проходятся по порядку. fly — куски понадобятся. */
+  hit(i: number, stage: PropStage, p: V3, fly = true): Broken | null {
+    const it = this.items[i], def = breakable(this.o.map.props[i].kind);
+    if (!def) throw new Error(`PROP_NOT_BREAKABLE: предмет «${this.o.map.props[i].kind}» с номером ${i} разбит, хотя в таблице прочности его нет`);
+    if (this.waiting.has(i)) this.heal(i);
+    if (stage <= it.stage) return null;
+    const live = this.o.live.get(i), body = this.body(i), from = it.stage, spot = this.inside(i, p), far = !fly || this.far(i), at = this.place(i), out: Broken = { stuff: def.stuff, chunks: [], from, to: stage, box: body ? this.outside(i, body.plan.box) : this.bulk(i), panes: null, torn: [] };
+    if (!from) it.hit = p;
+    if (live?.root) it.bits ??= new LiveBits(live.root, !body);
+    const fall = (k: Chunk, where: Box) => { out.torn.push(this.outside(i, where)); if (k.faces.length && !far) out.chunks.push(put(k, at)); };
+    const drop = (q: Piece) => {
+      if (it.gone.has(q.id)) return;
+      it.gone.add(q.id);
+      const open = it.open.get(q.id); it.open.delete(q.id);
+      const bit = body!.bit(q);
+      if (q.pane || !bit.faces.length) { (out.panes ??= new THREE.Box3()).union(this.outside(i, q.box)); out.torn.push(this.outside(i, q.box)); return; }
+      if (open && !far) { out.torn.push(this.outside(i, q.box)); out.chunks.push(put(bit, at, swung(q, bit, open))); } else fall(bit, q.box);
+    };
+    const shed = (share: number, s: number) => {
+      const list = body!.shards, all = list.reduce((m, k) => m + massOf(k), 0), b = body!.plan.box, tall = Math.max(0.05, b[4] - b[1]), wide = Math.hypot(b[3] - b[0], tall, b[5] - b[2]), root = this.anchor(i);
+      // Сверху и ближе к удару осыпается первым; висящее — снизу.
+      const worth = (k: Chunk) => (s < 3 || root === 'wall' || root === 'free' ? 0 : ((root === 'top' ? b[4] - k.y : k.y - b[1]) / tall) * 0.9) - Math.hypot(k.x - spot[0], k.y - spot[1], k.z - spot[2]) / wide;
+      let took = [...it.lost].reduce((m, k) => m + massOf(list[k]), 0);
+      // Пока сверху что-то стоит, столешница под ним не осыпается.
+      const deck = this.bears.has(i) && (s < 3 || def.stays), order = list.map((k, j) => ({ k, j })).filter((x) => !it.lost.has(x.j) && !(deck && x.k.y + x.k.hy > b[4] - 0.03)).sort((x, y) => worth(y.k) - worth(x.k)), go = new Set(it.lost);
+      for (const { k, j } of order) { if (go.size >= list.length - 1 || took >= all * share) break; if (s < 3 && took + massOf(k) > all * share * 1.35) continue; took += massOf(k); go.add(j); }
+      // Что осталось без опоры, падает вместе с остальным; но хоть что-то от предмета стоять обязано.
+      const held = body!.held(go, root); if (held.size) list.forEach((_, j) => { if (!held.has(j)) go.add(j); });
+      for (const j of go) if (!it.lost.has(j)) { it.lost.add(j); fall(list[j], boxOf(list[j])); }
+    };
+    for (let s = from + 1; s <= stage; s++) {
+      if (it.bits) for (const k of it.bits.tear((def.stays ? TEAR_FIXED : TEAR)[s])) if (!far) out.chunks.push(k);
+      if (!body) continue;
+      const { pieces } = body.plan, near = (q: Piece) => Math.hypot(mid(q.box, 0) - spot[0], mid(q.box, 1) - spot[1], mid(q.box, 2) - spot[2]);
+      if (s === 1) {
+        const small = pieces.filter((q) => q.at === 1).sort((a, b) => near(a) - near(b)), count = Math.min(this.fly, Math.max(2, Math.ceil(small.length * 0.45)));
+        small.slice(0, count).forEach(drop);
+        const doors = pieces.filter((q) => q.swing && q.at === 2 && !it.gone.has(q.id)).sort((a, b) => near(a) - near(b)), rnd = seeded(i + 3);
+        doors.slice(0, Math.ceil(doors.length * 0.34)).forEach((q, k) => it.open.set(q.id, (k ? 0.4 : 0.75) + rnd() * 0.3));
+      } else for (const q of pieces) if (q.at <= s) drop(q);
+      // Из-под чего выбили опору, то падает тоже.
+      const held = holding(pieces, (q) => !it.gone.has(q.id));
+      for (const q of pieces) if (!it.gone.has(q.id) && !held.has(q.id)) drop(q);
+      // Издали разлёта не видно, и колоть каркас незачем.
+      if (s === GONE) { if (!far) body.shards.forEach((k, j) => { if (!it.lost.has(j)) fall(k, boxOf(k)); }); continue; }
+      // Нечему было слететь — осыпается сам каркас: ни один этап не проходит незаметно.
+      if (body.plan.whole) continue;
+      if (s > 1 || (it.gone.size < 1 && it.open.size < 1 && !it.bits?.count)) { it.cracked = body.shards.length > 1; if (it.cracked) shed((def.stays ? SHED_FIXED : SHED)[s], s); }
     }
-    this.turn(i, 2); this.show(i, false);
-    return b;
+    // Всё, на чём предмет стоял, отлетело, а сам каркас земли не касается: кузов ложится на брюхо.
+    if (body && it.cracked && !def.stays && !it.sink && body.plan.low > body.plan.box[1] + 0.05 && this.anchor(i) === 'floor' && !body.plan.pieces.some((q) => !it.gone.has(q.id) && q.box[1] < body.plan.box[1] + 0.03)) it.sink = body.plan.low - body.plan.box[1];
+    it.stage = stage; it.next = 0; it.beat = 0;
+    if (live) live.hurt = stage < GONE;
+    if (stage === GONE) { this.hurt.delete(i); this.show(i, false); } else { this.hurt.add(i); this.redraw(i); }
+    if (out.chunks.length) {
+      if (out.chunks.length > this.fly) out.chunks = out.chunks.sort((x, y) => massOf(y) - massOf(x)).slice(0, this.fly);
+      soot(out.chunks, p, 0.16 + out.box.getSize(v).length() * 0.2);
+    }
+    return out;
   }
+  /** Габарит предмета, который весь живой. */
+  private bulk(i: number): THREE.Box3 { const p = this.o.map.props[i], [w, h, d] = propDef(p.kind).size; return new THREE.Box3(new THREE.Vector3(p.x - w / 2, p.y, p.z - d / 2), new THREE.Vector3(p.x + w / 2, p.y + h, p.z + d / 2)); }
 
   /** Возвращается через seconds; куски — чтобы собрать его из них. */
   rise(i: number, seconds: number): Broken | null {
-    const it = this.items[i];
+    const it = this.items[i], body = it.body; it.sink = 0;
     if (it.stage === 0) return null;
-    const p = this.o.map.props[i], b = this.far(i) ? null : this.split(i, [p.x, p.y, p.z], false);
-    this.turn(i, 0);
-    if (b) { it.wait = this.now + seconds; this.waiting.add(i); } else this.show(i, true);
-    return b;
+    const far = this.far(i), at = this.place(i), def = breakable(this.o.map.props[i].kind)!, chunks: Chunk[] = [], from = it.stage;
+    if (!far && body) {
+      const all = from === GONE;
+      for (const q of body.plan.pieces) if ((all || it.gone.has(q.id)) && !q.pane) { const b = body.bit(q); if (b.faces.length) chunks.push(put(b, at)); }
+      if (all || it.lost.size) body.shards.forEach((k, j) => { if (all || it.lost.has(j)) chunks.push(put(k, at)); });
+    }
+    const box = body ? this.outside(i, body.plan.box) : this.bulk(i);
+    if (chunks.length) { it.stage = 0; it.wait = this.now + seconds; this.waiting.add(i); this.hurt.delete(i); } else this.heal(i);
+    return { stuff: def.stuff, chunks: chunks.sort((x, y) => massOf(y) - massOf(x)).slice(0, this.fly), from, to: 0, box, panes: null, torn: [] };
+  }
+  /** Целый, как в начале. */
+  private heal(i: number): void {
+    const it = this.items[i], live = this.o.live.get(i);
+    it.stage = 0; it.gone.clear(); it.lost.clear(); it.open.clear(); it.cracked = false; it.body = null; it.sink = it.wait = 0;
+    this.waiting.delete(i); this.hurt.delete(i); it.bits?.restore();
+    if (live) live.hurt = false;
+    for (const s of this.skins) s.patch.drop(i);
+    this.show(i, true); this.onHeal?.(i);
+  }
+
+  /** От чего теперь отскакивают обломки: у треснувшего предмета — от того, что осталось, а не от всего прежнего габарита. null — цел. */
+  rest(i: number): Chunk[] | null {
+    const it = this.items[i];
+    if (!it.cracked || !it.body || it.stage === GONE) return null;
+    const at = this.place(i); return it.body.shards.flatMap((k, j) => (it.lost.has(j) ? [] : [put(k, at)]));
   }
 
   /** Общая сетка кусков: номер куска — в skinIndex. */
-  bundle(b: Broken): { geometry: THREE.BufferGeometry; materials: THREE.Material[] } {
-    const total = b.shards.reduce((s, x) => s + x.verts.length, 0), verts = new Float32Array(total), who = new Uint8Array(total / STRIDE), idx: number[] = [], g = new THREE.BufferGeometry();
+  bundle(list: readonly Chunk[]): { geometry: THREE.BufferGeometry; materials: THREE.Material[] } {
+    const total = list.reduce((s, x) => s + x.verts.length, 0), verts = new Float32Array(total), who = new Uint8Array(total / STRIDE), idx: number[] = [], g = new THREE.BufferGeometry(), materials: THREE.Material[] = [];
     let o = 0;
-    const base = b.shards.map((s, k) => { const at = o / STRIDE; verts.set(s.verts, o); who.fill(k, at, at + s.verts.length / STRIDE); o += s.verts.length; return at; });
-    const materials: THREE.Material[] = [];
-    b.skins.forEach((id, k) => {
+    const base = list.map((s, k) => { const at = o / STRIDE; verts.set(s.verts, o); who.fill(k, at, at + s.verts.length / STRIDE); o += s.verts.length; return at; });
+    this.skins.forEach((skin, id) => {
       const from = idx.length;
-      b.shards.forEach((s, j) => { for (const t of s.tris[k]) idx.push(t + base[j]); });
-      if (idx.length > from) { g.addGroup(from, idx.length - from, materials.length); materials.push(this.skins[id].flying); }
+      list.forEach((s, j) => { for (const f of s.faces) if (f.skin === id) for (const t of f.idx) idx.push(t + base[j]); });
+      if (idx.length > from) { g.addGroup(from, idx.length - from, materials.length); materials.push(skin.flying); }
     });
     layout(g, new THREE.InterleavedBuffer(verts, STRIDE)); bones(g, who); g.setIndex(idx);
     return { geometry: g, materials };
   }
 
-  // ───────────── что внутри ─────────────
+  // ───────────── что от предмета видно ─────────────
 
-  /** Трещины, выбоина, копоть, погасшие лампы и экраны: предмет перерисован в отдельном буфере. */
-  private wound(i: number, p: V3): Broken | null {
-    const it = this.items[i], b = this.split(i, p, true), live = this.o.live.get(i), it2 = it.wound;
-    if (live) live.hurt = true;
-    if (!b || !it2) return null;
-    const def = breakable(this.o.map.props[i].kind)!, rnd = seeded(i * 7 + 3);
-    const reach = Math.max(0.12, b.box.getSize(size).length() * 0.3);
-    const all = b.shards.reduce((s, x) => s + mass(x), 0), order = b.shards.map((s, k) => ({ k, s, d: Math.hypot(s.x - p[0], s.y - p[1], s.z - p[2]) })).sort((x, y) => x.d - y.d), lost = new Set<number>();
-    let took = 0;
-    for (const { k, s } of order) { if (lost.size >= (def.stays ? 1 : 2) || lost.size >= b.shards.length - 1) break; if (took + mass(s) > all * (def.stays ? 0.03 : 0.08)) continue; took += mass(s); lost.add(k); }
-    it2.lost = [...lost].map((k) => [b.shards[k].x, b.shards[k].y, b.shards[k].z]);
-    this.soot(b.shards, p, b.box);
-    const total = order.reduce((n, { s }) => n + s.verts.length, 0), used = b.skins.map(() => 0), tris: number[][] = b.skins.map(() => []);
-    const verts = b.skins.map((_, m) => new Float32Array(b.shards.some((s) => s.tris[m].length) ? total : 0)), seat = new Int32Array(total / STRIDE);
-    for (const { k, s, d } of order) {
-      if (lost.has(k)) continue;
-      // Куски чуть разошлись и перекосились: щели между ними и есть трещины.
-      const near = Math.exp(-((d / reach) ** 2)), t = 0.0035 + 0.011 * near, a = (def.stays ? 0.004 : 0.008) + 0.045 * near;
-      e.set((rnd() - 0.5) * a * 2, (rnd() - 0.5) * a * 2, (rnd() - 0.5) * a * 2); q.setFromEuler(e);
-      const sx = s.x + (rnd() - 0.5) * t * 2, sy = s.y + (rnd() - 0.6) * t, sz = s.z + (rnd() - 0.5) * t * 2;
-      b.skins.forEach((_, m) => {
-        if (!s.tris[m].length) return;
-        const out = verts[m], V = s.verts, list = tris[m];
-        // seat — куда вершина куска попала в общем буфере, плюс один; ноль — ещё не переносили.
-        seat.fill(0, 0, V.length / STRIDE);
-        for (const j of s.tris[m]) {
-          if (!seat[j]) {
-            const o = j * STRIDE, to = used[m]; used[m] += STRIDE; seat[j] = used[m] / STRIDE;
-            v.set(V[o], V[o + 1], V[o + 2]).applyQuaternion(q); n.set(V[o + 3], V[o + 4], V[o + 5]).applyQuaternion(q);
-            out[to] = v.x + sx; out[to + 1] = v.y + sy; out[to + 2] = v.z + sz; out[to + 3] = n.x; out[to + 4] = n.y; out[to + 5] = n.z;
-            for (let r = 6; r < STRIDE; r++) out[to + r] = V[o + r];
-          }
-          list.push(seat[j] - 1);
-        }
-      });
-    }
-    b.skins.forEach((id, m) => { if (tris[m].length) this.skins[id].patch.put(i, verts[m].subarray(0, used[m]), tris[m]); });
-    if (b.shards.length) this.show(i, false, true);
-    this.hurt.add(i);
-    b.shards = b.shards.filter((_, k) => lost.has(k));
-    return b;
-  }
-
-  /** Расколоть предмет, стоящий на карте. first — запомнить зёрна, чтобы потом он разлетелся по тем же трещинам. */
-  private split(i: number, p: V3, first: boolean): Broken | null {
-    const it = this.items[i], pl = this.o.map.props[i], def = breakable(pl.kind);
-    if (!def) throw new Error(`PROP_NOT_BREAKABLE: предмет «${pl.kind}» с номером ${i} разбит, хотя в таблице прочности его нет`);
-    const look = STUFF[def.stuff], { soup, skins, panes } = this.gather(i, !first, it.wound?.hit ?? p);
-    let w = it.wound;
-    if (!look.shards || !soup.tris.length) {
-      // Робот целиком живой: трескаться у него нечему, но искрить и заедать он будет.
-      if (first) it.wound = { hit: p, axes: [1, 1, 1], seeds: [], lost: [], next: 0, beat: 0 };
-      return { stuff: def.stuff, shards: [], skins, box: soup.box, panes };
-    }
-    if (!w?.seeds.length) {
-      soup.box.getSize(size);
-      const long = size.x > size.z ? 0 : 2, big = Math.cbrt(Math.max(0.0004, size.x * size.y * size.z)), slim = 1 / look.grain;
-      // Доска вдоль волокон держится, поперёк — ломается: куски длинные.
-      const axes: [number, number, number] = size.y > size.x * 1.5 && size.y > size.z * 1.5 ? [1, slim, 1] : [long === 0 ? slim : 1, 1, long === 2 ? slim : 1];
-      const count = Math.round(THREE.MathUtils.clamp(look.shards * (0.55 + big * 0.55), 5, 14)), close = Math.ceil(count * (def.stays || def.stuff === 'glass' ? 0.7 : 0.35));
-      w = { hit: p, axes, seeds: sow(soup, count, close, p, axes, seeded(i + 11)), lost: [], next: 0, beat: 0 };
-      if (first) it.wound = w;
-    }
-    // Живые узлы запечённым светом не красятся, и срезы такого предмета — тоже.
-    const { cube, spans } = this.o.merger.of(i); c.set(look.cap);
-    const cap: Cap | null = look.cut === 'hollow' ? null : { r: c.r, g: c.g, b: c.b, rough: cutRough(look.cut, look.rough), metal: look.metal, light: (x, y, z, out, o) => { if (spans.length) cube.at(x, y, z, out, o); else out.fill(1, o, o + 3); } };
-    return { stuff: def.stuff, shards: fracture(soup, w.seeds, w.axes, cap), skins, box: soup.box, panes };
-  }
-
-  /** Треугольники предмета из общих буферов мира (и живых узлов) с уже запечённым светом. Экраны и лампы — погасшие. */
-  private gather(i: number, withLive: boolean, hit: V3): { soup: Soup; skins: number[]; panes: THREE.Box3 | null } {
-    const { spans, cube } = this.o.merger.of(i), kept = this.items[i].kept, verts: number[] = [], tris: number[] = [], skin: number[] = [], skins = [0], box = new THREE.Box3();
-    let panes: THREE.Box3 | null = null;
-    // У телевизора бьётся матрица, у вывески просто гаснет стекло.
-    const broke = cutRough(breakable(this.o.map.props[i].kind)!.stuff === 'glass' ? 'sign' : 'screen', 0.12);
-    const light = new Float32Array(3), local = (id: number) => { let k = skins.indexOf(id); if (k < 0) k = skins.push(id) - 1; return k; };
-    for (const [k, s] of spans.entries()) {
-      const a = s.geometry.attributes as Record<string, THREE.BufferAttribute>, P = a.position.array, N = a.normal.array, C = a.color.array, F = a.surf.array, U = a.uv.array, src = s.source as THREE.MeshStandardMaterial;
-      if (src.transparent) { panes ??= new THREE.Box3(); for (let j = s.v0; j < s.v0 + s.verts; j++) panes.expandByPoint(v.fromArray(P, j * 3)); continue; }
-      const dead = s.fold.glow, screen = !s.fold.tint, sampled = src.map && !s.fold.uv && !dead ? sampler(src.map) : null, art = !dead && !!src.map && !sampled, m = art ? local(this.skin(s.fold.material, src.map)) : 0, base = verts.length / STRIDE;
-      for (let j = s.v0; j < s.v0 + s.verts; j++) {
-        const x = P[j * 3], y = P[j * 3 + 1], z = P[j * 3 + 2]; let r = C[j * 3], g = C[j * 3 + 1], b = C[j * 3 + 2], rough = F[j * 2], metal = F[j * 2 + 1];
-        if (dead) {
-          cube.at(N[j * 3], N[j * 3 + 1], N[j * 3 + 2], light, 0);
-          // Экран — чёрное стекло, лампа — мутный пластик своего цвета.
-          const top = Math.max(1, r, g, b); if (screen) c.copy(DARK); else c.setRGB(r / top, g / top, b / top).lerp(DARK, 0.62);
-          r = c.r * light[0]; g = c.g * light[1]; b = c.b * light[2]; rough = screen ? broke : 0.4; metal = 0;
-        } else if (sampled) { sampled(U[j * 2], U[j * 2 + 1], c); r *= c.r; g *= c.g; b *= c.b; }
-        let u = U[j * 2], w = U[j * 2 + 1];
-        if (screen) { const nx = N[j * 3], nz = N[j * 3 + 2], l = Math.hypot(nx, nz) || 1; u = ((x - hit[0]) * nz - (z - hit[2]) * nx) / l; w = (y - hit[1]) / Math.max(0.3, l); }
-        verts.push(x, y, z, N[j * 3], N[j * 3 + 1], N[j * 3 + 2], r, g, b, rough, metal, u, w); box.expandByPoint(v.set(x, y, z));
-      }
-      // Предмет уже может быть спрятан: тогда его индексы лежат в запаснике.
-      const I = kept ? kept[k] : (s.geometry.index!.array as Uint32Array).subarray(s.i0, s.i0 + s.indices);
-      for (let t = 0; t < I.length; t += 3) { tris.push(I[t] - s.v0 + base, I[t + 1] - s.v0 + base, I[t + 2] - s.v0 + base); skin.push(m); }
-    }
-    if (withLive) this.o.live.get(i)?.root?.traverse((o) => {
-      const mesh = o as THREE.Mesh, src = mesh.material as THREE.MeshStandardMaterial;
-      if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || !src.isMeshStandardMaterial || src.transparent) return;
-      const g = mesh.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv'), sampled = src.map && U ? sampler(src.map) : null, base = verts.length / STRIDE;
-      nm.getNormalMatrix(mesh.matrixWorld);
-      for (let j = 0; j < P.count; j++) {
-        v.fromBufferAttribute(P, j).applyMatrix4(mesh.matrixWorld); n.fromBufferAttribute(N, j).applyMatrix3(nm).normalize();
-        if (sampled) sampled(U.getX(j), U.getY(j), c); else c.copy(src.color);
-        verts.push(v.x, v.y, v.z, n.x, n.y, n.z, c.r, c.g, c.b, src.roughness, src.metalness, 0, 0); box.expandByPoint(v);
-      }
-      const I = g.index, count = I ? I.count : P.count;
-      for (let t = 0; t < count; t += 3) { for (let r = 0; r < 3; r++) tris.push(base + (I ? I.getX(t + r) : t + r)); skin.push(0); }
+  /** Перерисовать побитый предмет: отлетевшее спрятать, остальное показать как есть, распахнутое и треснувшее — заплаткой. */
+  private redraw(i: number): void {
+    const it = this.items[i], body = it.body;
+    if (!body) return;
+    const { plan } = body, at = this.place(i), list: Chunk[] = [], rnd = seeded(i * 7 + 3), hit = this.inside(i, it.hit), size = Math.hypot(plan.box[3] - plan.box[0], plan.box[4] - plan.box[1], plan.box[5] - plan.box[2]), reach = Math.max(0.12, size * 0.3), rest = new THREE.Box3(), stays = breakable(this.o.map.props[i].kind)!.stays;
+    if (!it.cracked) for (const q of plan.pieces) if (q.cavity && (it.gone.has(q.id) || it.open.has(q.id))) list.push(put(body.hole(q), at));
+    for (const [id, k] of it.open) { const q = plan.pieces[id], b = body.bit(q); list.push(put(b, at, swung(q, b, k))); }
+    // Осевший предмет переезжает в заплатку целиком: в общих буферах мира его не сдвинуть.
+    if (it.sink) for (const q of plan.pieces) if (!it.gone.has(q.id) && !it.open.has(q.id)) list.push(put(body.bit(q), at));
+    if (it.cracked) body.shards.forEach((s, j) => {
+      if (it.lost.has(j)) return;
+      // Куски чуть разошлись и перекосились: щели между ними и есть трещины. К третьему этапу всё заметно покосилось.
+      const near = Math.exp(-((Math.hypot(s.x - hit[0], s.y - hit[1], s.z - hit[2]) / reach) ** 2)), lean = stays ? 0.4 : it.stage === 3 ? 2.1 : 1, t = (0.0035 + 0.011 * near) * lean, a = (0.007 + 0.04 * near) * lean, high = Math.min(1, (s.y - plan.box[1]) / 0.5);
+      list.push(put(s, at, { dx: (rnd() - 0.5) * t * 2, dy: (rnd() - 0.6) * t * high, dz: (rnd() - 0.5) * t * 2, rx: (rnd() - 0.5) * a * 2, ry: (rnd() - 0.5) * a * 2, rz: (rnd() - 0.5) * a * 2 }));
+      rest.expandByPoint(v.set(list.at(-1)!.x - list.at(-1)!.hx, list.at(-1)!.y - list.at(-1)!.hy, list.at(-1)!.z - list.at(-1)!.hz)); rest.expandByPoint(v.set(list.at(-1)!.x + list.at(-1)!.hx, list.at(-1)!.y + list.at(-1)!.hy, list.at(-1)!.z + list.at(-1)!.hz));
     });
-    if (box.isEmpty()) { const p = this.o.map.props[i], d = propDef(p.kind).size; box.set(v.set(p.x - d[0] / 2, p.y, p.z - d[2] / 2).clone(), n.set(p.x + d[0] / 2, p.y + d[1], p.z + d[2] / 2).clone()); }
-    return { soup: { verts: Float32Array.from(verts), tris: Uint32Array.from(tris), skin: Uint8Array.from(skin), skins: skins.length, box }, skins, panes };
+    soot(list, it.hit, 0.16 + size * 0.2, it.cracked ? 0.62 : 0.4);
+    this.lay(i, list);
+    this.mask(i);
+    if (it.stage === 3 && !rest.isEmpty()) { this.o.casters.set(i, true, rest); this.o.refreshShadow(); }
   }
-
-  /** Копоть и пыль: темнее всего у места удара, дальше — пятнами. */
-  private soot(shards: Shard[], p: V3, box: THREE.Box3): void {
-    const r = 0.16 + box.getSize(size).length() * 0.2;
-    for (const s of shards) for (let o = 0; o < s.verts.length; o += STRIDE) {
-      const V = s.verts, x = V[o] + s.x, y = V[o + 1] + s.y, z = V[o + 2] + s.z, d = Math.hypot(x - p[0], y - p[1], z - p[2]) / r;
-      const spots = Math.sin(x * 9.1 + z * 4.3) * Math.sin(y * 7.7 - x * 3.1) * Math.sin(z * 8.3 + y * 2.9), k = (1 - 0.62 * Math.exp(-d * d)) * (0.84 + 0.16 * spots);
-      V[o + 6] *= k; V[o + 7] *= k; V[o + 8] *= k * 1.02; if (V[o + 9] < 0.9) V[o + 9] += 0.1 * (1 - k);
-    }
+  /** Сложить куски в заплатки по материалам. */
+  private lay(i: number, list: readonly Chunk[]): void {
+    this.skins.forEach((skin, id) => {
+      const mine = list.flatMap((k) => k.faces.filter((f) => f.skin === id).map((f) => ({ k, f })));
+      if (!mine.length) { skin.patch.drop(i); return; }
+      const verts = new Float32Array(mine.reduce((s, { k }) => s + k.verts.length, 0)), idx: number[] = []; let used = 0;
+      for (const { k, f } of mine) {
+        const seat = new Int32Array(k.verts.length / STRIDE), V = k.verts;
+        for (const j of f.idx) {
+          if (!seat[j]) { const o = j * STRIDE, to = used; used += STRIDE; seat[j] = used / STRIDE; verts[to] = V[o] + k.x; verts[to + 1] = V[o + 1] + k.y; verts[to + 2] = V[o + 2] + k.z; for (let r = 3; r < STRIDE; r++) verts[to + r] = V[o + r]; }
+          idx.push(seat[j] - 1);
+        }
+      }
+      skin.patch.put(i, verts.subarray(0, used), idx);
+    });
   }
-
-  /**
-   * Показать или спрятать предмет во всех общих буферах. still — его непрозрачная часть, rest — стёкла, живые узлы и тени:
-   * у побитого они остаются, а непрозрачное переехало в заплатку.
-   */
-  private show(i: number, still: boolean, rest = still): void {
+  /** Показать и спрятать детали предмета в общих буферах мира: меняются только отрезки тех, с кем что-то случилось. */
+  private mask(i: number): void {
+    const it = this.items[i], model = this.o.models[i], { spans } = this.o.merger.of(i), { plan } = it.body!;
+    it.kept ??= spans.map((s) => (s.geometry.index!.array as Uint32Array).slice(s.i0, s.i0 + s.indices));
+    it.seen ??= new Uint8Array(model!.parts.length).fill(1);
+    model!.parts.forEach((p, k) => {
+      const id = plan.owner[k], on = id >= 0 ? !it.gone.has(id) && !it.open.has(id) && !it.sink : !it.cracked;
+      if ((it.seen![k] === 1) === on) return;
+      it.seen![k] = on ? 1 : 0;
+      const from = model!.baked[p.mesh].geometry, n = spans.findIndex((s) => s.from === from), s = spans[n]; if (!s) return;
+      const a = s.geometry.index!, idx = a.array as Uint32Array, o = s.i0 + p.i0;
+      if (on) idx.set(it.kept![n].subarray(p.i0, p.i0 + p.indices), o); else idx.fill(0, o, o + p.indices);
+      a.addUpdateRange(o, p.indices); a.needsUpdate = true;
+    });
+  }
+  /** Показать предмет целым или убрать совсем, вместе с тенями и живыми узлами. */
+  private show(i: number, on: boolean): void {
     const it = this.items[i], { spans } = this.o.merger.of(i), live = this.o.live.get(i);
     it.kept ??= spans.map((s) => (s.geometry.index!.array as Uint32Array).slice(s.i0, s.i0 + s.indices));
     for (const [k, s] of spans.entries()) {
       const a = s.geometry.index!, idx = a.array as Uint32Array;
-      if (s.source.transparent ? rest : still) idx.set(it.kept[k], s.i0); else idx.fill(0, s.i0, s.i0 + s.indices);
+      if (on) idx.set(it.kept[k], s.i0); else idx.fill(0, s.i0, s.i0 + s.indices);
       a.addUpdateRange(s.i0, s.indices); a.needsUpdate = true;
     }
-    if (still && rest) it.kept = null;
-    if (live) { live.off = !rest; if (live.root) live.root.visible = rest; }
-    this.o.contact.set(i, rest); this.o.casters.set(i, rest); this.o.refreshShadow();
+    if (on) it.kept = it.seen = null; else for (const s of this.skins) s.patch.drop(i);
+    if (live) { live.off = !on; if (live.root) live.root.visible = on; }
+    this.o.contact.set(i, on); this.o.casters.set(i, on); this.o.refreshShadow();
+  }
+
+  /** Что под точкой p: пуля упирается в прямоугольник предмета, а деталь там может уже отлететь или не быть вовсе. null — предмет целиком живой. */
+  touch(i: number, p: V3): Touched | null {
+    const it = this.items[i], m = this.o.models[i], plan = it.body?.plan;
+    if (!m || !m.parts.length) return null;
+    let boxes = this.boxes.get(m.key); if (!boxes) this.boxes.set(m.key, (boxes = m.parts.map((_, k) => boxOfPart(m, k))));
+    const [x, y, z] = this.inside(i, p), off = (b: Box) => Math.max(b[0] - x, x - b[3], b[1] - y, y - b[4], b[2] - z, z - b[5], -0.01);
+    let best = -1, near = Infinity;
+    for (const [k, b] of boxes.entries()) { const id = plan ? plan.owner[k] : -1; if (id >= 0 && it.gone.has(id)) continue; const d = off(b); if (d < near) { near = d; best = k; } }
+    if (best < 0) return null;
+    if (it.cracked && plan!.owner[best] < 0) near = Math.min(...it.body!.shards.map((s, j) => (it.lost.has(j) ? Infinity : off(boxOf(s)))));
+    const part = m.parts[best], { geometry, material } = m.baked[part.mesh], src = material as THREE.MeshStandardMaterial, pick = src.map ? sampler(src.map) : null, U = geometry.getAttribute('uv');
+    if (pick) { pick(U.getX(part.v0), U.getY(part.v0), tone); tone.multiply(src.color); } else if (src.map) tone.setRGB(0.5, 0.5, 0.5); else tone.copy(src.color);
+    return { near, color: tone, finish: src === FINISH.metal ? 'metal' : src === FINISH.soft ? 'soft' : src === FINISH.leaf ? 'leaf' : 'plastic' };
   }
 
   update(dt: number, camera: THREE.Vector3): void {
     this.now += dt; this.eye.copy(camera);
     this.puffs.update(dt);
-    for (const i of this.waiting) if (this.now >= this.items[i].wait) { this.waiting.delete(i); this.show(i, true); }
+    for (const i of this.waiting) if (this.now >= this.items[i].wait) this.heal(i);
     this.spent = 0;
     while (this.jobs.length && this.spent < BUDGET) this.timed(this.jobs.shift()!.run);
     this.settle();
-    for (const i of this.hurt) this.ail(i);
+    for (const i of this.hurt) { this.items[i].bits?.hold(); this.ail(i); }
   }
 
-  /** Побитая техника искрит и дымит, аквариум и кулер подтекают. */
+  /** Побитая техника искрит и дымит, аквариум и кулер подтекают. Чем дальше зашло, тем гуще. */
   private ail(i: number): void {
-    const w = this.items[i].wound!, kind = STUFF[breakable(this.o.map.props[i].kind)!.stuff].live;
+    const w = this.items[i], kind = STUFF[breakable(this.o.map.props[i].kind)!.stuff].live;
     if (!kind || this.now < w.next) return;
     v.set(w.hit[0], w.hit[1], w.hit[2]);
     if (v.distanceTo(this.eye) > 24) { w.next = this.now + 1; return; }
     const floor = this.o.map.props[i].y;
-    if (kind === 'leak') { this.puffs.drops(v, n.set(0, 0.2, 0), 2, 0.5, floor); w.next = this.now + 0.07; return; }
-    // Дымок тянется ровно, искры — редкими очередями по два-три щелчка.
-    if (w.beat <= 0) w.beat = 14 + Math.floor(Math.random() * 26);
+    if (kind === 'leak') { this.puffs.drops(v, n.set(0, 0.2, 0), 1 + w.stage, 0.5, floor); w.next = this.now + 0.07; return; }
+    // Дымок тянется ровно, искры — редкими очередями по два-три щелчка. На первом этапе только искрит.
+    if (w.beat <= 0) w.beat = 8 + Math.floor(Math.random() * (34 - w.stage * 8));
     w.beat--;
-    if (w.beat < 3) { this.puffs.sparks(v, up, 9, 2, floor); if (w.beat === 2) this.onSpark?.([v.x, v.y, v.z]); w.next = this.now + 0.08 + Math.random() * 0.12; return; }
-    this.puffs.smoke(v, '#4a4760', 0.34); w.next = this.now + 0.12 + Math.random() * 0.16;
+    if (w.beat < 3) { this.puffs.sparks(v, up, 5 + w.stage * 2, 2, floor); if (w.beat === 2) this.onSpark?.([v.x, v.y, v.z]); w.next = this.now + 0.08 + Math.random() * 0.12; return; }
+    if (w.stage > 1) this.puffs.smoke(v, '#4a4760', 0.22 + 0.06 * w.stage); w.next = this.now + 0.12 + Math.random() * 0.16;
   }
 
   dispose(): void {
@@ -363,26 +426,16 @@ export class Breakage {
   }
 }
 
-const mass = (s: Shard) => s.hx * s.hy * s.hz;
+const mid = (b: Box, k: number) => (b[k] + b[k + 3]) / 2;
+/** Дверца, приоткрытая на долю k: распахнутая чуть провисает, выехавший ящик клюёт носом. */
+function swung(q: Piece, b: Chunk, k: number): Shift {
+  const w = q.swing!;
+  if (w.kind === 'slide') { const d = w.by * k, tip = 0.16 * k * Math.sign(w.by); return { dx: w.axis === 0 ? d : 0, dy: -0.012 * k, dz: w.axis === 2 ? d : 0, rx: w.axis === 2 ? tip : 0, ry: 0, rz: w.axis === 0 ? -tip : 0 }; }
+  const a = w.way * 1.75 * k, c = Math.cos(a), s = Math.sin(a), x = b.x - w.x, z = b.z - w.z;
+  return { dx: x * c + z * s - x, dy: -0.018 * k, dz: z * c - x * s - z, rx: 0, ry: a, rz: 0.05 * k * w.way };
+}
 const textured = (m: THREE.Material) => { const s = m as THREE.MeshStandardMaterial; return !!s.map && !s.transparent && s.map.generateMipmaps !== false; };
 function bones(g: THREE.BufferGeometry, who: Uint8Array): void {
   const w = new Uint8Array(who.length * 4); for (let i = 0; i < w.length; i += 4) w[i] = 255;
   g.setAttribute('skinIndex', new THREE.BufferAttribute(who, 1)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true));
-}
-
-/** Цвет палитры предметов в точке развёртки: кускам не нужна картинка, хватает цвета вершин. Палитра растёт, поэтому следим за её версией. */
-const palettes = new Map<string, { version: number; data: Uint8ClampedArray; w: number; h: number }>();
-function sampler(t: THREE.Texture): ((u: number, w: number, out: THREE.Color) => void) | null {
-  if (t.generateMipmaps !== false) return null;
-  let p = palettes.get(t.uuid);
-  if (!p || p.version !== t.version) {
-    const canvas = t.image as HTMLCanvasElement, g = canvas.getContext('2d');
-    if (!g) throw new Error('CANVAS_2D_UNAVAILABLE: браузер не дал прочитать палитру предметов');
-    palettes.set(t.uuid, (p = { version: t.version, data: g.getImageData(0, 0, canvas.width, canvas.height).data, w: canvas.width, h: canvas.height }));
-  }
-  const { data, w, h } = p, clamp = THREE.MathUtils.clamp;
-  return (x, y, out) => {
-    const px = clamp(Math.floor(x * w), 0, w - 1), fy = clamp((1 - y) * h - 0.5, 0, h - 1), y0 = Math.floor(fy), k = fy - y0, a = (y0 * w + px) * 4, b = (Math.min(h - 1, y0 + 1) * w + px) * 4;
-    out.setRGB((data[a] + (data[b] - data[a]) * k) / 255, (data[a + 1] + (data[b + 1] - data[a + 1]) * k) / 255, (data[a + 2] + (data[b + 2] - data[a + 2]) * k) / 255, THREE.SRGBColorSpace);
-  };
 }

@@ -1,6 +1,7 @@
 /** Атлас частиц: всё, что летает, светится и всплывает. Белые рисунки красятся цветом частицы. */
 import * as THREE from 'three';
 import { FONT, INK, TAU, blobPath, hand, inked, packAtlas, radial, seeded, starPath, word, type AtlasOut, type G, type Sprite } from './draw';
+import { CHIP_SPRITES } from './chipArt';
 import { coffeeGlob, coffeeJet, coffeeSplat } from './coffeeArt';
 import { drawGenArt } from './genart';
 import { banStamp, shoeHot, shoeMask } from './shoeArt';
@@ -182,6 +183,7 @@ const SPRITES = {
   wBah: say('БДЫЩ!', '#ff6b35', 384, -0.06), wKlac: say('КЛАЦ!', '#22d3ee', 384, 0.05), wHead: say('ПО ЧИПУ!', '#ff3b47', 448), wUvolen: say('УВОЛЕН', '#ff3b47', 448, -0.04), wPsss: say('ПС-С-С', '#ffd400', 384, 0.05), wRobot: say('Я НЕ РОБОТ', '#2f6fed', 512), wBul: say('БУЛЬК', '#3d9bff', 384), wPerf: say('RTX ON', '#7cff5b', 384),
   shoe: shoeHot, shoeMask, wBan: say('БАН!', '#ff1a14', 384, -0.05), wBanHot: say('БАН!', '#ffc400', 384, 0.04), wIgogo: say('ИГО-ГО!', '#ff8a1c', 384, 0.05), wZaban: banStamp,
   gen: [512, 512, drawGenArt],
+  ...CHIP_SPRITES,
 } satisfies Record<string, Sprite>;
 
 export type Cell = keyof typeof SPRITES;

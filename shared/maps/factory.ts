@@ -229,6 +229,7 @@ const pickups: PickupSpot[] = [
   ...twice('shawarma', 'shawarma', -18, 0, -3), ...twice('doshik', 'doshik', 24.6, 0, -11.4),
   ...twice('doshik', 'coffee', -37.6, 0, -24.6), ...twice('energy', 'energy', -39, PH, 27.4),
   ...twice('shawarma', 'doshik', -4.2, 0, -28.6), { kind: 'coffee', x: 22, y: 0, z: -26.2 }, { kind: 'shawarma', x: -19.4, y: 0, z: 26.2 },
+  ...twice('ammo', 'ammo', -12.3, UP, 12.3), ...twice('ammo', 'ammo', 9.5, 0, 3.3),
 ];
 
 const COLD = '#dbe8ff', CYAN = '#2fd4f0', ORANGE = '#ff9a45', WARM = '#ffd9a0';

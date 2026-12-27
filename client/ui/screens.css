@@ -97,6 +97,8 @@
 .dz-p-room .dz-note { max-width: 100%; }
 .dz-p-map:empty { display: none; }
 .dz-p-main { display: grid; gap: calc(var(--u) * 18); }
+.dz-p-mic { padding: calc(var(--u) * 12) calc(var(--u) * 16); border-radius: calc(var(--u) * 13); background: var(--yellow); color: var(--ink); font: 400 calc(var(--u) * 19)/1.25 var(--head); }
+.dz-p-mic:empty { display: none; }
 .dz-p-main .dz-btn-play { font-size: calc(var(--u) * 27); }
 .dz-teams { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 10); }
 .dz-team { padding: calc(var(--u) * 10) calc(var(--u) * 14); border-radius: calc(var(--u) * 13); background: var(--lid-2); box-shadow: inset 0 0 0 calc(var(--u) * 3) var(--t); transition: transform .14s var(--slap); }

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { SurfaceMat } from '../../../shared/maps/types';
+import type { Crumb } from './crumbs';
 
 /** Отделки, которых нет среди материалов карты: например, верх стены или изнанка потолка. */
 export type ExtraSkin = 'factoryRoof' | 'steelTop' | 'dustRoof' | 'stoneTop';
@@ -10,6 +11,8 @@ export interface Skin {
   rough: number; metal?: number;
   /** Матовая: дешёвый материал без блика. */
   flat?: boolean;
+  /** Чем крошится под пулями и что под ним (skins/crumbs.ts). */
+  crumb: Crumb;
   map(): THREE.Texture;
   glowMap?(): THREE.Texture; glow?: number;
 }

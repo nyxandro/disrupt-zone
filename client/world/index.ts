@@ -15,8 +15,10 @@ import { lookOf } from './looks';
 import { solidsOf } from './occlude';
 import { createPickups } from './pickups';
 import { buildProp } from './props';
+import type { Model } from './props/build';
 import { StaticMerger } from './statics';
 import { dropSkins, sidesOf, skinMaterial, skinScale } from './surfaces';
+import { setTouch } from './touch';
 
 const WRECKS: Record<Quality, number> = { low: 0.35, medium: 0.7, high: 1 };
 
@@ -63,7 +65,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     if (v.update) updates.set(v.update, (updates.get(v.update) ?? 0) + 1);
     return v;
   });
-  const parts = new Map<number, Live>();
+  const parts = new Map<number, Live>(), models = visuals.map((v) => (v.object.userData.model as Model | undefined) ?? null);
   for (const [i, v] of visuals.entries()) {
     v.object.updateMatrixWorld(true);
     const sphere = new THREE.Box3().setFromObject(v.object).getBoundingSphere(new THREE.Sphere());
@@ -92,9 +94,10 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     for (const o of dark) if (o.visible) { dark.delete(o); lights.group.add(o); }
   };
   stow();
-  const breakage = new Breakage({ map, merger, contact, casters, live: parts, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
+  const breakage = new Breakage({ map, world, merger, contact, casters, live: parts, models, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
   breakage.detail = WRECKS[quality];
   group.add(breakage.group, sample);
+  setTouch(world, { light: (x, y, z, nx, ny, nz, out) => baker.sample(x, y, z, nx, ny, nz, out), prop: (i, x, y, z) => breakage.touch(i, [x, y, z]) });
   for (const [i, p] of map.pickups.entries()) pickups.set(i, p.kind, p.x, p.y, p.z, true);
 
   const env = look.environment(), before = { env: scene.environment, k: scene.environmentIntensity, bg: scene.background };
@@ -102,7 +105,8 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
   scene.add(group);
 
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), eye = new THREE.Vector3();
-  air.group.visible = quality !== 'low';
+  let airy = quality !== 'low';
+  air.group.visible = airy;
   let peek = 0;
   /** Долетает ли взгляд хотя бы до края предмета. Сам предмет себе не помеха, поэтому хватает подлёта на радиус. */
   const inSight = (s: THREE.Sphere) => {
@@ -140,7 +144,8 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     breakage,
     setProp: (i, stage) => breakage.set(i, stage), limber: () => breakage.limber(),
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
-    setQuality(q) { lights.setQuality(q); stow(); air.group.visible = q !== 'low'; breakage.detail = WRECKS[q]; },
+    setQuality(q) { lights.setQuality(q); stow(); air.group.visible = airy = q !== 'low'; breakage.detail = WRECKS[q]; },
+    setLight(on) { lights.setLight(on); air.group.visible = airy && !on; },
     dispose() {
       scene.remove(group);
       if (scene.environment === env) { scene.environment = before.env; scene.environmentIntensity = before.k; scene.background = before.bg; }
@@ -172,9 +177,9 @@ function windows(map: MapDef): THREE.InstancedMesh {
 /**
  * Копия неподвижного мира для карты теней: блоки столкновений вместо полных моделей.
  * Тени чуть проще по форме, зато перерисовка вдвое легче. Основной камере копия не видна.
- * set — убрать или вернуть тень разбитого предмета.
+ * set — убрать или вернуть тень разбитого предмета; rest — от него остался кусок с таким габаритом.
  */
-function shadowProxy(world: World): { mesh: THREE.InstancedMesh; set(prop: number, on: boolean): void } {
+function shadowProxy(world: World): { mesh: THREE.InstancedMesh; set(prop: number, on: boolean, rest?: THREE.Box3): void } {
   const b = world.b, windows = world.map.boxes, list: number[] = [];
   // Блоки карты идут в World первыми и в том же порядке, за ними — мебель.
   for (let i = 0; i < world.count; i++) if (world.glassOf[i] < 0 && !world.clip[i] && windows[i]?.mat !== 'window') list.push(i);
@@ -187,8 +192,12 @@ function shadowProxy(world: World): { mesh: THREE.InstancedMesh; set(prop: numbe
   m.castShadow = true; m.frustumCulled = false; m.layers.set(SHADOW_LAYER);
   return {
     mesh: m,
-    set(prop, on) {
-      for (const i of own.get(prop) ?? []) { if (on) put(i); else m.setMatrixAt(i, mat.makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; }
+    set(prop, on, rest) {
+      for (const [k, i] of (own.get(prop) ?? []).entries()) {
+        if (rest && k === 0) m.setMatrixAt(i, mat.makeScale(rest.max.x - rest.min.x, rest.max.y - rest.min.y, rest.max.z - rest.min.z).setPosition((rest.min.x + rest.max.x) / 2, (rest.min.y + rest.max.y) / 2, (rest.min.z + rest.max.z) / 2));
+        else if (on && !rest) put(i); else m.setMatrixAt(i, mat.makeScale(0, 0, 0));
+        m.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }

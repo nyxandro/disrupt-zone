@@ -38,9 +38,13 @@ const BELOW = box(-2.8, -0.5, 55.7, 2.8, 1.6, 73);
 const winch = (s: Stage, up: boolean): Flow => shuttle(s, 'winch', 1, BELOW, up);
 
 // ───────────────────────── 1. Зайцы ─────────────────────────
-const TAIL: readonly V3[] = [[-1.4, 0, 101.4], [1.9, 0, 103], [-1.6, 0, 104]];
+/** Стажёры лезут из крыши контейнера впереди и с ближнего торца рефрижератора: внизу, где стоит отряд, четырёх метров нет. */
+const TAIL: readonly V3[] = [[0, LAND, 94.8], [-1.5, LAND, 96], [1.5, LAND, 95.6], [-1.2, LAND, 89.6], [1.2, LAND, 89.6]];
+/** Платформа с логами: дальний край у лебёдки, середина и ближний край. */
 const LOGS: readonly V3[] = [[-1.8, 0, 60.8], [0.4, 0, 61.6], [-0.2, 0, 66.8], [-0.2, 0, 70.6]];
 const LEDGE: readonly V3[] = [[-1.6, LAND, 76.2], [1.4, LAND, 76.2]];
+/** Кто морозит сверху: с торца рефрижератора или, если отряд уже под ним, с дальнего края платформы. */
+const CHILL: readonly V3[] = [...LEDGE, [1.9, 0, 59.6], [-1.9, 0, 64]];
 
 function* stowaways(s: Stage): Flow {
   s.mood('explore'); s.set('tailShut', true);
@@ -67,11 +71,11 @@ function* stowaways(s: Stage): Flow {
   s.mood('fight');
   s.say('clip', 'Это логи. Их пишут, возят, но никто никогда не читал. За ними удобно прятаться.');
   s.goal('Отбейтесь от стажёров', { icon: 'kill' });
-  const crowd = s.wave([{ kind: 'intern', at: LOGS, n: 4 }, { kind: 'train:freeze', at: LEDGE, n: 1 }]);
+  const crowd = s.wave([{ kind: 'intern', at: LOGS, n: 4 }, { kind: 'train:freeze', at: CHILL, n: 1 }]);
   yield* crowd.cleared(); yield* roof.cleared();
   s.goal('Поднимите площадку на цистерны', { hint: 'Лебёдку держать на E, вдвоём быстрее', at: [-2, 0.9, 59.6], icon: 'use' });
   s.say('clip', 'Дальше только вверх. Лебёдку крутит один, остальные делают вид, что ревьюят.');
-  const more = s.wave([{ kind: 'intern', at: [LOGS[3], LOGS[2]], n: 2 }, { kind: 'train:freeze', at: LEDGE, n: 1 }, { kind: 'bug', at: LOGS, n: 3 }], { every: 1.8 });
+  const more = s.wave([{ kind: 'intern', at: [LOGS[3], LOGS[2]], n: 2, how: 'drop' }, { kind: 'train:freeze', at: LEDGE, n: 1 }, { kind: 'bug', at: LOGS, n: 3 }], { every: 1.8 });
   yield* s.use('winch');
   yield* mop(s, 'Лебёдка готова. Добейте тех, кто лезет следом', more);
   s.mood('explore');
@@ -86,7 +90,8 @@ function* stowaways(s: Stage): Flow {
 
 // ───────────────────────── 2. Цистерны ─────────────────────────
 const SKY = (z: number): readonly V3[] => [[-6, 6.5, z], [6, 6.8, z - 3], [-5, 7, z - 8], [6, 7, z + 4]];
-const STEP: readonly V3[] = [[0.4, 0, 14.8], [-1.9, 0, 15.8]];
+/** Тамбур: внизу у двери, а если отряд уже спустился — сверху, с крыши. */
+const STEP: readonly V3[] = [[0.4, 0, 14.8], [-1.9, 0, 15.8], [-1.7, LAND, 21.2], [1.7, LAND, 21.2]];
 
 /** Ветер порывами: пока дует, в прыжке сносит вправо, как раз под знаки. */
 function* gusts(s: Stage): Flow {
@@ -129,7 +134,7 @@ function* tanks(s: Stage): Flow {
   s.goal('Перелетите на струе клапана', { hint: 'Просто встаньте на решётку', at: [0, LAND, 28.9] });
   yield* s.reach(slice(14, 22.6, -0.5), 'any');
   // Встречают только на той стороне: пока над дырой кто-то стрелял, отряд пятился в неё.
-  const guard = s.wave([{ kind: 'intern', at: STEP, n: 3 }, { kind: 'chatbot', at: [STEP[0]], n: 1 }], { every: 1 });
+  const guard = s.wave([{ kind: 'intern', at: STEP, n: 2.4 }, { kind: 'chatbot', at: STEP, n: 1 }], { every: 1 });
   yield* s.reach(slice(14, 22.6, -0.5));
   s.goal('Очистите тамбур', { icon: 'kill' });
   yield* guard.cleared();

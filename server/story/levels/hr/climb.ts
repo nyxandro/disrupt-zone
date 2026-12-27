@@ -16,8 +16,8 @@ export const conveyor: Section = {
     s.mood('fight');
     const guards = s.wave([
       { kind: 'chief', at: [15.6, 0, -20], n: 1, how: 'door' },
-      { kind: 'intern', at: [[15.6, 0, -34], [15.6, 0, -14.4], [10, 0, -26]], n: 3, how: 'poof' },
-      { kind: 'hr:stamper', at: [[7.6, 0, -16], [7.6, 0, -31]], n: 1, how: 'poof' },
+      { kind: 'intern', at: [[15.6, 0, -34], [15.6, 0, -14.4], [10, 0, -26]], n: 3 },
+      { kind: 'hr:stamper', at: [[7.6, 0, -16], [7.6, 0, -31]], n: 1 },
     ], { max: 7 });
     s.say('clip', 'Начальник! Прячется за спинами и орёт, от крика остальные звереют. Его — первым.');
     s.goal('Заткни начальника', { icon: 'kill' });
@@ -35,8 +35,8 @@ export const conveyor: Section = {
     }
     const back = s.wave([
       { kind: 'hr:stamper', at: [[-24, 0, -22], [-21, 0, -30], [-25.4, 0, -14]], n: 2, how: 'drop' },
-      { kind: 'intern', at: [[-27, 0, -34], [-26, 0, -30]], n: 2, how: 'poof' },
-      { kind: 'spammer', at: [-26, 0, -16], n: 1, how: 'poof' },
+      { kind: 'intern', at: [[-27, 0, -34], [-26, 0, -30]], n: 2 },
+      { kind: 'spammer', at: [-26, 0, -16], n: 1 },
     ], { max: 6, every: 2 });
     yield* s.use('c_scan');
     s.cue('scan');
@@ -60,7 +60,7 @@ export const atrium: Section = {
     s.mood('fight'); s.goal('Разберись с турникетами-турелями', { hint: 'Капча (Q) переманит турель, кулер (5) её закоротит', icon: 'kill' });
     const ground = s.wave([
       { kind: 'turret', at: [[-15, 0, 1.6], [-20, 0, 15.4]], n: 1.3, how: 'drop' },
-      { kind: 'intern', at: [[-4, 0, 22], [6, 0, 9], [-27, 0, 27]], n: 3, how: 'poof' },
+      { kind: 'intern', at: [[-4, 0, 22], [6, 0, 9], [-27, 0, 27]], n: 3 },
     ]);
     yield* ground.cleared();
     s.mood('explore'); s.set('d_tube1', true); s.cue('tube', { p: [-1, 0, 25] });
@@ -69,7 +69,7 @@ export const atrium: Section = {
     yield* s.reach({ box: [-30, 4.8, -10, -25.6, 8, 32] }, 'any');
     s.mood('fight'); s.goal('Очисти балкон', { hint: 'Узко: щиты можно столкнуть взрывом вниз', icon: 'kill' });
     const low = s.wave([
-      { kind: 'hr', at: [[-28, 5, -4.6], [-28, 5, 28.6]], n: 1.4, how: 'poof' }, { kind: 'intern', at: [[-28, 5, 26], [-20, 5, 30], [-20, 5, -8]], n: 2, how: 'poof' },
+      { kind: 'hr', at: [[-28, 5, -4.6], [-28, 5, 28.6]], n: 1.4 }, { kind: 'intern', at: [[-28, 5, 26], [-20, 5, 30], [-20, 5, -8]], n: 2 },
     ]);
     yield* low.cleared();
     s.set('d_tube2', true); s.cue('tube', { p: [-28, 5, 4] });
@@ -89,8 +89,9 @@ function* pressure(s: Stage): Flow {
   s.goal(s.size > 1 ? 'Держите оба рычага одновременно' : 'Дёрни оба рычага подряд', { hint: s.size > 1 ? 'Один держит E здесь, другой летит второй трубой на балкон напротив' : 'Дёрни этот, прыгай во вторую трубу и сразу дёргай тот', at: [[-29.2, 6, 8.4], [11.2, 11, 17.8]], icon: 'use' });
   s.arm('d_left', true); s.arm('d_right', true);
   s.go((function* () {
-    yield* s.reach({ box: [7.6, 9.8, -10, 12, 13, 32] }, 'any');
-    s.mood('fight'); s.wave([{ kind: 'spammer', at: [[10, 10, 28], [10, 10, -6]], n: 1.2, how: 'poof' }, { kind: 'intern', at: [[10, 10, 26], [10, 10, 0]], n: 2, how: 'poof' }]);
+    // Люки открываются, пока соискатель ещё летит по трубе: иначе он дёрнет рычаг и уедет раньше, чем из них вылезут.
+    yield* s.until(() => s.used('d_left') || s.inside({ box: [7.6, 9.8, -10, 12, 13, 32] }).length > 0);
+    s.mood('fight'); s.wave([{ kind: 'spammer', at: [[10, 10, 28], [10, 10, -6]], n: 1.2 }, { kind: 'intern', at: [[10, 10, 26], [10, 10, 0]], n: 2 }]);
   })());
   for (let both = 0; both < 45;) { both = s.used('d_left') && s.used('d_right') ? both + 1 : 0; yield; }
   s.arm('d_left', false); s.arm('d_right', false);
@@ -98,22 +99,24 @@ function* pressure(s: Stage): Flow {
   s.say('director', 'Зафиксировано давление. Обычно его создаю я.');
 }
 
+/** На папке шесть на шесть метров: дальше от всех сразу не упасть. Поэтому десант небольшой, остальные стреляют с балконов. */
+const DECK = 2.5;
 /** Подъём: лифт встаёт на каждом этаже, пока не отобьёшься. */
 function* ride(s: Stage): Flow {
   s.goal('Все на папку-лифт', { hint: 'Лифт внизу, посреди зала. С верхнего балкона туда ведёт третья труба', at: [-9, 1, 11] });
   yield* s.reach({ box: [-12, -0.6, 8, -6, 3, 14] });
   s.mood('fight'); s.goal('Держись на лифте', { hint: 'Прячься за бортами. Свалился — догоняй по трубам', icon: 'defend' });
   s.say('hr', 'Рост по карьерной лестнице? У нас это платная опция!');
-  const deck = (y: number): V3[] => [[-10.8, y, 9.6], [-7.2, y, 12.4], [-10.8, y, 12.4], [-7.2, y, 9.6]];
+  const deck = (y: number): V3[] => [[-10.8, y, 9.6], [-7.2, y, 12.4], [-10.8, y, 12.4], [-7.2, y, 9.6], [-9, y, 9.4], [-9, y, 12.6], [-11, y, 11], [-7, y, 11]];
   yield* s.move('d_lift', 1);
   // Одиночке укрыться не за кем: стрелки с балконов достаются только отряду.
   const shooters = s.size > 1;
-  const one = s.wave([{ kind: 'intern', at: deck(5), n: 2, how: 'drop' }, ...(shooters ? [{ kind: 'spammer', at: [[-9, 5, -8], [-9, 5, 30]] as V3[], n: 1.2, how: 'poof' as const }] : [])], { every: 1.8 });
-  yield* s.until(() => one.left <= 0, 32); one.stop(); s.drop('doshik', [-9, 6.2, 11]); s.drop('ammo', [-7.6, 6.2, 12.2]);
+  const one = s.wave([{ kind: 'intern', at: deck(5), n: 1.4, how: 'drop', near: DECK }, ...(shooters ? [{ kind: 'spammer', at: [[-9, 5, -8], [-9, 5, 30]] as V3[], n: 1.2 }] : [])], { every: 1.8 });
+  yield* s.until(() => one.left <= 0, 26); one.stop(); s.drop('doshik', [-9, 6.2, 11]); s.drop('ammo', [-7.6, 6.2, 12.2]);
   s.say('clip', 'Едем дальше! Бухгалтерия, говорят, на следующем этаже.');
   yield* s.move('d_lift', 2);
-  const two = s.wave([{ kind: 'hr:stamper', at: deck(10), n: 2, how: 'drop' }, ...(shooters ? [{ kind: 'hr', at: [[-28, 10, 11], [10, 10, 10]] as V3[], n: 1.2, how: 'poof' as const }] : []), { kind: 'intern', at: deck(10), n: 1, how: 'drop' }], { every: 1.8 });
-  yield* s.until(() => two.left <= 0, 36); two.stop();
+  const two = s.wave([{ kind: 'hr:stamper', at: deck(10), n: 1.4, how: 'drop', near: DECK }, ...(shooters ? [{ kind: 'hr', at: [[-28, 10, 11], [10, 10, 10]] as V3[], n: 1.2 }] : []), { kind: 'intern', at: deck(10), n: 1, how: 'drop', near: DECK }], { every: 1.8 });
+  yield* s.until(() => two.left <= 0, 28); two.stop();
   yield* s.move('d_lift', 3);
   s.say('director', 'Рекомендую сдаться. Штрафа за это почти нет.');
 }

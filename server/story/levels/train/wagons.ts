@@ -7,10 +7,13 @@ import { mop, rally, shuttle, slice } from './roofs';
 const right = (z0: number, z1: number, y1 = 4): Zone => ({ box: [PX - 3.2, -0.5, z0, PX + 3.2, y1, z1] });
 
 // ───────────────────────── 3. Вагон-ресторан, 4. QA ─────────────────────────
-const HALL: readonly V3[] = [[0.2, 0, -2.6], [1.4, 0, -3.6], [0.6, 0, -0.6]];
-const QA_IN: readonly V3[] = [[0.2, 0, -11.6], [-1.6, 0, -11.4]];
+/** Ресторан: дальний конец, а когда отряд дошёл до него — столики у входа. */
+const HALL: readonly V3[] = [[0.2, 0, -2.6], [1.4, 0, -3.6], [0.6, 0, -0.6]], TABLES: readonly V3[] = [[0.3, 0, 7.4], [0.1, 0, 10.4]];
+/** Тамбур QA — семь метров: стоит отряд внутри, и багам остаётся ползти из ресторана. */
+const QA_IN: readonly V3[] = [[0.2, 0, -11.6], [-1.6, 0, -11.4], [0.2, 0, -2.6], [1.4, 0, -1.4]];
 const QA_OUT: readonly V3[] = [[0, 0, -20], [-0.9, 0, -18.8], [0.8, 0, -16.6]];
-const CEIL: readonly V3[] = [[-0.8, 0, -17], [0.7, 0, -18.6], [0, 0, -19.8], [1.2, 0, -15]];
+/** Потолок QA; последние два места — в тамбуре за рычажной дверью. */
+const CEIL: readonly V3[] = [[-0.8, 0, -17], [0.7, 0, -18.6], [0, 0, -19.8], [1.2, 0, -15], [0.2, 0, -8], [-0.6, 0, -10.4]];
 const YARD: readonly V3[] = [[-1.6, 0, -29.6], [0.4, 0, -31.8], [1.8, 0, -30.6]];
 
 /** Двор вместе с такси у борта: кто первым запрыгнул на площадку, тот тоже на месте. */
@@ -21,12 +24,12 @@ function* diner(s: Stage): Flow {
   s.say('director', 'Вагон-ресторан закрыт на спецобслуживание. Специально вас и обслужим.');
   s.goal('Пробейтесь через ресторан', { icon: 'kill' });
   yield* s.reach(slice(-4.6, 11.6, -0.5, 3), 'any');
-  const lunch = s.wave([{ kind: 'intern', at: HALL, n: 4 }, { kind: 'hr', at: [[0.2, 0, 1.6], [0.6, 0, -0.6]], n: 1 }, { kind: 'chief', at: [HALL[1]], n: 1 }], { max: s.size === 1 ? 3 : 4 + s.size });
+  const lunch = s.wave([{ kind: 'intern', at: [...HALL, ...TABLES], n: 4 }, { kind: 'hr', at: [[0.2, 0, 1.6], [0.6, 0, -0.6]], n: 1 }, { kind: 'chief', at: [HALL[1]], n: 1 }], { max: s.size === 1 ? 3 : 4 + s.size });
   yield* lunch.cleared();
   s.cue('chase', { n: 2 });
   s.say('clip', 'Не смотрите в левое окно. Там только что проехали большие часы. С зубами.');
   yield* s.wait(1.5);
-  const check = s.wave([{ kind: 'train:conductor', at: [[0.3, 0, -3.4], [1.2, 0, -2.4]], n: 1 }, { kind: 'intern', at: HALL, n: 2 }, { kind: 'spammer', at: [HALL[1]], n: 1 }]);
+  const check = s.wave([{ kind: 'train:conductor', at: [[0.3, 0, -3.4], [1.2, 0, -2.4], TABLES[1]], n: 1 }, { kind: 'intern', at: [...HALL, ...TABLES], n: 2 }, { kind: 'spammer', at: [HALL[1], TABLES[0]], n: 1 }]);
   s.goal('Объясните контролёру, где ваш билет', { hint: 'Издали бьёт веером: стойте между билетами. Вблизи — полосой', icon: 'kill' });
   yield* check.cleared();
 
@@ -54,7 +57,7 @@ function* testers(s: Stage): Flow {
   s.mood('fight');
   s.say('director', 'Дефектов не обнаружено. Дефекты — это вы. Воспроизвожу.');
   s.goal('Закройте баги', { icon: 'kill' });
-  const swarm = s.wave([{ kind: 'bug', at: CEIL, n: 7, how: 'drop' }, { kind: 'virus', at: QA_OUT, n: 1 }, { kind: 'chatbot', at: [QA_OUT[0]], n: 1 }], { max: 4 + s.size * 2, every: 1.5 });
+  const swarm = s.wave([{ kind: 'bug', at: CEIL, n: 7, how: 'drop' }, { kind: 'virus', at: [...QA_OUT, CEIL[4]], n: 1 }, { kind: 'chatbot', at: [QA_OUT[0], CEIL[4]], n: 1 }], { max: 4 + s.size * 2, every: 1.5 });
   yield* s.all(swarm.cleared(), mites.cleared());
   s.set('qaOut', true);
   s.goal('Наружу, во двор', { at: [0, 0, -23.6] });
@@ -79,6 +82,8 @@ function* testers(s: Stage): Flow {
 // ───────────────────────── 5. Соседний состав, 6. Вагон начальства ─────────────────────────
 const SERVERS: readonly V3[] = [[PX - 1.8, 0, -47.6], [PX + 2, 0, -46.4], [PX - 0.6, 0, -41.8], [PX + 2.2, 0, -43.4]];
 const FORK_A: readonly V3[] = [[PX - 0.8, 0, -52.2], [PX + 0.8, 0, -52.4]], FORK_B: readonly V3[] = [[PX, 0, -64], [PX - 1.6, 0, -64.4], [PX + 1.6, 0, -64.4]];
+/** Лезут следом: с ближнего края стрелки, а если там отряд — с прицепа с серверами или с дальнего края. */
+const BEHIND: readonly V3[] = [...FORK_A, SERVERS[0], SERVERS[1], FORK_B[1], FORK_B[2]];
 const SUITE: readonly V3[] = [[PX, 0, -79.4], [PX - 1, 0, -80.6]], SOFA: readonly V3[] = [[PX - 0.4, 0, -76], [PX + 0.6, 0, -75]];
 
 const YARD_SPAWN = [{ x: 0, y: 0, z: -25.4, yaw: 0 }, { x: 1.5, y: 0, z: -24.6, yaw: 0 }, { x: -1.5, y: 0, z: -24.6, yaw: 0 }] as const;
@@ -118,11 +123,11 @@ function* neighbours(s: Stage): Flow {
   yield* s.reach(right(-69, -51.2), 'any');
   s.say('director', 'Развилка через километр. Соседний состав уйдёт в «Инициативы на следующий год». Прощайте.');
   s.mood('fight');
-  const one = s.wave([{ kind: 'intern', at: FORK_B, n: 3 }, { kind: 'train:conductor', at: [FORK_B[0]], n: 1 }, { kind: 'drone', at: [[PX - 7, 6, -58], [PX + 5, 6, -62]], n: 1 }], { max: 3 + s.size * 2, every: 2.2 });
+  const one = s.wave([{ kind: 'intern', at: [...FORK_B, ...FORK_A, SERVERS[0], SERVERS[1]], n: 3 }, { kind: 'train:conductor', at: [FORK_B[0], FORK_A[0]], n: 1 }, { kind: 'drone', at: [[PX - 7, 6, -58], [PX + 5, 6, -62]], n: 1 }], { max: 3 + s.size * 2, every: 2.2 });
   yield* power(s);
   s.say('director', 'Кто дал им батарейки? Уволить того, кто дал батарейки.');
   s.goal('Держите стрелку, чтобы составы не разошлись', { hint: 'Отпустил — откатывается. Держат двое, третий прикрывает', at: [PX, 1.2, -58], icon: 'defend' });
-  const late = s.wave([{ kind: 'virus', at: FORK_A, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: FORK_A, n: 3 }], { max: 3 + s.size * 2, every: 2 });
+  const late = s.wave([{ kind: 'virus', at: BEHIND, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: BEHIND, n: 3 }], { max: 3 + s.size * 2, every: 2 });
   yield* s.use('fork');
   yield* mop(s, 'Стрелка наша. Добейте остальных', one, late);
   s.cue('forked');

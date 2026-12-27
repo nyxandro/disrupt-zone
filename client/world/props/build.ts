@@ -57,22 +57,65 @@ export const FINISH: Record<Finish, THREE.Material> = {
   leaf: mat('#ffffff', { map: palette, rough: 0.6, side: THREE.DoubleSide }),
 };
 
+/**
+ * Как деталь ведёт себя при поломке. Без метки роль выбирает разбор (client/world/details.ts) по размеру и месту.
+ * door — отлетает на втором этапе вместе с ручками и наклейками, на первом может распахнуться; loose — мелочь, слетает первой;
+ * part — отваливается целиком на втором этапе; frame — каркас: колется и держится до конца;
+ * glued — держится за соседнюю деталь и падает только вместе с ней.
+ */
+export type Role = 'door' | 'loose' | 'part' | 'frame' | 'glued';
+export interface RoleOptions {
+  /** На каком этапе слетает: если не так, как обычно у этой роли. */
+  at?: 1 | 2 | 3;
+  /** За дверцей настоящее нутро: рисовать под ней полость не нужно. */
+  open?: true;
+  /** Ящик выезжает вперёд, а не распахивается. */
+  slide?: true;
+  /** Что нарисовать в полости под дверцей; без указания — по веществу предмета: у мебели полки, у техники платы. */
+  inside?: 'shelves' | 'tech' | 'empty';
+  /** Каркас живой или цельный: не трескается и не осыпается, слетает только то, что на нём. */
+  whole?: true;
+}
+/** Деталь модели: её отрезок в общем буфере mesh. unit — вместе с кем сделана: у деталей одного вложенного блока номер общий. */
+export interface Part { mesh: number; v0: number; verts: number; i0: number; indices: number; unit: number; role: Role | null; o: RoleOptions }
+/** Модель вида и варианта: из каких деталей сложена. По ней предмет разбирается на части. */
+export interface Model { key: string; baked: Baked[]; parts: Part[] }
+
 interface Bucket { pos: number[]; nor: number[]; uv: number[]; idx: number[]; shadow: boolean }
 export interface Baked { geometry: THREE.BufferGeometry; material: THREE.Material; shadow: boolean }
 
 const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), T = new THREE.Vector3();
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x); };
 
+const NONE: RoleOptions = {};
+
 export class Builder {
   private buckets = new Map<THREE.Material, Bucket>();
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()];
+  readonly parts: Part[] = [];
+  private units = 0;
+  /** Номер нынешнего вложенного блока; 0 — деталь сама по себе. */
+  private unit = 0;
+  private mark: { role: Role; o: RoleOptions } | null = null;
   /** height — рост предмета, base — яркость у самого пола (1 отключает затенение). */
   constructor(private height: number, private base = 0.45) {}
 
   /** Вложенная система координат: всё, что добавлено внутри, сдвинуто и повёрнуто. */
   in(x: number, y: number, z: number, r: R3, fn: () => void, s = 1): void {
     const m = new THREE.Matrix4().compose(T.set(x, y, z), Q.setFromEuler(E.set(...r)), S.setScalar(s));
+    const outer = this.unit;
+    if (!this.mark) this.unit = ++this.units;
     this.stack.push(m.premultiply(this.stack.at(-1)!)); fn(); this.stack.pop();
+    this.unit = outer;
+  }
+
+  /** Всё, что добавлено внутри, — одна деталь с такой ролью при поломке: b.as('door', () => { … }). */
+  as(role: Role, fn: () => void, o: RoleOptions = {}): this {
+    const outer = this.unit, mark = this.mark;
+    this.unit = ++this.units; this.mark = { role, o };
+    fn();
+    this.unit = outer; this.mark = mark;
+    return this;
   }
 
   private put(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, o: PartOptions, shadow: boolean, uv: (i: number, y: number, ny: number) => [number, number]): this {
@@ -80,7 +123,7 @@ export class Builder {
     if (!b) this.buckets.set(m, (b = { pos: [], nor: [], uv: [], idx: [], shadow }));
     M.compose(T.set(x, y, z), Q.setFromEuler(E.set(...(o.r ?? [0, 0, 0]))), S.set(...(o.s ?? [1, 1, 1]))).premultiply(this.stack.at(-1)!);
     NM.getNormalMatrix(M);
-    const P = g.attributes.position!, N = g.attributes.normal!, base = b.pos.length / 3;
+    const P = g.attributes.position!, N = g.attributes.normal!, base = b.pos.length / 3, from = b.idx.length;
     for (let i = 0; i < P.count; i++) {
       V.fromBufferAttribute(P, i).applyMatrix4(M); b.pos.push(V.x, V.y, V.z); const wy = V.y;
       V.fromBufferAttribute(N, i).applyMatrix3(NM).normalize(); b.nor.push(V.x, V.y, V.z);
@@ -91,6 +134,7 @@ export class Builder {
       const a = I ? I.getX(i) : i, c = I ? I.getX(i + 1) : i + 1, d = I ? I.getX(i + 2) : i + 2;
       if (flip) b.idx.push(base + a, base + d, base + c); else b.idx.push(base + a, base + c, base + d);
     }
+    this.parts.push({ mesh: [...this.buckets.keys()].indexOf(m), v0: base, verts: P.count, i0: from, indices: n, unit: this.unit || ++this.units, role: this.mark?.role ?? null, o: this.mark?.o ?? NONE });
     return this;
   }
 

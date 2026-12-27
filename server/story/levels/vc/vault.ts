@@ -19,7 +19,7 @@ export const vault: Section = {
     s.mood('fight'); s.goal('Прорвись к шахте', { icon: 'kill' });
     s.say('director', 'Нарушители в хранилище. Напоминаю: ячейки не резиновые. Акулы, проводите.');
     const ledge = s.wave([
-      { kind: 'vc:shark', at: [[-24, 0, 21], [-20, 0, 39.6]], n: 0.8, how: 'poof' }, { kind: 'turret', at: [[-23.6, 0, 28.6], [-19.6, 0, 33.6]], n: 0.7, how: 'drop' }, { kind: 'hr', at: [[-22, 0, 31], [-22, 0, 25]], n: 0.8, how: 'poof' },
+      { kind: 'vc:shark', at: [[-24, 0, 21], [-20, 0, 39.6]], n: 0.8 }, { kind: 'turret', at: [[-23.6, 0, 28.6], [-19.6, 0, 33.6]], n: 0.7, how: 'drop' }, { kind: 'hr', at: [[-22, 0, 31], [-22, 0, 25]], n: 0.8 },
     ], { every: 1.6 });
     yield* mop(s, ledge, 70);
     yield* ride(s);
@@ -40,11 +40,11 @@ function* ride(s: Stage): Flow {
   s.say('clip', 'Лестницы сократили, остались люстры. Упадёте — не страшно, там мягко: наличные. Но больно.');
   s.go((function* () {
     yield* s.reach({ box: [SHAFT.isle[0] - 4, 0.6, 17, SHAFT.isle[1] + 4, 6, 44] }, 'any');
-    s.mood('fight'); s.wave([{ kind: 'troll', at: [[15.6, UP, 20.4], [15.6, UP, 41]], n: 0.7, how: 'poof' }]);
+    s.mood('fight'); s.wave([{ kind: 'troll', at: [[15.6, UP, 20.4], [15.6, UP, 41]], n: 0.7 }]);
   })());
   yield* s.reach({ box: [SHAFT.east + 0.2, UP - 0.3, 17, 23, UP + 4, 44] }, 'any');
   s.mood('fight'); s.goal('Займи сейфовую', { icon: 'kill', at: [27, Y + 1.4, 36] });
-  const room = s.wave([{ kind: 'vc:bandit', at: [[31, Y, 40], [30, Y, 26]], n: 0.9, how: 'poof' }, { kind: 'intern', at: GUARD, n: 2, how: 'poof' }], { every: 1.6 });
+  const room = s.wave([{ kind: 'vc:bandit', at: [[31, Y, 40], [30, Y, 26]], n: 0.9 }, { kind: 'intern', at: GUARD, n: 2 }], { every: 1.6 });
   yield* s.reach({ box: [SHAFT.east + 0.2, UP - 0.3, 17, 36, UP + 4, 44] });
   yield* mop(s, room, 60);
 }
@@ -62,7 +62,7 @@ function* code(s: Stage): Flow {
   yield* s.until(() => s.used('d_read')); yield* s.wait(1.4); shown = true;
   s.goal('Набери код у двери', { need: CODE, have: 0, hint: 'Один стоит у доски и диктует, второй жмёт знаки по порядку', at: [34.7, Y + 1.4, 28], icon: 'use' });
   s.say('clip', 'Четыре картинки слева направо. Один читает и кричит, второй жмёт. Молчать нельзя: это тимбилдинг.');
-  const siege = s.wave([{ kind: 'hr', at: GUARD, n: 0.8, how: 'poof' }, { kind: 'intern', at: GUARD, n: 2, how: 'poof' }, { kind: 'vc:shark', at: GUARD, n: 0.5, how: 'poof' }], { every: 5, max: 1 + s.size });
+  const siege = s.wave([{ kind: 'hr', at: GUARD, n: 0.8 }, { kind: 'intern', at: GUARD, n: 2 }, { kind: 'vc:shark', at: GUARD, n: 0.5 }], { every: 5, max: 1 + s.size });
   s.mood('fight');
   // Пока у ботов есть приказ стоять рядом, сами они кнопки не жмут: загадку решают люди.
   const wait = () => s.guide({ go: [31.6, Y, 31] });
@@ -83,7 +83,7 @@ function* code(s: Stage): Flow {
     arm(false); got = 0; helped = false; s.progress(0); s.cue('nope', { n: i }); s.cue('code', { s: want.join(','), n: 0 });
     s.announce('НЕВЕРНО', `«${SIGN_NAMES[i]}» — это пароль от вай-фая. Сначала!`, 'warn');
     s.strike({ shape: 'box', at: [33.4, Y + 0.02, 33.4], yaw: 0, r: 11, w: 2.6, delay: 0.8, dmg: 10, push: 3, up: 4, look: 'shock' });
-    s.wave([{ kind: 'intern', at: GUARD, n: 1, how: 'poof' }]);
+    s.wave([{ kind: 'intern', at: GUARD, n: 1 }]);
     yield* s.wait(1.6);
     for (const id of KEYS) s.reset(id);
     arm(true);

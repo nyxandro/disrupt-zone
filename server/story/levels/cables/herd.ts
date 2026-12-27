@@ -20,7 +20,7 @@ export function* herd(s: Stage, air: V3, floor?: V3): Flow {
       const n = (lost.get(m.id) ?? 0) + 1;
       if (n < PATIENCE) { lost.set(m.id, n); continue; }
       lost.delete(m.id);
-      m.s.x = to[0]; m.s.y = to[1]; m.s.z = to[2]; m.vx = m.vy = m.vz = 0;
+      s.bring(m, to);
     }
   }
 }

@@ -1,8 +1,9 @@
 /** Мир предсказания повторяет состояние комнаты: стёкла, предметы, механизмы и вызванные площадки. Работает и при входе посреди боя. */
+import { GONE, type PropStage } from '../../shared/breakables';
 import type { ArenaState, MoverMove } from '../../shared/schema';
 import type { World } from '../../shared/sim/world';
 
-export type PropStage = 0 | 1 | 2;
+export type { PropStage };
 
 /** Подписки Colyseus, без его многоэтажных типов: у вложенных коллекций первым идёт владелец. */
 export interface Hooks {
@@ -29,7 +30,7 @@ export function syncWorld(cb: Hooks, state: ArenaState, world: World, onProp: (i
   cb.onAdd('broken', (_v, key) => { world.broken.add(Number(key)); });
   cb.onRemove('broken', (_v, key) => { world.broken.delete(Number(key)); });
 
-  const prop = (key: string, stage: PropStage) => { world.setWrecked(Number(key), stage === 2); onProp(Number(key), stage); };
+  const prop = (key: string, stage: PropStage) => { world.setWrecked(Number(key), stage === GONE); onProp(Number(key), stage); };
   cb.onAdd('props', (v, key) => prop(key, v));
   cb.onChange('props', (key, v) => { if (v !== undefined) prop(key, v); });
   cb.onRemove('props', (_v, key) => prop(key, 0));

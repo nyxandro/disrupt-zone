@@ -71,9 +71,9 @@ export const HOLDS: readonly Hold[] = [
     blade: 0.12, leanBack: 0.1, cheek: 0, shake: 1.5, pump: 0,
     kick: { back: 0.1, climb: 0.1, yaw: 0.15, roll: 0.25, torso: 0.05 }, stance: WIDE,
   },
-  { // Клавиатура — тесаком в одной руке
-    ready: [0.29, -0.17, -0.16, 1.25, 0.15, 0.1], aim: [0.29, -0.13, -0.16, 1.3, 0.1, 0.1], zoom: null, sprint: [0.29, -0.17, -0.16, 1.25, 0.15, 0.1],
-    draw: [0.28, -0.4, 0.05, -1.2, 0.2, 0], flip: 6.28, back: [0, -0.05, 0.04, 1.0, 1.5, 0], backScale: 0.9, follow: 0.85,
+  { // Клавиатура — за боковое ребро в одной руке, полотном вверх
+    ready: [0.29, -0.17, -0.18, 1.2, 0.15, 0.75], aim: [0.29, -0.13, -0.18, 1.25, 0.1, 0.7], zoom: null, sprint: [0.29, -0.17, -0.18, 1.2, 0.15, 0.75],
+    draw: [0.28, -0.4, 0.05, -1.2, 0.2, 0], flip: 6.28, back: [-0.04, 0.02, 0.04, 1.0, 1.5, 0], backScale: 0.9, follow: 0.85,
     grip: 'pistol', foreGrip: 'pistol', palmL: 0, left: 'free', poleR: [0.7, -0.7, 0.45], poleL: [-0.7, -0.75, 0.2],
     blade: 0.45, leanBack: 0, cheek: 0, shake: 0, pump: 1,
     kick: { back: 0, climb: 0, yaw: 0, roll: 0, torso: 0 }, stance: BAT,

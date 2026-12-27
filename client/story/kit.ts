@@ -6,6 +6,7 @@ import { mobDef } from '../../shared/story/mobs';
 import type { StoryLevel } from '../../shared/story/types';
 import type { Parts } from '../game/parts';
 import type { LevelClient, LevelLife, LevelScene, MobView } from './contracts';
+import { Entries } from './entries';
 import { Machines } from './machines';
 import { COMMON_VIEWS } from './mobs';
 
@@ -19,6 +20,8 @@ export class StoryKit {
   readonly level: StoryLevel;
   readonly machines: Machines;
   readonly life: LevelLife | null;
+  /** Люки, двери и кольца, из которых вылезают враги. */
+  readonly entries: Entries;
   /** Комната на нём уже играла: для следующей собираем заново. */
   used = false;
   private readonly samples = new Map<string, Made>();
@@ -33,6 +36,7 @@ export class StoryKit {
     };
     this.machines = new Machines(this.scene, this.level, client);
     this.life = client.life?.(this.scene, worldView) ?? null;
+    this.entries = new Entries(this.scene);
   }
 
   /** Вылепить всех мобов уровня по одному: первая сборка и первый показ дорогие и в бою дёрнули бы кадр. Отдаёт корни, чтобы видеокарта собрала их шейдеры заранее. */
@@ -72,7 +76,7 @@ export class StoryKit {
   dispose(): void {
     for (const m of this.samples.values()) this.drop(m);
     this.samples.clear();
-    this.life?.dispose(); this.machines.dispose();
+    this.life?.dispose(); this.machines.dispose(); this.entries.dispose();
     this.link.clock = () => 0; this.link.shake = () => {};
     this.parts.kit = null;
   }

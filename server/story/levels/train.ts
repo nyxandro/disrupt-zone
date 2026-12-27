@@ -7,6 +7,8 @@ import { ROOFS } from './train/roofs';
 import { WAGONS } from './train/wagons';
 
 export const script: LevelScript = {
+  // Вагоны узкие и короткие: семи метров в них часто просто нет.
+  near: 4,
   sections: [...ROOFS, ...WAGONS, FINALE],
   brains: { 'train:freeze': () => new Freeze(), 'train:conductor': () => new Conductor(), 'train:deadline': () => new Deadline() },
 };

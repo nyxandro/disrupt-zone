@@ -21,7 +21,7 @@ const BY_OWNER: Record<string, Cue> = { chatbot: ['botShot', 0.7], turret: ['tur
 const LAUNCH: Record<MobShot, Cue> = { paper: ['throw', 0.7, 1.2], token: ['botShot', 0.6], bolt: ['turretShot', 0.7], coin: ['coin', 0.6], bomb: ['throw', 0.6, 0.8], spam: ['spam', 0.6], orb: ['shock', 0.4, 1.5], chunk: ['throw', 0.8, 0.6] };
 const LAND: Record<MobShot, Cue> = { paper: ['splat', 0.35, 1.5], token: ['impactWall', 0.35], bolt: ['sparks', 0.5], coin: ['coin', 0.45], bomb: ['bomb', 1], spam: ['splat', 0.5, 0.8], orb: ['shock', 0.6, 1.2], chunk: ['slam', 0.7] };
 const DEEDS: Record<string, Cue> = {
-  land: ['land', 0.8], shieldBreak: ['shieldBreak', 1], soaked: ['soaked', 0.6], short: ['sparks', 0.9], captcha: ['captcha', 0.3, 1.3], ally: ['useDone', 0.8], back: ['tilt', 0.5, 0.7],
+  land: ['land', 0.8], toss: ['launch', 0.8, 1.15], shieldBreak: ['shieldBreak', 1], soaked: ['soaked', 0.6], short: ['sparks', 0.9], captcha: ['captcha', 0.3, 1.3], ally: ['useDone', 0.8], back: ['tilt', 0.5, 0.7],
   offended: ['tilt', 0.5], laugh: ['laugh', 0.45, 0.8], split: ['virusSplit', 0.9],
 };
 

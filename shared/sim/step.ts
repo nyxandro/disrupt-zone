@@ -263,12 +263,25 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   }
 }
 
-/** Разброс прямо сейчас, радианы: им же раздвигается прицел на экране. */
+/** Прыжок и падение. Струю кулера рисуем ровной, поэтому и летит она почти ровно: иначе урон разошёлся бы с картинкой. */
+const AIR = 0.12, AIR_STREAM = 0.03;
+/** Трос и джетпак везут, а не бегут: небольшая постоянная добавка вместо штрафа за скорость. */
+const CARRIED = 0.03;
+
+/**
+ * Разброс прямо сейчас, радианы: им же раздвигается прицел на экране.
+ * Прицеливание сужает только то, что есть у стоящего: на ходу и в прыжке оно не спасает.
+ */
 export function currentSpread(s: SimPlayer): number {
   const w = WEAPONS[s.weapon];
-  const speed = Math.min(1, Math.hypot(s.vx, s.vz) / MOVE.run);
-  let spread = w.spread + w.spreadMove * speed * (s.crouch ? 0.6 : 1) + s.bloom + (s.grounded || s.ride ? 0 : 0.03);
-  if (s.zoom) spread *= w.id === 2 ? 0.02 + speed * 0.4 : 0.55;
+  let spread = (w.spread + s.bloom) * (s.zoom ? (w.id === W.RAIL ? 0.02 : 0.55) : 1);
+  if (s.ride || (!s.grounded && s.gear & GEAR.JET)) spread += CARRIED;
+  else {
+    // Доля от полного хода с этим оружием: до трети штрафа нет, на обычном бегу он полный, на Shift ещё в 1,4 раза больше.
+    const pace = Math.hypot(s.vx, s.vz) / (MOVE.run * w.moveMult);
+    spread += w.spreadMove * Math.min(1.4, Math.max(0, pace * 1.5 - 0.5)) * (s.crouch ? 0.6 : 1);
+    if (!s.grounded) spread += w.kind === 'stream' ? AIR_STREAM : AIR;
+  }
   if (s.tiltT > 0) spread += 0.035;
   return spread;
 }

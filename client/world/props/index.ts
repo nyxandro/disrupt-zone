@@ -6,7 +6,7 @@
  */
 import type { BuildProp } from '../../contracts';
 import { PROP_KINDS, propDef, type AnyProp, type PropKind } from '../../../shared/props';
-import { Builder, instantiate, pick, type Baked } from './build';
+import { Builder, instantiate, pick, type Model } from './build';
 import { DECOR } from './decor';
 import { DUST } from './dust';
 import { FACTORY } from './factory';
@@ -18,7 +18,7 @@ import { TECH } from './tech';
 import { WORK } from './work';
 
 const SPECS: Record<PropKind, PropSpec> = { ...WORK, ...KITCHEN, ...LOUNGE, ...TECH, ...DECOR, ...FACTORY, ...DUST };
-const baked = new Map<string, Baked[]>();
+const models = new Map<string, Model>();
 let copies = 0;
 const levelSpecs = new Map<string, PropSpec>();
 /** Предметы уровня прохождения: «уровень:имя». */
@@ -29,14 +29,14 @@ export const buildProp: BuildProp = (kind, variant) => {
   const spec = specOf(kind);
   if (!spec) throw new Error(`PROP_KIND_UNKNOWN: нет внешнего вида для предмета «${kind}», известны: ${PROP_KINDS.join(', ')}`);
   const v = pick(variant, spec.variants), key = `${kind}|${v}`;
-  let parts = baked.get(key);
-  if (!parts) {
+  let model = models.get(key);
+  if (!model) {
     const b = new Builder(propDef(kind).size[1], spec.base);
     spec.make(b, v);
-    baked.set(key, (parts = b.bake()));
+    models.set(key, (model = { key, baked: b.bake(), parts: b.parts }));
   }
-  const object = instantiate(parts);
-  object.name = `prop:${kind}`;
+  const object = instantiate(model.baked);
+  object.name = `prop:${kind}`; object.userData.model = model;
   const live = spec.live?.(object, v, copies++ % 17);
   return { object, update: live ?? (spec.shared ? tickShared : undefined) };
 };

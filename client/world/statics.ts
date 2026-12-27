@@ -28,8 +28,8 @@ export class LightCube {
 }
 
 interface Piece { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; cube: LightCube; source: THREE.Material; shadow: boolean; owner: number; fold?: Fold }
-/** Отрезок общего буфера, занятый предметом: вершины и индексы. */
-export interface Span { geometry: THREE.BufferGeometry; source: THREE.Material; fold: Fold; v0: number; verts: number; i0: number; indices: number }
+/** Отрезок общего буфера, занятый предметом: вершины и индексы. from — сетка модели, из которой он скопирован: порядок вершин и треугольников тот же. */
+export interface Span { geometry: THREE.BufferGeometry; from: THREE.BufferGeometry; source: THREE.Material; fold: Fold; v0: number; verts: number; i0: number; indices: number }
 export interface Owned { cube: LightCube; spans: Span[] }
 interface Pile { material: THREE.Material; pieces: Piece[]; indices: number }
 
@@ -134,7 +134,7 @@ function merge(pieces: Piece[], full: boolean, owned?: Map<number, Owned>): THRE
       const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2;
       idx[io + i] = vo + a; idx[io + i + 1] = vo + (mirrored ? c : b); idx[io + i + 2] = vo + (mirrored ? b : c);
     }
-    if (owned && owner >= 0) owned.get(owner)!.spans.push({ geometry: g, source, fold: fold!, v0: vo, verts: P.count, i0: io, indices: n });
+    if (owned && owner >= 0) owned.get(owner)!.spans.push({ geometry: g, from: geometry, source, fold: fold!, v0: vo, verts: P.count, i0: io, indices: n });
     vo += P.count; io += n;
   }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));

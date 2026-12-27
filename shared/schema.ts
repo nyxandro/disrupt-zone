@@ -165,7 +165,7 @@ export const ArenaState = schema({
   pickups: t.array(Pickup),
   /** Номера разбитых стёкол. */
   broken: t.map('boolean'),
-  /** Повреждённые предметы: номер в map.props → 1 побит, 2 разбит (shared/breakables.ts). */
+  /** Повреждённые предметы: номер в map.props → этап разрушения 1–4 (shared/breakables.ts). */
   props: t.map('uint8'),
   /** Прохождение; в дедматче пусто. */
   story: t.ref(Story).default(() => new Story()),

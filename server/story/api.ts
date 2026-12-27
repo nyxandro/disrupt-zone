@@ -6,7 +6,7 @@ import type { PickupKind, SpawnPoint } from '../../shared/maps/types';
 import type { SpeakerKey } from '../../shared/story/speakers';
 import type { MobDef } from '../../shared/story/mobs';
 import type { StoryLevel } from '../../shared/story/types';
-import type { V3 } from '../../shared/protocol';
+import type { EntryHow, V3 } from '../../shared/protocol';
 import type { Mob, Player } from '../../shared/schema';
 import type { MobShot } from '../../shared/sim/projectile';
 import type { World } from '../../shared/sim/world';
@@ -16,6 +16,8 @@ export type Flow = Generator<void, void, void>;
 export interface LevelScript {
   /** Отрезки между контрольными точками. Отряд погиб — текущий отрезок начинается заново с исходным состоянием механизмов. */
   sections: readonly Section[];
+  /** Ближе скольких метров к игроку не открывать выходов, когда дальше некуда. По умолчанию 7; меньше — для тесных мест вроде вагонов. */
+  near?: number;
   /** Мозги мобов этого уровня по ключу «уровень:имя». На каждого моба создаётся свой, память держит в своих полях. */
   brains: Record<string, () => MobBrain>;
 }
@@ -64,7 +66,12 @@ export interface MobBody {
 }
 
 export interface MobRef { readonly m: MobBody; readonly alive: boolean }
-export interface WaveItem { kind: string; /** Где появляются; несколько точек — по очереди. */ at: V3 | readonly V3[]; n?: number; yaw?: number; how?: 'poof' | 'drop' | 'door' | 'none' }
+/**
+ * Сперва видно, откуда он вылезет, и только потом появляется он сам. how: без него — люк «НАЙМ» в полу; door — дверь в ближайшей стене (yaw — куда выходит);
+ * drop — тень на полу и падение сверху; летающим всегда кольцо в воздухе; none — сразу, без выхода: осколки погибшего и боссы.
+ * Место, которое под носом у игроков или у них за спиной, движок сам заменит соседним.
+ */
+export interface WaveItem { kind: string; /** Где появляются; несколько точек — по очереди. */ at: V3 | readonly V3[]; n?: number; yaw?: number; how?: EntryHow | 'none'; /** Выскакивать вплотную — так и задумано. */ close?: boolean; /** Тесное место, где семи метров нет: насколько близко можно, м. */ near?: number }
 /** left — сколько ещё врагов волны, живых и не вышедших. Осколки вирусов, баги из коня и свита топ-менеджера не в счёт: чтобы дождаться и их, смотрите Stage.mobs. */
 export interface Wave { readonly left: number; cleared(): Flow; /** Добить всех и больше не присылать. */ stop(): void }
 export interface StrikeOpt {
@@ -166,11 +173,17 @@ export interface Stage {
   drop(kind: PickupKind, at: V3): void;
 
   // ── враги ──
-  spawn(kind: string, at: V3, o?: { yaw?: number; how?: 'poof' | 'drop' | 'door' | 'none'; hp?: number; foe?: Player }): MobRef;
+  /** Порядок выхода и how — как у волны; из нескольких точек выберет подходящую. */
+  spawn(kind: string, at: V3 | readonly V3[], o?: { yaw?: number; how?: EntryHow | 'none'; hp?: number; foe?: Player }): MobRef;
+  /** Вернуть в бой того, до кого не добраться: исчезнет, где стоит, и выйдет из люка в одном из этих мест. Боссов и ещё не вылезших не трогает. */
+  bring(m: MobBody, at: V3 | readonly V3[]): void;
+  /** Закрыть выход, пока оттуда никто не вылез: моба не станет, наград и гибели не будет. Уже вылезшего не трогает. */
+  recall(m: MobBody): void;
   /** Волна: число врагов растёт с размером отряда, выпускаются порциями, одновременно не больше max. */
   wave(items: readonly WaveItem[], o?: { max?: number; every?: number; exact?: boolean }): Wave;
   /** Полоса жизни босса на весь экран; Flow ждёт его смерти. */
   boss(ref: MobRef): Flow;
+  /** Все живые, вместе с теми, кто ещё сидит в люке (бит INSIDE): их не видно, и бить их нельзя. */
   readonly mobs: readonly MobBody[];
   /** Убрать всех мобов без наград. */
   clearMobs(): void;

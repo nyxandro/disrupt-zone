@@ -6,6 +6,8 @@ import type { Section, Stage } from '../../api';
 import { botsOnly, gather, keep, shuffled, stray } from './kit';
 
 const Y = H.houses, LAIRS = ALL.houses;
+/** Сколько секунд дверь подделки трясётся, прежде чем распахнуться: чуть меньше, чем коты открывают свой выход внутри. */
+const SCRATCH = 1.1;
 /** Чем подделка себя выдала: говорит директор, когда ошиблись. */
 const SLIP: Record<(typeof ODD)[number], string> = {
   smoke: 'Дым течёт вниз. Физика — это рекомендация.', hand: 'На вывеске шесть пальцев. Щедрость — не порок.', clock: 'На часах тринадцать. Рабочий день ненормированный.',
@@ -43,8 +45,7 @@ export const houses: Section = {
       else if (!dumb && hint < 0 && idle > 30 + hints * 18) { s.guide({ use: `knock${right}` }); }
       const i = HOUSES.findIndex((_, n) => !out.has(n) && s.used(`knock${n}`));
       if (i < 0) { yield; continue; }
-      s.set(`door${i}`, true);
-      if (i === right) { found = true; break; }
+      if (i === right) { s.set(`door${i}`, true); found = true; break; }
       out.add(i); guess = right;
       for (let n = 0; n < HOUSES.length; n++) s.arm(`knock${n}`, false);
       s.mood('fight'); s.guide(null);
@@ -52,7 +53,10 @@ export const houses: Section = {
       s.say('director', SLIP[ODD[odd[i]]]);
       s.announce('ПОДДЕЛКА', 'Внутри никто не живёт. Но кто-то есть', 'warn');
       const [x, z] = atHouse(i, -0.4), inside: V3 = [x, Y, z];
-      const w = s.wave([{ kind: 'slop:cat', at: inside, n: 2, how: 'door' }, { kind: 'chatbot', at: LAIRS, n: 1 }, { kind: 'bug', at: inside, n: 2, how: 'door' }], { every: 0.8 });
+      // Коты выскакивают вплотную, это и есть шутка, но дверь честно предупреждает: секунду трясётся и мяукает.
+      const w = s.wave([{ kind: 'slop:cat', at: inside, n: 2, how: 'door', close: true }, { kind: 'chatbot', at: LAIRS, n: 1 }, { kind: 'bug', at: inside, n: 2, how: 'door', close: true }], { every: 0.8 });
+      s.cue('scratch', { n: i, p: [x, Y + 1, z] });
+      s.go((function* () { yield* s.wait(SCRATCH); s.set(`door${i}`, true); })());
       yield* w.cleared();
       s.mood('explore');
       for (let n = 0; n < HOUSES.length; n++) if (!out.has(n)) s.arm(`knock${n}`, true);

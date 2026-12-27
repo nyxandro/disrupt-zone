@@ -2,6 +2,7 @@
 import type { SoundId } from '../contracts';
 import type { Recipe } from './render';
 import { BODY_SOUNDS } from './sounds-body';
+import { CRUMB_SOUNDS } from './sounds-crumbs';
 import { HORSE_SOUNDS } from './sounds-horse';
 import { STORY_SOUNDS } from './sounds-story';
 import { UI_SOUNDS } from './sounds-ui';
@@ -20,6 +21,6 @@ export interface SoundDef extends Recipe {
   gap?: number;
 }
 
-export const SOUNDS: Record<SoundId, SoundDef> = { ...WEAPON_SOUNDS, ...HORSE_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS, ...STORY_SOUNDS };
-/** Нужные всем и всегда; звуки прохождения готовятся отдельно. */
-export const ARENA_SOUND_IDS = Object.keys({ ...WEAPON_SOUNDS, ...HORSE_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS }) as SoundId[];
+export const SOUNDS: Record<SoundId, SoundDef> = { ...WEAPON_SOUNDS, ...HORSE_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS, ...CRUMB_SOUNDS, ...STORY_SOUNDS };
+/** Нужные всем и всегда; звуки прохождения готовятся отдельно, кроме ящика с токенами и битой мебели: они есть и на аренах. */
+export const ARENA_SOUND_IDS = [...Object.keys({ ...WEAPON_SOUNDS, ...HORSE_SOUNDS, ...BODY_SOUNDS, ...UI_SOUNDS, ...CRUMB_SOUNDS }), 'ammo', 'propHit', 'propBreak', 'sparks'] as SoundId[];

@@ -2,6 +2,7 @@
  * Капча на пол-экрана. Мышь захвачена игрой, поэтому квадраты «выделяет» нарисованный курсор,
  * а кнопка «Подтвердить» неизменно врёт. Клики игрока только злят её.
  */
+import { CAPTCHA_FADE, TICK_RATE } from '../../../shared/config';
 import { drawPicture, type Picture } from './pictures';
 
 interface Task { what: string; sub: string; pics: readonly Picture[] }
@@ -22,8 +23,17 @@ const TASKS: readonly Task[] = [
 const LIES = ['Неверно. Вы точно робот.', 'Нет. Робот справился бы лучше.', 'Почти. Но нет. Но почти. Но нет.', 'Неверно. Ваш IQ отправлен в эйчар.', 'Ошибка. Попробуйте быть человеком.'];
 const TEASE = ['Не помогает.', 'Кликай, кликай.', 'Мышь тут ни при чём.', 'Так даже хуже.', 'Клик засчитан как признание.', 'Ой, а он нервничает.'];
 
+/** Сколько окно закрывает в полную силу; силуэты за ним чуть просвечивают. */
+const FULL = 0.94;
+/** Последние столько секунд окно тает; чем меньше осталось, тем медленнее. */
+const FADE = CAPTCHA_FADE / TICK_RATE, FADE_POW = 1.7;
+/** За сколько окно набирает полную силу, с. */
+const RISE = 0.12;
+/** Насколько окно закрывает картинку за left секунд до конца. По этой же кривой прозревают боты. */
+const cover = (left: number) => FULL * Math.min(1, left / FADE) ** FADE_POW;
+
 const CSS = `
-.dzc{position:absolute;left:50%;top:50%;width:min(50vw,72vh);transform:translate(-50%,-50%);background:#fff;border-radius:1.1vmin;box-shadow:0 0 0 .5vmin #1b1a2b,0 2.4vmin 6vmin rgba(10,8,30,.55);font-family:Arial,"Roboto",sans-serif;color:#1b1a2b;overflow:hidden;display:none;will-change:transform}
+.dzc{position:absolute;left:50%;top:50%;width:min(50vw,72vh);transform:translate(-50%,-50%);background:#fff;border-radius:1.1vmin;box-shadow:0 0 0 .5vmin #1b1a2b,0 2.4vmin 6vmin rgba(10,8,30,.55);font-family:Arial,"Roboto",sans-serif;color:#1b1a2b;overflow:hidden;display:none;will-change:transform,opacity}
 .dzc-h{background:#2f6fed;color:#fff;padding:1.7vmin 2.2vmin 1.6vmin;line-height:1.16}
 .dzc-h small{display:block;font-size:2vmin;opacity:.95}.dzc-h b{display:block;font-size:4.1vmin;font-weight:900;letter-spacing:-.02em;margin:.2vmin 0 .5vmin}.dzc-h i{display:block;font-style:normal;font-size:1.75vmin;opacity:.85}
 .dzc-g{display:grid;grid-template-columns:repeat(3,1fr);gap:.6vmin;padding:.9vmin}
@@ -51,7 +61,9 @@ export class Captcha {
   private wait = 0;
   private order: number[] = [];
   private bag: number[] = [];
-  private leaving = false;
+  /** Насколько окно видно сейчас. */
+  private shown = 0;
+  private melting = false;
   private readonly onClick = () => this.tease();
 
   constructor() {
@@ -74,14 +86,16 @@ export class Captcha {
   get active(): boolean { return this.left > 0; }
 
   open(seconds: number): void {
-    const fresh = this.left <= 0;
+    const fresh = this.left <= 0, again = this.melting;
     this.left = Math.max(this.left, seconds);
-    this.leaving = false;
-    if (!fresh) return;
-    this.root.style.display = 'block'; this.round = 0;
+    if (!fresh && !again) return;
+    this.melting = false; this.round = 0;
     this.root.getAnimations().forEach((a) => a.cancel());
-    this.root.animate([{ transform: 'translate(-50%,-50%) scale(.3) rotate(-7deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(1.5deg)', opacity: 1, offset: 0.65 }, { transform: 'translate(-50%,-50%)' }], { duration: 300, easing: 'ease-out' });
-    addEventListener('mousedown', this.onClick);
+    // Прозрачность ведёт только update(): тронь её и анимация, они бы спорили.
+    this.root.animate(fresh
+      ? [{ transform: 'translate(-50%,-50%) scale(.3) rotate(-7deg)' }, { transform: 'translate(-50%,-50%) scale(1.06) rotate(1.5deg)', offset: 0.65 }, { transform: 'translate(-50%,-50%)' }]
+      : [{ transform: 'translate(-50%,-50%) scale(1.08) rotate(1.5deg)' }, { transform: 'translate(-50%,-50%)' }], { duration: fresh ? 300 : 200, easing: 'ease-out' });
+    if (fresh) { this.shown = 0; this.root.style.opacity = '0'; this.root.style.display = 'block'; addEventListener('mousedown', this.onClick); }
     this.deal();
   }
 
@@ -108,7 +122,7 @@ export class Captcha {
   }
 
   private tease(): void {
-    if (this.left <= 0.5) return;
+    if (this.melting) return;
     this.say(TEASE[(Math.random() * TEASE.length) | 0], 'bad'); this.shake(0.9);
     const on = this.tiles.filter((t) => t.box.classList.contains('on'));
     if (on.length) on[(Math.random() * on.length) | 0].box.classList.remove('on');
@@ -118,11 +132,10 @@ export class Captcha {
     if (this.left <= 0) return;
     this.left -= dt;
     if (this.left <= 0) { this.close(); return; }
-    if (this.left < 0.42) {
-      if (!this.leaving) {
-        this.leaving = true; this.say('Ладно, идите. Робот.', 'ok');
-        this.root.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: 'translate(-50%,-56%) rotate(-2deg)', opacity: 1, offset: 0.35 }, { transform: 'translate(-50%,60%) rotate(14deg)', opacity: 0 }], { duration: 420, easing: 'ease-in', fill: 'forwards' });
-      }
+    const want = cover(this.left);
+    this.shown = Math.min(want, this.shown + dt / RISE); this.root.style.opacity = this.shown.toFixed(3);
+    if (this.left < FADE) {
+      if (!this.melting) { this.melting = true; this.say('Ладно, идите. Робот.', 'ok'); }
       return;
     }
     this.wait -= dt;
@@ -145,7 +158,7 @@ export class Captcha {
   }
 
   private close(): void {
-    this.left = 0; this.root.style.display = 'none';
+    this.left = 0; this.melting = false; this.root.style.display = 'none';
     this.root.getAnimations().forEach((a) => a.cancel());
     removeEventListener('mousedown', this.onClick);
   }

@@ -5,7 +5,7 @@ import type { FxEvent, V3 } from '../../shared/protocol';
 import { deathTip, streakText } from '../../shared/phrases';
 import { eyeHeight } from '../../shared/sim/step';
 import { CAUSE, W, weaponName } from '../../shared/weapons';
-import type { SoundId } from '../contracts';
+import type { SoundId, UI } from '../contracts';
 import { fxCause, handleStory } from '../story/events';
 import { isMobShot, landSound, launchSound } from '../story/mob-sounds';
 import { shatterProp } from '../world/shatter';
@@ -13,6 +13,8 @@ import { voicePitch, type Arena } from './arena';
 
 const from = new THREE.Vector3(), dir = new THREE.Vector3(), to = new THREE.Vector3();
 const shotSound = (w: number) => `shot${w}` as SoundId;
+/** С какой серии о чужих убийствах пишут в чат. */
+const NEWS_STREAK = 7;
 
 /** Разбор серверных событий: звук, эффект, надпись. Свои действия уже сыграны на месте, их пропускаем. */
 export function handleFx(a: Arena, e: FxEvent): void {
@@ -95,9 +97,9 @@ export function handleFx(a: Arena, e: FxEvent): void {
     }
     case 'prop':
       // Стадию в мире меняет сам разлёт; следом она придёт и из состояния комнаты, уже без эффектов (Arena.setProp).
-      shatterProp({ worldView, fx, physics, audio, world: a.parts.world, scene: a.parts.renderer.scene }, e);
+      shatterProp({ worldView, fx, physics, audio, world: a.parts.world }, e);
       return;
-    case 'glassReset': a.parts.world.broken.clear(); worldView.resetGlass(a.parts.world.broken); return;
+    case 'glassReset': a.parts.world.broken.clear(); worldView.resetGlass(a.parts.world.broken); fx.mend(); return;
     case 'hurt': {
       const at = a.where(e.id);
       const pitch = voicePitch(a.session.state.players.get(e.id)?.hero);
@@ -112,7 +114,8 @@ export function handleFx(a: Arena, e: FxEvent): void {
       if (e.id === me) {
         const src = a.where(e.by);
         const angle = src && e.by !== me ? Math.atan2(src[0] - a.eye.x, -(src[2] - a.eye.z)) + a.parts.input.yaw : 0;
-        if (e.w !== CAUSE.PEE) { screen.hurt(angle, e.dmg); a.parts.vm.play({ k: 'hurt' }); }
+        if (e.w === W.COOLER) screen.douse(angle);
+        else if (e.w !== CAUSE.PEE) { screen.hurt(angle, e.dmg); a.parts.vm.play({ k: 'hurt' }); }
         // Крик и толчок камеры от каждой капли слились бы в вой и тряску.
         if (!stream && e.dmg > 4) { audio.play('hurt', { vol: 0.7, pitch }); a.punch(Math.min(1, e.dmg / 50)); }
         return;
@@ -139,8 +142,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
       if (at) fx.burst('soaked', from.set(at[0], at[1] + 1.2, at[2]));
       if (e.id === me) { screen.splash('pee', 1); a.parts.vm.play({ k: 'soaked' }); audio.play('soaked'); }
       else { a.avatars.get(e.id)?.view.play({ k: 'soaked' }); if (at) audio.play('soaked', { at }); }
-      const who = a.name(e.by), whom = a.name(e.id);
-      ui.kill({ killer: who, killerTeam: a.team(e.by), victim: whom, victimTeam: a.team(e.id), weapon: CAUSE.PEE, head: false, mine: e.by === me || e.id === me, line: `${who} обоссал ${whom}` });
+      prank(a, e.by, e.id, 'soak');
       return;
     }
     case 'washed': if (e.id === me) ui.announce('Отмылся', 'Снова похож на сотрудника', 'info'); return;
@@ -151,15 +153,15 @@ export function handleFx(a: Arena, e: FxEvent): void {
     case 'blind': if (e.id === me) screen.captcha(e.seconds); return;
     case 'slip': audio.play('slip', { at: e.id === me ? undefined : a.where(e.id), vol: 0.6 }); return;
     case 'desecrate': {
-      const pee = e.how === 'pee', who = a.name(e.by), whom = a.name(e.id);
-      ui.kill({ killer: who, killerTeam: a.team(e.by), victim: whom, victimTeam: a.team(e.id), weapon: CAUSE.PEE, head: false, mine: e.by === me || e.id === me, line: pee ? `${who} обоссал труп. ${whom} уже всё равно.` : `${who} пляшет на трупе. ${whom} это запомнит.` });
-      if (e.id === me) { ui.announce(pee ? 'ТВОЙ ТРУП ОБОССАЛИ' : 'ОСМЕЯН ПОСМЕРТНО', `${who} передаёт привет`, 'warn'); audio.play('sad', { vol: 0.6 }); }
+      const pee = e.how === 'pee';
+      prank(a, e.by, e.id, pee ? 'corpse' : 'dance');
+      if (e.id === me) { ui.announce(pee ? 'ТВОЙ ТРУП ОБОССАЛИ' : 'ОСМЕЯН ПОСМЕРТНО', `${a.name(e.by)} передаёт привет`, 'warn'); audio.play('sad', { vol: 0.6 }); }
       return;
     }
     case 'jump': if (e.id !== me) { a.avatars.get(e.id)?.view.play({ k: 'jump' }); audio.play('jump', { at: a.where(e.id), vol: 0.35 }); } return;
     case 'land': if (e.id !== me) { a.avatars.get(e.id)?.view.play({ k: 'land', speed: e.speed }); audio.play('land', { at: a.where(e.id), vol: 0.5 }); } return;
     case 'reload': if (e.id !== me && e.w !== W.DARIOLET) audio.play('reloadStart', { at: a.where(e.id), vol: 0.5 }); return;
-    case 'taunt': a.speak(e.id, e.line); a.tauntSound(e.id, e.taunt); return;
+    case 'taunt': a.words.taunt(e.id, e.line); a.tauntSound(e.id, e.taunt); return;
     case 'pickup': {
       const p = a.session.state.pickups[e.i];
       if (p) fx.burst('pickup', from.set(p.x, p.y + 0.6, p.z));
@@ -173,12 +175,18 @@ export function handleFx(a: Arena, e: FxEvent): void {
   }
 }
 
+/** Кто кого унизил. В список попадает, только когда это касается тебя: чужие шалости вытеснили бы из него убийства. */
+function prank(a: Arena, by: string, id: string, what: Parameters<UI['prank']>[0]['what']) {
+  const me = a.session.id;
+  if (by === me || id === me) a.parts.ui.prank({ by: a.name(by), byTeam: a.team(by), victim: a.name(id), victimTeam: a.team(id), what });
+}
+
 function kill(a: Arena, e: Extract<FxEvent, { k: 'kill' }>) {
   const { fx, audio, physics, ui, screen } = a.parts;
   const me = a.session.id;
   const victim = a.session.state.players.get(e.id), killer = a.session.state.players.get(e.by);
   if (!victim) return;
-  // Убил моб или сама корпорация (не дождался помощи): имени игрока у убийцы нет, а реплика — от рассказчика, вслух её никто не говорит.
+  // Убил моб или сама корпорация (не дождался помощи): имени игрока у убийцы нет, а реплика — от рассказчика, над головой её никто не говорит.
   const foe = killer?.name ?? (!a.story ? '' : e.by ? a.name(e.by) : e.w === CAUSE.MOB ? weaponName(e.w) : ''), foeTeam = killer?.team ?? (a.story ? 1 : 2);
   const av = a.avatars.get(e.id);
   if (av) av.impulse = e.impulse;
@@ -189,15 +197,15 @@ function kill(a: Arena, e: Extract<FxEvent, { k: 'kill' }>) {
   audio.play('death', { at: e.id === me ? undefined : at, pitch: voicePitch(victim.hero) });
   ui.kill({
     killer: foe, killerTeam: foeTeam, victim: victim.name, victimTeam: victim.team,
-    weapon: e.w, head: e.head, mine: e.by === me || e.id === me, line: e.line,
+    weapon: e.w, head: e.head, mine: e.by === me || e.id === me,
   });
-  if (e.line && (killer || !a.story)) a.speak(killer?.id ?? e.id, e.line);
+  if (killer || !a.story) a.words.brag(killer?.id ?? e.id, e.line);
   if (killer) a.avatars.get(killer.id)?.view.play({ k: 'kill' });
   if (e.by === me) { screen.hitmarker(e.head, true); audio.play('killConfirm'); }
   const streak = streakText(e.streak);
-  // Своя серия — во весь экран; чужие только строкой в чат и только впечатляющие, иначе они закрывают прицел.
+  // Своя серия — во весь экран; чужие только строкой в чат и только выдающиеся, иначе они заняли бы половину чата.
   if (streak && e.by === me) { ui.announce(streak.text, streak.sub, 'streak'); audio.play('streak'); }
-  else if (streak && killer && e.streak >= 4) ui.chat({ id: '', name: '', team: 2, system: true, text: `${killer.name}: ${streak.text}. ${streak.sub}` });
+  else if (streak && killer && e.streak >= NEWS_STREAK) ui.chat({ id: '', name: '', team: 2, system: true, text: `${killer.name}: ${streak.text}. ${streak.sub}` });
   if (e.id === me) {
     a.onSelfDeath(e.by);
     ui.death({ killer: foe, hero: (killer?.hero ?? victim.hero) as HeroId, weapon: e.w, line: e.line || deathTip(e.w) });

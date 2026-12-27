@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { CreatePhysics, Physics } from '../contracts';
 import type { V3 } from '../../shared/protocol';
 import { Chunks } from './chunks';
-import { Debris } from './debris';
+import { Debris, type Sprinkle } from './debris';
 import { DEBRIS_BIT, STATIC_BIT, groups, MAX_DOLLS } from './groups';
 import { Ragdoll } from './ragdoll';
 import type { AnyDebris } from './shapes';
@@ -16,7 +16,9 @@ const TILE = 12;
 export interface WreckPhysics extends Physics {
   readonly chunks: Chunks;
   /** Мелкая крошка из всего объёма size (полуразмеры) вокруг точки p. */
-  crumbs(kind: AnyDebris, p: V3, velocity: V3, count: number, size: V3): void;
+  crumbs(kind: AnyDebris, p: V3, velocity: V3, count: number, size: V3, o?: Sprinkle): void;
+  /** От побитого предмета осталось вот это (точки оболочек в мире): обломки ложатся на остаток, а не на прежний невидимый прямоугольник. null — снова целый. */
+  rest(prop: number, hulls: readonly Float32Array[] | null): void;
 }
 
 let ready: Promise<void> | null = null;
@@ -27,6 +29,8 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   await ready;
   const sim = new RAPIER.World({ x: 0, y: -15, z: 0 });
   sim.timestep = STEP;
+  // Валяющейся мелочи хватает двух уточнений за шаг; куклам с их суставами свои добавлены в ragdoll.ts, вместе по-прежнему шесть.
+  sim.numSolverIterations = 2;
 
   let world = first;
   /** Стоящие на месте блоки, по одному телу на квадрат: тысяча отдельных удорожала каждый шаг. Стёкла — отдельно, они бьются чаще. */
@@ -35,6 +39,10 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   /** Какие блоки сейчас есть в физике: разбитая мебель и открытые ворота выпадают из неё, вернувшиеся — возвращаются. */
   let there = new Uint8Array(0);
   const movers: RAPIER.RigidBody[] = [];
+  /** Остатки побитых предметов вместо их блоков. */
+  const rests = new Map<number, RAPIER.Collider>();
+  const here = (i: number) => world.solid(i) && (rests.size === 0 || !rests.has(world.propOf[i]));
+  const forget = (prop: number) => { const c = rests.get(prop); if (c) { sim.removeCollider(c, true); rests.delete(prop); } };
 
   const size = (i: number) => { const o = i * 6, b = world.b; return { x: (b[o + 3] - b[o]) / 2, y: (b[o + 4] - b[o + 1]) / 2, z: (b[o + 5] - b[o + 2]) / 2 }; };
   const middle = (i: number) => { const o = i * 6, b = world.b; return { x: (b[o] + b[o + 3]) / 2, y: (b[o + 1] + b[o + 4]) / 2, z: (b[o + 2] + b[o + 5]) / 2 }; };
@@ -54,7 +62,7 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     for (let i = 0, n = moversAt(); i < n; i++) {
       // Невидимые барьеры держат только живых: кукла об воздух биться не должна.
       if (world.clip[i]) continue;
-      there[i] = world.solid(i) ? 1 : 0;
+      there[i] = here(i) ? 1 : 0;
       if (world.glassOf[i] >= 0) { if (there[i]) glass.set(i, pane(i)); continue; }
       const key = tileOf(i), t = tiles.get(key);
       if (t) t.boxes.push(i); else tiles.set(key, { boxes: [i], body: null });
@@ -70,6 +78,7 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     for (const t of tiles.values()) if (t.body) sim.removeCollider(t.body, false);
     for (const c of glass.values()) sim.removeCollider(c, false);
     for (const b of movers) sim.removeRigidBody(b);
+    for (const k of [...rests.keys()]) forget(k);
     tiles.clear(); glass.clear(); movers.length = 0;
   };
   raise();
@@ -78,8 +87,9 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   const dirty = new Set<number>();
   const sync = () => {
     dirty.clear();
+    for (const k of [...rests.keys()]) if (world.wrecked.has(k)) forget(k);
     for (let i = 0, n = moversAt(); i < n; i++) {
-      if (world.clip[i] || world.solid(i) === (there[i] === 1)) continue;
+      if (world.clip[i] || here(i) === (there[i] === 1)) continue;
       there[i] ^= 1;
       if (world.glassOf[i] < 0) { dirty.add(tileOf(i)); continue; }
       if (there[i]) glass.set(i, pane(i)); else { sim.removeCollider(glass.get(i)!, true); glass.delete(i); }
@@ -105,7 +115,21 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
 
   const physics: WreckPhysics = {
     chunks,
-    crumbs: (kind, p, v, count, size) => debris.spawn(kind, p, v, count, size),
+    rest(prop, hulls) {
+      forget(prop);
+      if (!hulls?.length) return;
+      const zero = { x: 0, y: 0, z: 0 }, turn = { ...zero, w: 1 }, shapes: RAPIER.Shape[] = [], at: RAPIER.Vector3[] = [];
+      for (const h of hulls) {
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < h.length; i++) { lo[i % 3] = Math.min(lo[i % 3], h[i]); hi[i % 3] = Math.max(hi[i % 3], h[i]); }
+        // Плоская щепка оболочки не даёт: ей хватает коробки по габариту.
+        const thin = Math.min(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < 0.03;
+        shapes.push(thin ? new RAPIER.Cuboid(Math.max(0.01, (hi[0] - lo[0]) / 2), Math.max(0.01, (hi[1] - lo[1]) / 2), Math.max(0.01, (hi[2] - lo[2]) / 2)) : new RAPIER.ConvexPolyhedron(h, null));
+        at.push(thin ? { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2 } : zero);
+      }
+      rests.set(prop, sim.createCollider(dress(RAPIER.ColliderDesc.compound(shapes, at, shapes.map(() => turn)))));
+    },
+    crumbs: (kind, p, v, count, size, o) => debris.spawn(kind, p, v, count, size, o),
     setWorld(w) {
       physics.clear();
       raze();
@@ -147,7 +171,7 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
       for (const d of dolls.values()) d.push(p[0], p[1], p[2], radius, power);
       debris.push(p[0], p[1], p[2], radius, power); chunks.push(p[0], p[1], p[2], radius, power);
     },
-    clear() { for (const id of [...dolls.keys()]) release(id); debris.clear(); chunks.clear(); acc = 0; },
+    clear() { for (const id of [...dolls.keys()]) release(id); debris.clear(); chunks.clear(); for (const k of [...rests.keys()]) forget(k); acc = 0; },
   };
   return physics;
 };

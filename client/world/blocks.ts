@@ -21,7 +21,8 @@ export type SidesOf = (m: SurfaceMat) => Sides[SurfaceMat];
 export function skinsOf(mat: SurfaceMat, own: Sides[SurfaceMat]): SkinId[] {
   return see(mat) ? [mat, 'trim', 'roof', 'darkCeiling', 'tileWall', ...(own?.top ? [own.top] : []), ...(own?.bottom ? [own.bottom] : [])] : [];
 }
-function skinFor(own: Sides[SurfaceMat], mat: SurfaceMat, axis: number, sign: number, y: number): SkinId {
+/** Каким покрытием рисуется грань блока. */
+export function skinFor(own: Sides[SurfaceMat], mat: SurfaceMat, axis: number, sign: number, y: number): SkinId {
   if (own) return (axis === 1 ? (sign > 0 ? own.top : own.bottom) : undefined) ?? mat;
   if (axis === 1) {
     if (sign > 0 && y > 3 && (mat === 'ceiling' || mat === 'wallDark')) return 'roof';

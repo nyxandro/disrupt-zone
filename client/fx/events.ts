@@ -5,10 +5,12 @@ import { W, WEAPONS } from '../../shared/weapons';
 import type { V3 } from '../../shared/protocol';
 import type { Fx } from '../contracts';
 import { particleAtlas, type Cell } from './atlas';
+import { matterAt } from './chips';
 import { mugBlast } from './coffee';
 import { D, R, WHITE, ground, hemi, many, rnd, type Ctx } from './ctx';
 import { mobBlast, mobTrail } from './mobshots';
 import { F, type Style } from './particles';
+import { chipOff } from './shots';
 import { C, S } from './styles';
 
 type AuraKind = Parameters<Fx['aura']>[0];
@@ -44,6 +46,8 @@ export function explosion(c: Ctx, kind: ProjectileKind, pt: V3, nn: V3): void {
       for (let i = many(c, 13); i > 0; i--) { hemi(nx, ny, nz, 0.8, 1.2); p.delay(p.emit(S.smoke, x + D.x, y + D.y, z + D.z, D.x * 1.6, D.y + rnd(0.6, 1.6), D.z * 1.6, 1.7, 0.85), rnd(0.12, 0.45)); }
       // Снаряд останавливается чуть раньше стены: ожог кладём на саму поверхность, иначе он сожмётся до пятнышка.
       const near = c.world.ray(x + nx * 0.02, y + ny * 0.02, z + nz * 0.02, -nx, -ny, -nz, 0.4), gap = near ? near.t - 0.02 : 0;
+      // Взрыв сразу выламывает большой скол, ожог ложится поверх.
+      crush(c, pt[0] - nx * gap, pt[1] - ny * gap, pt[2] - nz * gap, nx, ny, nz, 170, 5, 0.85);
       c.decals.add('pixelBurn', pt[0] - nx * gap, pt[1] - ny * gap, pt[2] - nz * gap, nx, ny, nz, BLAST * 0.62, 26, WHITE);
       c.lights.flash(x + nx, y + ny + 0.4, z + nz, PINK, 90, 0.55, 16);
       break;
@@ -60,8 +64,14 @@ export function explosion(c: Ctx, kind: ProjectileKind, pt: V3, nn: V3): void {
       c.lights.flash(x, y + 0.5, z, BLUE, 80, 0.5, 15);
       break;
     }
-    default: mobBlast(c, kind, x, y, z);
+    default: mobBlast(c, kind, x, y, z); if (kind === 'bomb' || kind === 'chunk') crush(c, pt[0], pt[1], pt[2], nx, ny, nz, 140, 4, 0.5);
   }
+}
+
+/** Взрыв у стены: сколько урона ей достаётся и какой не меньше радиус скола. */
+export function crush(c: Ctx, x: number, y: number, z: number, nx: number, ny: number, nz: number, dmg: number, power: number, least: number): void {
+  const wall = c.world.ray(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, -nx, -ny, -nz, 0.3);
+  if (wall && Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)) > 0.9) chipOff(c, matterAt(c.world, wall.box, x, y, z, nx, ny, nz), x, y, z, nx, ny, nz, dmg, power, least);
 }
 
 export function trail(c: Ctx, kind: ProjectileKind, v: THREE.Vector3, dt: number): void {

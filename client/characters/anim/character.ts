@@ -70,7 +70,7 @@ export class Character implements CharacterView {
         this.holder.shot(w); this.actions.shot(w); this.idle.wake();
         if (WEAPONS[w].mag > 0) this.ammo[w] = (this.ammo[w] > 0 ? this.ammo[w] : WEAPONS[w].mag) - 1;
         return;
-      case 'swing': this.actions.swing(e.heavy); this.idle.wake(); return;
+      case 'swing': this.actions.swing(e.heavy, w !== undefined && !WEAPONS[w].melee); this.idle.wake(); return;
       case 'throw': this.actions.throwIt(); this.idle.wake(); return;
       case 'hurt': this.react.hurt(e.dir, e.head, e.strong, this.f?.yaw ?? 0, this.loco); this.idle.wake(); return;
       case 'jump': this.loco.jump(); return;
@@ -78,10 +78,12 @@ export class Character implements CharacterView {
       case 'soaked': this.react.soaked(); this.idle.wake(); return;
       case 'spawn': if (this.wasAlive) this.react.spawn(); else this.born = true; return;
       case 'kill': this.react.kill(); return;
-      case 'talk': this.face.talk(e.seconds); return;
+      case 'talk': this.face.mouth.say(e.seconds); return;
       default: throw new Error(`ANIM_EVENT_UNKNOWN: неизвестное событие героя «${(e as { k: string }).k}»`);
     }
   }
+
+  voice(level: number): void { this.face.mouth.hear(level); }
 
   update(dt: number, t: number, f: CharacterFrame): void {
     const { c, rig, sk, loco, holder } = this, { p } = c;
@@ -98,7 +100,7 @@ export class Character implements CharacterView {
 
     const { taunts, idle, actions, pee, react } = this;
     taunts.step(c); pee.step(c); actions.step(c); react.step(c); idle.step(c, taunts.weight + pee.weight + actions.busy + holder.aim);
-    holder.step(c, taunts.weight > 0.02 && f.taunt > 0 || pee.weight > 0.02 && f.peeing || idle.stow, actions.busy);
+    holder.step(c, taunts.weight > 0.02 && f.taunt > 0 || pee.weight > 0.02 && f.peeing || idle.stow, actions.busy, actions.striking);
 
     // Стойка: плавно переезжает к стойке под нынешнее оружие; покой переставляет ноги.
     const want = HOLDS[f.weapon].stance, st = this.stance, free = holder.stow, k = 1 - Math.exp(-9 * dt);

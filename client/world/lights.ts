@@ -12,11 +12,13 @@ const PROFILE: Record<Quality, { map: number; every: number; points: number }> =
   medium: { map: 3072, every: 2, points: 3 },
   high: { map: 4096, every: 1, points: 5 },
 };
+/** Облегчённый режим: тени перерисовываются реже. */
+const LIGHT_EVERY = 4;
 const POOL = 5;
 /** Доля силы лампы, которая достаётся живому источнику: остальное уже запечено в стены. */
 const LIVE = 0.55;
 
-export interface Lights { group: THREE.Group; update(dt: number, camera: THREE.Camera): void; setQuality(q: Quality): void; refreshShadow(): void; dispose(): void }
+export interface Lights { group: THREE.Group; update(dt: number, camera: THREE.Camera): void; setQuality(q: Quality): void; setLight(on: boolean): void; refreshShadow(): void; dispose(): void }
 
 export function createLights(map: MapDef, look: MapLook, quality: Quality): Lights {
   const group = new THREE.Group();
@@ -34,10 +36,10 @@ export function createLights(map: MapDef, look: MapLook, quality: Quality): Ligh
   });
   const cam = new THREE.Vector3();
   const worth = (i: number) => (slots[i].at >= 0 ? all[slots[i].at].score : 0);
-  let prof = PROFILE[quality], frame = 0;
+  let prof = PROFILE[quality], every = prof.every, frame = 0;
 
   const setQuality = (q: Quality) => {
-    prof = PROFILE[q];
+    prof = PROFILE[q]; every = prof.every;
     for (const [i, s] of slots.entries()) s.light.visible = i < prof.points;
     if (sun.shadow.mapSize.x !== prof.map) { sun.shadow.mapSize.set(prof.map, prof.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     sun.shadow.needsUpdate = true;
@@ -46,10 +48,11 @@ export function createLights(map: MapDef, look: MapLook, quality: Quality): Ligh
 
   return {
     group, setQuality,
+    setLight(on) { every = on && prof.every > 0 ? LIGHT_EVERY : prof.every; },
     refreshShadow() { sun.shadow.needsUpdate = true; },
     update(dt, camera) {
       frame++;
-      if (prof.every > 0 && frame % prof.every === 0) sun.shadow.needsUpdate = true;
+      if (every > 0 && frame % every === 0) sun.shadow.needsUpdate = true;
       const live = Math.min(prof.points, slots.length);
       if (!live) return;
       camera.getWorldPosition(cam);

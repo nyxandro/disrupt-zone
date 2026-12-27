@@ -105,7 +105,7 @@ export const GUN_GESTURES: readonly (readonly Gesture[])[] = [
   }, { // Печатает одним пальцем, как бухгалтер
     name: 'type', dur: 2.8, fade: 0.3,
     body(c, t, w) { const { p } = c, k = plateau(t, 0.4, 0.55, 2, 2.2), ent = hump(t, 2.05, 2.35); gunPose(c, 0.22, -0.27, -0.27, 0.05, 1.35, -1.45, w); p[C.gy] -= (0.006 * abs(sin(t * 24)) * k + 0.03 * ent) * w; p[C.look] -= 0.9 * w; p[C.dp] -= 0.42 * w; p[C.dw] += 0.12 * sin(t * 6) * k * w; p[C.cp] -= 0.12 * w; p[C.dp] += 0.3 * plateau(t, 2.3, 2.45, 2.6, 2.75) * w; },
-    hands(c, t, w) { const k = plateau(t, 0.4, 0.55, 2, 2.2), up = abs(sin(t * 12)) * k + 1.4 * (1 - k) * (1 - hump(t, 2.05, 2.35)); hand(c, LEFT, 'gun', -0.09 - 0.05 * up, 0.04 * sin(t * 7), -0.3 + 0.12 * sin(t * 4.3), w).aimElbow(-0.95, -0.1, 0.2, w).wrist(-0.2, 0.3, 0, 0, w); },
+    hands(c, t, w) { const k = plateau(t, 0.4, 0.55, 2, 2.2), up = abs(sin(t * 12)) * k + 1.4 * (1 - k) * (1 - hump(t, 2.05, 2.35)); hand(c, LEFT, 'gun', -0.09 - 0.05 * up, 0.04 * sin(t * 7), -0.22 + 0.12 * sin(t * 4.3), w).aimElbow(-0.95, -0.1, 0.2, w).wrist(-0.2, 0.3, 0, 0, w); },
   }],
   [{ // Лошадь нашёптывает на ухо. Он кивает
     name: 'whisper', dur: 3.2, fade: 0.35, face: 'smug',

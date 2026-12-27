@@ -21,12 +21,15 @@ export function handleStory(s: StoryLayer, e: StoryEvent): void {
   switch (e.k) {
     case 'mobHurt': mobHurt(s, e); return;
     case 'mobDie': mobDie(s, e); return;
-    case 'mobSpawn': mobs.spawned(e.id, e.how); return;
+    case 'entry': kit.entries.open(e); return;
+    case 'mobSpawn': kit.entries.release(e.id); mobs.spawned(e.id, e.how); return;
     case 'mobDo': {
       const l = mobs.act(e.id, e.what, e.p, e.line);
       if (!l) return;
       deedSound(audio, l, e.what);
       if (e.what === 'land') { fx.burst('land', v.set(l.f.x, l.f.y + 0.1, l.f.z)); a.shake([l.f.x, l.f.y, l.f.z], 0.25); }
+      // Крышка люка подбросила того, кто на ней стоял.
+      else if (e.what === 'toss' && e.p) { fx.burst('land', v.set(e.p[0], e.p[1] + 0.1, e.p[2])); a.shake(e.p, 0.5, 5); }
       else if (e.what === 'soaked') fx.burst('soaked', v.set(l.f.x, l.f.y + l.def.height * 0.6, l.f.z));
       return;
     }
@@ -48,7 +51,7 @@ export function handleStory(s: StoryLayer, e: StoryEvent): void {
       if (!p) return;
       audio.play('down', { at: e.id === me ? undefined : at });
       if (at) { fx.burst('land', v.set(at[0], at[1] + 0.1, at[2]), '#ff3b47'); physics.debris('paper', [at[0], at[1] + 1, at[2]], [0, 2.5, 0], 4); }
-      ui.kill({ killer: e.by ? by : '', killerTeam: 1, victim: p.name, victimTeam: p.team, weapon: CAUSE.MOB, head: false, mine: e.id === me, line: e.line });
+      ui.kill({ killer: e.by ? by : '', killerTeam: 1, victim: p.name, victimTeam: p.team, weapon: CAUSE.MOB, head: false, mine: e.id === me, note: e.id === me ? e.line : undefined });
       if (e.id === me) { a.punch(1); ui.announce('ТЕБЯ УЛОЖИЛИ', 'Ползи к своим и терпи: поднимут', 'warn'); }
       else ui.announce(`${p.name} на полу`, 'Подойди и держи E', 'warn');
       return;
@@ -115,5 +118,5 @@ function mobDie(s: StoryLayer, e: Extract<StoryEvent, { k: 'mobDie' }>): void {
     if (def.height > 2.3) a.shake(at, 0.7);
   }
   if (mine) { screen.hitmarker(false, true); audio.play('killConfirm', { vol: 0.6 }); }
-  if (def.boss || def.hp >= NOTABLE) ui.kill({ killer: e.by ? a.name(e.by) : '', killerTeam: 0, victim: def.name, victimTeam: 1, weapon: e.w, head: false, mine, line: e.line });
+  if (def.boss || def.hp >= NOTABLE) ui.kill({ killer: e.by ? a.name(e.by) : '', killerTeam: 0, victim: def.name, victimTeam: 1, weapon: e.w, head: false, mine });
 }

@@ -57,6 +57,7 @@ export class StoryStage implements Stage {
   constructor(private readonly h: StageHost, private readonly m: MobSystem, buddies: BuddyMind, script: LevelScript) {
     if (!script.sections.length) throw new Error(`LEVEL_NOT_READY: у уровня «${h.level.key}» нет ни одного отрезка`);
     this.sections = script.sections;
+    if (script.near !== undefined) m.exits.near = script.near;
     this.hands = new Hands(h, this.crew);
     this.supplies = new Supplies(h, this.crew);
     this.machines = new Machines(h, (p, dmg, push) => {
@@ -68,9 +69,9 @@ export class StoryStage implements Stage {
     this.rescue = new Rescue(h, this.crew, { machines: this.machines, point: (p) => this.point(p), letGo: (p) => this.hands.letGo(p), jetpacks: () => this.jets });
     this.guides = new Guide(h, this.hands, buddies, {
       few: () => this.waves.flatMap((w) => w.few()),
-      all: () => [...this.waves.flatMap((w) => w.alive()), ...(this.chief && this.chief.def.move !== 'script' && this.chief.def.move !== 'fly' ? [this.chief] : [])],
+      all: () => [...this.waves.flatMap((w) => w.seen()), ...(this.chief && this.chief.def.move !== 'script' && this.chief.def.move !== 'fly' ? [this.chief] : [])],
     });
-    this.strays = new Strays(h, this.hands, this.rescue, { hint: (text) => this.say('clip', text), calls: () => this.chief ? [] : this.awaited, base: () => this.sections[this.section].spawn[0] });
+    this.strays = new Strays(h, this.hands, this.rescue, { hint: (text) => this.say('clip', text), calls: () => this.chief ? [] : this.awaited, base: () => this.sections[this.section].spawn[0], bring: (x, at) => m.bring(x, at) });
     m.onLoot = (at, def) => this.supplies.drop(lootFor(h.squad, def.hp, h.rnd()), at);
     const { story } = h.state;
     story.level = h.level.key; story.hard = h.hard; story.sections = this.sections.length;
@@ -84,7 +85,7 @@ export class StoryStage implements Stage {
   get size() { return this.h.size; }
   get squad() { return this.h.squad; }
   get everyone(): readonly Player[] { return [...this.h.state.players.values()].filter((p) => p.alive); }
-  get mobs() { return this.m.list; }
+  get mobs() { return this.m.all; }
   rnd() { return this.h.rnd(); }
   private get story() { return this.h.state.story; }
 
@@ -272,7 +273,9 @@ export class StoryStage implements Stage {
 
   // ───────────── враги ─────────────
 
-  spawn(kind: string, at: V3, o: Parameters<Stage['spawn']>[2] = {}): MobRef { return this.m.spawn(kind, at, o); }
+  spawn(kind: string, at: V3 | readonly V3[], o: Parameters<Stage['spawn']>[2] = {}): MobRef { return this.m.spawn(kind, at, o); }
+  bring(m: MobBody, at: V3 | readonly V3[]) { this.m.bring(m, at); }
+  recall(m: MobBody) { this.m.recall(m); }
   wave(items: readonly WaveItem[], o: { max?: number; every?: number; exact?: boolean } = {}): Wave {
     const w = new WaveRun(this.h, this.m, items, o);
     this.waves.push(w);

@@ -75,7 +75,7 @@ export const firewall: Section = {
     s.goal('Донесите Z до порта', { hint: 'Огонь бежит волной: шагайте следом за ней. Прикройте носильщика', at: PORT, icon: 'item' });
     const watch: WaveItem[] = [{ kind: 'core:undo', at: FAR, n: 1 }, { kind: 'core:window', at: FAR, n: 2 }, { kind: 'intern', at: FAR, n: 2 }, { kind: 'core:cursor', at: FAR.map(([x, h, z]): V3 => [x, h + 4, z]), n: 1 }];
     // Одиночке с занятыми руками турель ни к чему.
-    if (s.size > 1) watch.unshift({ kind: 'turret', at: [[-37, y, -59], [-23, y, -59]], n: 1, how: 'door' });
+    if (s.size > 1) watch.unshift({ kind: 'turret', at: [[-37, y, -59], [-23, y, -59]], n: 1 });
     const guard = s.wave(watch, { every: 1.7 });
     yield* s.use('port');
     s.cue('ported', { p: PORT });

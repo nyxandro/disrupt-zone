@@ -1,11 +1,12 @@
 /** Удары, бросок и то, что бывает сразу после выстрела: передёрнуть затвор, остудить рельсу, поправить базуку. */
-import { gunPose, hand, type Ctx } from './ctx';
+import { WEAPONS } from '../../../shared/weapons';
+import { edgeInPalm, gunPose, hand, type Ctx } from './ctx';
 import { at, Clip, hump, plateau, seg, track, type Track } from './keys';
 import { addPose, C, CHANNELS, makePose } from './pose';
 import { LEFT } from './skeleton';
 
-/** Удар: клип корпуса, дорожка оружия в системе груди, разворот всего тела. Времена в секундах, контакт совпадает с тиком урона. */
-interface Swing { body: Clip; gun: Clip; end: number; spin?: Track }
+/** Удар: клип корпуса, дорожка оружия в системе груди; both — насколько левая ладонь держит дальнее ребро. Времена в секундах, контакт совпадает с тиком урона. */
+interface Swing { body: Clip; gun: Clip; end: number; both?: Track }
 const GUN = ['gx', 'gy', 'gz', 'gp', 'gw', 'gr'] as const;
 const T = 1 / 60;
 
@@ -20,8 +21,8 @@ const SLASH_LEFT: Swing = {
     [0.32, 0.62, 0.28, 0.25, -0.14, 0.1, -0.1, -0.06, -0.08, -0.2, 0, -0.2, -0.5, -0.3],
     [0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
   gun: new Clip(GUN, [
-    [0, 0.3, 0, -0.1, 1, -0.8, 0], [0.045, 0.4, 0.06, 0.02, 0.45, -1.8, -0.2], [KEY_HIT, 0.2, 0, -0.42, 0.12, -0.55, 0],
-    [0.2, -0.22, -0.06, -0.3, -0.12, 1.6, 0.15], [0.32, -0.2, -0.1, -0.26, -0.05, 1.7, 0.1], [0.5, 0.1, -0.14, -0.26, 0.9, 0.5, 0]]),
+    [0, 0.3, 0, -0.1, 1, -0.8, 0], [0.045, 0.4, 0.06, 0.02, 0.45, -1.8, -0.2], [KEY_HIT, 0.2, 0.17, -0.4, 0.16, -0.4, 0],
+    [0.2, -0.22, 0.08, -0.32, -0.1, 1.5, 0.15], [0.32, -0.2, -0.04, -0.26, -0.05, 1.7, 0.1], [0.5, 0.1, -0.14, -0.26, 0.9, 0.5, 0]]),
   end: 0.5,
 };
 const SLASH_RIGHT: Swing = {
@@ -33,41 +34,30 @@ const SLASH_RIGHT: Swing = {
     [0.32, -0.5, -0.28, -0.22, -0.05, -0.12, -0.08, -0.04, 0.08, -0.18, 0, 0, -0.1, -0.7],
     [0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
   gun: new Clip(GUN, [
-    [0, 0, -0.05, -0.26, 0.5, 1, 0], [0.045, -0.22, 0.04, -0.22, 0.35, 1.8, 0.3], [KEY_HIT, 0.12, 0.04, -0.44, 0.1, 0.05, 0],
-    [0.2, 0.46, 0.08, -0.16, 0.15, -1.6, -0.2], [0.32, 0.42, 0.04, -0.14, 0.3, -1.45, -0.1], [0.5, 0.28, -0.12, -0.2, 1.1, -0.1, 0]]),
+    [0, 0, -0.05, -0.26, 0.5, 1, 0], [0.045, -0.22, 0.04, -0.22, 0.35, 1.8, 0.3], [KEY_HIT, 0.12, 0.17, -0.42, 0.14, 0.05, 0],
+    [0.2, 0.46, 0.14, -0.16, 0.15, -1.6, -0.2], [0.32, 0.42, 0.04, -0.14, 0.3, -1.45, -0.1], [0.5, 0.28, -0.12, -0.2, 1.1, -0.1, 0]]),
   end: 0.5,
 };
-const CHOP: Swing = {
-  body: new Clip(['cp', 'sp', 'hp', 'cw', 'hy', 'hz', 'dp', 'sq', 'rz', 'ry', 'Lp', 'Lr', 'Le'], [
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0.05, 0.3, 0.16, 0.08, -0.35, 0.05, 0.06, 0.05, 0.07, 0, 0, 1, -0.4, 0.3],
-    [KEY_HIT, -0.32, -0.22, -0.1, 0.2, -0.08, -0.12, 0.2, 0, -0.22, 0.05, -0.2, -0.6, 0.2],
-    [0.18, -0.5, -0.32, -0.16, 0.3, -0.17, -0.14, 0.3, -0.09, -0.26, 0, -0.8, -0.6, 0.4],
-    [0.3, -0.4, -0.25, -0.1, 0.22, -0.12, -0.1, 0.2, 0.03, -0.2, 0, -0.5, -0.4, 0.3],
-    [0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
+/** Полотно лицом к врагу, поперёк груди: turn — куда смотрит дальний край (0 — влево, вверх растёт), lean — клавиши вверх (+) или вниз (−). */
+const flat = (t: number, x: number, y: number, z: number, turn: number, lean: number) => [t, x, y, z, turn, Math.PI / 2, lean - Math.PI];
+/** Двумя руками за оба ребра: занёс над головой и плашмя клавишами в лицо. Те же времена, что и из глаз. */
+const SLAM: Swing = {
+  body: new Clip(['cp', 'sp', 'hp', 'hy', 'hz', 'dp', 'sq', 'rz', 'ry', 'rp', 'lz'], [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0.1, -0.08, -0.05, 0, -0.07, 0.03, 0, -0.05, 0, 0, 0, 0],
+    [0.24, 0.2, 0.12, 0.04, 0.07, 0.04, 0.16, 0.08, -0.06, 0.08, -0.2, 0.02],
+    [KEY_HEAVY, -0.26, -0.2, -0.08, -0.1, -0.15, 0.12, -0.07, -0.24, 0, 0, 0.05],
+    [0.42, -0.42, -0.28, -0.14, -0.16, -0.18, 0.2, -0.03, -0.28, 0, 0, 0.06],
+    [0.6, -0.3, -0.2, -0.1, -0.1, -0.12, 0.1, 0.02, -0.18, 0, 0, 0.04],
+    [0.92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
   gun: new Clip(GUN, [
-    [0, 0.25, 0.1, -0.15, 1.3, 0, 0.6], [0.05, 0.2, 0.36, 0.04, 2.2, -0.1, 1.4], [KEY_HIT, 0.12, 0.2, -0.42, 0.65, -0.1, 1.57],
-    [0.18, 0.04, -0.32, -0.38, -0.75, 0.1, 1.57], [0.3, 0.06, -0.28, -0.36, -0.5, 0.1, 1.2], [0.5, 0.26, -0.14, -0.2, 1, 0.1, 0.1]]),
-  end: 0.5,
-};
-/** Разворот вокруг себя: клавиатура на вытянутой руке описывает полный круг и прилетает к моменту удара. */
-const WHIRL: Swing = {
-  body: new Clip(['cw', 'sw', 'cp', 'cr', 'hy', 'ly', 'lz', 'lp', 'ry', 'rz', 'rp', 'sq', 'Lp', 'Lr', 'Le', 'dw'], [
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    [0.1, -0.6, -0.35, -0.1, -0.1, -0.16, 0, 0, 0, 0, 0, 0, -0.07, 0.8, -0.3, 0.8, 0.5],
-    [0.21, -0.2, -0.1, -0.1, 0.22, 0.06, 0.16, 0.05, -0.7, 0.1, -0.05, -0.8, 0.07, 0, -1.35, 0.2, 0.4],
-    [KEY_HEAVY, 0.35, 0.2, -0.2, 0.18, -0.06, 0, -0.16, 0, 0.02, 0.18, -0.2, -0.05, -0.4, -1.2, 0.2, -0.1],
-    [0.42, 0.8, 0.4, -0.26, 0.1, -0.16, 0, -0.2, 0, 0, 0.22, -0.4, -0.04, -0.9, -0.7, 0.6, -0.3],
-    [0.62, 0.55, 0.28, -0.16, -0.08, -0.1, 0, -0.14, 0, 0, 0.14, -0.2, 0.02, -0.5, -0.4, 0.4, -0.15],
-    [0.92, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]),
-  gun: new Clip(GUN, [
-    [0, 0.3, 0, -0.1, 1, -0.6, 0], [0.1, 0.42, 0, 0.06, 0.3, -1.9, -0.1], [0.21, 0.5, 0, -0.1, 0.05, -1.2, 0], [KEY_HEAVY, 0.18, 0.02, -0.44, 0.15, -0.45, 0],
-    [0.42, -0.24, -0.06, -0.28, -0.15, 1.65, 0.2], [0.62, -0.2, -0.12, -0.26, 0, 1.6, 0.1], [0.92, 0.26, -0.16, -0.2, 1.1, 0.1, 0]]),
-  spin: track(0, 0, 0.1, -0.5, KEY_HEAVY, 6.1, 0.43, 6.62, 0.66, 6.2832),
+    flat(0, 0.24, -0.16, -0.3, 0.3, 0), flat(0.1, 0.2, -0.08, -0.38, 0, 0), flat(0.17, 0.2, 0.22, -0.42, 0, -0.2), flat(0.24, 0.2, 0.47, -0.3, 0, -0.8), flat(KEY_HEAVY, 0.2, 0.4, -0.32, 0, 0.35),
+    flat(0.42, 0.2, 0.28, -0.3, 0, 0.4), flat(0.6, 0.2, 0.08, -0.34, 0, 0.3), [0.92, 0.28, -0.17, -0.18, 1.2, 0.2, 0]]),
+  both: track(0, 0, 0.1, 1, 0.55, 1, 0.74, 0),
   end: 0.92,
 };
 
-const LIGHT = [SLASH_LEFT, SLASH_RIGHT, CHOP] as const;
+const LIGHT = [SLASH_LEFT, SLASH_RIGHT] as const;
 const THROW = new Clip(['cw', 'sw', 'hw', 'cp', 'cr', 'hz', 'dp', 'rp', 'lz', 'ly'], [
   [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   [0.055, 0.6, 0.3, 0.2, 0.2, 0.2, 0.05, 0, 0, 0, 0],
@@ -83,6 +73,8 @@ export class Actions {
   private cur: Swing | null = null;
   private time = 9; private fromW = 0;
   private combo = 0;
+  /** Клавиатура уже была в руке; сколько от удара осталось, когда её сменил ствол. */
+  private armed = false; private keep = 1;
   private throwT = 9;
   sinceShot = 9;
   private shotW = 0;
@@ -91,21 +83,27 @@ export class Actions {
   /** Насколько левая рука отнята от оружия. */
   release = 0;
 
-  reset(): void { this.cur = null; this.time = this.throwT = this.sinceShot = 9; this.busy = this.release = 0; this.combo = 0; }
+  reset(): void { this.cur = null; this.time = this.throwT = this.sinceShot = 9; this.busy = this.release = 0; this.combo = 0; this.armed = false; this.keep = 1; }
   shot(w: number): void { this.sinceShot = 0; this.shotW = w; }
   throwIt(): void { this.throwT = 0; }
-  swing(heavy: boolean): void {
+  /** quick — прямо из-под ствола: такой удар всегда справа налево. */
+  swing(heavy: boolean, quick: boolean): void {
     // Серия продолжается, если бить подряд; после паузы снова первый удар.
-    this.combo = this.time > 0.95 ? 0 : this.combo + 1;
+    this.combo = quick || this.time > 0.95 ? 0 : this.combo + 1;
     this.from.set(this.d); this.fromW = this.busy;
-    this.cur = heavy ? WHIRL : LIGHT[this.combo % LIGHT.length];
-    this.time = 0;
+    this.cur = heavy ? SLAM : LIGHT[this.combo % LIGHT.length];
+    this.time = 0; this.armed = false; this.keep = 1;
   }
+  /** Идёт удар: клавиатура обязана быть в руке целиком, доставать её некогда. */
+  get striking(): boolean { return this.cur !== null && this.keep === 1; }
   step(c: Ctx): void {
     this.time += c.dt; this.throwT += c.dt; this.sinceShot += c.dt;
     if (this.cur && this.time > this.cur.end) this.cur = null;
+    // После удара по V возвращается ствол: им не машем, корпус спокойно доводит движение
+    if (WEAPONS[c.f.weapon].melee) this.armed = true; else if (this.armed) this.keep = Math.max(0, this.keep - c.dt / 0.14);
+    if (this.keep === 0) this.cur = null;
     const { cur, time } = this;
-    this.busy = cur ? Math.max(this.fromW * (1 - seg(time, 0, 0.05)), seg(time, 0, 0.045)) * (1 - seg(time, cur.end - 0.2, cur.end)) : 0;
+    this.busy = this.striking && cur ? Math.max(this.fromW * (1 - seg(time, 0, 0.05)), seg(time, 0, 0.045)) * (1 - seg(time, cur.end - 0.2, cur.end)) : 0;
     this.release = plateau(this.throwT, 0, 0.05, 0.36, 0.55);
     if (c.f.weapon === 2 && this.shotW === 2 && !c.f.zoom) this.release = Math.max(this.release, plateau(this.sinceShot, 0.3, 0.42, 0.95, 1.15));
   }
@@ -119,11 +117,10 @@ export class Actions {
       gunPose(c, d[C.gx], d[C.gy], d[C.gz], d[C.gp], d[C.gw], d[C.gr], this.busy);
       // На бегу ноги бегут сами: выпад и подскок только сверху.
       const legs = 1 - c.loco.run * 0.85;
-      for (let i = 0; i < C.gx; i++) p[i] += d[i] * (i >= C.lx && i <= C.rk ? legs : 1);
-      p[C.sq] += d[C.sq];
+      for (let i = 0; i < C.gx; i++) p[i] += d[i] * (i >= C.lx && i <= C.rk ? legs : 1) * this.keep;
+      p[C.sq] += d[C.sq] * this.keep;
       // Удар догоняет взгляд по вертикали.
       const aim = c.f.pitch * 0.35 * this.busy; p[C.cp] += aim;
-      if (cur.spin) c.spin += at(cur.spin, time);
     }
     if (this.throwT < 0.6) { this.toss.fill(0); THROW.add(this.toss, this.throwT); addPose(p, this.toss, 1); }
     const s = this.sinceShot;
@@ -143,6 +140,7 @@ export class Actions {
   }
 
   hands(c: Ctx): void {
+    if (this.cur?.both && this.striking) edgeInPalm(c, at(this.cur.both, this.time));
     if (this.throwT < 0.55) {
       const t = this.throwT, w = this.release;
       hand(c, LEFT, 'chest', at(ARM_X, t), at(ARM_Y, t), at(ARM_Z, t), w).aimElbow(-0.9, -0.3 + 0.8 * hump(t, 0, 0.16), 0.2, w).wrist(0, -0.5 * hump(t, 0, 0.1) + 0.7 * hump(t, 0.09, 0.3), 0, 0, w);

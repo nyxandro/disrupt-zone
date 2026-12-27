@@ -3,6 +3,7 @@ import type { World } from '../../shared/sim/world';
 import { WEAPONS } from '../../shared/weapons';
 import { navFor, type Nav } from './nav';
 import type { BotContext } from './types';
+import { Veil } from './veil';
 
 /** Звук боя, который бот может услышать. */
 export interface Noise { x: number; y: number; z: number; team: number; by: string; tick: number; reach: number }
@@ -16,6 +17,7 @@ interface Track { shots: number; alive: boolean; taunt: number; seenTick: number
  */
 export class Director {
   readonly nav: Nav;
+  readonly veil: Veil;
   readonly players: Player[] = [];
   readonly noises: Noise[] = Array.from({ length: NOISES }, () => ({ x: 0, y: 0, z: 0, team: -1, by: '', tick: -1e9, reach: 0 }));
   /** Место последней стычки. */
@@ -30,7 +32,7 @@ export class Director {
   private readonly tracks = new Map<string, Track>();
 
   constructor(world: World) {
-    this.nav = navFor(world);
+    this.nav = navFor(world); this.veil = new Veil(world);
     this.visited = [new Float64Array(this.nav.spots.length).fill(-1e6), new Float64Array(this.nav.spots.length).fill(-1e6)];
   }
 

@@ -4,6 +4,7 @@
  */
 import type { FactoryMat } from '../../../shared/maps/types';
 import { canvasTexture } from '../../gfx/kit';
+import { cloth, metal, stone, tile } from './crumbs';
 import { blotches, fill, grain, rng, type G } from './paint';
 import type { ExtraSkin, Sides, Skin } from './types';
 
@@ -196,17 +197,17 @@ const cleanGlow = () => canvasTexture(32, 512, (g, w, h) => { fill(g, '#000', 0,
 const roof = () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#394256', 0, 0, w, h); blotches(g, w, h, 24, ['rgba(120,150,230,.10)', 'rgba(6,6,30,.2)'], 40, 130, 101); fill(g, 'rgba(5,6,30,.55)', 0, 0, w, 4); fill(g, 'rgba(5,6,30,.55)', 0, 0, 4, h); fill(g, 'rgba(110,130,190,.16)', 90, 130, 150, 110); grain(g, w, h, 22); });
 
 export const FACTORY_SKINS: Record<FactoryMat | Extract<ExtraSkin, 'factoryRoof' | 'steelTop'>, Skin> = {
-  epoxy: { u: 4, v: 4, rough: 0.22, map: epoxy },
-  epoxyLane: { u: 3, v: 3, rough: 0.38, map: lane },
-  grate: { u: 0.6, v: 0.6, rough: 0.45, metal: 0.35, map: grate },
-  corrugated: { u: 4, v: WALL, rough: 0.7, flat: true, map: () => corrugated({ base: '#949fa8', low: '#58667a', line: '#ff8a2e', lineSoft: 'rgba(255,214,160,.7)', rib: 0.24, rust: 0.62 }) },
-  corrugatedDark: { u: 4, v: WALL, rough: 0.7, flat: true, map: () => corrugated({ base: '#5f6c7c', low: '#4a5468', line: '#1fc4dc', lineSoft: 'rgba(170,240,250,.7)', rib: 0.26, rust: 0.7 }) },
-  hazard: { u: 1.6, v: 1.6, rough: 0.5, map: hazard },
-  steelBeam: { u: 1, v: 1, rough: 0.45, map: beam },
-  beltRubber: { u: 1.2, v: 1.2, rough: 0.72, map: rubber },
-  factoryCeil: { u: CEIL, v: CEIL, rough: 1, flat: true, map: ceiling, glowMap: ceilingGlow, glow: 2 },
-  cleanWhite: { u: 2.4, v: 2.4, rough: 0.16, map: clean, glowMap: cleanGlow, glow: 0.9 },
-  factoryRoof: { u: 3, v: 3, rough: 1, flat: true, map: roof },
-  steelTop: { u: 0.8, v: 0.8, rough: 0.5, metal: 0.3, map: checker },
+  epoxy: { crumb: stone(['#384557', '#8fa3b8', '#5adce2'], ['#9a96a0', '#65616b'], { rebar: true }), u: 4, v: 4, rough: 0.22, map: epoxy },
+  epoxyLane: { crumb: stone(['#ffa012', '#ffd06a', '#3e466c'], ['#9a96a0', '#65616b'], { rebar: true }), u: 3, v: 3, rough: 0.38, map: lane },
+  grate: { crumb: metal(['#8b9bb0', '#c6d4e6']), u: 0.6, v: 0.6, rough: 0.45, metal: 0.35, map: grate },
+  corrugated: { crumb: metal(['#949fa8', '#58667a', '#ff8a2e']), u: 4, v: WALL, rough: 0.7, flat: true, map: () => corrugated({ base: '#949fa8', low: '#58667a', line: '#ff8a2e', lineSoft: 'rgba(255,214,160,.7)', rib: 0.24, rust: 0.62 }) },
+  corrugatedDark: { crumb: metal(['#5f6c7c', '#4a5468', '#1fc4dc']), u: 4, v: WALL, rough: 0.7, flat: true, map: () => corrugated({ base: '#5f6c7c', low: '#4a5468', line: '#1fc4dc', lineSoft: 'rgba(170,240,250,.7)', rib: 0.26, rust: 0.7 }) },
+  hazard: { crumb: metal(['#ffae0e', '#2b2a38']), u: 1.6, v: 1.6, rough: 0.5, map: hazard },
+  steelBeam: { crumb: metal(['#e2662c', '#ff9a5e']), u: 1, v: 1, rough: 0.45, map: beam },
+  beltRubber: { crumb: cloth(['#3b4150', '#5a6278'], ['#22252f', '#8d97a8']), u: 1.2, v: 1.2, rough: 0.72, map: rubber },
+  factoryCeil: { crumb: metal(['#505968', '#6f8299']), u: CEIL, v: CEIL, rough: 1, flat: true, map: ceiling, glowMap: ceilingGlow, glow: 2 },
+  cleanWhite: { crumb: tile(['#d3dde6', '#ffffff', '#9fb0cc'], 0.4, 0.4, ['#5a6780', '#2c3448']), u: 2.4, v: 2.4, rough: 0.16, map: clean, glowMap: cleanGlow, glow: 0.9 },
+  factoryRoof: { crumb: stone(['#394256', '#5a6480']), u: 3, v: 3, rough: 1, flat: true, map: roof },
+  steelTop: { crumb: metal(['#66758c', '#cad9fa']), u: 0.8, v: 0.8, rough: 0.5, metal: 0.3, map: checker },
 };
 export const FACTORY_SIDES: Sides = { corrugated: { top: 'steelTop' }, corrugatedDark: { top: 'steelTop' }, factoryCeil: { top: 'factoryRoof' } };

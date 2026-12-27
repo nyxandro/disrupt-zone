@@ -107,7 +107,7 @@ export class Ragdoll {
     for (let i = 0; i < NB; i++) {
       const p = this.pos[i], q = this.rot[i];
       const body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
-        .setLinearDamping(0.12).setAngularDamping(1.1).setCcdEnabled(i <= HEAD).setAdditionalSolverIterations(2));
+        .setLinearDamping(0.12).setAngularDamping(1.1).setCcdEnabled(i <= HEAD).setAdditionalSolverIterations(4));
       w.createCollider(this.shape(i).setMass(BONES[i].mass).setFriction(0.85).setRestitution(i === HEAD ? 0.45 : 0.15).setCollisionGroups(g), body);
       if (BONES[i].joint.startsWith('knee')) {
         const f = r[`foot${BONES[i].joint.at(-1) as Side}`];

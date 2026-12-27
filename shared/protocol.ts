@@ -1,4 +1,5 @@
 import type { ProjectileKind } from './sim/projectile';
+import type { PropStage } from './breakables';
 import type { PickupKind } from './maps/types';
 
 export type V3 = [number, number, number];
@@ -33,10 +34,12 @@ export type FxEvent =
   | { k: 'pickup'; id: string; i: number; kind: PickupKind }
   | { k: 'pickupUp'; i: number }
   | { k: 'glassReset' }
-  /** Предмет обстановки: 1 — побит, 2 — разлетелся, 0 — вернулся на место. p — куда попали, d — куда летит. */
-  | { k: 'prop'; i: number; stage: 0 | 1 | 2; p: V3; d: V3 }
+  /** Предмет обстановки перешёл на этап (shared/breakables.ts): 4 — разлетелся, 0 — вернулся на место. p — куда попали, d — куда летит. */
+  | { k: 'prop'; i: number; stage: PropStage; p: V3; d: V3 }
   | StoryEvent;
 
+/** Откуда выходит враг истории: люк в полу, дверь в стене, падение с потолка, кольцо в воздухе. */
+export type EntryHow = 'hatch' | 'door' | 'drop' | 'ring';
 /** Кто говорит в прохождении: ключ портрета и голоса (shared/story/speakers.ts). */
 export type SpeakerId = string;
 
@@ -45,7 +48,13 @@ export type StoryEvent =
   /** Мобу больно. crit — попали в уязвимое место, shield — пришлось в щит. */
   | { k: 'mobHurt'; id: string; by: string; dmg: number; crit: boolean; shield?: boolean; w: number; p: V3 }
   | { k: 'mobDie'; id: string; by: string; kind: string; w: number; p: V3; impulse: V3; line: string }
-  | { k: 'mobSpawn'; id: string; how: 'poof' | 'drop' | 'door' | 'none' }
+  /**
+   * Открывается выход, откуда через ticks тиков вылезет моб id (тогда придёт mobSpawn). p — место на полу, у двери — порог у самой стены, у кольца — его середина;
+   * yaw — куда смотрит выход; r — радиус люка, тени и кольца, полуширина двери; roof — высота потолка, из которого падают, null — с неба.
+   */
+  | { k: 'entry'; id: string; how: EntryHow; p: V3; yaw: number; r: number; ticks: number; roof: number | null }
+  /** Моб вылез. none — без выхода: осколок погибшего или босс, которого показывает сценарий. */
+  | { k: 'mobSpawn'; id: string; how: EntryHow | 'none' }
   /** Моб что-то сделал: удар, крик, рывок. what понимает его модель. */
   | { k: 'mobDo'; id: string; what: string; p?: V3; line?: string }
   /**
@@ -107,6 +116,8 @@ export interface ClientMessages {
   start: null;
   /** Измеренная клиентом задержка, мс: для таблицы счёта. */
   ping: number;
+  /** Включена ли у игрока голосовая связь: выключенному чужую речь не шлём. Сам голос ходит байтами (shared/voice.ts). */
+  hear: boolean;
 }
 
 export interface JoinOptions {

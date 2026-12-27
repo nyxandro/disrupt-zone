@@ -1,27 +1,20 @@
-/** Реплики вслух: системный синтезатор русским голосом, а без него — бормотание. Роботы всегда говорят говоркой из voicebox.ts. */
-import { HEROES, type HeroId } from '../../shared/heroes';
-import type { V3 } from '../../shared/protocol';
+/**
+ * Вслух говорят только рассказчик и боссы истории: системный синтезатор русским голосом, а без него и за роботов — говорилка из voicebox.ts.
+ * Игроки, боты и рядовые мобы молчат: их слова видно, но не слышно.
+ */
 import { SPEAKERS, type SpeakerKey } from '../../shared/story/speakers';
-import type { Babble } from './babble';
 import type { Bank } from './bank';
 import { CUES } from './cues';
-import { falloff, type Mixer } from './mixer';
+import type { Mixer } from './mixer';
 import { planSpeech, renderSpeech, type Script } from './voicebox';
 
 /** Средний темп русских голосов при скорости 1, знаков в секунду. */
 const CHARS_PER_SEC = 14.5;
-const VOICE_REF = 4.5;
-const INAUDIBLE = 0.05;
-/** Реплика, которую не начали вовремя, уже никому не нужна. */
-const STALE_MS = 2200;
-/** Дать договорить хотя бы столько, прежде чем перебить. */
-const MIN_AIRTIME_MS = 1300;
 const START_TIMEOUT_MS = 3500;
 const CANCEL_TIMEOUT_MS = 300;
 
 const MALE = /pavel|павел|dmitr|дмитр|yuri|юрий|maxim|максим|artem|арт[её]м|aleksandr|александр/i;
 const FEMALE = /irina|ирина|svetlana|светлана|milena|милена|google|katya|катя|elena|елена|tatyana|татьяна|al[ey]na|ал[её]на/i;
-const FEMALE_HEROES: ReadonlySet<HeroId> = new Set([4]);
 const FEMALE_SPEAKERS: ReadonlySet<SpeakerKey> = new Set<SpeakerKey>(['hr']);
 /** Позывной не повторяем, если персонаж говорил только что. */
 const CUE_REST_MS = 9000;
@@ -46,56 +39,56 @@ export function speakable(text: string): string {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/** Голос для системного синтезатора; no — порядковый номер, чтобы разным героям достались разные голоса. */
+/** Голос для системного синтезатора; no — порядковый номер, чтобы разным персонажам достались разные голоса. */
 interface Tone { pitch: number; rate: number; lady: boolean; no: number }
-interface Line { text: string; tone: Tone; vol: number; asked: number; /** Реплика сюжета: никого не ждёт и не даёт себя перебить болтовнёй. */ story: boolean; /** Чем сказать, если системный голос подвёл. */ instead(): void }
+interface Line { text: string; tone: Tone; vol: number; /** Чем сказать, если системный голос подвёл. */ instead(): void }
 const lengthOf = (text: string, rate: number) => text.length / (CHARS_PER_SEC * rate) + 0.35;
 
 export class Speech {
   private voices: SpeechSynthesisVoice[] = [];
   private current: { u: SpeechSynthesisUtterance; line: Line; began: number; started: boolean; cancelled: number } | null = null;
+  /** Ждёт, пока замолчит оборванный голос. */
   private next: Line | null = null;
-  /** Синтезатор есть, но молчит или ошибается: до конца сессии бормочем. */
+  /** Синтезатор есть, но молчит или ошибается: до конца сессии все говорят говорилкой. */
   private broken = false;
   private master = 1; private voice = 1;
-  /** Что звучит из говорилки сейчас и чья очередь: новая реплика сюжета сменяет старую. */
-  private box: { gain: GainNode; src: AudioBufferSourceNode; until: number } | null = null;
+  /** Что звучит из говорилки и чья очередь: новая реплика сменяет старую. */
+  private box: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
   private turn = 0;
+  /** До какого мига (performance.now) занята последняя реплика вместе с позывным. */
+  private until = 0;
   private lastCue = new Map<SpeakerKey, number>();
 
-  constructor(private mix: Mixer, private babble: Babble, private bank: Bank) {
+  constructor(private mix: Mixer, private bank: Bank) {
     if (!('speechSynthesis' in window)) return;
     this.readVoices();
     speechSynthesis.addEventListener('voiceschanged', () => this.readVoices());
   }
 
-  get hasVoice() { return this.voices.length > 0 && !this.broken; }
+  private get hasVoice() { return this.voices.length > 0 && !this.broken; }
+  /** Кто-то говорит или вот-вот заговорит: позывной уже прозвучал, слова ещё нет. */
+  private get busy() { return this.current !== null || this.next !== null || performance.now() < this.until; }
   setVolume(master: number, voice: number) { this.master = master; this.voice = voice; }
   private readVoices() { this.voices = speechSynthesis.getVoices().filter((v) => /^ru\b/i.test(v.lang.replace('_', '-'))); }
 
-  say(text: string, hero: HeroId, at?: V3): number {
-    if (!this.hasVoice) return this.babble.say(text, hero, at);
-    const clean = speakable(text), tone: Tone = { ...HEROES[hero].voice, lady: FEMALE_HEROES.has(hero), no: hero }, seconds = lengthOf(clean, tone.rate);
-    const vol = this.master * this.voice * (at ? falloff(this.mix.distance(at), VOICE_REF) : 1);
-    if (!clean || vol < INAUDIBLE) return seconds;
-    // болтовня не вытесняет из очереди реплику сюжета
-    if (this.next?.story) return seconds;
-    const where: V3 | undefined = at && [at[0], at[1], at[2]];
-    this.next = { text: clean, tone, vol: Math.min(1, vol), asked: performance.now(), story: false, instead: () => this.babble.say(text, hero, where) };
-    this.pump();
-    return seconds;
-  }
+  /** Реплика персонажа с портретом. Прежняя обрывается: на экране уже новый портрет. Возвращает длину в секундах. */
+  tell(who: SpeakerKey, text: string): number { return this.begin(who, text, this.cue(who)); }
+  /** Выкрик босса посреди боя: тем же голосом, но без позывного. Если кто-то уже говорит, выкрик молча пропадает. */
+  shout(who: SpeakerKey, text: string): void { if (!this.busy) this.begin(who, text, 0); }
 
-  /** Реплика персонажа прохождения. Прежняя реплика сюжета обрывается: на экране уже новый портрет. */
-  tell(who: SpeakerKey, text: string): number {
-    const sp = SPEAKERS[who], said = speakable(text), plan = planSpeech(said, who), lead = this.cue(who), turn = ++this.turn;
-    this.cut();
-    if ('robot' in sp || !this.hasVoice) { this.hush(); this.read(plan, turn, lead); return lead + plan.seconds; }
-    const seconds = lengthOf(said, sp.rate), no = Object.keys(SPEAKERS).indexOf(who);
-    const line: Line = { text: said, tone: { pitch: sp.pitch, rate: sp.rate, lady: FEMALE_SPEAKERS.has(who), no }, vol: this.master * this.voice, asked: performance.now() + lead * 1000, story: true, instead: () => { if (turn === this.turn) this.read(plan, turn, 0); } };
-    this.hush();
+  /** lead — через сколько секунд начинать слова. */
+  private begin(who: SpeakerKey, text: string, lead: number): number {
+    const sp = SPEAKERS[who], said = speakable(text), plan = planSpeech(said, who), turn = ++this.turn;
+    this.cut(); this.hush();
+    const system = !('robot' in sp) && this.hasVoice, seconds = lead + (system ? lengthOf(said, sp.rate) : plan.seconds);
+    this.until = performance.now() + seconds * 1000;
+    if (!system) { this.read(plan, turn, lead); return seconds; }
+    const no = Object.keys(SPEAKERS).indexOf(who), line: Line = {
+      text: said, tone: { pitch: sp.pitch, rate: sp.rate, lady: FEMALE_SPEAKERS.has(who), no }, vol: this.master * this.voice,
+      instead: () => { if (turn === this.turn) { this.until = performance.now() + plan.seconds * 1000; this.read(plan, turn, 0); } },
+    };
     setTimeout(() => { if (turn === this.turn) { this.next = line; this.pump(); } }, lead * 1000);
-    return lead + seconds;
+    return seconds;
   }
 
   /** Позывной перед репликой; возвращает, сколько секунд подождать со словами. */
@@ -115,7 +108,7 @@ export class Speech {
       if (turn !== this.turn) return;
       const src = ctx.createBufferSource(), gain = ctx.createGain(), at = Math.max(start, ctx.currentTime);
       src.buffer = buffer; src.connect(gain).connect(this.mix.voiceIn); src.start(at);
-      this.box = { gain, src, until: at + plan.seconds };
+      this.box = { gain, src };
     }).catch((e) => console.error('AUDIO_VOICE_FAILED: реплика не прозвучала', e));
   }
   /** Оборвать говорилку. */
@@ -134,19 +127,13 @@ export class Speech {
   /** Зовётся по таймеру: следит за очередью и за зависшим синтезатором. */
   pump() {
     const now = performance.now(), cur = this.current;
-    if (this.next && now - this.next.asked > STALE_MS) this.next = null;
-    if (cur) {
-      if (cur.cancelled) { if (now - cur.cancelled > CANCEL_TIMEOUT_MS) this.current = null; else return; }
-      else if (!cur.started) { if (now - cur.began > START_TIMEOUT_MS) this.giveUp(cur.line, 'голос не начал говорить'); return; }
-      // новая реплика вытесняет старую, если та уже сказала главное или заметно тише; сюжет не перебивают
-      else if (this.next && !cur.line.story && (now - cur.began > MIN_AIRTIME_MS || this.next.vol > cur.line.vol * 1.8)) { cur.cancelled = now; speechSynthesis.cancel(); return; }
-      else return;
+    if (cur?.cancelled) { if (now - cur.cancelled <= CANCEL_TIMEOUT_MS) return; this.current = null; } else if (cur) {
+      if (!cur.started && now - cur.began > START_TIMEOUT_MS) this.giveUp(cur.line, 'голос не начал говорить');
+      return;
     }
-    // пока говорит рассказ, герои молчат: их реплика либо дождётся паузы, либо устареет
-    if (!this.next || (!this.next.story && this.box && this.box.until > this.mix.ctx.currentTime)) return;
     const line = this.next;
     this.next = null;
-    this.speak(line);
+    if (line) this.speak(line);
   }
 
   private speak(line: Line) {
@@ -156,7 +143,7 @@ export class Speech {
     u.pitch = Math.min(2, Math.max(0, def.pitch * detune + (Math.random() - 0.5) * 0.08));
     const me = { u, line, began: performance.now(), started: false, cancelled: 0 };
     this.current = me;
-    u.onstart = () => { me.started = true; me.began = performance.now(); if (line.vol > 0.25 || line.story) this.mix.duckMusic(line.text.length / (CHARS_PER_SEC * def.rate), STORY_DUCK); };
+    u.onstart = () => { me.started = true; me.began = performance.now(); this.mix.duckMusic(line.text.length / (CHARS_PER_SEC * def.rate), STORY_DUCK); };
     u.onend = () => { if (this.current === me) { this.current = null; this.pump(); } };
     u.onerror = (e) => {
       if (this.current !== me) return;

@@ -3,12 +3,19 @@
  * рисунок считает видеокарта по месту на куске. Какой именно — едет в чётной части шероховатости вершины.
  * Изнанка полого предмета — некрашеная: серее и темнее лица.
  * Так же рисуются разбитый экран и погасшая вывеска: там развёртка вершины — метры от места удара.
+ * cavity — нутро под отлетевшей дверцей: плоский прямоугольник, в котором луч взгляда идёт дальше, до полок и задней стенки.
+ * Развёртка — метры от его середины, размеры и глубина упакованы в число металличности.
  */
 import * as THREE from 'three';
 
-export const CUTS = { plain: 0, wood: 1, foam: 2, board: 3, card: 4, metal: 5, stone: 6, screen: 7, sign: 8 } as const;
+export const CUTS = { plain: 0, wood: 1, foam: 2, board: 3, card: 4, metal: 5, stone: 6, screen: 7, sign: 8, cavity: 9 } as const;
 export type CutKind = keyof typeof CUTS;
 export const cutRough = (kind: CutKind, rough: number): number => CUTS[kind] * 2 + Math.min(1.5, rough);
+
+export const INSIDE = { shelves: 0, tech: 1, empty: 2 } as const;
+/** Размеры полости одним числом: полуширина и полувысота в сантиметрах, глубина по пять сантиметров, чем заполнена. */
+export const cavityMark = (hw: number, hh: number, deep: number, inside: keyof typeof INSIDE): number =>
+  Math.min(511, Math.round(hw * 100)) + 512 * Math.min(511, Math.round(hh * 100)) + 262144 * Math.min(15, Math.max(1, Math.round(deep * 20))) + 4194304 * INSIDE[inside];
 
 const PATTERN = /* glsl */ `
 float cutHash(vec3 p) { return fract(sin(dot(p, vec3(41.3, 289.1, 113.7))) * 43758.5); }
@@ -58,6 +65,34 @@ vec3 deadScreen(vec2 at, out vec3 lit) {
   float ink = smoothstep(0.1, 0.24, r + wob * 0.16);
   lit = (mix(deadLines(at, 190.0), deadLines(at, 42.0), smoothstep(0.0015, 0.005, fwidth(at.x))) * 0.85 + vec3(0.05, 0.075, 0.16) * smoothstep(0.3, 0.75, r + wob * 0.2)) * ink * (1.0 - web);
   return mix(vec3(0.012, 0.014, 0.024), vec3(0.62, 0.7, 0.78), web);
+}
+/** Нутро шкафа, ящика или корпуса: at — метры от середины проёма, n — наружу, p — точка в мире, c — цвет стенок. */
+vec3 cavity(vec3 c, vec2 at, vec3 n, vec3 p, float pack) {
+  if (dot(n, n) < 0.5) return c * 0.3;
+  float kind = floor(pack / 4194304.0 + 0.0000001), tech = kind == 1.0 ? 1.0 : 0.0, rest = pack - kind * 4194304.0, deep = floor(rest / 262144.0 + 0.0001); rest -= deep * 262144.0;
+  vec2 h = vec2(mod(rest, 512.0), floor(rest / 512.0)) * 0.01; deep *= 0.05;
+  vec3 up = abs(n.y) > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), rt = normalize(cross(up, n)), e = normalize(p - cameraPosition);
+  vec3 d = vec3(dot(e, rt), dot(e, up), max(0.03, -dot(e, n))); d.xy += vec2(1e-4);
+  // Полки: высокий проём разбит по 30 см, в технике — этажерка плат.
+  float step_ = tech > 0.5 ? 0.13 : 0.3, count = kind > 1.5 ? 1.0 : max(1.0, floor(2.0 * h.y / step_ + 0.35)), gap = 2.0 * h.y / count, cell = clamp(floor((at.y + h.y) / gap), 0.0, count - 1.0);
+  float lo = -h.y + cell * gap, hi = lo + gap;
+  float tx = ((d.x > 0.0 ? h.x : -h.x) - at.x) / d.x, ty = ((d.y > 0.0 ? hi : lo) - at.y) / d.y, tz = deep / d.z, t = min(tx, min(ty, tz));
+  vec3 hit = vec3(at, 0.0) + d * t; float dim = 1.0 - 0.72 * smoothstep(0.0, deep, hit.z);
+  vec3 r = t == tz ? c * 0.5 : t == ty ? c * (d.y < 0.0 ? 0.78 : 0.3) : c * 0.42;
+  if (t == tz && tech > 0.5) r = mix(vec3(0.015, 0.11, 0.06), vec3(0.4, 0.26, 0.06), step(0.86, fract(hit.x * 41.0)) * step(0.4, cutHash(vec3(floor(hit.x * 41.0), cell, 1.0))));
+  // Вещи на полках: стоят на трети глубины, у каждой полки свои.
+  for (int k = 0; k < 2 && kind < 1.5; k++) {
+    float z = deep * (k == 0 ? 0.62 : 0.34), s = z / d.z; if (s > t) continue;
+    vec2 q = at + d.xy * s; float wide = tech > 0.5 ? 0.06 : 0.115, slot = floor((q.x + h.x) / wide), id = cutHash(vec3(slot, cell + h.x * 37.0, float(k) + floor(h.y * 50.0)));
+    if (id < (k == 0 ? 0.3 : 0.52)) continue;
+    float tall = gap * (0.3 + 0.52 * fract(id * 7.3)), x = fract((q.x + h.x) / wide), y = q.y - lo;
+    if (x < 0.08 || x > 0.92 || y > tall || y < 0.0) continue;
+    vec3 paint = 0.5 + 0.5 * cos(6.28 * (fract(id * 13.7) + vec3(0.0, 0.33, 0.67))); if (tech > 0.5) paint = mix(vec3(0.03, 0.035, 0.05), paint, step(0.7, fract(id * 31.0)));
+    r = paint * (0.55 + 0.3 * smoothstep(0.0, 0.3, x) - 0.35 * step(tall * 0.62, y) * step(0.5, fract(id * 5.1))) * (k == 0 ? 0.62 : 0.85); dim = 1.0 - 0.6 * z / deep;
+  }
+  // Кромка проёма: тень от стенок у самого края.
+  vec2 edge = smoothstep(vec2(0.0), vec2(0.03), h - abs(at));
+  return r * dim * (0.55 + 0.45 * min(edge.x, edge.y));
 }`;
 
 /** Копия сведённого материала мира, умеющая рисовать срезы. Правку шейдера clone() теряет — переносим сами. */
@@ -65,10 +100,12 @@ export function withCuts(base: THREE.Material): THREE.Material {
   const m = base.clone(), hook = base.onBeforeCompile, key = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => {
     hook.call(base, s, r);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCut; varying vec2 vCutAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = position; vCutAt = uv;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCut; varying vec2 vCutAt;\n${PATTERN}`)
-      .replace('float roughnessFactor = vSurf.x;', 'float roughnessFactor = mod(vSurf.x, 2.0);')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))), 0.55) * 0.6;\nvec3 cutLit = vec3(0.0); float cutKind = floor(vSurf.x * 0.5 + 0.01);\nif (cutKind > 6.5) { vec3 own = diffuseColor.rgb; diffuseColor.rgb = deadScreen(vCutAt, cutLit); if (cutKind > 7.5) { cutLit = vec3(0.0); diffuseColor.rgb += own; } } else if (cutKind > 0.5) diffuseColor.rgb = cutaway(diffuseColor.rgb, cutKind, vCut);')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCut; varying vec2 vCutAt; varying vec3 vCutN; flat varying float vCutPack;')
+      // Летящий кусок кувыркается, и глубину в нём не показать: там полость просто тёмная.
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = position; vCutAt = uv; vCutPack = surf.y;\n#ifdef USE_SKINNING\nvCutN = vec3(0.0);\n#else\nvCutN = normal;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCut; varying vec2 vCutAt; varying vec3 vCutN; flat varying float vCutPack;\n${PATTERN}`)
+      .replace('float roughnessFactor = vSurf.x;', 'float roughnessFactor = mod(vSurf.x, 2.0);').replace('float metalnessFactor = vSurf.y;', 'float metalnessFactor = cutKind > 8.5 ? 0.0 : vSurf.y;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))), 0.55) * 0.6;\nvec3 cutLit = vec3(0.0); float cutKind = floor(vSurf.x * 0.5 + 0.01);\nif (cutKind > 8.5) diffuseColor.rgb = cavity(diffuseColor.rgb, vCutAt, vCutN, vCut, vCutPack); else if (cutKind > 6.5) { vec3 own = diffuseColor.rgb; diffuseColor.rgb = deadScreen(vCutAt, cutLit); if (cutKind > 7.5) { cutLit = vec3(0.0); diffuseColor.rgb += own; } } else if (cutKind > 0.5) diffuseColor.rgb = cutaway(diffuseColor.rgb, cutKind, vCut);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cutLit;');
   };
   m.customProgramCacheKey = () => `${key.call(base)}+cuts`;

@@ -15,6 +15,8 @@ const TRUST_MS = 700;
 export function createPause(ctx: Ctx, onHero: (hero: number) => void) {
   const title = new Live(h('p', 'dz-note')), place = h('div', 'dz-p-map');
   let placed: string | undefined;
+  const mic = new Live(h('p', 'dz-p-mic'));
+  mic.el.setAttribute('role', 'status');
   const resume = ctx.snd.button('Вернуться в бой', 'dz-btn dz-btn-play', () => ctx.actions.resume());
 
   let team = -1, heroAt = -Infinity, botsAt = -Infinity;
@@ -42,7 +44,7 @@ export function createPause(ctx: Ctx, onHero: (hero: number) => void) {
   const sides = h('section', '', h('h3', 'dz-h3', 'Команда'), h('div', 'dz-teams', ...teams.map((t) => t.b)));
 
   const main = h('div', 'dz-p-main',
-    resume,
+    mic.el, resume,
     sides,
     h('section', '', h('h3', 'dz-h3', 'Герой, со следующего появления'), heroes.el),
     host, crew,
@@ -62,7 +64,9 @@ export function createPause(ctx: Ctx, onHero: (hero: number) => void) {
   return {
     el,
     get isOpen() { return isOpen; },
-    open(on: boolean) { if (on !== isOpen) { isOpen = on; open.set(on); if (on) view(false); } },
+    open(on: boolean) { if (on !== isOpen) { isOpen = on; open.set(on); if (on) view(false); else mic.set(''); } },
+    /** Пояснение, пока браузер спрашивает про микрофон. */
+    hint(text: string | null) { mic.set(text ?? ''); },
     update(f: HudFrame) {
       if (!isOpen) return;
       title.set(f.roomTitle);

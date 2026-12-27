@@ -5,6 +5,7 @@
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 import type { Skin } from '../../../world/skins/types';
+import { cloth, concrete, earth, gold, metal, plaster, stone, tile, wood } from '../../../world/skins/crumbs';
 
 const disc = (g: G, c: string, x: number, y: number, r: number) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const ring = (g: G, c: string, x: number, y: number, r: number, w: number) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
@@ -167,32 +168,32 @@ const column = () => canvasTexture(512, 1024, (g, w, h) => { fill(g, '#ffb3cb', 
 const snow = () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#b9cdf0', 0, 0, w, h); blotches(g, w, h, 70, ['rgba(255,255,255,.5)', 'rgba(110,130,200,.20)', 'rgba(255,190,220,.18)'], 50, 240, 33); const r = rng(5); for (let i = 0; i < 900; i++) fill(g, 'rgba(255,255,255,.9)', r() * w, r() * h, 2, 2); grain(g, w, h, 8); });
 
 export const HR_SKINS: Record<string, Skin> = {
-  wall: { u: 5, v: H, rough: 0.5, map: () => storey(PINK), glowMap: () => storeyGlow('#ff4f96'), glow: 1.5 },
-  mintwall: { u: 5, v: H, rough: 0.5, map: () => storey(MINT), glowMap: () => storeyGlow('#2fe0b6'), glow: 1.25 },
-  panel: { u: 5, v: H, rough: 0.55, map: flutes, glowMap: flutesGlow, glow: 1.1 },
-  check: { u: 4, v: 4, rough: 0.27, map: check },
-  terrazzo: { u: 4, v: 4, rough: 0.42, map: terrazzo },
-  runner: { u: 1.6, v: 1.6, rough: 1, flat: true, map: runner('#f0528f', '#b42a68', '#ffd2e2', '#ffe9b0') },
-  gold: { u: 1, v: 1, rough: 0.28, metal: 0.5, map: gloss('#ffc65a', 'rgba(150,80,20,.5)', 'rgba(255,250,210,.6)') },
-  ceil: { u: 5, v: 5, rough: 1, flat: true, map: ceil, glowMap: ceilGlow, glow: 1.15 },
-  white: { u: 1.5, v: 1.5, rough: 0.24, map: gloss('#fff3ea', 'rgba(210,130,170,.45)') },
-  pink: { u: 1.5, v: 1.5, rough: 0.22, map: gloss('#ff79ab', 'rgba(170,30,100,.45)') },
-  mint: { u: 1.5, v: 1.5, rough: 0.22, map: gloss('#9fe6d1', 'rgba(40,140,120,.4)') },
-  plum: { u: 1.5, v: 1.5, rough: 0.35, map: gloss('#6a3c7c', 'rgba(30,8,44,.5)', 'rgba(255,200,240,.2)') },
-  ribbon: { u: 2, v: 0.22, rough: 0.6, map: ribbon },
-  archive: { u: 2.48, v: 1.8, rough: 0.34, map: archive },
-  shaft: { u: 4, v: 6, rough: 0.8, flat: true, map: shaft, glowMap: shaftGlow, glow: 1.6 },
-  hazard: { u: 1.2, v: 1.2, rough: 0.4, map: hazard },
-  lane: { u: 2, v: 2, rough: 0.4, map: lane },
-  moss: { u: 1.4, v: 1.4, rough: 1, flat: true, map: moss },
-  royalwall: { u: 5, v: H, rough: 0.55, map: () => storey(RASP), glowMap: () => storeyGlow('#ffb45a'), glow: 1 },
-  royal: { u: 5, v: 5, rough: 0.34, map: marble('#7a1b4c', 'rgba(255,90,150,.14)', '#ffbf5c', 3) },
-  royalrun: { u: 1.8, v: 1.8, rough: 1, flat: true, map: runner('#c81e5c', '#7c0f3c', '#ffcf73', '#fff0c8') },
-  parquet: { u: 3.2, v: 3.2, rough: 0.46, map: parquet },
-  deskwood: { u: 3.4, v: 3.2, rough: 0.38, map: desk },
-  royalceil: { u: 8, v: 8, rough: 0.7, flat: true, map: royalceil, glowMap: royalceilGlow, glow: 1.6 },
-  royalpillar: { u: 1.6, v: 11, rough: 0.2, map: column },
-  snow: { u: 6, v: 6, rough: 1, flat: true, map: snow },
+  wall: { crumb: plaster(['#ffd9e4', '#fff3e6', '#ff9cbf'], '#e8798f'), u: 5, v: H, rough: 0.5, map: () => storey(PINK), glowMap: () => storeyGlow('#ff4f96'), glow: 1.5 },
+  mintwall: { crumb: plaster(['#c4f0e2', '#fff3e6', '#7fd6bd'], '#e8798f'), u: 5, v: H, rough: 0.5, map: () => storey(MINT), glowMap: () => storeyGlow('#2fe0b6'), glow: 1.25 },
+  panel: { crumb: plaster(['#ffe9dc', '#ffffff', '#ffc9dc'], '#e8798f'), u: 5, v: H, rough: 0.55, map: flutes, glowMap: flutesGlow, glow: 1.1 },
+  check: { crumb: tile(['#9ee3cf', '#fff1e4', '#ffffff'], 0.5, 0.5, ['#e6a8c0', '#a86484']), u: 4, v: 4, rough: 0.27, map: check },
+  terrazzo: { crumb: stone(['#ffd9dc', '#ff8fae', '#8fdcc6', '#c6a8ee'], ['#f2c2c8', '#b9808e']), u: 4, v: 4, rough: 0.42, map: terrazzo },
+  runner: { crumb: cloth(['#f0528f', '#b42a68', '#ffd2e2']), u: 1.6, v: 1.6, rough: 1, flat: true, map: runner('#f0528f', '#b42a68', '#ffd2e2', '#ffe9b0') },
+  gold: { crumb: gold(), u: 1, v: 1, rough: 0.28, metal: 0.5, map: gloss('#ffc65a', 'rgba(150,80,20,.5)', 'rgba(255,250,210,.6)') },
+  ceil: { crumb: plaster(['#fff3ea', '#ffd9e4'], '#e8798f'), u: 5, v: 5, rough: 1, flat: true, map: ceil, glowMap: ceilGlow, glow: 1.15 },
+  white: { crumb: plaster(['#fff3ea', '#ffffff'], '#e8798f'), u: 1.5, v: 1.5, rough: 0.24, map: gloss('#fff3ea', 'rgba(210,130,170,.45)') },
+  pink: { crumb: plaster(['#ff79ab', '#ffb0cc'], '#e8798f'), u: 1.5, v: 1.5, rough: 0.22, map: gloss('#ff79ab', 'rgba(170,30,100,.45)') },
+  mint: { crumb: plaster(['#9fe6d1', '#d4fff2'], '#e8798f'), u: 1.5, v: 1.5, rough: 0.22, map: gloss('#9fe6d1', 'rgba(40,140,120,.4)') },
+  plum: { crumb: plaster(['#6a3c7c', '#8f5aa4'], '#e8798f'), u: 1.5, v: 1.5, rough: 0.35, map: gloss('#6a3c7c', 'rgba(30,8,44,.5)', 'rgba(255,200,240,.2)') },
+  ribbon: { crumb: cloth(['#ff5f9e', '#fff3e6']), u: 2, v: 0.22, rough: 0.6, map: ribbon },
+  archive: { crumb: metal(['#ff9cbf', '#8fdac6', '#fff8ee'], '#e6dcea', { extra: 'folder' }), u: 2.48, v: 1.8, rough: 0.34, map: archive },
+  shaft: { crumb: concrete(['#5a3a6c', '#7a5490']), u: 4, v: 6, rough: 0.8, flat: true, map: shaft, glowMap: shaftGlow, glow: 1.6 },
+  hazard: { crumb: metal(['#ffd23f', '#6a3c7c']), u: 1.2, v: 1.2, rough: 0.4, map: hazard },
+  lane: { crumb: stone(['#ffd2e2', '#ff8fb8'], ['#e6b8c6', '#a8788a']), u: 2, v: 2, rough: 0.4, map: lane },
+  moss: { crumb: earth(['#5fc48e', '#2f9a6c'], ['#6b4630', '#3b2418'], { extra: 'petal' }), u: 1.4, v: 1.4, rough: 1, flat: true, map: moss },
+  royalwall: { crumb: plaster(['#a81c56', '#ffbf5c', '#d93a78'], '#e8798f'), u: 5, v: H, rough: 0.55, map: () => storey(RASP), glowMap: () => storeyGlow('#ffb45a'), glow: 1 },
+  royal: { crumb: stone(['#7a1b4c', '#a83a70', '#ffbf5c'], ['#c98aa8', '#4a0f2e']), u: 5, v: 5, rough: 0.34, map: marble('#7a1b4c', 'rgba(255,90,150,.14)', '#ffbf5c', 3) },
+  royalrun: { crumb: cloth(['#c81e5c', '#7c0f3c', '#ffcf73']), u: 1.8, v: 1.8, rough: 1, flat: true, map: runner('#c81e5c', '#7c0f3c', '#ffcf73', '#fff0c8') },
+  parquet: { crumb: wood(['#a2465a', '#8f3a50', '#b35366'], 0.2, '#e8a08a', { flat: true }), u: 3.2, v: 3.2, rough: 0.46, map: parquet },
+  deskwood: { crumb: wood(['#8a3a50', '#a84a60'], 0.4, '#e8a08a', { flat: true }), u: 3.4, v: 3.2, rough: 0.38, map: desk },
+  royalceil: { crumb: plaster(['#7a1b4c', '#ffbf5c'], '#e8798f'), u: 8, v: 8, rough: 0.7, flat: true, map: royalceil, glowMap: royalceilGlow, glow: 1.6 },
+  royalpillar: { crumb: stone(['#d93a78', '#fff0e6', '#ffbf5c'], ['#f2c2d0', '#9a3a60']), u: 1.6, v: 11, rough: 0.2, map: column },
+  snow: { crumb: earth(['#ffffff', '#e4f0ff'], ['#d4e6fa', '#9fb8dc'], { extra: 'snow' }), u: 6, v: 6, rough: 1, flat: true, map: snow },
 };
 /** Верх и низ блоков: полки, изнанка балконов, крышки шкафов. */
 export const HR_SIDES = {

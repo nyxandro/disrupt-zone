@@ -1,6 +1,6 @@
 /**
  * Корпус Механической клавиатуры: две половины фрезерованного алюминия со светящейся прокладкой, крутилка, экранчик,
- * ручка от сейфа под синей изолентой, витой провод. Лицом в −X, торцом к руке; лепится лежащей: x — вдоль, y — вверх, +z — к клавишам.
+ * витой провод. Лицом в −X, боковым ребром в ладони; лепится лежащей: x — вдоль, y — вверх, +z — к клавишам.
  */
 import * as THREE from 'three';
 import { FONT, rr, text } from './atlas';
@@ -8,7 +8,7 @@ import { dress, ink, stick } from './deskArt';
 import { ANOD, type Forge, FX, fillet, METAL, type Opt, prism, roundRect, RUBBER, STEEL, VOID } from './forge';
 import { screw, rivet, slots } from './hardware';
 import { coffee, KB, keyAt, LOST, MID } from './keycaps';
-import { band, chamfer, coil, type Knot, rows, wrap } from './rings';
+import { band, chamfer, coil, type Knot, rows } from './rings';
 
 const { h: H, len: LEN, PLATE, YC } = KB;
 const OLED = ink('kb/oled', 1344, 0, 3, 232, 34, (g, w, h) => {
@@ -32,11 +32,12 @@ const GRIME = ink('kb/grime', 1344, 208, 2.98, 236, 94, (g, w, h) => {
 const MOTTO = ink('kb/motto', 0, 532, 2, 330, 110, (g, w) => {
   // Протравлено лазером: рыхлая тёмная надпись с блестящим краем
   const line = (s: string, y: number, px: number, k = 900) => { text(g, s, w / 2 + 0.7, y + 0.8, px, 'rgba(255,255,255,.75)', w - 12, k); text(g, s, w / 2, y, px, '#20232c', w - 12, k); };
-  line('НЕ БИТЬ ПО ЛИЦУ', 24, 31); line('(по остальному — гарантия 14 дней)', 50, 14, 700); line('СВИТЧИ: СИНИЕ · СОСЕДИ: ТОЖЕ', 71, 14, 700);
-  g.fillStyle = '#20232c'; for (let i = 0, x = 60; x < 268; i++) { const b = ((i * 7919) % 5) * 0.6 + 0.8; g.fillRect(x, 86, b, 14); x += b + ((i * 104729) % 3) * 0.8 + 1; } line('S/N 0xDEADBEEF', 105, 6.5, 700);
+  // Главное — в середине и в две строки: по краям лежат пальцы
+  line('НЕ БИТЬ', 19, 33); line('ПО ЛИЦУ', 50, 33); line('(по остальному — гарантия 14 дней)', 74, 11, 700);
+  g.fillStyle = '#20232c'; for (let i = 0, x = 60; x < 268; i++) { const b = ((i * 7919) % 5) * 0.6 + 0.8; g.fillRect(x, 85, b, 12); x += b + ((i * 104729) % 3) * 0.8 + 1; } line('S/N 0xDEADBEEF', 105, 6.5, 700);
 });
 
-const SHELL = '#4c5265', RAW = '#8b92a1', INK = '#14161e', TAPE = '#1f4fc4', CRUMB = '#cf9f5c';
+const SHELL = '#4c5265', RAW = '#8b92a1', INK = '#14161e', CRUMB = '#cf9f5c';
 /** Уровни по толщине: верх рамки, стык половин, дно. */
 const TOP = 0.0092, SPLIT = -0.0022, GLOWT = -0.0054, BOTTOM = -0.0185;
 const wave = (p: THREE.Vector3) => p.z * 2.2 + p.y * 1.5;
@@ -125,29 +126,12 @@ function back(f: Forge, tc: string, fp: boolean) {
   f.at(0, 0, BOTTOM, { ry: Math.PI }, () => {
     const plate = roundRect(0.286, 0.104, 0.016, fp ? 3 : 2, 0, -0.006);
     f.prism(plate, 0.0016, '#c2c8d3', 0, 0, 0.0004, { ...STEEL, rough: 0.24, bevel: 0.0007, back: false }); f.add(chamfer(plate, 0.0007, 0.0013), '#f1f4fa', 0, 0, 0, CUT);
-    stick(f, MOTTO, 0.262, 0.087, '#c2c8d3', 0, -0.006, 0.0014, { ...STEEL, rough: 0.24, ao: 0 });
+    // Вверх ногами к клавишам: читает её тот, кто бьёт, а он держит клавиатуру к себе изнанкой
+    stick(f, MOTTO, 0.262, 0.087, '#c2c8d3', 0, -0.006, 0.0014, { ...STEEL, rough: 0.24, ao: 0, rz: Math.PI });
     for (const s of [-1, 1]) for (const t of [-1, 1]) { const x = s * 0.194, y = t * 0.062; f.prism(roundRect(0.046, 0.017, 0.0084, fp ? 3 : 1), 0.004, '#17181f', x, y, 0.0016, { ...RUBBER, bevel: 0.0012, back: false, tex: 'stipple', texK: 0.5 }); rivet(f, 0.0036, s * 0.212, t * 0.028, 0, '#d5dbe5'); }
     f.prism(slots(6, 0.0022, 0.03, 0.0062, { skew: 0.012 })[0], 0.0004, tc, 0, 0, 0, { back: false });
     for (const c of slots(5, 0.0026, 0.017, 0.0068, { x: 0.186, skew: 0.008 })) f.prism(c, 0.0005, tc, 0, 0, 0.0002, { rough: 0.4, back: false, tex: 'none' });
   });
-}
-
-/** Ручка: стальная дуга на фрезерованных проушинах, посередине — синяя изолента. Вертикальный участок проходит через начало координат. */
-export function handle(f: Forge, fp: boolean) {
-  const h = 0.0595, z = KB.z0, x = 0.0045;
-  f.hose([[x, h, z - 0.002], [x, h, z + 0.018], [x * 0.7, h - 0.001, -0.024], [x * 0.2, h - 0.0075, -0.0065], [0, h - 0.02, 0], [0, 0, 0.0014], [0, -h + 0.02, 0], [x * 0.2, -h + 0.0075, -0.0065], [x * 0.7, -h + 0.001, -0.024], [x, -h, z + 0.018], [x, -h, z - 0.002]], 0.0098, '#7f8798', { ...STEEL, rough: 0.34, wear: 0, rad: fp ? 10 : 7 }, fp ? 30 : 18);
-  // Изолента: намотана внахлёст, на концах съехала
-  f.rod(0.015, 0.084, TAPE, 0, -0.001, 0.0008, { rx: Math.PI / 2, rough: 0.4 }, fp ? 14 : 8);
-  f.add(wrap(0.0151, -0.0435, 0.0415, fp ? 8 : 4, 0.0005, fp ? 14 : 8), TAPE, 0, 0, 0.0008, { rough: 0.34, tex: 'grain', texK: 0.35, wear: 0.2, texS: 0.7 });
-  for (const s of [-1, 1]) f.at(0, s * 0.0418 - 0.001, 0.0008, { rx: -s * Math.PI / 2 }, () => f.turned([[0.0097, 0.0021], [0.0148, 0.0016], [0.0152, -0.002]], s > 0 ? '#1a43a8' : TAPE, 0, 0, 0, { rough: 0.4, tex: 'none' }, fp ? 14 : 8));
-  // Проушины с винтами
-  for (const s of [-1, 1]) {
-    f.at(x, s * h, z + 0.0005, {}, () => {
-      f.prism(roundRect(0.0225, 0.026, 0.0055, fp ? 3 : 1), 0.009, RAW, 0, 0, 0.0042, { ...RAWALU, bevel: 0.0014, back: false });
-      f.turned([[0.0099, 0.0135], [0.0122, 0.0128], [0.0128, 0.0116], [0.0128, 0.008]], '#8d95a4', 0, 0, 0, STEEL, fp ? 18 : 9);
-    });
-    if (fp) for (const t of [-1, 1]) screw(f, 0.0024, x - 0.0112, s * h + t * 0.0082, z + 0.005, { ry: -Math.PI / 2, kind: 'hex', seg: 8, h: 0.0012 });
-  }
 }
 
 export const CORD = { link: 0.02, R: 0.0066, r: 0.0026, at: [0.0045, -0.0815, KB.z0 + 0.0135] as const };

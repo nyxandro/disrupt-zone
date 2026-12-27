@@ -1,6 +1,6 @@
 import { MOVE, PLAYER } from '../config';
 import { propDef } from '../props';
-import type { MapDef } from '../maps/types';
+import type { MapDef, SurfaceMat } from '../maps/types';
 import type { V3 } from '../protocol';
 import { Mover, type FlowDef, type HazardDef, type PadDef, type RailDef } from './machines';
 import { Path } from './paths';
@@ -33,6 +33,8 @@ export class World {
   readonly broken = new Set<number>();
   /** Номер предмета карты (map.props), которому принадлежит блок, или -1. */
   readonly propOf: Int32Array;
+  /** Материал блока: стены карты и ворота. У мебели и движущихся площадок — null: чем они крошатся, знает их модель. */
+  readonly mats: readonly (SurfaceMat | null)[];
   readonly wrecked = new Set<number>();
   /** Включённые сценарием механизмы и открытые ворота. */
   readonly switched = new Map<string, boolean>();
@@ -64,14 +66,14 @@ export class World {
     this.map = map;
     const flat: number[] = [];
     const glass: number[] = [];
-    const clip: number[] = [], props: number[] = [];
-    const add = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, g: number, c: number, prop = -1) => {
-      flat.push(x0, y0, z0, x1, y1, z1); glass.push(g); clip.push(c); props.push(prop);
+    const clip: number[] = [], props: number[] = [], mats: (SurfaceMat | null)[] = [];
+    const add = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, g: number, c: number, mat: SurfaceMat | null, prop = -1) => {
+      flat.push(x0, y0, z0, x1, y1, z1); glass.push(g); clip.push(c); mats.push(mat); props.push(prop);
     };
     for (const box of map.boxes) {
       let g = -1;
       if (box.mat === 'glass') { g = this.glassBoxes.length; this.glassBoxes.push(glass.length); }
-      add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], g, box.mat === 'clip' ? 1 : 0);
+      add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], g, box.mat === 'clip' ? 1 : 0, box.mat);
     }
     for (const [n, pl] of map.props.entries()) {
       const def = propDef(pl.kind);
@@ -80,14 +82,14 @@ export class World {
       const local = def.boxes ?? [[-w / 2, 0, -d / 2, w / 2, h, d / 2] as const];
       for (const l of local) {
         const r = rotateBox(l, pl.rot ?? 0);
-        add(pl.x + r[0], pl.y + l[1], pl.z + r[1], pl.x + r[2], pl.y + l[4], pl.z + r[3], -1, 0, n);
+        add(pl.x + r[0], pl.y + l[1], pl.z + r[1], pl.x + r[2], pl.y + l[4], pl.z + r[3], -1, 0, null, n);
         const own = this.propBoxes.get(n);
         if (own) own.push(glass.length - 1); else this.propBoxes.set(n, [glass.length - 1]);
       }
     }
     if (!still) for (const gate of map.gates ?? []) {
       this.gateBoxes.set(gate.id, gate.boxes.map((box) => {
-        add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], -1, box.mat === 'clip' ? 1 : 0);
+        add(box.min[0], box.min[1], box.min[2], box.max[0], box.max[1], box.max[2], -1, box.mat === 'clip' ? 1 : 0, box.mat);
         return glass.length - 1;
       }));
     }
@@ -95,7 +97,7 @@ export class World {
     this.movers = still ? [] : (map.movers ?? []).map((d) => new Mover(d));
     for (const m of this.movers) {
       this.moverStart.push(glass.length);
-      for (const l of m.def.boxes) add(l[0], l[1], l[2], l[3], l[4], l[5], -1, 0);
+      for (const l of m.def.boxes) add(l[0], l[1], l[2], l[3], l[4], l[5], -1, 0, null);
     }
     this.moverStart.push(glass.length);
     for (let i = fixed; i < glass.length; i++) this.moverBoxes.push(i);
@@ -108,6 +110,7 @@ export class World {
     this.glassOf = Int16Array.from(glass);
     this.clip = Uint8Array.from(clip);
     this.propOf = Int32Array.from(props);
+    this.mats = mats;
     this.gone = new Uint8Array(this.count);
     this.mark = new Uint32Array(this.count);
     for (let i = 0; i < fixed; i++) {

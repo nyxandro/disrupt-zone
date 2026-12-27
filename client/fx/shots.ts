@@ -1,9 +1,11 @@
 /** Вспышки у дула, трассеры и попадания: у каждого оружия свой характер. */
 import * as THREE from 'three';
-import { CAUSE, W } from '../../shared/weapons';
+import { CAUSE, W, WEAPONS } from '../../shared/weapons';
 import type { V3 } from '../../shared/protocol';
 import { particleAtlas, type Cell } from './atlas';
 import { D, R, WHITE, ground, hemi, many, rnd, type Ctx } from './ctx';
+import { colorOf, crumble, markOf, matterAt, type Matter } from './chips';
+import type { DecalCell } from './decals';
 import { banHit, banKill, shoeImpact, shoeMuzzle, shoeTracer } from './horseshoe';
 import { F, type Style } from './particles';
 import { C, RAINBOW, S } from './styles';
@@ -130,19 +132,23 @@ export function hit(c: Ctx, weapon: number, pt: V3, dv: V3, head: boolean, kille
 function mark(c: Ctx, weapon: number, pt: V3, nn: V3): void {
   const [x, y, z] = pt, [nx, ny, nz] = nn, p = c.p;
   const ex = x + nx * 0.03, ey = y + ny * 0.03, ez = z + nz * 0.03;
-  const wall = c.world.ray(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, -nx, -ny, -nz, 0.2);
-  const onGlass = !!wall && c.world.glassOf[wall.box] >= 0;
+  const wall = c.world.ray(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, -nx, -ny, -nz, 0.2), what = wall ? matterAt(c.world, wall.box, x, y, z, nx, ny, nz) : null;
+  const axis = Math.abs(nx) > 0.5 ? 0 : Math.abs(ny) > 0.5 ? 1 : 2, onGlass = what?.bits === 'glass' && c.world.propOf[wall!.box] < 0;
   ground(c, ex, ey, ez);
   const fly = (s: Style, count: number, along: number, side: number, scale = 1) => { for (let i = many(c, count); i > 0; i--) { hemi(nx, ny, nz, rnd(0.3, 1) * along, rnd(0.2, 1) * side); p.emit(s, ex, ey, ez, D.x, D.y, D.z, scale); } };
-  const print = (cell: Parameters<Ctx['decals']['add']>[0], size: number, life: number) => c.decals.add(onGlass ? 'crackBig' : cell, x, y, z, nx, ny, nz, onGlass ? Math.min(0.5, size * 1.3) : size, life, WHITE);
+  /** След оружия. В готовой выбоине его нет: рисунок завис бы над дырой. */
+  const print = (cell: DecalCell, size: number, life: number, color = WHITE) => { if (!what?.solid || (!onGlass && c.craters.covers(x, y, z, axis))) return; c.decals.add(onGlass ? 'crackBig' : cell, x, y, z, nx, ny, nz, onGlass ? Math.min(0.5, size * 1.3) : size, life, onGlass ? WHITE : color, cell === 'pWood' && axis !== 1 ? R(0.12) : undefined); };
+  /** Крошка своего материала и урон стене. power — сколько пуль стоит этот удар. */
+  const chip = (dmg: number, power: number, least = 0) => { if (what) chipOff(c, what, x, y, z, nx, ny, nz, dmg, power, least); };
   switch (weapon) {
     case W.TOKEN:
-      print('coinHole', rnd(0.12, 0.16), 14);
+      if (what) print(markOf(what), rnd(0.12, 0.17), 14, colorOf(what));
       tint(c, p.emit(S.glow, ex, ey, ez, 0, 0, 0, 0.4, 0.7), C.cyan);
-      fly(S.spark, 5, 3.5, 2.5); fly(S.dust, 2, 1.2, 0.5); fly(S.coin, 1, 2.6, 1.4); fly(S.chunk, 1.5, 2.5, 1.5);
+      fly(S.spark, 1.5, 3.5, 2.5); fly(S.coin, 0.4, 2.6, 1.4); chip(WEAPONS[W.TOKEN].damage, 1);
       break;
     case W.HALLU:
-      if (Math.random() < 0.7) print('rainbow', rnd(0.16, 0.32), 14);
+      if (Math.random() < 0.4) print('rainbow', rnd(0.16, 0.32), 14); else if (what) print(markOf(what), rnd(0.1, 0.14), 14, colorOf(what));
+      chip(WEAPONS[W.HALLU].damage, 0.45);
       fly(S.rainbowPuff, 1.5, 1, 0.8, 0.8); fly(S.bubble, 1, 1.6, 0.8);
       if (Math.random() < 0.16) p.emit(S.emoji, ex, ey, ez, nx * 2 + R(0.8), 1.8, nz * 2 + R(0.8));
       if (Math.random() < 0.05) p.emit(S.bred, ex + nx * 0.3, ey + 0.1, ez + nz * 0.3, nx, 0.9, nz);
@@ -151,7 +157,7 @@ function mark(c: Ctx, weapon: number, pt: V3, nn: V3): void {
       print('railBurn', 0.62, 20);
       tint(c, p.emit(S.flare, ex, ey, ez, 0, 0, 0, 1.6), C.cyan); tint(c, p.emit(S.glowSlow, ex, ey, ez, 0, 0, 0, 1.1), C.orange);
       for (let i = 0; i < 3; i++) tint(c, p.delay(p.flat(S.ringFlat, ex, ey, ez, nx, ny, nz, 1.8 + i * 0.8), i * 0.06), i % 2 ? C.violet : C.cyan);
-      fly(S.sparkCyan, 14, 6, 5, 1.4); fly(S.spark, 12, 5, 4, 1.4); fly(S.chunk, 7, 4, 3, 1.5); fly(S.steam, 7, 1.1, 0.6, 1.5); fly(S.dust, 5, 2, 1, 1.4);
+      fly(S.sparkCyan, 14, 6, 5, 1.4); fly(S.spark, 6, 5, 4, 1.4); fly(S.steam, 7, 1.1, 0.6, 1.5); chip(WEAPONS[W.RAIL].damage, 3.4);
       c.lights.flash(ex + nx * 0.3, ey + ny * 0.3, ez + nz * 0.3, CYAN, 26, 0.3, 9);
       break;
     case W.DIFFUSER: fly(S.pixel, 8, 3, 2.5); break;
@@ -160,13 +166,24 @@ function mark(c: Ctx, weapon: number, pt: V3, nn: V3): void {
     case W.KEYBOARD:
       print('dentKeys', 0.34, 16);
       tint(c, p.emit(S.bang, ex, ey, ez, 0, 0, 0, 0.5), C.cyan);
-      fly(S.key, 5, 2.8, 2); fly(S.spark, 6, 3, 2.5); fly(S.dust, 4, 1.4, 0.8); fly(S.chunk, 3, 2.5, 1.6);
+      fly(S.key, 5, 2.8, 2); chip(WEAPONS[W.KEYBOARD].damage, 2.2);
       if (Math.random() < 0.5) shout(c, 'wKlac', ex + nx * 0.15, ey + 0.2, ez + nz * 0.15, 0.85);
       break;
-    case W.DARIOLET: shoeImpact(c, x, y, z, nx, ny, nz, !wall ? 'none' : onGlass ? 'glass' : 'wall'); break;
-    case CAUSE.MUG: case CAUSE.CAPTCHA: case CAUSE.FALL: case CAUSE.SELF: fly(S.dust, 5, 1.6, 1); fly(S.chunk, 3, 2.5, 1.5); break;
+    // Сперва выбоина, потом клеймо: подкова отпечаталась уже на сколотом.
+    case W.DARIOLET: chip(WEAPONS[W.DARIOLET].damage, 2.6); shoeImpact(c, x, y, z, nx, ny, nz, !what?.solid ? 'none' : onGlass ? 'glass' : 'wall'); break;
+    case CAUSE.MUG: case CAUSE.CAPTCHA: case CAUSE.FALL: case CAUSE.SELF: chip(0, 1.4); break;
     default: unknown('попадание в стену', weapon);
   }
+}
+
+/** Удар по поверхности: крошка, урон стене, а на каждой новой ступени выбоины — настоящие куски и грохот. least — наименьший радиус скола. */
+export function chipOff(c: Ctx, what: Matter, x: number, y: number, z: number, nx: number, ny: number, nz: number, dmg: number, power: number, least = 0): void {
+  const ex = x + nx * 0.03, ey = y + ny * 0.03, ez = z + nz * 0.03, axis = Math.abs(nx) > 0.5 ? 0 : Math.abs(ny) > 0.5 ? 1 : 2, k = what.crumb;
+  crumble(c, what, ex, ey, ez, nx, ny, nz, power);
+  if (!k || k.bare || !dmg) return;
+  const { step } = c.craters.hit(x, y, z, axis, nx + ny + nz > 0 ? 1 : -1, k, dmg, least), heavy = power > 2;
+  if (step > 1) { crumble(c, what, ex, ey, ez, nx, ny, nz, step * 2); c.decals.erase(x - 0.2 * step, y - 0.2 * step, z - 0.2 * step, x + 0.2 * step, y + 0.2 * step, z + 0.2 * step, 'pock'); }
+  if (step > 1 || heavy) c.rubble({ bits: what.bits, extra: what.extra, colors: k.colors, p: [ex, ey, ez], n: [nx, ny, nz], power: least ? 3 : step > 1 ? (step as 2 | 3) : 1, chunks: c.amount > 0.5 });
 }
 
 /** Всплеск жидкости: брызги венчиком и капли. k — сила. */

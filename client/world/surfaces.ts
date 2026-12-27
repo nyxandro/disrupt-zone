@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { canvasTexture } from '../gfx/kit';
 import type { DustMat, FactoryMat, LevelMat, SurfaceMat } from '../../shared/maps/types';
-import type { SkinId, SkinScale } from './blocks';
+import { skinFor, type SkinId, type SkinScale } from './blocks';
 import { DUST_SIDES, DUST_SKINS } from './skins/dust';
 import { FACTORY_SIDES, FACTORY_SKINS } from './skins/factory';
+import { brick, cloth, concrete, metal, plaster as stucco, stone, tile, wood, type Crumb } from './skins/crumbs';
 import { blotches, fill, grain, rng, type G } from './skins/paint';
 import type { ExtraSkin, Sides, Skin } from './skins/types';
 
@@ -55,8 +56,9 @@ function tiles(n: number, base: string[], grout: string, gw: number, seed = 5) {
 
 
 const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | DustMat | LevelMat | ExtraSkin>, Skin> = {
-  wall: { u: 3.6, v: 3.6, rough: 1, flat: true, map: () => plaster('#f3e6d2', '#d9cfe6', '#ff7d4d', '#4a4663') },
+  wall: { crumb: stucco(['#f3e6d2', '#fff6e6', '#d9cfe6']), u: 3.6, v: 3.6, rough: 1, flat: true, map: () => plaster('#f3e6d2', '#d9cfe6', '#ff7d4d', '#4a4663') },
   wallAccent: {
+    crumb: stucco(['#8573e6', '#a596f2', '#5e4cc4']),
     u: 3.6, v: 3.6, rough: 1, flat: true, map: () => {
       const t = plaster('#8573e6', '#5e4cc4', '#ffd23f', '#2f2863');
       const g = (t.image as HTMLCanvasElement).getContext('2d')!; g.globalAlpha = 0.16; g.lineWidth = 26; g.strokeStyle = '#ffffff';
@@ -66,6 +68,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     },
   },
   wallDark: {
+    crumb: stucco(['#737fb8', '#5a649c'], '#8f8a99'),
     u: 3.6, v: 3.6, rough: 0.6, flat: true, glow: 1.6, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       const m = w / 3.6; fill(g, '#737fb8', 0, 0, w, h); fill(g, '#5a649c', 0, h - 1.2 * m, w, 1.2 * m);
       blotches(g, w, h, 18, ['rgba(255,255,255,.06)', 'rgba(0,0,20,.10)'], 90, 240);
@@ -75,6 +78,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     glowMap: () => canvasTexture(64, 1024, (g, w, h) => { const m = h / 3.6; fill(g, '#000', 0, 0, w, h); fill(g, '#22d3ee', 0, h - 1.23 * m, w, 0.045 * m); const q = g.createLinearGradient(0, h - 1.5 * m, 0, h - 0.95 * m); q.addColorStop(0, 'rgba(34,211,238,0)'); q.addColorStop(0.5, 'rgba(34,211,238,.28)'); q.addColorStop(1, 'rgba(34,211,238,0)'); g.fillStyle = q; g.fillRect(0, h - 1.5 * m, w, 0.55 * m); }),
   },
   brick: {
+    crumb: brick(['#c0654a', '#b35840', '#cc7453']),
     u: 2.4, v: 2.4, rough: 1, flat: true, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       const r = rng(21), rows = 24, cols = 8, bh = h / rows, bw = w / cols, tones = ['#c0654a', '#b35840', '#cc7453', '#a94f3c', '#c96b4a', '#bd6a55'];
       fill(g, '#dfc9b4', 0, 0, w, h);
@@ -87,6 +91,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
   },
   concrete: {
+    crumb: concrete(['#b4b2bd', '#9a98a6', '#cfcdd6']),
     u: 2.4, v: 2.4, rough: 0.72, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       fill(g, '#b4b2bd', 0, 0, w, h); blotches(g, w, h, 60, ['rgba(255,255,255,.08)', 'rgba(60,55,90,.05)', 'rgba(140,110,90,.05)'], 60, 260); grain(g, w, h, 12);
       for (const p of [0, 512]) { fill(g, 'rgba(45,42,70,.32)', p, 0, 3, h); fill(g, 'rgba(45,42,70,.32)', 0, p, w, 3); fill(g, 'rgba(255,255,255,.2)', p + 3, 0, 2, h); fill(g, 'rgba(255,255,255,.2)', 0, p + 3, w, 2); }
@@ -95,6 +100,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
   },
   wood: {
+    crumb: wood(['#cf9560', '#c08250', '#d9a26c']),
     u: 1.6, v: 1.6, rough: 0.5, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       const n = 8, c = w / n, tones = ['#cf9560', '#c68a55', '#d9a26c', '#c08250', '#d29a63'];
       for (let i = 0; i < n; i++) {
@@ -106,10 +112,12 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
   },
   metal: {
+    crumb: metal(['#b9c2d0', '#e4e9f2']),
     u: 1.2, v: 1.2, rough: 0.38, metal: 0.55, map: () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#b9c2d0', 0, 0, w, h); const r = rng(4); for (let i = 0; i < 500; i++) fill(g, r() > 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(30,34,60,.08)', 0, r() * h, w, 1 + r()); }),
   },
-  trim: { u: 2, v: 2, rough: 0.42, map: () => canvasTexture(64, 64, (g, w, h) => { fill(g, '#4b4a68', 0, 0, w, h); grain(g, w, h, 6); }) },
+  trim: { crumb: stucco(['#4b4a68', '#6a688c']), u: 2, v: 2, rough: 0.42, map: () => canvasTexture(64, 64, (g, w, h) => { fill(g, '#4b4a68', 0, 0, w, h); grain(g, w, h, 6); }) },
   carpet: {
+    crumb: cloth(['#7f8bb4', '#929cc4', '#646f98']),
     u: 2, v: 2, rough: 1, flat: true, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       const t = ['#7f8bb4', '#8893bb', '#7984ad', '#929cc4'], c = w / 4;
       for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
@@ -122,6 +130,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
   },
   carpetAccent: {
+    crumb: cloth(['#54459c', '#ff7d4d', '#22d3ee', '#ff6fb3']),
     u: 2.4, v: 2.4, rough: 1, flat: true, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       fill(g, '#54459c', 0, 0, w, h); const r = rng(77), cs = ['#ff7d4d', '#22d3ee', '#ff6fb3', '#ffd23f', '#8f7ff0', '#7cff9b'];
       g.lineCap = 'round';
@@ -139,10 +148,11 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
       grain(g, w, h, 34);
     }),
   },
-  parquet: { u: 2.4, v: 2.4, rough: 0.34, map: () => herringbone(['#d79a5e', '#cd8d50', '#e0a86d', '#c98a52', '#d9a065']) },
-  tile: { u: 1.2, v: 1.2, rough: 0.22, map: () => tiles(4, ['#dcd6d4', '#cdc8d1', '#e2dcd6'], '#9d94a8', 3) },
-  tileDark: { u: 1.2, v: 1.2, rough: 0.2, map: () => tiles(4, ['#4c6fa8', '#5b80bb', '#43639a'], '#e4e2ec', 3, 8) },
+  parquet: { crumb: wood(['#d79a5e', '#c98a52', '#e0a86d'], 0.1, '#f0cd98', { flat: true }), u: 2.4, v: 2.4, rough: 0.34, map: () => herringbone(['#d79a5e', '#cd8d50', '#e0a86d', '#c98a52', '#d9a065']) },
+  tile: { crumb: tile(['#dcd6d4', '#cdc8d1', '#ffffff'], 0.3), u: 1.2, v: 1.2, rough: 0.22, map: () => tiles(4, ['#dcd6d4', '#cdc8d1', '#e2dcd6'], '#9d94a8', 3) },
+  tileDark: { crumb: tile(['#4c6fa8', '#5b80bb', '#dfe6f4'], 0.3), u: 1.2, v: 1.2, rough: 0.2, map: () => tiles(4, ['#4c6fa8', '#5b80bb', '#43639a'], '#e4e2ec', 3, 8) },
   tileWall: {
+    crumb: tile(['#f8f5ee', '#35b5ad', '#ffffff', '#ff7d4d'], 0.15),
     u: 1.8, v: 3.6, rough: 0.24, map: () => canvasTexture(1024, 2048, (g, w, h) => {
       const m = w / 1.8, c = 0.15 * m, r = rng(31); fill(g, '#cfc8d2', 0, 0, w, h);
       for (let row = 0; row < 24; row++) for (let x = 0; x < 12; x++) {
@@ -154,6 +164,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
   },
   serverFloor: {
+    crumb: metal(['#4f5a86', '#465079']),
     u: 1.2, v: 1.2, rough: 0.35, metal: 0.25, glow: 1.4, map: () => canvasTexture(512, 512, (g, w) => {
       const c = w / 2; fill(g, '#1f2340', 0, 0, w, w);
       for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
@@ -165,6 +176,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     glowMap: () => canvasTexture(256, 256, (g, w) => { fill(g, '#000', 0, 0, w, w); for (const p of [0, 128]) { fill(g, '#0d6c86', p - 2, 0, 4, w); fill(g, '#0d6c86', 0, p - 2, w, 4); } fill(g, '#0d6c86', 254, 0, 2, w); fill(g, '#0d6c86', 0, 254, w, 2); }),
   },
   ceiling: {
+    crumb: stucco(['#efeae4', '#ffffff'], '#8f8a99'),
     u: 3.6, v: 3.6, rough: 1, flat: true, glow: 1.25, map: () => canvasTexture(1024, 1024, (g, w, h) => {
       const c = w / 6, r = rng(13); fill(g, '#efeae4', 0, 0, w, h);
       for (let i = 0; i < 2600; i++) fill(g, 'rgba(110,100,130,.28)', r() * w, r() * h, 2.4, 2.4);
@@ -175,8 +187,8 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     }),
     glowMap: () => canvasTexture(1024, 1024, (g, w, h) => { fill(g, '#000', 0, 0, w, h); led(g, w / 6); }),
   },
-  darkCeiling: { u: 2.4, v: 2.4, rough: 1, flat: true, map: () => canvasTexture(256, 256, (g, w) => { fill(g, '#6872ac', 0, 0, w, w); for (const p of [0, 64, 128, 192]) { fill(g, '#454d7c', p, 0, 3, w); fill(g, '#454d7c', 0, p, w, 3); } grain(g, w, w, 8); }) },
-  roof: { u: 3, v: 3, rough: 1, flat: true, map: () => canvasTexture(512, 512, (g, w) => { fill(g, '#6d6474', 0, 0, w, w); blotches(g, w, w, 24, ['rgba(255,200,170,.10)', 'rgba(30,20,50,.15)'], 40, 130); fill(g, 'rgba(30,25,50,.5)', 0, 0, w, 4); fill(g, 'rgba(30,25,50,.5)', 0, 0, 4, w); grain(g, w, w, 26); }) },
+  darkCeiling: { crumb: stucco(['#6872ac', '#454d7c'], '#8f8a99'), u: 2.4, v: 2.4, rough: 1, flat: true, map: () => canvasTexture(256, 256, (g, w) => { fill(g, '#6872ac', 0, 0, w, w); for (const p of [0, 64, 128, 192]) { fill(g, '#454d7c', p, 0, 3, w); fill(g, '#454d7c', 0, p, w, 3); } grain(g, w, w, 8); }) },
+  roof: { crumb: stone(['#6d6474', '#8a8092']), u: 3, v: 3, rough: 1, flat: true, map: () => canvasTexture(512, 512, (g, w) => { fill(g, '#6d6474', 0, 0, w, w); blotches(g, w, w, 24, ['rgba(255,200,170,.10)', 'rgba(30,20,50,.15)'], 40, 130); fill(g, 'rgba(30,25,50,.5)', 0, 0, w, 4); fill(g, 'rgba(30,25,50,.5)', 0, 0, 4, w); grain(g, w, w, 26); }) },
 };
 /** Светящиеся потолочные панели: две на участок 3.6×3.6 м. */
 function led(g: G, c: number) {
@@ -187,12 +199,17 @@ const ALL: Partial<Record<string, Skin>> = { ...SKINS, ...FACTORY_SKINS, ...DUST
 const SIDES: Sides = { ...FACTORY_SIDES, ...DUST_SIDES };
 /** Покрытия уровня прохождения: «уровень:имя». */
 export function registerSkins(level: string, skins: Record<string, Skin>, sides: Record<string, NonNullable<Sides[SurfaceMat]>>): void {
-  for (const [k, s] of Object.entries(skins)) { ALL[`${level}:${k}`] = s; SIDES[`${level}:${k}` as SurfaceMat] = sides[k] ?? {}; }
+  for (const [k, s] of Object.entries(skins)) {
+    if (!s.crumb) throw new Error(`SKIN_CRUMB_MISSING: покрытие «${level}:${k}» не сказало, чем крошится: впиши crumb из client/world/skins/crumbs.ts`);
+    ALL[`${level}:${k}`] = s; SIDES[`${level}:${k}` as SurfaceMat] = sides[k] ?? {};
+  }
 }
 /** Свои верх и низ есть у материалов новых карт; у офисных правила прописаны в blocks. */
 export const sidesOf = (m: SurfaceMat) => SIDES[m] ?? (Object.hasOwn(FACTORY_SKINS, m) || Object.hasOwn(DUST_SKINS, m) ? {} : undefined);
 
 export const skinScale = (s: SkinId): SkinScale => skinOf(s);
+/** Чем крошится грань блока из материала mat: у пола, стены и верха покрытия разные. */
+export const crumbOf = (mat: SurfaceMat, axis: number, sign: number, y: number): Crumb => skinOf(skinFor(sidesOf(mat), mat, axis, sign, y)).crumb;
 function skinOf(s: SkinId): Skin {
   const k = ALL[s];
   if (!k) throw new Error(`SURFACE_UNKNOWN: нет отделки для материала «${s}»`);

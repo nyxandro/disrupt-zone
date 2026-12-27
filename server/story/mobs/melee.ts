@@ -90,7 +90,7 @@ export class Hr extends Mind {
   private line(m: MobBody, s: Stage, foe: Player): V3 {
     let n = 0, at = 0, cx = 0, cz = 0;
     for (const o of s.mobs) {
-      if (o.def.key !== 'hr' || !(o.s.flags & MOB.SHIELD) || o.foe !== foe || Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) > 11) continue;
+      if (o.def.key !== 'hr' || !(o.s.flags & MOB.SHIELD) || o.s.flags & MOB.INSIDE || o.foe !== foe || Math.hypot(o.s.x - m.s.x, o.s.z - m.s.z) > 11) continue;
       if (o === m) at = n;
       n++; cx += o.s.x; cz += o.s.z;
     }

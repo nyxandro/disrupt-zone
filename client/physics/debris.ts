@@ -2,12 +2,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { V3 } from '../../shared/protocol';
-import { DEBRIS_BIT, groups } from './groups';
+import { asleep, calmOf, DEBRIS_BIT, groups } from './groups';
 import { debrisDefs, type AnyDebris, type DebrisDef } from './shapes';
 
 const MAX_BODIES = 240;
+/** Сколько из них могут быть кусками стен: длинная очередь в стену не должна стирать обломки шкафа. */
+const MAX_WALL = 70;
 const SHRINK = 0.45;
 const POINT: V3 = [0.05, 0.05, 0.05];
+const NONE = {};
 
 interface Piece {
   body: RAPIER.RigidBody | null;
@@ -17,8 +20,13 @@ interface Piece {
   age: number; life: number; phase: number;
   /** Сколько шагов подряд лист почти не падает: пора перестать его качать. */
   calm: number;
+  /** Сколько шагов подряд лежит неподвижно. */
+  still: number;
   moving: boolean;
+  /** Кусок стены, а не мебели. */
+  wall: boolean;
 }
+export interface Sprinkle { /** Свои цвета вместо обычных для этого вида. */ colors?: readonly string[]; /** Кусок стены: у них отдельный, меньший предел. */ wall?: boolean }
 interface Kind { def: DebrisDef; mesh: THREE.InstancedMesh; cell: THREE.InstancedBufferAttribute | null; pieces: Piece[]; next: number; top: number }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -30,6 +38,7 @@ export class Debris {
   private readonly kinds: Record<AnyDebris, Kind>;
   private readonly list: Kind[];
   private bodies = 0;
+  private walls = 0;
   private t = 0;
 
   get busy(): boolean { return this.bodies > 0; }
@@ -52,7 +61,7 @@ export class Debris {
         };
       }
       group.add(mesh);
-      const pieces = Array.from({ length: def.capacity }, (): Piece => ({ body: null, pose: new Float32Array(14), sx: 1, sy: 1, sz: 1, age: 0, life: 0, phase: 0, calm: 0, moving: false }));
+      const pieces = Array.from({ length: def.capacity }, (): Piece => ({ body: null, pose: new Float32Array(14), sx: 1, sy: 1, sz: 1, age: 0, life: 0, phase: 0, calm: 0, still: 0, moving: false, wall: false }));
       return [k, { def, mesh, cell, pieces, next: 0, top: 0 } satisfies Kind];
     })) as unknown as Record<AnyDebris, Kind>;
     this.list = Object.values(this.kinds);
@@ -60,7 +69,7 @@ export class Debris {
   }
 
   /** size — полуразмеры того, что рассыпалось: крошка летит из всего объёма, а не из точки. */
-  spawn(kind: AnyDebris, p: V3, v: V3, count: number, size: V3 = POINT): void {
+  spawn(kind: AnyDebris, p: V3, v: V3, count: number, size: V3 = POINT, o: Sprinkle = NONE): void {
     const k = this.kinds[kind];
     if (!k) throw new Error(`DEBRIS_KIND_UNKNOWN: неизвестный вид обломка «${String(kind)}»`);
     const h = Math.hypot(v[0], v[2]) || 1, ax = -v[2] / h, az = v[0] / h;
@@ -68,40 +77,40 @@ export class Debris {
       if (kind === 'glass') {
         // Стекло высыпается всей плоскостью рамы, а не из одной точки.
         const a = sym(0.75), y = rnd(-0.7, 0.8);
-        this.one(k, p[0] + ax * a, p[1] + y, p[2] + az * a, v);
-      } else this.one(k, p[0] + sym(size[0]), p[1] + sym(size[1]), p[2] + sym(size[2]), v);
+        this.one(k, p[0] + ax * a, p[1] + y, p[2] + az * a, v, o);
+      } else this.one(k, p[0] + sym(size[0]), p[1] + sym(size[1]), p[2] + sym(size[2]), v, o);
     }
   }
 
-  private one(k: Kind, x: number, y: number, z: number, v: V3): void {
-    const d = k.def;
-    if (this.bodies >= MAX_BODIES) this.dropOldest();
+  private one(k: Kind, x: number, y: number, z: number, v: V3, o: Sprinkle): void {
+    const d = k.def, wall = o.wall === true, colors = o.colors ?? d.colors;
+    if (wall && this.walls >= MAX_WALL) this.dropOldest(true); else if (this.bodies >= MAX_BODIES) this.dropOldest(false);
     const i = k.next; k.next = (k.next + 1) % d.capacity; k.top = Math.max(k.top, i + 1);
     const c = k.pieces[i];
     this.kill(c);
     const s = rnd(d.scale[0], d.scale[1]);
     c.sx = s * (1 - Math.random() * d.warp); c.sy = s; c.sz = s * (1 - Math.random() * d.warp);
-    c.age = 0; c.life = d.life * rnd(0.75, 1.2); c.phase = Math.random() * 6.28; c.calm = 0; c.moving = true;
+    c.age = 0; c.life = d.life * rnd(0.75, 1.2); c.phase = Math.random() * 6.28; c.calm = 0; c.still = 0; c.moving = true;
     Q.setFromEuler(euler.set(sym(3.1), sym(3.1), sym(3.1)));
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation({ x: Q.x, y: Q.y, z: Q.z, w: Q.w })
       .setLinvel(v[0] + sym(d.spread), v[1] + rnd(-0.3, 1) * d.spread, v[2] + sym(d.spread)).setAngvel({ x: sym(d.spin), y: sym(d.spin), z: sym(d.spin) })
       .setGravityScale(d.gravity).setLinearDamping(d.drag).setAngularDamping(d.flutter ? 2.2 : 0.4));
     this.world.createCollider(d.collider(s).setMass(d.mass).setFriction(d.friction).setRestitution(d.bounce).setCollisionGroups(groups(DEBRIS_BIT, 0xffff & ~DEBRIS_BIT)), body);
-    c.body = body; this.bodies++;
+    c.body = body; c.wall = wall; this.bodies++; if (wall) this.walls++;
     this.read(c); c.pose.copyWithin(0, 7, 14);
-    k.mesh.setColorAt(i, color.set(d.colors[(Math.random() * d.colors.length) | 0])); k.mesh.instanceColor!.needsUpdate = true;
+    k.mesh.setColorAt(i, color.set(colors[(Math.random() * colors.length) | 0])); k.mesh.instanceColor!.needsUpdate = true;
     if (k.cell) { k.cell.setXY(i, (Math.random() * d.cells[0]) | 0, (Math.random() * d.cells[1]) | 0); k.cell.needsUpdate = true; }
   }
 
   private kill(c: Piece): void {
     if (!c.body) return;
-    this.world.removeRigidBody(c.body); c.body = null; this.bodies--;
+    this.world.removeRigidBody(c.body); c.body = null; this.bodies--; if (c.wall) this.walls--;
   }
 
-  /** Освобождаем место за счёт того, что лежит дольше всех. */
-  private dropOldest(): void {
+  /** Освобождаем место за счёт того, что лежит дольше всех; wall — только из кусков стен. */
+  private dropOldest(wall: boolean): void {
     let best: Piece | null = null, bk = -1;
-    for (const k of this.list) for (let i = 0; i < k.top; i++) { const c = k.pieces[i]; if (c.body && c.age / c.life > bk) { bk = c.age / c.life; best = c; } }
+    for (const k of this.list) for (let i = 0; i < k.top; i++) { const c = k.pieces[i]; if (c.body && (!wall || c.wall) && c.age / c.life > bk) { bk = c.age / c.life; best = c; } }
     if (best) { this.kill(best); best.age = Math.max(best.age, best.life - SHRINK); best.moving = true; }
   }
 
@@ -144,7 +153,8 @@ export class Debris {
       if (!c.body) continue;
       c.pose.copyWithin(0, 7, 14);
       if (c.body.isSleeping()) continue;
-      this.read(c); c.moving = true;
+      this.read(c); c.moving = true; c.still = calmOf(c.pose, c.still);
+      if (asleep(c.still)) { c.still = 0; c.body.sleep(); }
       if (c.pose[8] < this.floorY) { this.kill(c); c.age = c.life; }
     }
   }
@@ -191,7 +201,7 @@ export class Debris {
       rv.x += dx * q + sym(1); rv.y += dy * q + power * 0.6 * f + Math.random() * 1.5; rv.z += dz * q + sym(1);
       c.body.setLinvel(rv, true);
       rv.x = sym(14); rv.y = sym(14); rv.z = sym(14); c.body.setAngvel(rv, true);
-      c.calm = 0; c.moving = true;
+      c.calm = 0; c.still = 0; c.moving = true;
     }
   }
 

@@ -4,6 +4,7 @@
  */
 import type * as THREE from 'three';
 import { canvasTexture } from '../../gfx/kit';
+import { earth, plaster as stucco, stone as rock, wood } from './crumbs';
 import type { DustMat } from '../../../shared/maps/types';
 import { blotches, fill, grain, rng, type G } from './paint';
 import type { ExtraSkin, Sides, Skin } from './types';
@@ -168,16 +169,16 @@ const stone = (o: Masonry, amount = 18) => surface((g) => { masonry(g, o); blotc
 const HI = 'rgba(255,236,196,.28)', LO = 'rgba(104,58,24,.26)';
 
 export const DUST_SKINS: Record<DustSkin, Skin> = {
-  sandGround: { u: 4, v: 4, rough: 1, flat: true, map: surface(sand) },
-  cobble: { u: 4, v: 4, rough: 1, flat: true, map: surface(cobble) },
-  sandstone: { u: 4, v: 4, rough: 1, flat: true, map: stone({ rows: 8, seed: 21, tones: ['#d6aa6e', '#c99c62', '#deb884', '#c39a6c', '#d6ae7e', '#cda47a', '#e2bf8e', '#bd9b78', '#d9a878'], mortar: '#a67a47', gap: 8, round: 13, min: 170, max: 330, wear: 0.3, hi: HI, lo: LO }) },
-  sandPlaster: { u: 4, v: 4, rough: 1, flat: true, map: surface(plaster) },
-  sandDark: { u: 3, v: 3, rough: 1, flat: true, map: stone({ rows: 10, seed: 57, tones: ['#a88058', '#9b7650', '#b38d64', '#906e4e', '#a98766'], mortar: '#6b4c34', gap: 8, round: 12, min: 120, max: 260, wear: 0.38, hi: 'rgba(255,226,180,.24)', lo: 'rgba(40,20,10,.3)' }) },
-  oldWood: { u: 1.2, v: 1.2, rough: 1, flat: true, map: surface((g) => { boards(g, 6, ['#b08050', '#a27347', '#bd8d5a', '#987049', '#ad8557'], 'rgba(52,30,16,.92)', 210, 3); blotches(g, S, S, 16, ['rgba(255,226,180,.14)', 'rgba(50,24,10,.16)'], 60, 180, 4); grain(g, S, S, 16); }) },
-  blueDoor: { u: 1.5, v: 2.6, rough: 1, flat: true, map: surface(blueDoor) },
-  stoneTrim: { u: 1, v: 1, rough: 1, flat: true, map: surface(trim) },
-  tunnelStone: { u: 4, v: 4, rough: 1, flat: true, map: stone({ rows: 9, seed: 93, tones: ['#8f8a90', '#827d86', '#9c969a', '#787380', '#8d8884', '#978d84'], mortar: '#5b5560', gap: 7, round: 14, min: 150, max: 330, wear: 0.34, hi: 'rgba(240,244,255,.18)', lo: 'rgba(26,20,40,.28)' }) },
-  dustRoof: { u: 4, v: 4, rough: 1, flat: true, map: surface(roof) },
-  stoneTop: { u: 2, v: 2, rough: 1, flat: true, map: surface((g) => { masonry(g, { rows: 4, seed: 5, tones: ['#d8b27c', '#cda56e', '#dfbd8a', '#d2ab78'], mortar: '#a07444', gap: 8, round: 14, min: 300, max: 420, wear: 0.3, hi: 'rgba(255,240,205,.12)', lo: 'rgba(104,58,24,.10)' }); grain(g, S, S, 20); }) },
+  sandGround: { crumb: earth(['#c99c60', '#e9c994', '#a87a48'], ['#a87a48', '#7d5630']), u: 4, v: 4, rough: 1, flat: true, map: surface(sand) },
+  cobble: { crumb: rock(['#ab875a', '#b6946a', '#98754c'], ['#93703f', '#6b4c2c']), u: 4, v: 4, rough: 1, flat: true, map: surface(cobble) },
+  sandstone: { crumb: rock(['#d6aa6e', '#e2bf8e', '#bd9b78'], ['#e8cf9e', '#a67a47']), u: 4, v: 4, rough: 1, flat: true, map: stone({ rows: 8, seed: 21, tones: ['#d6aa6e', '#c99c62', '#deb884', '#c39a6c', '#d6ae7e', '#cda47a', '#e2bf8e', '#bd9b78', '#d9a878'], mortar: '#a67a47', gap: 8, round: 13, min: 170, max: 330, wear: 0.3, hi: HI, lo: LO }) },
+  sandPlaster: { crumb: stucco(['#d9ae74', '#f0c488', '#b98a54'], '#b0683c'), u: 4, v: 4, rough: 1, flat: true, map: surface(plaster) },
+  sandDark: { crumb: rock(['#a88058', '#b38d64', '#906e4e'], ['#c79f74', '#6b4c34']), u: 3, v: 3, rough: 1, flat: true, map: stone({ rows: 10, seed: 57, tones: ['#a88058', '#9b7650', '#b38d64', '#906e4e', '#a98766'], mortar: '#6b4c34', gap: 8, round: 12, min: 120, max: 260, wear: 0.38, hi: 'rgba(255,226,180,.24)', lo: 'rgba(40,20,10,.3)' }) },
+  oldWood: { crumb: wood(['#b08050', '#bd8d5a', '#987049'], 0.2, '#dcb27a'), u: 1.2, v: 1.2, rough: 1, flat: true, map: surface((g) => { boards(g, 6, ['#b08050', '#a27347', '#bd8d5a', '#987049', '#ad8557'], 'rgba(52,30,16,.92)', 210, 3); blotches(g, S, S, 16, ['rgba(255,226,180,.14)', 'rgba(50,24,10,.16)'], 60, 180, 4); grain(g, S, S, 16); }) },
+  blueDoor: { crumb: wood(['#4ba3c2', '#58adc8', '#a8763f'], 0.25, '#c99860'), u: 1.5, v: 2.6, rough: 1, flat: true, map: surface(blueDoor) },
+  stoneTrim: { crumb: rock(['#d2a86c', '#e0b87e'], ['#e8cf9e', '#a67a47']), u: 1, v: 1, rough: 1, flat: true, map: surface(trim) },
+  tunnelStone: { crumb: rock(['#8f8a90', '#9c969a', '#787380'], ['#b3aeb4', '#5b5560']), u: 4, v: 4, rough: 1, flat: true, map: stone({ rows: 9, seed: 93, tones: ['#8f8a90', '#827d86', '#9c969a', '#787380', '#8d8884', '#978d84'], mortar: '#5b5560', gap: 7, round: 14, min: 150, max: 330, wear: 0.34, hi: 'rgba(240,244,255,.18)', lo: 'rgba(26,20,40,.28)' }) },
+  dustRoof: { crumb: earth(['#c99f68', '#e2c08c'], ['#a87c4c', '#7a5230']), u: 4, v: 4, rough: 1, flat: true, map: surface(roof) },
+  stoneTop: { crumb: rock(['#d8b27c', '#dfbd8a'], ['#e8cf9e', '#a07444']), u: 2, v: 2, rough: 1, flat: true, map: surface((g) => { masonry(g, { rows: 4, seed: 5, tones: ['#d8b27c', '#cda56e', '#dfbd8a', '#d2ab78'], mortar: '#a07444', gap: 8, round: 14, min: 300, max: 420, wear: 0.3, hi: 'rgba(255,240,205,.12)', lo: 'rgba(104,58,24,.10)' }); grain(g, S, S, 20); }) },
 };
 export const DUST_SIDES: Sides = { sandstone: { top: 'stoneTop' }, sandPlaster: { top: 'dustRoof' }, sandDark: { top: 'stoneTop' }, stoneTrim: { top: 'stoneTop' } };

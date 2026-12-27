@@ -5,7 +5,8 @@ import type { Section, Stage } from '../../api';
 import { chatter, pass, strays } from './kit';
 
 const GROVE: readonly V3[] = [[36, Y.slop + 0.8, -6], [27, Y.slop, 2.6], [36.4, Y.slop, 0.4], [31, Y.slop, -5.6]];
-const CLOUD: readonly V3[] = [[-34.6, Y.cloudC, -12], [-27.4, Y.cloudC, -11], [-34, Y.cloudC, -16]];
+/** Облачко тесное: последние две точки — на ступенях вниз, там есть куда отойти. */
+const CLOUD: readonly V3[] = [[-34.6, Y.cloudC, -12], [-27.4, Y.cloudC, -11], [-34, Y.cloudC, -16], [-31.8, Y.wall, -23], [-29.6, Y.wall, -23]];
 
 /** Застрял на первых двух облаках. */
 export const onClouds = (p: { x: number; y: number; z: number }): boolean => p.x > -25 && p.y > Y.cloudC + 1 && p.z > -23;

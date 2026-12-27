@@ -16,6 +16,10 @@ export interface InputHooks {
   wheelMove(dx: number, dy: number): void;
   locked(on: boolean): void;
   inspect(): void;
+  /** B: голосовая связь, пока держат. */
+  talk(on: boolean): void;
+  /** Клавиатура больше не наша: пауза, чат, другое окно. Эфир обрывается сразу. */
+  hush(): void;
   /** Браузер так и не отдал мышь. */
   lockFailed(): void;
 }
@@ -77,6 +81,7 @@ export class Input {
     this.held = 0; this.latch = 0;
     if (this.wheelOpen) { this.wheelOpen = false; this.hooks.wheel(false); }
     this.hooks.score(false);
+    this.hooks.hush();
   }
 
   /** Кнопки для одного тика симуляции. */
@@ -114,6 +119,7 @@ export class Input {
     const bit = KEYS[e.code];
     if (bit) { this.press(bit, down); return; }
     if (e.code === 'Tab') { this.hooks.score(down); return; }
+    if (e.code === 'KeyB') { this.hooks.talk(down); return; }
     if (e.code === 'KeyT') { this.wheelOpen = down; this.hooks.wheel(down); return; }
     if (!down) return;
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);

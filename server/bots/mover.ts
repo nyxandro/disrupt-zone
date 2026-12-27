@@ -42,6 +42,8 @@ export class Mover {
   private glassSince = 0;
   private seed = rint(0, 1023);
   private anchorX = 0; private anchorZ = 0; private anchorTick = 0;
+  /** Когда ноги шли последний раз. */
+  private walked = 0;
   private wriggleUntil = 0; private wriggleX = 0; private wriggleZ = 0;
   private octant = 0;
   /** Сколько тиков давим кнопки почти без движения и сколько ещё держим соседний сектор (знак — сторона). */
@@ -80,6 +82,9 @@ export class Mover {
 
   update(self: Player, tick: number): void {
     this.dx = this.dz = 0; this.jump = false; this.glass = -1;
+    // Стоял по своей воле, а не упёрся: отсчёт застревания заново.
+    if (tick - this.walked > 2) this.anchorTick = 0;
+    this.walked = tick;
     if (this.goal < 0) return;
     if (this.dirty && tick >= this.nextSearch && (self.grounded || this.path.n === 0) && this.dir.takeSearch()) this.search(self, tick);
     const p = this.path, nav = this.nav;
@@ -128,6 +133,20 @@ export class Mover {
     const ahead = p.node[Math.min(p.n - 1, this.at + 5)];
     const far = Math.hypot(nav.x[ahead] - self.x, nav.z[ahead] - self.z) > 1.2 ? ahead : n;
     this.lookX = nav.x[far]; this.lookY = nav.y[far] + PLAYER.eye - 0.12; this.lookZ = nav.z[far];
+  }
+
+  /** Спрятался: точка пройденной дороги, до которой отсюда ещё видно, — край, из-за которого придут. false — дороги не осталось. */
+  back(self: Player): boolean {
+    const p = this.path, nav = this.nav, eye = self.y + PLAYER.eye;
+    let from = -1;
+    for (let i = p.n - 1; i >= 0; i -= 2) {
+      const n = p.node[i];
+      if (!this.world.sees(self.x, eye, self.z, nav.x[n], nav.y[n] + PLAYER.eye, nav.z[n])) break;
+      if (Math.hypot(nav.x[n] - self.x, nav.z[n] - self.z) > 1) from = n;
+    }
+    if (from < 0) return false;
+    this.lookX = nav.x[from]; this.lookY = nav.y[from] + PLAYER.eye - 0.12; this.lookZ = nav.z[from];
+    return true;
   }
 
   private finish(tick: number): void {

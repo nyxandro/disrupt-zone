@@ -21,10 +21,12 @@ import { webbing } from './vm/trinkets';
 import { Digit } from './vm/shape';
 import { KITS } from './vm/kits';
 import { buildItems, type ItemName } from './vm/items';
-import { DRY, SHAKE_OFF, SWINGS, THROW, THROWN } from './vm/swings';
+import { DRY, SHAKE_OFF, SWINGS, swingOf, THROW, THROWN, TRAILS } from './vm/swings';
 import { peeing, TAUNT_GESTURES, type Scene } from './vm/gestures';
 import { type HorseStage, petEffects, SCRATCH, snort } from './vm/horse';
 import { Puffs } from './vm/puffs';
+import { Swoosh } from './vm/swoosh';
+import { KB } from './models/keycaps';
 
 /** Во сколько раз поджимаем вид к глазу: 1.05 м рельсы укладываются в полуширину игрока. */
 const SQUEEZE = 0.3;
@@ -34,6 +36,7 @@ const VM_TAN = Math.tan((62 / 2) * (Math.PI / 180));
 /** Передняя грань спуска в системе рукояти: сюда ложится подушечка указательного. */
 const TRIGGER = new THREE.Vector3(0, 0.032, -0.0495);
 
+type Blow = Extract<ViewModelEvent, { k: 'swing' }>;
 type Mode = 'none' | 'taunt' | 'pee' | 'draw' | 'reload' | 'swing' | 'dry' | 'inspect' | 'soaked';
 const KEYS = ['#ff6b35', '#7b3ff2', '#2b2f40', '#e8e4da', '#ff3b47', '#10a37f'];
 const RAINBOW = ['#ff3b47', '#ffd23f', '#7cff5b', '#22d3ee', '#7b3ff2', '#ff4fa3'];
@@ -54,19 +57,24 @@ export const createViewModel: CreateViewModel = () => {
    * Подбираются по одному за кадр, а нужный прямо сейчас — сразу: разом они задержали бы первый кадр боя.
    */
   let grips: (Grip | null)[][] = [], fits = new Map<Grab, Fit>(), todo: (() => void)[] = [];
-  const held = new Map<HeroId, { grips: (Grip | null)[][]; fits: Map<Grab, Fit>; todo: (() => void)[] }>(), source = new Map<Grab, { weapon: number; part?: string; item?: string }>();
-  KITS.forEach((k, weapon) => { for (const c of [k.reload, k.draw, k.inspect, k.dry]) for (const { grab, part, item } of c?.grabs ?? []) if (!source.has(grab)) source.set(grab, { weapon, part, item }); });
-  for (const { grab, part, item } of THROW.grabs) source.set(grab, { weapon: -1, part, item });
+  const held = new Map<HeroId, { grips: (Grip | null)[][]; fits: Map<Grab, Fit>; todo: (() => void)[] }>(), source = new Map<Grab, Clip['grabs'][number] & { weapon: number }>();
+  const learn = (weapon: number, c?: Clip) => { for (const g of c?.grabs ?? []) if (!source.has(g.grab)) source.set(g.grab, { ...g, weapon }); };
+  KITS.forEach((k, i) => { for (const c of [k.reload, k.draw, k.inspect, k.dry]) learn(i, c); });
+  for (const [i, s] of Object.entries(SWINGS)) for (const c of Object.values(s) as Clip[]) learn(Number(i), c);
+  learn(-1, THROW);
   /** Штатные места подвижных деталей. */
   const rests: Record<string, { p: THREE.Vector3; q: THREE.Quaternion }>[] = [];
   let team: TeamId | null = null, hero: HeroId | null = null;
   let puffs: Puffs | null = null;
+  const swoosh = new Swoosh(), edge = [new THREE.Vector3(), new THREE.Vector3()] as const; root.add(swoosh.mesh);
   const items = buildItems(), itemList = Object.values(items);
   for (const o of itemList) { o.visible = false; quiet(o); root.add(o); }
 
   // Состояние анимации
   let cur = -1, mode: Mode = 'none', modeKey = '', time = 0, dur = 1, active: Clip | null = null, prevP = 0, lastP = 0;
   let throwT = -1, thrown: 'mug' | 'captcha' = 'mug', throwing = false, lastDraw = -1;
+  /** Удар, который пришёл раньше своей клавиатуры: сыграет в ближайшем кадре. Правые пальцы при этом сразу на ребре: сжиматься на глазах некогда. */
+  let blow: Blow | null = null, snap = false;
   /** Первые кадры рисуем все стволы невидимо мелкими: шейдеры собираются сразу, а не рывком при смене оружия. */
   let warm = 0;
   let fade = 0, fadeLen = 0.12, fadeGun = true, overFade = 0;
@@ -122,6 +130,12 @@ export const createViewModel: CreateViewModel = () => {
     Lf.pos.copy(Ll.pos); Lf.quat.copy(Ll.quat); Rf.pos.copy(Rl.pos); Rf.quat.copy(Rl.quat);
   }
   const passed = (at: number) => prevP < at && lastP >= at;
+  function strike(e: Blow) {
+    const name = swingOf(e), c = SWINGS[e.weapon]?.[name];
+    if (!c) throw new Error(`VIEWMODEL_SWING_MISSING: у оружия ${e.weapon} нет удара «${name}»`);
+    // Быстрый удар начинается сразу с замаха: проявляться из прежней позы ему некогда
+    enter('swing', name, c, c.dur!, c.fade ?? 0.06, !e.quick); snap = e.quick;
+  }
 
   function pickMode(f: ViewModelFrame) {
     const free = mode === 'none' || mode === 'inspect' || mode === 'soaked' || mode === 'dry';
@@ -172,15 +186,14 @@ export const createViewModel: CreateViewModel = () => {
           break;
         }
         case 'swing': {
-          const s = SWINGS[cur]; if (!s) return;
-          const c = e.heavy ? s.heavy : e.left ? s.back : s.fore;
-          enter('swing', e.heavy ? 'heavy' : 'light', c, c.dur!, c.fade ?? 0.06);
+          if (e.weapon === cur) strike(e); else blow = e;
           break;
         }
         case 'meleeImpact': {
           // Удар «вязнет» на пару кадров, потом оружие отбрасывает назад.
-          stop = 0.05; kz.kick(1.5); kp.kick(modeKey === 'heavy' ? 420 : 170); kr.kick((Math.random() - 0.5) * 500); jx.kick((Math.random() - 0.5) * 0.9);
-          if (cur === W.KEYBOARD) for (let i = 0; i < 9; i++) { off.set(-0.02, 0.04, -0.3).applyQuaternion(gun.quaternion).add(gun.position); puffs?.bit(off, (Math.random() - 0.5) * 1.3, 0.3 + Math.random() * 0.9, 0.1 + Math.random() * 0.4, 0.011 + Math.random() * 0.006, 0.6, KEYS[i % KEYS.length], 3.5); }
+          stop = modeKey === 'quick' ? 0.034 : 0.05; kz.kick(1.5); kp.kick(modeKey === 'heavy' ? 420 : 170); kr.kick((Math.random() - 0.5) * 500); jx.kick((Math.random() - 0.5) * 0.9);
+          // Клавиши брызжут из-за полотна: выбивает их на той стороне, а видно, когда вылетят за край
+          if (cur === W.KEYBOARD) for (let i = 0; i < 16; i++) { const s = i & 1 ? 1 : -1; at(-0.03, s * 0.095, -0.03 - Math.random() * 0.38); off.set(0, s * (0.9 + Math.random()), rnd(1.6)).applyQuaternion(gun.quaternion); puffs?.bit(tmp, off.x, off.y + 0.5, 0.2 + Math.random() * 0.5, 0.013 + Math.random() * 0.008, 0.6, KEYS[i % KEYS.length], 3.5); }
           break;
         }
         case 'throw': throwT = 0; thrown = e.what; throwing = true; overFade = 1; Lo.pos.copy(Ll.pos); Lo.quat.copy(Ll.quat); break;
@@ -204,6 +217,7 @@ export const createViewModel: CreateViewModel = () => {
         for (const s of [kz, ky, kp, kr]) { s.x = 0; s.v = 0; s.stiffness = k.stiff; s.damping = k.damp; }
         pumpT = 9; steam = 0; mode = 'none'; modeKey = ''; active = null; lastDraw = 2; time = 0;
       }
+      if (blow) { if (blow.weapon === cur) strike(blow); blow = null; }
       if (warm > 0 && --warm >= 0) for (let i = 0; i < weapons.length; i++) { const r = weapons[i].root, on = i === cur || warm > 0; r.visible = on; r.scale.setScalar(i === cur || warm === 0 ? 1 : 1e-4); }
       const w = weapons[cur], kit = KITS[cur];
       todo.pop()?.();
@@ -313,7 +327,8 @@ export const createViewModel: CreateViewModel = () => {
       armL.tap = mode === 'inspect' && (cur === W.KEYBOARD && lastP < 0.52 || cur === W.DARIOLET && lastP > SCRATCH.from && lastP < SCRATCH.to) ? 1.6 : idle > 4 && idle % 7 < 1.6 ? 1 : 0;
       const now = switched || (mode === 'draw' && prevP === 0);
       armR.reach(active?.reachR && lastP < active.reachR.until ? active.reachR : null, dt, now); armL.hold(active?.elbowL && !throwing ? active.elbowL.at(lastP) : null, dt, now);
-      setArm(armR, R); setArm(armL, L); armR.update(dt, t); armL.update(dt, t);
+      setArm(armR, R); setArm(armL, L); if (snap) { armR.snapFingers(); snap = false; }
+      armR.update(dt, t); armL.update(dt, t);
       const gloss = Math.max(wet, pee * 0.55, tremble * (f.tilt ? 0.35 : 0));
       skinMat.u.uWet.value = gloss; skinMat.u.uPee.value = pee; skinMat.u.uTime.value = t;
       // Тень от корпуса и от рукояти на руки: две капсулы едут вместе с оружием
@@ -325,6 +340,9 @@ export const createViewModel: CreateViewModel = () => {
       if (active?.carry) for (const c of active.carry) if (lastP >= c.a && lastP < c.b) carry(c, w);
       if (throwing && throwT < 0.085 && mode !== 'taunt') { const f = places.fit(THROWN[thrown]); put(items[thrown], tmp.copy(f.op).applyQuaternion(L.quat).add(L.pos), tq.copy(L.quat).multiply(f.oq), 1); }
       effects(dt, t, f);
+      const trail = mode === 'swing' ? TRAILS[modeKey as keyof typeof TRAILS] : null, flies = trail && time >= trail.from && time <= trail.to;
+      if (flies) { const y = trail.edge * KB.h * 0.5; edge[0].copy(at(0, y, KB.z0)); edge[1].copy(at(0, y, KB.z0 - KB.len)); }
+      swoosh.update(dt, flies ? edge : null);
       puffs!.update(dt);
 
       // Поджатие к глазу и независимость от угла обзора камеры
@@ -353,12 +371,12 @@ export const createViewModel: CreateViewModel = () => {
     const at = new THREE.Vector3(GRIP_AT.x * side, GRIP_AT.y, GRIP_AT.z), m = new THREE.Matrix4().compose(p.sub(at.clone().applyQuaternion(q)), q, new THREE.Vector3(1, 1, 1));
     return fitGrip(arm.rig, arm.stiff, w.root, m, at, { from: POSES[h.f], seat: 0.012, trigger: side > 0 && i !== W.KEYBOARD ? TRIGGER : undefined, thumb: h.thumb });
   }
-  /** Хват предмета из клипа левой рукой. */
+  /** Хват предмета из клипа: обычно левой рукой. */
   function seize(g: Grab): Fit {
     const at = source.get(g); if (!at) throw new Error('VIEWMODEL_GRAB_UNKNOWN: хват не подобран: его нет среди клипов');
     if (g.live !== undefined) { const f = feel(g, at.weapon, at.part, g.live); fits.set(g, f); return f; }
     const o = at.item ? items[at.item as ItemName] : at.part ? weapons[at.weapon]?.parts[at.part] : null; if (!o && !g.tip) throw new Error(`VIEWMODEL_PART_UNKNOWN: у оружия ${at.weapon} нет детали «${at.part ?? at.item}»`);
-    const f = grabFit(armL.rig, armL.stiff, o, g, GRIP_AT); fits.set(g, f); return f;
+    const arm = at.right ? armR : armL, f = grabFit(arm.rig, arm.stiff, o, g, GRIP_AT); fits.set(g, f); return f;
   }
   /** Мерка с живого оружия: отдельная копия доживает до нужной доли перезарядки, и пальцы ложатся на неё, где бы ни была сейчас настоящая. */
   function feel(g: Grab, weapon: number, part: string | undefined, share: number): Fit {
@@ -429,7 +447,7 @@ export const createViewModel: CreateViewModel = () => {
       if (cur === W.TOKEN && (passed(0.18) || passed(0.31))) kr.kick(60);
       if (cur === W.RAIL && passed(0.36)) { kr.kick(70); for (let i = 0; i < 7; i++) p.puff(at(-0.07, 0.14 + rnd(0.1), -0.1 - Math.random() * 0.25), -0.1 + rnd(0.1), 0.1, rnd(0.1), 0.06, 0.9, '#c9c2b2'); }
       if (cur === W.COOLER && lastP > 0.56 && lastP < 0.8 && emit <= 0) { emit = 0.07; p.drop(at(-0.085, 0.075, -0.145), 0, 0, 0, 0.0055, 0.28, '#9fe0ff'); }
-      if (cur === W.KEYBOARD && passed(0.72)) for (let i = 0; i < 6; i++) p.bit(at(-0.03, rnd(0.1), -0.3 + rnd(0.2)), rnd(0.2), -0.1, rnd(0.2), 0.004, 0.6, '#e0b070', 2.5);
+      if (cur === W.KEYBOARD && passed(0.72)) for (let i = 0; i < 6; i++) p.bit(at(-0.03, rnd(0.1), -0.22 + rnd(0.2)), rnd(0.2), -0.1, rnd(0.2), 0.004, 0.6, '#e0b070', 2.5);
     } else if (mode === 'soaked' && lastP > 0.18 && lastP < 0.85 && emit <= 0) { emit = 0.03; off.set(-0.03, 0, -0.16).applyQuaternion(L.quat).add(L.pos); p.drop(off, rnd(0.8) - 0.3, rnd(0.5), rnd(0.4), 0.006, 0.5, pee > wet ? '#ffe23a' : '#9fe0ff'); }
 
     // Пар от раскалённой рельсы и дымок Диффузора

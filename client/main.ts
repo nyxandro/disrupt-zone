@@ -25,6 +25,7 @@ import { GameError, NO_ROOMS, Session, explain, watchLobby, type OpenKind } from
 import { createPhysics } from './physics';
 import { loadLevel } from './story/levels';
 import { createUI } from './ui';
+import { Voice } from './voice';
 import { createViewModel } from './weapons/viewmodel';
 import { bakeWalls, createWorldView } from './world';
 
@@ -34,6 +35,11 @@ const MODE_ID = 'deathmatch';
 const STORY_MODE = 'story';
 /** Дать порадоваться последнему взрыву, прежде чем закрыть его итогами, с. */
 const FINISH_WAIT = 1.6;
+
+/** Почему B не сработала. */
+const REFUSALS = {
+  dead: ['Мёртвые молчат', 'Подожди возрождения'], off: ['Голос выключен', 'Включи его в настройках'], limit: ['Минута вышла', 'Вдохни и нажми B ещё раз'],
+} as const;
 
 /** С чем заходим в комнату. */
 interface Entry { title?: string; map?: string; bots?: boolean; botLevel?: number; mode?: string; level?: LevelKey; hard?: number }
@@ -48,6 +54,15 @@ class App {
   private readonly saved = load();
   private readonly audio: AudioEngine = createAudio();
   private readonly ui: UI = createUI(el('ui'), this.actions());
+  private readonly voice = new Voice(this.audio, {
+    // Запрос браузера мышью не нажать, пока она захвачена игрой: отпускаем её сами, это открывает паузу.
+    ask: (on, granted) => {
+      if (on) this.parts.input.unlock();
+      this.ui.micHint(on ? 'Браузер спрашивает про микрофон. Разреши и возвращайся в бой.' : granted ? 'Микрофон есть! Возвращайся в бой, держи латинскую B и ори.' : null);
+    },
+    fail: (f) => this.ui.error(f.code, f.message),
+    refuse: (why) => { const [text, sub] = REFUSALS[why]; this.ui.announce(text, sub, 'warn'); },
+  });
   private parts!: Parts;
   private menu!: MenuScene;
   private stage!: Stage;
@@ -97,6 +112,8 @@ class App {
       wheelMove: (dx, dy) => { this.wheel = this.ui.tauntMove(dx, dy); },
       locked: (on) => this.onLock(on),
       inspect: () => vm().play({ k: 'inspect' }),
+      talk: (on) => { if (on) this.voice.press(); else this.voice.release(); },
+      hush: () => this.voice.cut(),
       lockFailed: () => {
         if (!this.arena) return;
         this.arena.paused = true; this.ui.setPaused(true);
@@ -110,7 +127,7 @@ class App {
     ui.loading('Лепим сотрудников…', 0.4);
     await pause();
     this.parts = {
-      renderer, world, worldView, physics, get vm() { return vm(); }, input, createCharacter, audio: this.audio, ui,
+      renderer, world, worldView, physics, get vm() { return vm(); }, input, createCharacter, audio: this.audio, voice: this.voice, ui,
       fx, screen: createScreenFx(el('screen')), settings: this.saved.settings, kit: null,
     };
     this.stage = new Stage(this.parts, (key) => this.fetchLevel(key), () => this.saved.hero as HeroId);
@@ -144,12 +161,24 @@ class App {
 
   private loop(now: number) {
     requestAnimationFrame((t) => this.loop(t));
-    const dt = Math.min(0.1, Math.max(0.0001, (now - this.last) / 1000));
+    // Мир за один кадр не прыгает дальше 0.1 с, а темп кадров меряем настоящий.
+    const real = (now - this.last) / 1000, dt = Math.min(0.1, Math.max(0.0001, real));
     this.last = now;
     if (this.building) { this.audio.update(dt); return; }
-    if (this.arena) { this.arena.frame(now, dt); this.parts.renderer.adapt(dt); } else { this.menu.frame(dt); this.stage.idle(now); }
+    this.parts.renderer.pace.tick(real);
+    if (this.arena) { this.arena.frame(now, dt); this.tune(this.arena, real); } else { this.menu.frame(dt); this.stage.idle(now); }
     this.parts.renderer.draw();
   }
+
+  /** Автокачество: слабому компьютеру — меньше чёткости и эффектов, игроку — совет, если и это не спасло. */
+  private tune(a: Arena, real: number) {
+    const { renderer, ui } = this.parts;
+    // На паузе кадры не показательны, а после гибели весь экран перекрашивает браузер: его медлительность чёткостью не вылечить.
+    const verdict = renderer.adapt(real, !a.paused && a.session.self.alive);
+    if (verdict === 'changed') this.lighten();
+    else if (verdict === 'advise' && this.quality !== 'low') ui.announce('КОМПЬЮТЕРУ ТЯЖЕЛО', 'Esc, потом «Качество картинки»: «Низкое»', 'warn');
+  }
+  private lighten() { const { renderer, fx, worldView } = this.parts; fx.setLight(renderer.light); worldView.setLight(renderer.light); }
 
   // ───────────── меню ─────────────
 
@@ -215,7 +244,7 @@ class App {
           // Сбой показа одного события не должен съедать остальные из той же пачки.
           for (const e of list) try { handleFx(a, e); } catch (err) { console.error(`FX_EVENT_FAILED: не удалось показать событие «${e.k}»`, err); }
         }),
-        onChat: (m) => when((a) => a.onChat(m)),
+        onChat: (m) => when((a) => a.words.chat(m)),
         onAnnounce: (m) => when(() => this.ui.announce(m.text, m.sub, m.kind)),
         onAwards: (awards) => when((a) => {
           const s = a.session.state;
@@ -224,13 +253,16 @@ class App {
         onPlayerAdd: (p) => when((a) => a.addPlayer(p)),
         onPlayerRemove: (id) => when((a) => a.removePlayer(id)),
         onLocal: (e) => arena?.onLocal(e),
-        onDrop: () => { if (here()) this.ui.loading('Связь моргнула. Возвращаемся…'); },
+        // Голос до боя и после него не нужен: в отличие от событий, копить речь незачем.
+        onVoice: (bytes) => { if (arena && here()) this.voice.receive(bytes); },
+        onDrop: () => { if (here()) { this.voice.lost(); this.ui.loading('Связь моргнула. Возвращаемся…'); } },
         onReconnect: () => { if (here()) this.ui.loading(null); },
         onLeave: (code) => { if (here()) this.onLeft(code); },
       });
       this.audio.theme(levelKey(session.state.map));
       this.closeLobby();
       this.menu.drop();
+      this.parts.renderer.begin(); this.lighten();
       this.ui.showGame();
       arena = new Arena(this.parts, session);
       this.arena = arena;
@@ -264,7 +296,7 @@ class App {
     renderer.order();
     while (shaders.ready < 1) await pause(8);
     if (this.arena !== a) return;
-    renderer.draw();
+    renderer.draw(); renderer.rehearse(); this.parts.screen.rehearse();
     await shaders.settle();
   }
 
@@ -324,6 +356,7 @@ class App {
     this.arena = null; this.visit++;
     a.dispose();
     this.audio.theme(null);
+    this.voice.shut();
     endFight();
     this.toMenu();
   }

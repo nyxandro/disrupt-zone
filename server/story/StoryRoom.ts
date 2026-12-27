@@ -51,7 +51,7 @@ export class StoryRoom extends BattleRoom implements StageHost {
   private standing: Player[] = [];
   /** Отрезок, о котором уже знает витрина комнат. */
   private shown = 0;
-  private chatterAt = sec(60);
+  private chatterAt = sec(120);
   /** Напарники с прошлого уровня: едут дальше под теми же именами и лицами. */
   private vets: { name: string; hero: number }[] = [];
 
@@ -101,7 +101,7 @@ export class StoryRoom extends BattleRoom implements StageHost {
   onFell(p: Player) { this.stage.rescue.fell(p); return true; }
   onKill(victim: Player) { this.stage.died(victim); }
   onHurt() {}
-  onSoaked(victim: Player) { if (victim.bot && Math.random() < 0.5) this.botSays(victim, 'soaked'); }
+  onSoaked(victim: Player) { if (victim.bot && Math.random() < 0.25) this.botChats(victim, 'soaked'); }
 
   // ───────────── люди ─────────────
 
@@ -201,9 +201,9 @@ export class StoryRoom extends BattleRoom implements StageHost {
   /** В затишье кто-нибудь из ботов несёт чушь. */
   private chatter() {
     if (this.tick < this.chatterAt || this.stage.mooded !== 'explore') return;
-    this.chatterAt = this.tick + sec(50 + Math.random() * 40);
+    this.chatterAt = this.tick + sec(120 + Math.random() * 120);
     const bots = this.squad.filter((p) => p.bot), p = bots[Math.floor(Math.random() * bots.length)];
-    if (p) this.botSays(p, 'idle');
+    if (p) this.botChats(p, 'idle');
   }
 
   // ───────────── финал ─────────────

@@ -25,8 +25,6 @@ const LATE = sec(10);
 /** Без людей: сколько стоять столбом, прежде чем подтянуть к своим. */
 const STALE = sec(12);
 const CORPSE = sec(7);
-/** Не чаще реплики в стольких тиках на весь отряд. */
-const HUSH = sec(7);
 
 export class Buddies implements BuddyMind, Team {
   rescues = 0;
@@ -45,7 +43,6 @@ export class Buddies implements BuddyMind, Team {
   private tick = -1;
   private searches = 0;
   private seq = 0;
-  private hushUntil = 0;
   /** Где каждый последний раз твёрдо стоял: туда и подтягиваем отставших. */
   private readonly firm = new Map<string, V3>();
 
@@ -75,11 +72,8 @@ export class Buddies implements BuddyMind, Team {
   take(): boolean { if (this.searches <= 0) return false; this.searches--; return true; }
   trouble(text: string): void { this.troubles.set(text, (this.troubles.get(text) ?? 0) + 1); }
   say(p: Player, kind: BuddyLine | 'kill' | 'death'): void {
-    const { tick, state } = this.host;
-    if (this.alone || tick < this.hushUntil) return;
-    this.hushUntil = tick + HUSH;
-    const text = kind === 'kill' || kind === 'death' ? botChat(kind, p.hero, state.map) : buddyLine(kind);
-    this.host.say({ id: p.id, name: p.name, team: p.team, text, dead: !p.alive });
+    if (this.alone) return;
+    this.host.botSays(p, kind === 'kill' || kind === 'death' ? botChat(kind, p.hero, this.host.state.map) : buddyLine(kind));
   }
 
   /** Чем занят бот: одной строкой, для автопроходчика. */
@@ -166,16 +160,16 @@ export class Buddies implements BuddyMind, Team {
       case 'mobDie': {
         this.corpses.push({ p: e.p, until: tick + CORPSE });
         const by = players.get(e.by);
-        if (by?.bot && chance(0.07)) this.say(by, 'kill');
+        if (by?.bot && chance(0.02)) this.say(by, 'kill');
         break;
       }
-      case 'down': { const p = players.get(e.id); if (p?.bot && chance(0.4)) this.say(p, 'death'); break; }
+      case 'down': { const p = players.get(e.id); if (p?.bot && chance(0.2)) this.say(p, 'death'); break; }
       case 'revived': {
         const p = players.get(e.id), by = players.get(e.by);
-        if (by?.bot && chance(0.5)) this.say(by, 'revive'); else if (p?.bot && by && chance(0.5)) this.say(p, 'thanks');
+        if (by?.bot && chance(0.3)) this.say(by, 'revive'); else if (p?.bot && by && chance(0.3)) this.say(p, 'thanks');
         break;
       }
-      case 'use': { const p = players.get(e.who); if (p?.bot && e.what === 'press' && chance(0.12) && this.host.level.uses.find((u) => u.id === e.id)?.kind === 'item') this.say(p, 'cargo'); break; }
+      case 'use': { const p = players.get(e.who); if (p?.bot && e.what === 'press' && chance(0.06) && this.host.level.uses.find((u) => u.id === e.id)?.kind === 'item') this.say(p, 'cargo'); break; }
       case 'mood': if (e.mood === 'boss') { const p = this.host.squad.find((x) => x.bot); if (p) this.say(p, 'boss'); } break;
       // Отрезок начался заново или закончился: прошлые удары и дороги больше ни при чём.
       case 'retry': case 'checkpoint': this.dangers.clear(); this.jobs.clear(); this.corpses.length = 0; for (const b of this.brains.values()) { b.walker.reset(); b.lostAt = 0; } break;

@@ -3,6 +3,7 @@
  * и общается с остальными только через эти типы.
  */
 import type * as THREE from 'three';
+import type { PropStage } from '../shared/breakables';
 import type { HeroId } from '../shared/heroes';
 import type { LevelKey, MapDef, PickupKind, PropPlacement } from '../shared/maps/types';
 import type { AnyProp } from '../shared/props';
@@ -38,13 +39,15 @@ export interface WorldView {
   readonly sun: THREE.Vector3;
   update(dt: number, t: number, camera: THREE.Camera): void;
   breakGlass(index: number): void;
-  /** Предмет карты: 0 — цел, 1 — побит, 2 — исчез (его место заняли обломки). */
-  setProp(index: number, stage: 0 | 1 | 2): void;
+  /** Предмет карты на этапе разрушения (shared/breakables.ts): 0 — цел, 4 — исчез. */
+  setProp(index: number, stage: PropStage): void;
   resetGlass(broken: ReadonlySet<number>): void;
   /** Размять раскол мебели до боя, по одному предмету за вызов; false — готово. */
   limber(): boolean;
   setPickup(index: number, kind: PickupKind, x: number, y: number, z: number, active: boolean): void;
   setQuality(q: Quality): void;
+  /** Облегчённый режим для слабого компьютера: без пылинок и лучей, тени реже. Включается на ходу, шейдеры те же. */
+  setLight(on: boolean): void;
   dispose(): void;
 }
 /** walls — стены, посчитанные заранее в фоновом потоке (bakeWalls из client/world); без них считаются на месте. */
@@ -120,6 +123,8 @@ export interface CharacterView {
   /** Пока alive=false, позу не трогает: суставами управляет физика падения. */
   update(dt: number, t: number, f: CharacterFrame): void;
   play(e: CharacterEvent): void;
+  /** Громкость настоящего голоса игрока, 0..1: звать каждый кадр, пока он говорит. Рот сам берёт сильнейшее из голоса, слов и мимики. */
+  voice(level: number): void;
   /** Мировые точки дула и макушки. */
   muzzle(out: THREE.Vector3): THREE.Vector3;
   headTop(out: THREE.Vector3): THREE.Vector3;
@@ -156,7 +161,9 @@ export interface ViewModelFrame {
   taunt: number; frozen: boolean;
 }
 export type ViewModelEvent =
-  | { k: 'shot'; kick: number } | { k: 'swing'; heavy: boolean; left: boolean } | { k: 'meleeImpact' }
+  | { k: 'shot'; kick: number } | { k: 'meleeImpact' }
+  /** Удар оружием weapon: событие приходит раньше кадра, где оно уже в руках. quick — по V, прямо из-под ствола и без доставания. */
+  | { k: 'swing'; weapon: number; quick: boolean; heavy: boolean; left: boolean }
   | { k: 'throw'; what: 'mug' | 'captcha' } | { k: 'dry' } | { k: 'land'; speed: number } | { k: 'hurt' } | { k: 'inspect' } | { k: 'soaked' };
 
 /** Руки и оружие от первого лица. group кладётся в камеру: локальный -Z вперёд. */
@@ -171,6 +178,9 @@ export interface ViewModel {
 export type CreateViewModel = () => ViewModel;
 
 // ───────────────────────── Эффекты: client/fx ─────────────────────────
+
+/** Из стены выломало куски: bits — чем она крошится (client/fx/chips.ts), power: 1 — сильная пуля, 2 — скол, 3 — яма. */
+export interface Rubble { bits: string; extra?: string; colors: readonly string[]; p: V3; n: V3; power: 1 | 2 | 3; /** Ронять ли настоящие куски: на слабых настройках хватает частиц и грохота. */ chunks: boolean }
 
 export interface Fx {
   /** Перенести эффекты на другую арену: следы и частицы прежней убираются. */
@@ -189,6 +199,12 @@ export interface Fx {
   /** Хвост за летящим снарядом, каждый кадр. */
   trail(kind: ProjectileKind, p: THREE.Vector3, dt: number): void;
   glass(p: V3, d: V3, size: [number, number, number]): void;
+  /** Кто роняет настоящие куски стены и гремит ими; без него выбоины молчат. */
+  onRubble: ((r: Rubble) => void) | null;
+  /** Стереть следы внутри габарита: деталь, на которой они были, отлетела. */
+  wipe(min: V3, max: V3): void;
+  /** Стены снова целые: новый бой или повтор отрезка. */
+  mend(): void;
   /** Мелкая постоянная живость вокруг героя: пар тильта, капли, мухи, искры бодрости. Каждый кадр. */
   aura(kind: 'tilt' | 'wet' | 'pee' | 'boost' | 'blind' | 'shield', p: THREE.Vector3, dt: number): void;
   /** Всплеск при возрождении, подборе, победе. */
@@ -196,21 +212,35 @@ export interface Fx {
   /** Всплывающая цифра урона. */
   damageNumber(p: V3, dmg: number, head: boolean): void;
   setQuality(q: Quality): void;
+  /** Облегчённый режим для слабого компьютера: частиц столько, сколько на «Низком». */
+  setLight(on: boolean): void;
   clear(): void;
 }
 export type CreateFx = (scene: THREE.Scene, world: World, quality: Quality) => Fx;
 
+/** Мокрое стекло видеокарты (client/game/wetglass.ts): преломляет кадр и рисует на нём капли-линзы. */
+export interface DropGlass {
+  /** По восемь чисел на каплю: место (доли экрана, вверх), радиус в высотах экрана, видимость; растяжение вширь и ввысь, поворот, номер формы. */
+  readonly list: Float32Array;
+  /** Сколько капель записано в list. */
+  drops(n: number): void;
+}
 /** Эффекты на стекле экрана: DOM/canvas поверх игры. */
 export interface ScreenFx {
   /** k — сила 0..1. Уровни задаются каждый кадр и сами плавно гаснут. */
-  update(dt: number, s: { pee: number; wet: number; hp: number; tilt: boolean; boost: boolean; dead: boolean; zoom: number }): void;
+  /** soak — насколько залит водой экран (не путать с намоканием); glass — null на слабом компьютере: вода не искажает картинку, зато капли и пелена гуще. */
+  update(dt: number, s: { pee: number; soak: number; glass: DropGlass | null; hp: number; tilt: boolean; boost: boolean; dead: boolean; zoom: number }): void;
   /** Свежие брызги на экран. */
-  splash(kind: 'pee' | 'water' | 'coffee', power: number): void;
+  splash(kind: 'pee' | 'coffee', power: number): void;
   /** Капча во весь экран: «выберите все квадраты с…». Живёт seconds, клики по квадратам её не снимают, а дразнят. */
   captcha(seconds: number): void;
   /** Красная засветка со стороны удара; angle — угол относительно взгляда, 0 — спереди, по часовой. */
   hurt(angle: number, dmg: number): void;
+  /** Попала струя воды: бело-голубой всплеск с той же стороны вместо красного. */
+  douse(angle: number): void;
   hitmarker(head: boolean, kill: boolean): void;
+  /** Подготовить слои воды в первые кадры боя, пока их не видно: иначе первое обливание дало бы рывок. */
+  rehearse(): void;
   clear(): void;
 }
 export type CreateScreenFx = (root: HTMLElement) => ScreenFx;
@@ -241,10 +271,12 @@ export type SoundId =
   | 'jump' | 'land' | 'step' | 'splat' | 'soaked' | 'slip'
   | 'pickup' | 'eat' | 'drink' | 'laugh' | 'clap' | 'sad' | 'tilt'
   | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak'
-  | StorySound;
+  | StorySound | CrumbSound;
+/** Удар по поверхности: у каждого материала свой; crumble — отвалился кусок. */
+export type CrumbSound = 'hitTile' | 'hitPlaster' | 'hitStone' | 'hitWood' | 'hitMetal' | 'hitGold' | 'hitElectro' | 'hitIce' | 'hitEarth' | 'hitCloth' | 'hitPixel' | 'hitPlastic' | 'crumble';
 /** Прохождение: мобы и боссы, потом механизмы. mobHit — попал по мобу, shieldHit — в щит; useTick — шаг удержания кнопки. */
 export type StorySound =
-  | 'mobSpawn' | 'mobHit' | 'mobCrit' | 'shieldHit' | 'shieldBreak' | 'mobDie' | 'bugBite' | 'virusHop' | 'virusSplit'
+  | 'mobSpawn' | 'mobHatch' | 'mobWhistle' | 'meow' | 'mobHit' | 'mobCrit' | 'shieldHit' | 'shieldBreak' | 'mobDie' | 'bugBite' | 'virusHop' | 'virusSplit'
   | 'botShot' | 'turretShot' | 'trollShot' | 'spam' | 'stamp' | 'coin' | 'bomb' | 'yell' | 'charge'
   | 'bossRoar' | 'bossHit' | 'bossDie' | 'slam' | 'shock' | 'laser'
   | 'gate' | 'lever' | 'useTick' | 'useDone' | 'lift' | 'launch' | 'railOn' | 'railOff' | 'jetOn'
@@ -259,14 +291,18 @@ export interface AudioEngine {
   play(id: SoundId, opt?: { at?: V3; vol?: number; pitch?: number }): void;
   /** Длящийся звук: вызывать каждый кадр, пока нужен; сам гаснет, когда перестали. key различает источники. */
   loop(id: LoopId, key: string, opt?: { at?: V3; vol?: number; pitch?: number }): void;
-  /** Реплика голосом героя; возвращает примерную длину в секундах. */
-  say(text: string, hero: HeroId, at?: V3): number;
   /** Реплика персонажа прохождения (shared/story/speakers.ts); возвращает длину в секундах. */
   speak(who: SpeakerKey, text: string): number;
+  /** Выкрик босса в бою, его же голосом: без позывного и не поверх того, кто уже говорит. */
+  shout(who: SpeakerKey, text: string): void;
   music(mode: MusicMode): void;
   /** Тема уровня: ею играют explore, fight и boss в прохождении; null — обычная музыка дедматча. */
   theme(level: LevelKey | null): void;
   setVolume(v: { master: number; music: number; voice: number }): void;
+  /** Куда звучат живые голоса игроков (client/voice): слушаются только общей громкости. До первого щелчка — null. */
+  people(): { ctx: AudioContext; out: AudioNode } | null;
+  /** Кто-то говорит в эфире: музыка тише, пока не скажут false. Можно звать каждый кадр. */
+  yieldMusic(on: boolean): void;
   update(dt: number): void;
 }
 /** explore — спокойные участки прохождения, boss — битва с боссом, won — уровень пройден. */
@@ -300,7 +336,8 @@ export interface HudFrame {
   bladder: number; mugCd: number; captchaCd: number;
   pee: number; wet: number; tilt: number; blind: number; boost: number; slow: number;
   streak: number; zoom: boolean; spread: number;
-  fps: number; ping: number; players: PlayerRow[]; roomTitle: string; isHost: boolean; bots: boolean; botLevel: number;
+  /** sharp — чёткость картинки, 0..1: меньше единицы, когда её снизило автокачество. */
+  fps: number; sharp: number; ping: number; players: PlayerRow[]; roomTitle: string; isHost: boolean; bots: boolean; botLevel: number;
   /** id арены: на ожидании и паузе показываем её название. */
   map: string;
   /** Кого видим под прицелом: ник и команда. */
@@ -367,7 +404,10 @@ export interface UI {
   tauntMove(dx: number, dy: number): number;
   chatOpen(open: boolean): void;
   readonly chatFocused: boolean;
-  kill(e: { killer: string; killerTeam: number; victim: string; victimTeam: number; weapon: number; head: boolean; mine: boolean; line: string }): void;
+  /** Строка списка убийств; note — подпись под ней: что тебя уложило. */
+  kill(e: { killer: string; killerTeam: number; victim: string; victimTeam: number; weapon: number; head: boolean; mine: boolean; note?: string }): void;
+  /** Пакость, которая касается тебя, в том же списке: обоссали живого, обоссали труп, сплясали на трупе. */
+  prank(e: { by: string; byTeam: number; victim: string; victimTeam: number; what: 'soak' | 'corpse' | 'dance' }): void;
   chat(m: ChatMsg): void;
   announce(text: string, sub: string | undefined, kind: 'info' | 'streak' | 'win' | 'lose' | 'warn'): void;
   /** Реплика над головой: экранные координаты в пикселях; visible=false прячет. */
@@ -378,6 +418,8 @@ export interface UI {
   /** Экран смерти: кто, чем и с какой издёвкой. */
   death(e: { killer: string; hero: number; weapon: number; line: string } | null): void;
   results(r: { winner: number; myTeam: number; scoreA: number; scoreB: number; awards: Award[]; players: PlayerRow[] } | null): void;
+  /** Подсказка вверху паузы, пока браузер спрашивает про микрофон; null или конец паузы убирает её. */
+  micHint(text: string | null): void;
   /** Плашка ошибки: короткий код и понятный текст. */
   error(code: string, text: string): void;
   /** k — какая доля работы сделана, 0..1; без неё полоса просто бегает. */

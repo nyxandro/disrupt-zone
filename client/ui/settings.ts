@@ -46,7 +46,7 @@ export function settingsForm(ctx: Ctx): HTMLElement {
     h('section', '', h('h3', 'dz-h3', 'Звук'),
       slider('master', 'Общая громкость', 0, 1, 0.05, pct),
       slider('music', 'Музыка', 0, 1, 0.05, pct),
-      slider('voice', 'Голоса и хамство', 0, 1, 0.05, pct)),
+      slider('voice', 'Голоса в истории', 0, 1, 0.05, pct)),
     h('section', 'dz-set-wide', h('h3', 'dz-h3', 'Картинка'), h('div', 'dz-set-2', h('div', '', quality.el, note.el), h('div', '', fps.el, full.el, h('p', 'dz-note', 'Тогда Ctrl+W не закроет вкладку (Chrome, Edge)')))));
   const apply = (s: Settings) => { for (const f of sync) f(s); };
   ctx.onSettings(apply);

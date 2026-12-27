@@ -1,4 +1,4 @@
-import { CAPTCHA_BLIND, PEE, PLAYER, TICK_MS, TILT_TICKS, sec } from '../../shared/config';
+import { CAPTCHA_BLIND, CAPTCHA_STUN, PEE, PLAYER, TICK_MS, TILT_TICKS, sec } from '../../shared/config';
 import { killLine, tauntLine } from '../../shared/phrases';
 import type { FxEvent, ShotHit, V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
@@ -17,6 +17,8 @@ const TAUNT_HIT_DELAY = sec(0.6);
 const CORPSE_TICKS = sec(7);
 const MAX_PUDDLES = 24;
 const MUG_DAMAGE = 38;
+/** Намокание от одного попадания струи. Экран залит на (намокание / 100)^1.5, поэтому 48 — ровно треть силы. */
+const SPLASH = { foe: 9, mate: 3, mateMax: 48 } as const;
 
 /** Свежий труп: над ним можно глумиться, даже когда хозяин уже возродился. */
 interface Corpse { id: string; by: string; team: number; x: number; y: number; z: number; until: number; peed: boolean; mocked: boolean }
@@ -145,8 +147,11 @@ export class Combat {
   /** Облить водой: скользко, мокро, но чисто. */
   private splash(t: Player, by: Player) {
     const b = this.h.body(t.id);
-    b.wet = Math.min(100, b.wet + 9);
-    if (t.team !== by.team) t.wetT = Math.max(t.wetT, sec(1.3));
+    const foe = t.team !== by.team;
+    if (foe) b.wet = Math.min(100, b.wet + SPLASH.foe);
+    // Вода своих заливает экран втрое слабее, иначе напарники мешали бы играть. Мочу смывает как обычно.
+    else if (b.wet < SPLASH.mateMax) b.wet = Math.min(SPLASH.mateMax, b.wet + SPLASH.mate);
+    if (foe) t.wetT = Math.max(t.wetT, sec(1.3));
     if (b.pee > 0) {
       b.pee = Math.max(0, b.pee - 7);
       if (b.soaked && b.pee < 6) { b.soaked = false; b.pee = 0; this.h.fx({ k: 'washed', id: t.id }); }
@@ -355,7 +360,7 @@ export class Combat {
         t.blindT = Math.max(t.blindT, Math.round(CAPTCHA_BLIND * k));
         this.h.fx({ k: 'blind', id: t.id, by: pr.owner, seconds: t.blindT * DT });
       }
-      for (const m of mobs?.near(pr.x, pr.y, pr.z, CAPTCHA_RADIUS) ?? []) mobs!.blind(m.id, owner, CAPTCHA_BLIND * DT * (1 - (m.dist / CAPTCHA_RADIUS) * 0.4));
+      for (const m of mobs?.near(pr.x, pr.y, pr.z, CAPTCHA_RADIUS) ?? []) mobs!.blind(m.id, owner, CAPTCHA_STUN * DT * (1 - (m.dist / CAPTCHA_RADIUS) * 0.4));
       return;
     }
     const w = WEAPONS[W.DIFFUSER], splash = w.splash;

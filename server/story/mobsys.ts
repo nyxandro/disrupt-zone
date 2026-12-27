@@ -1,7 +1,7 @@
 /** Мобы и боссы на сервере: появление, выбор цели, урон, состояния, гибель. Ноги — mobmove, снаряды — shots, удары — strikes. */
 import type { RewindView } from '@colyseus/core';
 import { PLAYER, sec } from '../../shared/config';
-import type { V3 } from '../../shared/protocol';
+import type { EntryHow, V3 } from '../../shared/protocol';
 import { Mob, type Player } from '../../shared/schema';
 import { MOB, mobDef, mobPart, nearMob, rayMob, type HitPart, type MobDef, type MobPose } from '../../shared/story/mobs';
 import { ACT } from '../../shared/story/common';
@@ -9,6 +9,7 @@ import type { MobShot } from '../../shared/sim/projectile';
 import { CAUSE, W, WEAPONS } from '../../shared/weapons';
 import type { MobHit } from '../room/host';
 import type { MobBody, MobRef, ShotOpt, Stage, StrikeOpt } from './api';
+import { Exits } from './entry';
 import type { Harm } from './harm';
 import type { BrainOf, Mobs, StoryHost } from './host';
 import { SIGNAL } from './mobs/signals';
@@ -22,7 +23,6 @@ export const HARD_HP = [0.75, 1, 1.3] as const;
 const RAGE_DMG = 1.3;
 /** Надбавка здоровья за каждого напарника: обычных врагов и так становится больше, а босс один на всех. */
 const SQUAD_HP = 0.2, SQUAD_HP_BOSS = 0.8;
-const BORN = { poof: sec(0.6), door: sec(0.45), drop: sec(3), none: 0 } as const;
 const STUN = sec(2.5), REST = sec(3.5), CAPTCHA_STUN = 4, ALLY = sec(12), TAUNTED = sec(5);
 const SIGHT_EVERY = 6, THINK_EVERY = 24;
 /** Против толпы: сколько урона подряд достаётся целиком; дальше каждый удар слабее. Забывается по MERCY_FADE в секунду. */
@@ -56,6 +56,7 @@ function span(def: MobDef): number {
 const BULLETS: ReadonlySet<number> = new Set([W.TOKEN, W.HALLU, W.DARIOLET]);
 /** Урон не в конкретную зону: замыкание. */
 const BODY: HitPart = { x: 0, y: 0, z: 0, mult: 1 };
+const spots = (at: V3 | readonly V3[]): readonly V3[] => (typeof at[0] === 'number' ? [at as V3] : at as readonly V3[]);
 const pick = <T>(a: readonly T[], k: number): T => a[Math.min(a.length - 1, Math.floor(k * a.length))];
 
 export class MobSystem implements Mobs, Harm {
@@ -63,9 +64,13 @@ export class MobSystem implements Mobs, Harm {
   onLoot: ((at: V3, def: MobDef) => void) | null = null;
   squad: readonly Player[] = [];
   readonly shots: Shots;
+  /** Люки, двери и всё, откуда вылезают. */
+  readonly exits: Exits;
   private readonly strikes: Strikes;
   private readonly motion: Motion;
   private units: Unit[] = [];
+  /** Те же без сидящих внутри; null — состав сменился, пересчитать. */
+  private shown: Unit[] | null = null;
   private readonly byId = new Map<string, Unit>();
   private count = 0;
   private stage: Stage | null = null;
@@ -73,25 +78,25 @@ export class MobSystem implements Mobs, Harm {
   private readonly mercy = new Map<string, { sum: number; at: number }>();
 
   constructor(readonly host: StoryHost, private readonly brains: BrainOf) {
-    this.motion = new Motion(host); this.shots = new Shots(this); this.strikes = new Strikes(this);
+    this.motion = new Motion(host); this.exits = new Exits(host, () => this.units, this.motion); this.shots = new Shots(this); this.strikes = new Strikes(this);
   }
 
-  get list(): readonly MobBody[] { return this.units; }
+  get list(): readonly Unit[] { return this.shown ??= this.units.filter((u) => !u.inside); }
+  get all(): readonly MobBody[] { return this.units; }
   get(id: string): MobBody | undefined { return this.byId.get(id); }
   unit(id: string): Unit | undefined { return this.byId.get(id); }
 
   // ───────────── появление и уход ─────────────
 
-  spawn(kind: string, at: V3, o: { yaw?: number; how?: 'poof' | 'drop' | 'door' | 'none'; hp?: number; foe?: Player }): MobRef {
-    const { host } = this, def = mobDef(kind), s = new Mob(), how = o.how ?? (def.boss ? 'none' : 'poof');
+  spawn(kind: string, where: V3 | readonly V3[], o: { yaw?: number; how?: EntryHow | 'none'; hp?: number; foe?: Player; warn?: number; close?: boolean }): MobRef {
+    const { host } = this, def = mobDef(kind), s = new Mob(), asked = o.how ?? (def.boss ? 'none' : 'hatch'), how = asked === 'none' ? asked : Exits.how(def, asked), points = spots(where);
     const n = ++this.count, scale = HARD_HP[host.hard] * (1 + Math.max(0, host.size - 1) * (def.boss ? SQUAD_HP_BOSS : SQUAD_HP));
     s.id = `m${n}`; s.kind = kind;
     s.maxHp = Math.min(65535, Math.max(1, Math.round((o.hp ?? def.hp) * scale))); s.hp = s.maxHp;
-    if (!def.boss && def.move !== 'script') at = this.unwall(kind, def, at);
-    let y = at[1];
-    const falls = how === 'drop' && (def.move === 'walk' || def.move === 'still');
-    if (falls) { const roof = host.world.ray(at[0], y + 0.5, at[2], 0, 1, 0, 14); y += roof ? Math.max(0, roof.t + 0.4 - def.height) : 12; }
-    s.x = at[0]; s.y = y; s.z = at[2];
+    // Место уже выбрала волна — берём его, иначе выбираем сами.
+    const place = how === 'none' || o.warn !== undefined ? { at: points[0], warn: o.warn ?? 0, close: o.close } : this.exits.choose(def, how, points, { turn: n })!;
+    const at = def.move === 'script' ? place.at : this.unwall(kind, def, place.at);
+    s.x = at[0]; s.y = at[1]; s.z = at[2];
     const foe = o.foe ?? this.closest(s.x, s.y, s.z);
     s.yaw = o.yaw ?? (foe ? Math.atan2(-(foe.x - s.x), -(foe.z - s.z)) : 0);
     s.actAt = host.tick;
@@ -99,12 +104,23 @@ export class MobSystem implements Mobs, Harm {
     u.foe = foe; if (foe) s.foe = foe.id;
     if (o.foe) u.tauntUntil = host.tick + TAUNTED;
     u.shieldMax = def.shield !== undefined ? def.shield * scale : def.boss ? Infinity : s.maxHp * 1.1;
-    if (BORN[how] > 0) { u.landing = falls; u.bornUntil = host.tick + BORN[falls ? 'drop' : how === 'drop' ? 'poof' : how]; if (!def.boss) s.act = ACT.SPAWN; }
-    this.units.push(u); this.byId.set(s.id, u);
+    if (how !== 'none') this.exits.open(u, how, { ...place, at }, o.yaw);
+    this.units.push(u); this.byId.set(s.id, u); this.shown = null;
     host.state.story.mobs.set(s.id, s);
-    host.fx({ k: 'mobSpawn', id: s.id, how });
+    if (how === 'none') host.fx({ k: 'mobSpawn', id: s.id, how });
     return u;
   }
+  /** Потерявшегося возвращаем в бой тем же порядком: исчезает там, где его никто не видит, и выходит из люка рядом с отрядом. */
+  bring(m: MobBody, where: V3 | readonly V3[]): void {
+    const u = m as Unit;
+    if (!u.alive || u.gate || u.def.boss) return;
+    const how = Exits.how(u.def);
+    this.strikes.drop(u);
+    this.exits.open(u, how, this.exits.choose(u.def, how, spots(where), { turn: u.n })!);
+    this.shown = null;
+  }
+  /** Убрать без следа и наград: люк закрылся, никто не вышел. */
+  recall(m: MobBody): void { const u = m as Unit; if (u.alive && u.inside) this.bury(u); }
 
   /** Ошибка карты: точка появления внутри стены или мебели. Оттуда моб был бы неуязвим, поэтому ставим на ближайший пол и говорим об этом. */
   private unwall(kind: string, def: MobDef, at: V3): V3 {
@@ -120,7 +136,7 @@ export class MobSystem implements Mobs, Harm {
   clear(): void {
     this.shots.clear(); this.strikes.clear(); this.mercy.clear();
     for (const u of this.units) u.alive = false;
-    this.units = []; this.byId.clear();
+    this.units = []; this.shown = null; this.byId.clear();
     this.host.state.story.mobs.clear();
   }
 
@@ -138,7 +154,7 @@ export class MobSystem implements Mobs, Harm {
     const { host } = this, { paused, tick } = host;
     this.squad = host.squad;
     // Погибших в этот тик от рук игроков убираем до хода; появившиеся по ходу дела начнут думать со следующего тика.
-    if (this.units.some((u) => !u.alive)) this.units = this.units.filter((u) => u.alive);
+    if (this.units.some((u) => !u.alive)) { this.units = this.units.filter((u) => u.alive); this.shown = null; }
     const { units } = this, n = units.length;
     this.motion.begin();
     for (let i = 0; i < n; i++) {
@@ -164,16 +180,10 @@ export class MobSystem implements Mobs, Harm {
   }
 
   private think(u: Unit, stage: Stage, tick: number): void {
-    if (u.bornUntil) {
-      // Сброшенный с потолка сперва долетает до пола.
-      if (u.landing) {
-        if (!u.grounded && tick < u.bornUntil) return;
-        u.landing = false; u.bornUntil = tick + sec(0.35);
-        this.host.fx({ k: 'mobDo', id: u.id, what: 'land', p: [u.s.x, u.s.y, u.s.z] });
-      }
-      if (tick < u.bornUntil) return;
-      u.bornUntil = 0;
-      if (!u.def.boss) this.act(u, ACT.IDLE);
+    if (u.gate) {
+      const hid = u.inside, busy = this.exits.tick(u);
+      if (hid !== u.inside) this.shown = null;
+      if (busy) return;
       this.say(u, u.def.lines?.spawn, 0.45);
     }
     if (u.has(MOB.STUN) && !u.def.boss) return;
@@ -299,7 +309,7 @@ export class MobSystem implements Mobs, Harm {
 
   ray(view: RewindView | null, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, fat: number): MobHit[] {
     const out: MobHit[] = [];
-    for (const u of this.units) {
+    for (const u of this.list) {
       if (!u.alive || u.has(MOB.ALLY)) continue;
       const { s, def } = u;
       const r = span(def) + fat;
@@ -318,7 +328,7 @@ export class MobSystem implements Mobs, Harm {
 
   near(x: number, y: number, z: number, r: number): { id: string; dist: number; at: V3; part: number }[] {
     const out: { id: string; dist: number; at: V3; part: number }[] = [];
-    for (const u of this.units) {
+    for (const u of this.list) {
       if (!u.alive || u.has(MOB.ALLY)) continue;
       const { s, def } = u;
       if (Math.hypot(s.x - x, s.y - y, s.z - z) > r + span(def)) continue;
@@ -431,7 +441,7 @@ export class MobSystem implements Mobs, Harm {
     this.stun(u, STUN);
     this.signal(u, by, weapon, SIGNAL.SHORT);
     // Искра бежит по мокрым соседям.
-    for (const o of this.units) {
+    for (const o of this.list) {
       if (o === u || !o.alive || o.def.boss || tick < o.shockFree || !o.def.traits?.includes('electric') || !(o.has(MOB.WET) || o.has(MOB.SOAKED))) continue;
       if (Math.hypot(o.s.x - u.s.x, o.s.y - u.s.y, o.s.z - u.s.z) < 3.5) this.shock(o, by, weapon, [o.s.x, o.s.y + o.def.height / 2, o.s.z]);
     }

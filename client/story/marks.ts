@@ -35,5 +35,12 @@ export class Marks {
     m.icon = icon; m.text = text;
     this.list.push(place(cam, x, y, z, m));
   }
+  /** Метка только у края: пока место видно и так, она не нужна. Вернёт, поставил ли. */
+  edge(cam: THREE.PerspectiveCamera, id: string, x: number, y: number, z: number, icon: string, text: string): boolean {
+    this.add(cam, id, x, y, z, icon, text);
+    if (this.list[this.list.length - 1].edge) return true;
+    this.list.pop();
+    return false;
+  }
   goals(cam: THREE.PerspectiveCamera, story: Story): void { for (const [id, k] of story.marks) this.add(cam, id, k.x, k.y, k.z, k.icon, k.text); }
 }

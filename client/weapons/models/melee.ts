@@ -1,5 +1,5 @@
 /**
- * Ближний бой: Механическая клавиатура «КЛАЦ-9000». Держат за торцевую ручку, полотно уходит в −Z, клавишами влево.
+ * Ближний бой: Механическая клавиатура «КЛАЦ-9000». Держат за боковое ребро, полотно уходит в −Z, клавишами влево.
  * Корпус — в kbCase.ts, клавиши с надписями и дребезгом — в keycaps.ts.
  */
 import * as THREE from 'three';
@@ -8,8 +8,8 @@ import type { WeaponModel } from '../../contracts';
 import { Dangle } from './bits';
 import { deskForged, deskPart } from './deskArt';
 import { anchor } from './forge';
-import { chassis, CORD, cordLink, cordTip, handle, socket } from './kbCase';
-import { KB, keyMaterial, keysGeometry } from './keycaps';
+import { chassis, CORD, cordLink, cordTip, socket } from './kbCase';
+import { FAR, KB, keyMaterial, keysGeometry } from './keycaps';
 
 /** Рывок полотна, с которого клавиши начинают греметь, и рывок, при котором гремят в полную силу, м/с за кадр. */
 const JOLT = { from: 2.2, full: 9 } as const;
@@ -17,17 +17,19 @@ const JOLT = { from: 2.2, full: 9 } as const;
 export function keyboard(team: TeamId, fp = false): WeaponModel {
   const tc = TEAMS[team].color, lod = fp ? '/fp' : '';
   const root = new THREE.Group();
-  const body = deskPart(deskForged(`kb/body/${team}${lod}`, (f) => { handle(f, fp); chassis(f, tc, fp); socket(f, tc, fp); }));
+  const body = deskPart(deskForged(`kb/body/${team}${lod}`, (f) => { chassis(f, tc, fp); socket(f, tc, fp); }));
   const caps = keyMaterial(), keys = deskPart(keysGeometry(tc, team, fp), 0, 0, 0, caps);
   const cable = new Dangle(`kbcord/${team}${lod}`, 9, CORD.link, cordLink(tc, fp), cordTip(tc, fp), { stiff: 62, follow: 80, damp: 3, exit: new THREE.Vector3(0, -0.45, 0.85) });
   cable.group.position.set(...CORD.at);
-  const muzzle = anchor(0, 0, KB.z0 - KB.len), foregrip = anchor(0, -0.01, KB.z0 - KB.len + 0.05);
-  root.add(body, keys, cable.group, muzzle, foregrip);
+  const muzzle = anchor(0, 0, KB.z0 - KB.len), foregrip = anchor(0, 0, FAR);
+  // Полотно без провода: за него берётся левая при сильном ударе
+  const board = new THREE.Group(); board.add(body, keys);
+  root.add(board, cable.group, muzzle, foregrip);
 
   // Удар модель чувствует сама: полотно, которое только что летело, встало как вкопанное.
   const tip = new THREE.Vector3(), prev = new THREE.Vector3(), speed = new THREE.Vector3(), was = new THREE.Vector3(); let warm = 0;
   return {
-    root, muzzle, foregrip, parts: { keys, cable: cable.group },
+    root, muzzle, foregrip, parts: { board, keys, cable: cable.group },
     update(dt) {
       cable.update(dt);
       caps.hit.x += dt;

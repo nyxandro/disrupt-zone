@@ -45,7 +45,7 @@ export function* rout(s: Stage, w: Wave, gone: (p: Player) => boolean): Flow {
   yield* s.until(() => !w.left || (s.squad.length > 0 && s.squad.every(gone)));
   w.stop();
 }
-/** Кто потерялся и давно никого не видит, выходит заново поближе к отряду: иначе волну не дождаться. Боссов и своих не трогает. */
+/** Кто потерялся и давно никого не видит, выходит из люка поближе к отряду: иначе волну не дождаться. Боссов и своих не трогает. */
 export function* stray(s: Stage, lairs: readonly V3[], patience = 14): Flow {
   const seen = new Map<MobBody, number>();
   for (;;) {
@@ -55,7 +55,7 @@ export function* stray(s: Stage, lairs: readonly V3[], patience = 14): Flow {
       if (!seen.has(m) || s.squad.some((p) => s.sees(m, p))) { seen.set(m, s.tick); continue; }
       if (s.tick - seen.get(m)! < sec(patience)) continue;
       const far = (q: V3) => Math.hypot(q[0] - lead.x, q[2] - lead.z) + Math.abs(q[1] - lead.y) * 3, [x, y, z] = lairs.reduce((a, b) => (far(b) > 5 && (far(b) < far(a) || far(a) <= 5) ? b : a));
-      m.s.x = x; m.s.y = y + (m.def.move === 'fly' ? 4 : 0.1); m.s.z = z; m.vx = m.vy = m.vz = 0; seen.set(m, s.tick);
+      s.bring(m, [x, y + (m.def.move === 'fly' ? 4 : 0), z]); seen.set(m, s.tick);
     }
     for (const m of seen.keys()) if (!m.alive) seen.delete(m);
     yield* s.wait(0.5);

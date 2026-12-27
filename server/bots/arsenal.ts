@@ -1,6 +1,8 @@
 import type { Player } from '../../shared/schema';
 import { currentSpread, getAmmo, getSpare, hasRounds } from '../../shared/sim/step';
 import { W, WEAPONS } from '../../shared/weapons';
+import type { ModeRules } from '../modes';
+import { GUNS, most } from '../room/pickups';
 import { CRAZE_PEE, type Persona, type Skill } from './skill';
 
 /** Дальности, на которых оружие хорошо: [начало, полная сила с, полная сила до, конец] и вес. */
@@ -22,10 +24,8 @@ const fit = (w: number, d: number) => {
   return d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d > c ? (e - d) / (e - c) : 1;
 };
 
-/** Дариолет мажет на ходу: шаг вбок сразу после выстрела, а к следующему пора замереть. */
-export const braced = (p: Player) => p.reloadT === 0 && p.cdT < 8 && p.bloom < 0.05;
-/** Разброс Дариолета сжался до цели такой полуширины: вдали между выстрелами выходит пауза. Осмеянный палит не глядя. */
-export const settled = (p: Player, d: number, half: number) => p.tiltT > 0 || currentSpread(p) < Math.max(0.02, half / d);
+/** Разброс сжался до цели такой полуширины: остановился после бега, а у Дариолета вдали ещё и выждал отдачу. Осмеянный палит не глядя. */
+export const settled = (p: Player, d: number, half: number) => p.tiltT > 0 || currentSpread(p) < Math.max(WEAPONS[p.weapon].spread + 0.014, half / d);
 
 export interface FightView { dist: number; back: boolean; weak: boolean; grounded: boolean; blind: boolean; glass: boolean; above: boolean }
 
@@ -75,4 +75,16 @@ export function carryWeapon(self: Player, who: Persona, rush: boolean, kit: read
     if (s > bs) { bs = s; best = w; }
   }
   return best;
+}
+
+/** Сколько осталось к стволам этого режима: от запаса к тому, что в руках, от всего запаса и от всех патронов, 0..1. */
+export function ammoLeft(self: Player, rules: ModeRules, kit: readonly number[]): { hand: number; spare: number; all: number } {
+  let hand = 1, spare = 0, all = 0, n = 0;
+  for (const w of GUNS) {
+    if (!kit.includes(w)) continue;
+    const max = most(rules, w), left = getSpare(self, w);
+    if (w === self.weapon) hand = left / max;
+    spare += left / max; all += (getAmmo(self, w) + left) / (WEAPONS[w].mag + max); n++;
+  }
+  return { hand, spare: spare / n, all: all / n };
 }

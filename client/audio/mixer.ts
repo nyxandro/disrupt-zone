@@ -22,6 +22,10 @@ const LATE_LIMIT_MS = 140;
 const DEFAULT_JITTER = 0.035;
 /** Звуки, слышные в полную силу дальше этого, — исполины: воздух глушит их медленнее. */
 const BIG = 9;
+/** Живой голос приходит с микрофона тише выстрелов: столько ему добавляем, чтобы бой его не съедал. */
+const PEOPLE_GAIN = 1.6;
+/** До какой доли громкости уступает музыка, пока люди говорят. */
+const MUSIC_UNDER = 0.45;
 
 interface Voice {
   gain: GainNode; lp: BiquadFilterNode | null; pan: PannerNode | null;
@@ -34,7 +38,7 @@ interface LoopVoice {
 export interface PlayOpt { at?: V3; vol?: number; pitch?: number }
 
 /** Громкость по расстоянию: та же формула, что у PannerNode с моделью inverse. */
-export const falloff = (dist: number, ref: number) => ref / (ref + ROLLOFF * Math.max(0, dist - ref));
+const falloff = (dist: number, ref: number) => ref / (ref + ROLLOFF * Math.max(0, dist - ref));
 /** Издалека звук глуше: воздух, стены, гипсокартон. */
 const muffle = (dist: number, ref: number) => Math.max(900, 21000 * Math.exp(-Math.max(0, dist * (ref > BIG ? BIG / ref : 1) - 5) / 13));
 
@@ -43,7 +47,12 @@ export class Mixer {
   /** Музыка входит сюда; отдельный регулятор позволяет приглушать её под события. */
   readonly musicIn: GainNode;
   readonly voiceIn: GainNode;
+  /** Голоса живых игроков: без эха зала, чтобы разбирать слова. */
+  readonly peopleIn: GainNode;
   private duck: GainNode;
+  /** Отдельно от duck: событие в бою не должно вернуть музыку посреди чужой фразы. */
+  private under: GainNode;
+  private yielding = false;
   private spatial: GainNode;
   private flat: GainNode;
   private spatialVoices: Voice[] = [];
@@ -71,8 +80,10 @@ export class Mixer {
 
     this.spatial = c.createGain(); this.flat = c.createGain();
     this.voiceIn = c.createGain(); this.musicIn = c.createGain(); this.duck = c.createGain();
+    this.peopleIn = c.createGain(); this.peopleIn.gain.value = PEOPLE_GAIN; this.peopleIn.connect(this.master);
+    this.under = c.createGain();
     this.spatial.connect(this.master); this.flat.connect(this.master); this.voiceIn.connect(this.master);
-    this.musicIn.connect(this.duck).connect(this.master);
+    this.musicIn.connect(this.duck).connect(this.under).connect(this.master);
 
     this.conv = c.createConvolver(); this.wet = c.createGain();
     this.conv.normalize = true;
@@ -241,6 +252,13 @@ export class Mixer {
     v.src.onended = () => { v.src.disconnect(); v.gain.disconnect(); v.lp?.disconnect(); v.pan?.disconnect(); };
     v.src.stop(now + 0.08);
     this.loopCount--;
+  }
+
+  /** Люди говорят: музыка держится тише, пока не скажут false. Можно звать каждый кадр. */
+  yieldMusic(on: boolean) {
+    if (on === this.yielding) return;
+    this.yielding = on;
+    this.under.gain.setTargetAtTime(on ? MUSIC_UNDER : 1, this.ctx.currentTime, on ? 0.06 : 0.35);
   }
 
   /** Музыка уступает место репликам и крупным событиям. */

@@ -15,12 +15,12 @@ interface Slide { goal: string; hint: string; title: string; sub: string; say: s
 const TALK: Record<(typeof SLIDES)[number], Slide> = {
   problem: {
     goal: 'Слайд 1: «ПРОБЛЕМА»', hint: 'Свет погас — проблема налицо. Держитесь под прожекторами', title: 'СЛАЙД 1: ПРОБЛЕМА', sub: 'Свет отключён за неуплату', say: 'Проблема? Обожаю чужие проблемы! Гасите свет, пусть прочувствуют!', seconds: 14,
-    foes: (s) => s.wave([{ kind: 'intern', at: [...WINGS, ...AISLE], n: 5, how: 'poof' }, { kind: 'spammer', at: AISLE, n: 0.7, how: 'poof' }], { every: 1.7 }),
+    foes: (s) => s.wave([{ kind: 'intern', at: [...WINGS, ...AISLE], n: 5 }, { kind: 'spammer', at: AISLE, n: 0.7 }], { every: 1.7 }),
     *rule(s) { s.cue('dark', { n: 1 }); try { yield* s.wait(60); } finally { s.cue('dark', { n: 0 }); } },
   },
   market: {
     goal: 'Слайд 2: «РЫНОК — ТРИЛЛИОН»', hint: 'Триллион падает с потолка: выходи из кругов', title: 'СЛАЙД 2: РЫНОК', sub: 'Осторожно, ликвидность', say: 'Триллион?! Дайте два! Сыпьте прямо на них!', seconds: 14,
-    foes: (s) => s.wave([{ kind: 'troll', at: LOGE, n: 0.8, how: 'poof' }, { kind: 'intern', at: WINGS, n: 2, how: 'poof' }], { every: 2 }),
+    foes: (s) => s.wave([{ kind: 'troll', at: LOGE, n: 0.8 }, { kind: 'intern', at: WINGS, n: 2 }], { every: 2 }),
     *rule(s) {
       for (let n = 0; ; n++) {
         for (const p of s.squad) if (p.z < PITCH.front + 6) s.strike({ shape: 'circle', at: [p.x + p.vx * (n % 2 ? 0.7 : 0.1), p.y + 0.02, p.z + p.vz * (n % 2 ? 0.7 : 0.1)], r: 1.8, delay: 1.05, dmg: 11, push: 3, up: 3.5, look: 'coins' });
@@ -31,7 +31,7 @@ const TALK: Record<(typeof SLIDES)[number], Slide> = {
   },
   pivot: {
     goal: 'Слайд 3: «ПИВОТ»', hint: 'Сцена едет! Беги против хода: по краям искрят убытки', title: 'СЛАЙД 3: ПИВОТ', sub: 'Меняем направление каждые четыре секунды', say: 'Пивот! Ещё пивот! Я хочу видеть, как вы бежите на месте!', seconds: 15,
-    foes: (s) => s.wave([{ kind: 'vc:bandit', at: WINGS, n: 0.7, how: 'door' }, { kind: 'intern', at: [...WINGS, ...AISLE], n: 3, how: 'poof' }], { every: 1.8 }),
+    foes: (s) => s.wave([{ kind: 'vc:bandit', at: WINGS, n: 0.7 }, { kind: 'intern', at: [...WINGS, ...AISLE], n: 3 }], { every: 1.8 }),
     *rule(s) {
       s.set('b_spark0', true); s.set('b_spark1', true);
       try { for (let n = 0; ; n++) { s.set('b_left', n % 2 === 0); s.set('b_right', n % 2 === 1); s.cue('pivot', { n: n % 2 ? 1 : -1 }); yield* s.wait(4.2); } } finally { for (const id of ['b_left', 'b_right', 'b_spark0', 'b_spark1']) s.set(id, false); s.cue('pivot', { n: 0 }); }
@@ -39,11 +39,11 @@ const TALK: Record<(typeof SLIDES)[number], Slide> = {
   },
   rivals: {
     goal: 'Слайд 4: «КОНКУРЕНТОВ НЕТ»', hint: 'Они есть. И они уже под сценой', title: 'СЛАЙД 4: КОНКУРЕНТЫ', sub: 'Конкурентов нет. Есть хищники', say: 'Нет конкурентов?! Акулы, вас сейчас назвали «нет»!', seconds: 14,
-    foes: (s) => s.wave([{ kind: 'vc:shark', at: [...WINGS, [-46, -2.4, -20]], n: 1.6, how: 'poof' }, { kind: 'hr', at: AISLE, n: 1, how: 'poof' }], { every: 2 }),
+    foes: (s) => s.wave([{ kind: 'vc:shark', at: [...WINGS, [-46, -2.4, -20]], n: 1.6 }, { kind: 'hr', at: AISLE, n: 1 }], { every: 2 }),
   },
   ask: {
     goal: 'Слайд 5: «ВОПРОСЫ?»', hint: 'Вопросы есть у топ-менеджера. Отвечайте из всех стволов', title: 'СЛАЙД 5: ВОПРОСЫ?', sub: 'Ответ «масштабируемость» подходит всегда', say: 'У меня вопрос. ГДЕ. ДЕНЬГИ? Спроси их, Геннадий!', seconds: 12, toEnd: true,
-    foes: (s) => s.wave([{ kind: 'top', at: [-46, -2.4, -19], n: 1, how: 'drop' }, { kind: 'intern', at: WINGS, n: 2, how: 'poof' }], { every: 2.4 }),
+    foes: (s) => s.wave([{ kind: 'top', at: [-46, -2.4, -19], n: 1, how: 'drop' }, { kind: 'intern', at: WINGS, n: 2 }], { every: 2.4 }),
   },
 };
 

@@ -1,16 +1,18 @@
 import { PEE, PLAYER, sec } from '../../shared/config';
 import type { Player } from '../../shared/schema';
-import { wrapAngle } from '../../shared/sim/math';
+import { clamp, wrapAngle } from '../../shared/sim/math';
 import { BTN, eyeHeight } from '../../shared/sim/step';
 import { TAUNTS } from '../../shared/taunts';
 import { pitchTo, yawTo } from './aim';
 import type { Body } from './body';
-import { snapYaw } from './mover';
 import type { Spot } from './nav';
 import type { Contact } from './senses';
 import { chance, rint, rnd } from './skill';
 
 type Prank = 'teabag' | 'pee' | 'taunt';
+const EIGHTH = Math.PI / 4;
+/** Как быстро вертит головой на ходу и когда идёт по следу, рад/с: вне боя все одинаково спокойны. */
+const STROLL = 2.9, ALERT = 3.7;
 
 /** Всё, что бот делает между перестрелками: ходит, глазеет, танцует, метит фикусы и глумится над трупами. */
 export class Leisure {
@@ -29,12 +31,17 @@ export class Leisure {
   private glance = 0; private glanceUntil = 0; private nextGlance = 0;
   private lookYaw = 0; private lookPitch = 0; private lookUntil = 0;
   private bowUntil = 0; private nextBow = 0;
+  /** Сторона взгляда на ходу, восьмушками от направления шага. */
+  private side = 0;
+  private walked = 0;
+  /** Открыто ли глазам место, где бот представляет врага, и когда проверить снова. */
+  private open = false; private peekAt = 0;
   /** Бежать с клавиатурой наперевес: так быстрее. */
   rush = false;
 
   constructor(private readonly b: Body) {}
 
-  reset(): void { this.spot = null; this.lingerUntil = 0; this.prank = null; this.bowUntil = this.nextBow = 0; this.glanceUntil = this.nextGlance = this.lookUntil = 0; this.rush = false; }
+  reset(): void { this.spot = null; this.lingerUntil = 0; this.prank = null; this.bowUntil = this.nextBow = 0; this.glanceUntil = this.nextGlance = this.lookUntil = this.peekAt = 0; this.side = 0; this.open = false; this.rush = false; }
 
   get gloating(): boolean { return this.prank !== null; }
   get lingering(): boolean { return this.lingerUntil > 0; }
@@ -114,24 +121,43 @@ export class Leisure {
     b.moveX = m.dx; b.moveZ = m.dz;
     if (m.jump) b.keys |= BTN.JUMP;
     b.sprint = true;
-    b.calm = 0.75;
-    if (m.dx === 0 && m.dz === 0) { if (m.glass < 0 && self.grounded) this.gaze(t, b.aim.yaw); return; }
+    b.calm = Math.min(0.9, STROLL / b.skill.turnMax);
+    // Заминка на полшага между дорогами — ещё не повод озираться.
+    if (m.dx === 0 && m.dz === 0) { if (m.glass < 0 && self.grounded && t - this.walked > 18) this.gaze(t, b.aim.yaw); return; }
+    this.walked = t;
     const ahead = yawTo(m.lookX - self.x, m.lookZ - self.z), move = yawTo(m.dx, m.dz);
     let want = ahead;
     b.pitch = Math.max(-0.45, Math.min(0.45, pitchTo(m.lookX - self.x, m.lookY - self.y - eyeHeight(self), m.lookZ - self.z)));
     if (suspect && Math.hypot(suspect.x - self.x, suspect.z - self.z) < 16) {
-      want = yawTo(suspect.x - self.x, suspect.z - self.z);
-      b.calm = 0.9;
+      b.calm = Math.min(0.9, ALERT / b.skill.turnMax);
+      // Стены не просвечивают: пока то место закрыто, взгляд там, куда ведёт дорога, — в проёме или на краю угла.
+      if (this.exposed(self, suspect, t)) want = yawTo(suspect.x - self.x, suspect.z - self.z);
     } else {
       if (t >= this.nextGlance) {
-        this.nextGlance = t + rint(100, 260);
+        this.nextGlance = t + rint(150, 340);
         this.glanceUntil = t + rint(22, 46);
         this.glance = (chance(0.5) ? 1 : -1) * rnd(0.7, 1.4);
       }
       if (t < this.glanceUntil) want = wrapAngle(ahead + this.glance);
     }
-    b.yaw = self.grounded ? snapYaw(move, want) : want;
+    b.yaw = self.grounded ? this.along(move, want) : want;
     this.greet(t);
+  }
+
+  /** Открыто ли глазам место, где бот представляет врага: самого врага там может и не быть. */
+  exposed(self: Player, c: Contact, t: number): boolean {
+    if (t >= this.peekAt) { this.peekAt = t + 9; this.open = (c.clear && t - c.heardAt < sec(1.5)) || this.b.world.sees(self.x, self.y + eyeHeight(self), self.z, c.x, c.y + 1.2, c.z); }
+    return this.open;
+  }
+
+  /**
+   * Взгляд, ближайший к желаемому, при котором одна из восьми сторон точно совпадает с шагом: бот идёт ровно по пути,
+   * а смотрит почти куда хотел. Сторону держит с запасом, иначе на границе двух сторон голова дёргалась бы туда-сюда.
+   */
+  private along(move: number, want: number): number {
+    const rel = clamp(wrapAngle(want - move), -EIGHTH * 2, EIGHTH * 2);
+    if (this.side === 0 ? Math.abs(rel) > EIGHTH * 0.95 : Math.abs(rel) < EIGHTH * 0.4 || Math.abs(rel - this.side * EIGHTH) > EIGHTH * 0.7) this.side = Math.round(rel / EIGHTH);
+    return wrapAngle(move + this.side * EIGHTH);
   }
 
   /** Встретил своего — поприседали. */

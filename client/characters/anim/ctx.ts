@@ -1,6 +1,7 @@
 /** Общее состояние кадра, которое получают все слои анимации. */
 import * as THREE from 'three';
 import type { CharacterFrame, Expression } from '../../contracts';
+import { FAR } from '../../weapons/models/keycaps';
 import type { Locomotion } from './locomotion';
 import type { Measure } from './measure';
 import type { Pose } from './pose';
@@ -72,6 +73,12 @@ export function palmOnPart(c: Ctx, name: string, lay: number, up: number, w: num
   handOnPart(c, LEFT, name, 0, up, 0, w);
   by.set(-Math.cos(lay), 0, -Math.sin(lay)); bz.crossVectors(bx, by); LAY.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
   c.sk.goals[LEFT].orient(qp.copy(gun.q).multiply(gun.parts[name].quaternion).multiply(LAY), w);
+}
+const EDGE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)));
+/** Левая ладонь на дальнем ребре клавиатуры, зеркально правой: пальцы навстречу, локоть в сторону. */
+export function edgeInPalm(c: Ctx, w: number): void {
+  if (w <= 0) return;
+  hand(c, LEFT, 'gun', 0, 0, FAR, w).aimElbow(-1, -0.45, 0.1, w).orient(qp.copy(gun.q).multiply(EDGE), w);
 }
 /** Обе руки зеркально: x — наружу. */
 export function hands(c: Ctx, s: Space, x: number, y: number, z: number, w: number, ex: number, ey: number, ez: number): void {

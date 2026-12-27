@@ -1,10 +1,12 @@
 /** Грозовой фронт: темнота, молнии по расписанию, боковой ветер и громоотвод, который кто-то должен держать за всех. */
 import type { V3 } from '../../../../shared/protocol';
+import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Section, Stage } from '../../api';
 import { ARC_Z } from '../../../../shared/story/levels/cloud/spots';
 import { air, box, landed, mid, unstick } from './kit';
 
-const T1: readonly V3[] = [[6.8, 15, -15.4], [1.4, 15, -13.4], [7.4, 15, -10.6]];
+/** Первый камень тесный: последняя точка — на соседнем, через пролёт. */
+const T1: readonly V3[] = [[6.8, 15, -15.4], [1.4, 15, -13.4], [7.4, 15, -10.6], [-11, 17, -19.5]];
 const T3: readonly V3[] = [[-7.8, 20, -36.8], [-1.2, 20, -38.8], [-6.4, 20, -42], [1.2, 20, -42]];
 const FRONT: readonly V3[] = [[-3.6, 20, -34.6], [-8.8, 20, -30], [1.2, 20, -34]];
 
@@ -25,7 +27,7 @@ function* wrath(s: Stage): Flow {
 }
 /** Разряд по мобам в круге: молния им не товарищ. */
 function zap(s: Stage, at: V3): void {
-  for (const m of s.mobs) if (!m.def.boss && Math.hypot(m.s.x - at[0], m.s.z - at[2]) < 2.6 && Math.abs(m.s.y - at[1]) < 2.5) m.hp = Math.max(1, m.hp - 70);
+  for (const m of s.mobs) if (!m.def.boss && !(m.s.flags & MOB.INSIDE) && Math.hypot(m.s.x - at[0], m.s.z - at[2]) < 2.6 && Math.abs(m.s.y - at[1]) < 2.5) m.hp = Math.max(1, m.hp - 70);
 }
 
 function* storm(s: Stage): Flow {

@@ -5,11 +5,11 @@ import type { Director } from './director';
 import type { Mover } from './mover';
 import type { Nav } from './nav';
 import type { Senses } from './senses';
-import type { Persona, Skill } from './skill';
+import type { BotSkill, Persona } from './skill';
 
 /** Тело бота: органы чувств, ноги, руки и заказ на текущий тик, который складывают разные части мозга. */
 export interface Body {
-  readonly skill: Skill;
+  readonly skill: BotSkill;
   readonly who: Persona;
   readonly world: World;
   readonly dir: Director;

@@ -1,4 +1,4 @@
-import { PEE, PLAYER, sec } from '../../shared/config';
+import { CAPTCHA_DIM, PEE, PLAYER, sec } from '../../shared/config';
 import type { Player } from '../../shared/schema';
 import { wrapAngle } from '../../shared/sim/math';
 import { PROJECTILES } from '../../shared/sim/projectile';
@@ -6,7 +6,7 @@ import { BTN, eyeHeight, getAmmo } from '../../shared/sim/step';
 import { TAUNTS } from '../../shared/taunts';
 import { W, WEAPONS } from '../../shared/weapons';
 import { arcClear, flightTime, peePitch, pitchTo, throwPitch, yawTo } from './aim';
-import { braced, KEEP, pickWeapon, settled, type FightView } from './arsenal';
+import { KEEP, pickWeapon, settled, type FightView } from './arsenal';
 import { safeStep, type Body } from './body';
 import { ready, type Contact } from './senses';
 import { chance, CRAZE_PEE, rint, rnd } from './skill';
@@ -15,6 +15,14 @@ import { chance, CRAZE_PEE, rint, rnd } from './skill';
 const MOCK_TICKS = sec(0.75);
 /** Ближе этого базука калечит и хозяина. */
 const ROCKET_SAFE = 5.7;
+/** Ближе этого поливают и на бегу. Дальше — встал, дал очередь, перебежал: на ходу пули летят мимо. */
+const STAND = 7;
+/** За сколько тиков до выстрела бросать клавиши: столько гаснет полный ход. */
+const BRAKE = 8;
+/** Столько стоит без единого выстрела, прежде чем поискать место получше. */
+const STUCK = sec(1.3);
+/** Мокрый целится хуже, как и человек, которому залило экран: полностью облитый — в полтора раза. */
+const soggy = (p: Player) => 1 + 0.5 * (p.wet / 100) ** 1.5;
 
 /** Бой с одним врагом: куда целиться, как двигаться и когда жать на спуск. */
 export class Fight {
@@ -41,13 +49,18 @@ export class Fight {
   /** Своя капча слепит и хозяина: пока не рванула, вперёд не лезем. */
   private flashUntil = 0;
   private hang = 12;
+  /** Враг далеко, а ствол вот-вот выстрелит: стоим, ноги никуда не несут. */
+  private still = false;
+  private stillFrom = 0; private stillShots = 0; private roamUntil = 0;
+  /** Невыдержанный временами поливает и на бегу, а отступающий огрызается не останавливаясь. */
+  private poised = true; private fleeing = false;
   private readonly view: FightView = { dist: 0, back: false, weak: false, grounded: true, blind: false, glass: false, above: false };
 
   constructor(private readonly b: Body) {}
 
   reset(): void {
     this.peeUntil = 0; this.mockUntil = 0; this.flashUntil = 0; this.strafeUntil = 0; this.crouchUntil = 0; this.weaponUntil = 0; this.burstRest = 0;
-    this.throwing = null; this.throwRest = 0;
+    this.throwing = null; this.throwRest = 0; this.still = false; this.roamUntil = 0;
   }
 
   /** Новый враг: заново решаем, чем и куда бить. */
@@ -65,7 +78,7 @@ export class Fight {
     v.back = foe.seen && (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / Math.max(v.dist, 0.01) < -0.15;
     v.weak = p.hp < 32;
     v.grounded = p.grounded;
-    v.blind = p.blindT > 0 || p.taunt > 0;
+    v.blind = p.blindT > CAPTCHA_DIM || p.taunt > 0;
     v.above = foe.y - self.y > 1.5;
     return v;
   }
@@ -88,7 +101,32 @@ export class Fight {
       this.weaponUntil = t + rint(50, 110);
     }
     this.aimAt(self, foe, v, t);
+    this.brake(self, foe, v, t, ownFeet);
     if (ownFeet) this.feet(self, foe, v, t);
+  }
+
+  /** Решить, стоять ли в этот тик. */
+  private brake(self: Player, foe: Contact, v: FightView, t: number, ownFeet: boolean): void {
+    this.fleeing = !ownFeet;
+    const still = ownFeet && this.halt(self, foe, v, t);
+    if (!still || !this.still || self.shots !== this.stillShots) { this.stillFrom = t; this.stillShots = self.shots; }
+    this.still = still;
+    // Цель вроде видна, а выстрелить не выходит: косяк, край стола. Отойдём и попробуем снова.
+    if (still && t - this.stillFrom > STUCK) { this.roamUntil = t + rint(30, 60); this.still = false; }
+  }
+  private halt(self: Player, foe: Contact, v: FightView, t: number): boolean {
+    const w = this.b.slot;
+    if (!ready(foe, t) || !this.poised || this.friendAhead || foe.p.shieldT > 0 || !self.grounded || self.weapon !== w || self.drawT > BRAKE || self.reloadT > 0 || self.tiltT > 0) return false;
+    if (this.throwing || t < Math.max(this.flashUntil, this.peeUntil, this.roamUntil) || v.dist < KEEP[w][0] || v.dist > (w === W.HALLU ? 12 : KEEP[w][1] * 1.6)) return false;
+    // Между выстрелами и очередями бегаем, к следующим успеваем встать.
+    switch (w) {
+      case W.TOKEN: return v.dist > STAND && t >= this.burstRest - BRAKE;
+      case W.HALLU: return v.dist > STAND && self.cdT < BRAKE;
+      case W.RAIL: return v.dist > STAND && self.cdT < BRAKE * 2;
+      // Дариолет и вблизи мажет на ходу: шаг вбок сразу после выстрела, а к следующему пора замереть.
+      case W.DARIOLET: return v.dist > 4 && self.cdT < BRAKE && self.bloom < 0.05;
+      default: return false;
+    }
   }
 
   /** Мелкие пакости: кружка, капча, струя. Проверяются несколько раз в секунду. */
@@ -155,14 +193,14 @@ export class Fight {
     const dx = x - self.x, dz = z - self.z, d2 = Math.max(0.6, dx * dx + dz * dz);
     b.yaw = yawTo(dx, dz); b.pitch = pitchTo(dx, y - eye, dz); b.calm = 1;
     if (t < this.peeUntil) b.pitch = peePitch(v.dist, foe.y - self.y + 0.75);
-    b.rateYaw = foe.seen ? ((foe.vx - self.vx) * dz - dx * (foe.vz - self.vz)) / d2 : 0;
+    b.rateYaw = ready(foe, t) ? ((foe.vx - self.vx) * dz - dx * (foe.vz - self.vz)) / d2 : 0;
     let sigma = k.errEnd + (k.errStart - k.errEnd) * Math.exp(-settle / k.settle);
     sigma *= 1 + Math.min(1.2, Math.abs(b.rateYaw)) * 0.5;
     if (self.tiltT > 0) sigma *= 1.7;
     if (!self.grounded) sigma *= 1.35;
     if (self.zoom) sigma *= 0.4;
     if (p.crouch) sigma *= 0.95;
-    b.sigma = sigma;
+    b.sigma = sigma * soggy(self);
   }
 
   private feet(self: Player, foe: Contact, v: FightView, t: number): void {
@@ -178,9 +216,11 @@ export class Fight {
       this.strafeUntil = t + rint(16, 52);
       if (chance(0.7)) this.strafe = -this.strafe;
       this.strafing = chance(melee ? (v.dist > 4 ? 0.5 : 0.15) : k.strafe);
-      this.hop = b.slot !== W.RAIL && b.slot !== W.DARIOLET && chance(k.hop) && v.dist > 2;
+      this.poised = chance(k.poise);
+      this.hop = v.dist > 2 && v.dist < STAND && b.slot !== W.RAIL && b.slot !== W.DARIOLET && chance(k.hop);
       if (!melee && v.dist > 11 && k.burst > 0 && chance(0.16)) this.crouchUntil = t + rint(25, 60);
     }
+    if (this.still) { if (t < this.crouchUntil) b.keys |= BTN.CROUCH; if (b.mover.goal >= 0) b.mover.stop(); return; }
     const appr = t < this.flashUntil ? (v.dist < 10 ? -1 : 0) : v.dist > far ? 1 : v.dist < near ? -1 : 0;
     if (appr > 0 && !this.direct) {
       if ((t + b.phase) % 10 === 0) b.mover.go(b.nav.nodeAt(foe.x, foe.y, foe.z, 4), t, 2.4);
@@ -191,9 +231,6 @@ export class Fight {
       return;
     }
     if (b.mover.goal >= 0) b.mover.stop();
-    // Снайперу нужна остановка: на ходу рельса мажет.
-    if (b.slot === W.RAIL && v.dist > 9 && self.cdT < 16 && self.reloadT === 0 && appr >= 0 && foe.seen) return;
-    if (b.slot === W.DARIOLET && v.dist > 4 && braced(self) && appr >= 0 && foe.seen) return;
     let mx = ax * appr, mz = az * appr;
     if (this.strafing) { mx += -az * this.strafe; mz += ax * this.strafe; }
     if ((t + b.phase) % 6 === 0) {
@@ -246,6 +283,8 @@ export class Fight {
     // Враг только что нырнул за угол: ещё чуть-чуть поливаем вслед.
     if (!foe.seen && !(def.auto && t - foe.lastSeen < this.hang)) return;
     if (d > def.range) return;
+    // Опытный ждёт, пока разброс сожмётся до ширины врага, стажёр частит.
+    if (def.kind === 'hitscan' && (self.weapon === W.DARIOLET || (d > STAND && this.poised && !this.fleeing)) && !settled(self, d, 0.36 + (1 - b.skill.sense))) return;
     let tol = Math.max(0.028, 0.4 / d);
     switch (self.weapon) {
       case W.RAIL: {
@@ -258,15 +297,15 @@ export class Fight {
       case W.HALLU: if (d > 15) return; tol = Math.max(0.05, 0.5 / d); break;
       case W.DIFFUSER: if (d < ROCKET_SAFE || !this.muzzleClear(self)) return; tol = 0.05; break;
       case W.COOLER: tol = 0.7 / d; break;
-      // Опытный ждёт, пока разброс сожмётся до ширины врага, стажёр частит.
-      case W.DARIOLET: if (!settled(self, d, 0.36 + (1 - b.skill.sense))) return; tol = Math.max(0.018, 0.28 / d); break;
+      case W.DARIOLET: tol = Math.max(0.018, 0.28 / d); break;
       case W.TOKEN: {
         if (d > 24 && b.skill.sense > 0.7) b.keys |= BTN.ALT;
         if (self.shots !== this.lastShots) { this.lastShots = self.shots; this.burstShots++; }
         if (t < this.burstRest) return;
         if (b.skill.burst > 0 && d > 10 && this.burstShots >= this.burstMax) {
           this.burstShots = 0; this.burstMax = b.skill.burst + rint(-2, 4);
-          this.burstRest = t + rint(8, 16);
+          // Вдох — и перебежка, если враг далеко.
+          this.burstRest = t + (d > STAND ? rint(16, 28) : rint(8, 16));
           return;
         }
         break;

@@ -104,7 +104,7 @@
 .dz-ammo-m { font: 400 calc(var(--u) * 28)/1 var(--head); -webkit-text-stroke: calc(var(--u) * 7) var(--ink); paint-order: stroke fill; color: var(--soft); }
 .dz-ammo-w { padding: calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: var(--ink); font-weight: 600; font-size: calc(var(--u) * 14); white-space: nowrap; }
 .dz-ammo-d, .dz-ammo-x { display: none; }
-.dz-ammo.is-empty .dz-ammo-x { display: block; margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 5) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: var(--pink); color: var(--ink); font-weight: 700; font-size: max(11px, calc(var(--u) * 14)); animation: dz-pop .22s var(--slap); }
+.dz-ammo.is-empty .dz-ammo-x { display: block; max-width: calc(var(--u) * 190); text-align: right; line-height: 1.25; margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 5) calc(var(--u) * 10); border-radius: calc(var(--u) * 8); background: var(--pink); color: var(--ink); font-weight: 700; font-size: max(11px, calc(var(--u) * 14)); animation: dz-pop .22s var(--slap); }
 .dz-ammo.is-empty .dz-ammo-d { display: none !important; }
 .dz-ammo.is-told .dz-ammo-d { display: block; max-width: calc(var(--u) * 250); margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 4) calc(var(--u) * 9); border-radius: calc(var(--u) * 8); background: var(--yellow); color: var(--ink); font-weight: 600; font-size: max(11px, calc(var(--u) * 13.5)); line-height: 1.25; text-align: right; animation: dz-pop .22s var(--slap); }
 .dz-ammo.is-rl .dz-ammo-d { display: none; }
@@ -152,6 +152,8 @@
 .dz-scope-x { position: absolute; left: 50%; top: 50%; width: 72vh; height: 72vh; transform: translate(-50%, -50%); fill: none; stroke: var(--ink); stroke-width: 1.6; }
 .dz-scope-x .c { fill: var(--pink); stroke: var(--paper); stroke-width: 1; }
 .dz-scope-x .b { stroke: var(--pink); stroke-width: 2.6; }
+.dz-scope-w { position: absolute; left: 50%; top: calc(50% + 22vh); transform: translateX(-50%); padding: calc(var(--u) * 5) calc(var(--u) * 13); border-radius: calc(var(--u) * 9); background: var(--pink); color: var(--ink); font-weight: 700; font-size: max(12px, calc(var(--u) * 17)); white-space: nowrap; visibility: hidden; }
+.dz-scope.is-on .dz-scope-w.is-on { visibility: visible; }
 .dz-osd { position: absolute; top: 50%; width: calc((100vw - 78vh) / 2 - calc(var(--u) * 56)); max-width: calc(var(--u) * 330); transform: translateY(-50%); }
 .dz-osd h3 { font: 400 calc(var(--u) * 24)/1 var(--head); color: var(--yellow); margin-bottom: calc(var(--u) * 14); }
 .dz-osd-l { left: calc(var(--u) * 26); } .dz-osd-r2 { right: calc(var(--u) * 26); }
@@ -165,18 +167,18 @@
 .dz-hud.is-scope :is(.dz-slots, .dz-pee) { opacity: 0; }
 .dz-hud.is-scope .dz-aim { top: calc(var(--u) * 68); }
 
-/* Лента убийств */
-.dz-feed { position: absolute; right: calc(var(--u) * 22); top: calc(var(--u) * 18); display: grid; justify-items: end; gap: calc(var(--u) * 6); }
-.dz-kill { padding: calc(var(--u) * 5) calc(var(--u) * 11); border-radius: calc(var(--u) * 11); background: rgba(27, 26, 43, .88); animation: dz-in-r .22s var(--slap); transition: opacity .25s, transform .25s; }
-.dz-kill.is-mine { box-shadow: 0 0 0 calc(var(--u) * 3) var(--yellow); }
+/* Список убийств: одна запись — одна строка. Имена и значки меряются кеглем: на маленьком окне он не падает ниже 11 px. */
+.dz-feed { position: absolute; right: calc(var(--u) * 22); top: calc(var(--u) * 18); display: grid; justify-items: end; gap: calc(var(--u) * 3); font-size: max(11px, calc(var(--u) * 12)); line-height: 1.2; }
+.dz-kill { padding: calc(var(--u) * 2.5) calc(var(--u) * 6); border-radius: calc(var(--u) * 7); background: rgba(27, 26, 43, .88); animation: dz-in-r .22s var(--slap); transition: opacity .25s, transform .25s; }
+.dz-kill.is-mine { box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--yellow); }
 .dz-kill.is-out { opacity: 0; transform: translateX(calc(var(--u) * 30)); }
-.dz-kill-r { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--u) * 9); font-weight: 700; white-space: nowrap; }
-.dz-kill-r .dz-wi { font-size: calc(var(--u) * 19); }
-.dz-kill-h { color: var(--yellow); font-size: calc(var(--u) * 16); }
-.dz-kill-r b { max-width: calc(var(--u) * 170); overflow: hidden; text-overflow: ellipsis; }
-.dz-kill-q { display: block; max-width: calc(var(--u) * 340); margin-left: auto; text-align: right; font-size: max(11px, calc(var(--u) * 13)); line-height: 1.25; color: var(--soft); }
-/* В прицеле рельсы справа стоит панель с графиком: оставляем две последние записи без цитат. */
-.dz-game:has(.dz-hud.is-scope) :is(.dz-kill-q, .dz-kill:not(:nth-last-child(-n+2))) { display: none; }
+.dz-kill-r { display: flex; align-items: center; justify-content: flex-end; gap: .35em; font-weight: 700; white-space: nowrap; }
+.dz-kill-r .dz-wi { font-size: 1.1em; }
+.dz-kill-h { color: var(--yellow); }
+.dz-kill-r b { max-width: 8em; overflow: hidden; text-overflow: ellipsis; }
+/* Подпись есть только у твоего падения. Она занимает место одной записи: список выше не становится. */
+.dz-kill-q { display: block; max-width: 24em; margin-left: auto; text-align: right; color: var(--soft); }
+.dz-feed:has(.dz-kill-q) .dz-kill:nth-last-child(n+4) { display: none; }
 @keyframes dz-in-r { from { transform: translateX(calc(var(--u) * 60)); opacity: 0; } }
 
 /* Чат */

@@ -1,27 +1,37 @@
-/** Лента убийств, чат и крупные объявления. */
+/** Список убийств, чат и крупные объявления. */
 import { MAX_CHAT_LEN } from '../../shared/config';
 import type { ChatMsg } from '../../shared/protocol';
 import { PALETTE as P } from '../gfx/kit';
 import type { UI } from '../contracts';
 import type { Ctx } from './context';
 import { h } from './dom';
-import { icon, weaponIcon } from './icons';
+import { icon, weaponIcon, type IconId } from './icons';
 import { measure, stickerText } from './letters';
 
-const FEED_MAX = 5, FEED_MS = 6500, CHAT_KEEP = 40, CHAT_MS = 9000;
+const FEED_MAX = 4, FEED_MS = 4500, CHAT_KEEP = 40, CHAT_MS = 9000;
 
+type Prank = Parameters<UI['prank']>[0];
+const PRANKS: Record<Prank['what'], readonly [IconId, string]> = { soak: ['pee', 'обоссал'], corpse: ['pee', 'обоссал труп'], dance: ['laugh', 'пляшет на трупе'] };
+
+/** Одна запись — одна строка: кто, чем, кого. Что при этом сказал убийца, жертва прочтёт на экране смерти. */
 export function createKillFeed() {
   const el = h('div', 'dz-feed');
+  const name = (text: string, team: number) => h('b', `n${team}`, text);
+  const add = (mine: boolean, note: string | undefined, ...line: (HTMLElement | null)[]) => {
+    const row = h('div', `dz-kill${mine ? ' is-mine' : ''}`, h('div', 'dz-kill-r', ...line), note ? h('p', 'dz-kill-q', note) : null);
+    el.append(row);
+    while (el.childElementCount > FEED_MAX) el.firstElementChild!.remove();
+    setTimeout(() => { row.classList.add('is-out'); setTimeout(() => row.remove(), 300); }, FEED_MS);
+  };
   return {
     el,
-    add(e: Parameters<UI['kill']>[0]) {
+    kill(e: Parameters<UI['kill']>[0]) {
       const solo = e.killer === '' || (e.killer === e.victim && e.killerTeam === e.victimTeam);
-      const row = h('div', `dz-kill${e.mine ? ' is-mine' : ''}`,
-        h('div', 'dz-kill-r', solo ? null : h('b', `n${e.killerTeam}`, e.killer), weaponIcon(e.weapon), e.head ? icon('head', 'dz-kill-h') : null, h('b', `n${e.victimTeam}`, e.victim)),
-        e.line ? h('q', 'dz-kill-q', e.line) : null);
-      el.append(row);
-      while (el.childElementCount > FEED_MAX) el.firstElementChild!.remove();
-      setTimeout(() => { row.classList.add('is-out'); setTimeout(() => row.remove(), 300); }, FEED_MS);
+      add(e.mine, e.note, solo ? null : name(e.killer, e.killerTeam), weaponIcon(e.weapon), e.head ? icon('head', 'dz-kill-h') : null, name(e.victim, e.victimTeam));
+    },
+    prank(e: Prank) {
+      const [art, word] = PRANKS[e.what];
+      add(true, undefined, name(e.by, e.byTeam), icon(art), h('span', '', word), name(e.victim, e.victimTeam));
     },
     clear() { el.replaceChildren(); },
   };

@@ -4,8 +4,8 @@ import type { PickupKind } from '../../shared/maps/types';
 import type { V3 } from '../../shared/protocol';
 import { Pickup, type Player } from '../../shared/schema';
 import { fillGuns, GEAR, getSpare, setSpare } from '../../shared/sim/step';
-import { W, WEAPONS } from '../../shared/weapons';
-import { eat, touches } from '../room/pickups';
+import { MODES } from '../modes';
+import { eat, GUNS, load, most, touches } from '../room/pickups';
 import type { Crew } from './crew';
 import type { StoryHost } from './host';
 
@@ -20,12 +20,8 @@ const HIDE_AFTER = sec(1);
 const HIDDEN = -1000;
 /** Пол настолько ниже отряда — уже не пол, а дно: за добычей туда не полезут. */
 const DEEP = 5;
-/** Запас прохождения, обойм сверх той, что в стволе, но не меньше того, с чем появляются; коробка даёт нашедшему две, товарищам по одной. */
-const SPARE_MAGS = 4;
-const BOX_MAGS = 2;
+/** Обойм товарищам от чужой находки. */
 const SHARED_MAGS = 1;
-const GUNS = [W.TOKEN, W.HALLU, W.RAIL, W.DIFFUSER, W.DARIOLET] as const;
-const most = (w: number) => Math.max(SPARE_MAGS, WEAPONS[w].mags - 1) * WEAPONS[w].mag;
 
 export class Supplies {
   /** Тик, когда припас карты вернётся; добыча — когда пропадёт, а уже забранная — когда спрячется. */
@@ -92,9 +88,8 @@ export class Supplies {
       this.crew.of(p).jet = true; p.gear |= GEAR.JET; p.fuel = JET.fuel;
       return true;
     }
-    if (kind !== 'ammo') return eat(this.h.combat, p, kind);
-    if (!load(p, BOX_MAGS)) return false;
-    for (const mate of this.h.squad) if (mate !== p) load(mate, SHARED_MAGS);
+    if (!eat(this.h.combat, p, kind, this.h.rules)) return false;
+    if (kind === 'ammo') for (const mate of this.h.squad) if (mate !== p) load(mate, this.h.rules, SHARED_MAGS);
     return true;
   }
 
@@ -105,19 +100,11 @@ export class Supplies {
   }
 }
 
-/** Добавить обойм ко всем стволам, у кулера — долить бак. false — и так под завязку. */
-function load(p: Player, mags: number): boolean {
-  const before = p.spare, water = p.ammo4;
-  for (const w of GUNS) setSpare(p, w, Math.min(most(w), getSpare(p, w) + mags * WEAPONS[w].mag));
-  p.ammo4 = Math.min(WEAPONS[W.COOLER].mag, water + (WEAPONS[W.COOLER].mag * mags) / BOX_MAGS);
-  return p.spare !== before || p.ammo4 !== water;
-}
-
 /** Что выпадет с моба: чаще то, чего отряду сейчас не хватает. hp — прочность моба, rnd — 0..1. */
 export function lootFor(squad: readonly Player[], hp: number, rnd: number): PickupKind {
   const n = squad.length || 1;
   const hurt = squad.reduce((s, p) => s + 1 - p.hp / 100, 0) / n;
-  const dry = 1 - squad.reduce((s, p) => s + GUNS.reduce<number>((t, w) => t + getSpare(p, w) / most(w), 0) / GUNS.length, 0) / n;
+  const dry = 1 - squad.reduce((s, p) => s + GUNS.reduce<number>((t, w) => t + getSpare(p, w) / most(MODES.story, w), 0) / GUNS.length, 0) / n;
   const bag: [PickupKind, number][] = [['ammo', 0.25 + dry * 2], [hp >= 300 ? 'shawarma' : 'doshik', 0.15 + hurt * 2], ['coffee', 0.15], ['energy', 0.15]];
   let at = rnd * bag.reduce((s, [, w]) => s + w, 0);
   for (const [kind, w] of bag) if ((at -= w) <= 0) return kind;
@@ -128,5 +115,5 @@ export function lootFor(squad: readonly Player[], hp: number, rnd: number): Pick
 export function refill(h: StoryHost, p: Player): void {
   h.combat.heal(p, 100);
   fillGuns(p); p.reloadT = 0;
-  for (const w of GUNS) setSpare(p, w, most(w));
+  for (const w of GUNS) setSpare(p, w, most(h.rules, w));
 }

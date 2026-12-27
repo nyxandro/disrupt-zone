@@ -1,9 +1,6 @@
 /** Звуковой движок: всё синтезируется кодом, буферы готовятся в фоне ещё до первого клика. */
-import type { HeroId } from '../../shared/heroes';
 import type { LevelKey } from '../../shared/maps/types';
-import type { V3 } from '../../shared/protocol';
 import type { AudioEngine, CreateAudio, SoundId } from '../contracts';
-import { Babble, planSyllables } from './babble';
 import { Bank } from './bank';
 import { Mixer, type PlayOpt } from './mixer';
 import { Music, type MusicMode } from './music';
@@ -48,7 +45,7 @@ export const createAudio: CreateAudio = () => {
       if (!live) {
         const ctx = new AudioContext({ latencyHint: 'interactive' });
         const mix = new Mixer(ctx, bank);
-        live = { mix, speech: new Speech(mix, new Babble(mix, bank), bank), music: new Music(ctx, bank, mix.musicIn) };
+        live = { mix, speech: new Speech(mix, bank), music: new Music(ctx, bank, mix.musicIn) };
         applyVolume();
         if (level) { live.music.theme(level); mix.setRoom(level); }
         live.music.set(mode);
@@ -68,9 +65,9 @@ export const createAudio: CreateAudio = () => {
       if (d) live.mix.duckMusic(d[0], d[1]);
     },
     loop(id, key, opt?: PlayOpt) { live?.mix.loop(id, key, opt); },
-    // до первого клика звука нет, но длина реплики нужна: по ней живут рот и пузырь
-    say(text: string, hero: HeroId, at?: V3) { return live ? live.speech.say(text, hero, at) : planSyllables(text, hero).seconds; },
+    // до первого клика звука нет, но длина реплики нужна: по ней живёт карточка с портретом
     speak(who, text) { return live ? live.speech.tell(who, text) : planSpeech(text, who).seconds; },
+    shout(who, text) { live?.speech.shout(who, text); },
     theme(to) {
       if (to === level) return;
       level = to;
@@ -78,6 +75,8 @@ export const createAudio: CreateAudio = () => {
       live?.music.theme(to); live?.mix.setRoom(to);
     },
     music(m) { mode = m; live?.music.set(m); },
+    people() { return live && { ctx: live.mix.ctx, out: live.mix.peopleIn }; },
+    yieldMusic(on) { live?.mix.yieldMusic(on); },
     setVolume(v) {
       for (const k of ['master', 'music', 'voice'] as const) if (!(v[k] >= 0 && v[k] <= 1)) throw new Error(`AUDIO_BAD_VOLUME: громкость «${k}» должна быть от 0 до 1, пришло ${v[k]}`);
       Object.assign(volume, { master: v.master, music: v.music, voice: v.voice });

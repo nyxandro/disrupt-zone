@@ -1,10 +1,10 @@
 /** Мобы в кадре: модели, полоски жизни, попадания и гибель. Рисуются по сглаженным положениям, по ним же летят свои пули. */
 import * as THREE from 'three';
 import { TICK_RATE } from '../../shared/config';
-import { HEROES, type HeroId } from '../../shared/heroes';
 import type { StoryEvent, V3 } from '../../shared/protocol';
 import type { Mob } from '../../shared/schema';
 import { MOB, mobDef, nearMob, rayMob, type MobDef, type MobPose } from '../../shared/story/mobs';
+import { bossVoice } from '../../shared/story/speakers';
 import { damp } from '../gfx/kit';
 import type { Arena } from '../game/arena';
 import { underSun } from '../game/players';
@@ -43,7 +43,6 @@ export class MobsView {
   private readonly names = new Map<string, string>();
   private readonly broken = new Set<string>();
   private readonly gibs: Gibs;
-  private voiceAt = 0;
 
   constructor(private readonly a: Arena, private readonly kit: StoryKit, private readonly onAct: OnAct) {
     this.gibs = new Gibs(a.parts.renderer.scene, a.parts.world);
@@ -107,6 +106,7 @@ export class MobsView {
     f.act = pose.act = m.act; pose.actAt = m.actAt; f.flags = pose.flags = m.flags;
     f.actTime = Math.max(0, (tick - m.actAt) / TICK_RATE);
 
+    if (m.flags & MOB.INSIDE) { this.hide(l, t); return; }
     this.cull(l, t);
     view.root.position.set(x, y, z); view.root.rotation.y = f.yaw;
     view.root.visible = !l.hidden;
@@ -120,6 +120,12 @@ export class MobsView {
       }
     }
     this.plate(l, t);
+  }
+
+  /** Ещё сидит в люке: модель готова, но на сцене его нет. Выйдет — покажем в тот же кадр. */
+  private hide(l: Live, t: number): void {
+    l.seen = false; l.hidden = true; l.lastPeek = t; l.peekAt = 0; l.made.view.root.visible = false;
+    if (l.plate) this.plate(l, t);
   }
 
   /** Кого не видно из-за стен, того не рисуем; в тени здания собственная тень не нужна. */
@@ -161,7 +167,7 @@ export class MobsView {
   ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, fat = 0): MobAim | null {
     let best: MobAim | null = null, end = max;
     for (const l of this.live.values()) {
-      if (l.m.flags & MOB.ALLY) continue;
+      if (l.m.flags & (MOB.ALLY | MOB.INSIDE)) continue;
       const h = l.def.move === 'script' || l.def.boss || nearRay(l, ox, oy, oz, dx, dy, dz, end + 2) ? rayMob(l.def, l.pose, ox, oy, oz, dx, dy, dz, end, fat) : null;
       if (h) { end = h.t; best = { l, t: h.t, crit: h.crit }; }
     }
@@ -171,7 +177,7 @@ export class MobsView {
   touches(ox: number, oy: number, oz: number, d: { x: number; y: number; z: number }, range: number, heavy: boolean): boolean {
     if (this.ray(ox, oy, oz, d.x, d.y, d.z, range + 0.5, 0.25)) return true;
     const x = ox + d.x * 0.9, y = oy + d.y * 0.9, z = oz + d.z * 0.9;
-    for (const l of this.live.values()) if (!(l.m.flags & MOB.ALLY) && nearMob(l.def, l.pose, x, y, z).dist < (heavy ? 1.7 : 1.1)) return true;
+    for (const l of this.live.values()) if (!(l.m.flags & (MOB.ALLY | MOB.INSIDE)) && nearMob(l.def, l.pose, x, y, z).dist < (heavy ? 1.7 : 1.1)) return true;
     return false;
   }
 
@@ -185,11 +191,11 @@ export class MobsView {
     if (l) this.enter(l, how); else this.entrance.set(id, how);
   }
   private enter(l: Live, how: string): void {
-    const { fx, audio } = this.a.parts, { f, def } = l;
+    const { audio } = this.a.parts, { f, def } = l;
     if (how === 'none') return;
-    l.made.view.play('spawn');
+    // Из двери выходят ногами, а не выскакивают из-под пола.
+    if (how !== 'door') l.made.view.play('spawn');
     if (!def.boss) audio.play('mobSpawn', { at: [f.x, f.y, f.z], vol: 0.55 });
-    if (how === 'poof') fx.burst('spawn', v.set(f.x, f.y + 0.9, f.z), '#ff4fa3');
   }
 
   hurt(id: string, crit: boolean, shield: boolean, p: V3): Live | undefined {
@@ -211,13 +217,10 @@ export class MobsView {
   /** Вылетел снаряд: модель дёргается от отдачи. */
   shot(id: string, p: V3): Live | undefined { return this.act(id, 'shot', p); }
 
-  /** Реплика моба: пузырь и бубнёж. Голосов в толпе много, поэтому вслух говорит кто-то один и не поверх рассказчика. */
+  /** Реплика моба: пузырь. Вслух кричат только боссы, и только пока рассказчик молчит; слышно их отовсюду, как и видно. */
   private say(l: Live, line: string): void {
-    const { a } = this, { ui, audio } = a.parts, f = l.f, at: V3 = [f.x, f.y + l.def.height * 0.9, f.z];
-    let s = Math.max(1.8, line.length / 13);
-    if (a.t > this.voiceAt && !a.story?.talk.busy && Math.hypot(at[0] - a.eye.x, at[1] - a.eye.y, at[2] - a.eye.z) < 20) {
-      s = Math.max(s, audio.say(line, voiceOf(l.id), at)); this.voiceAt = a.t + s + 1.2;
-    }
+    const { a } = this, { ui, audio } = a.parts, s = Math.max(1.8, line.length / 13);
+    if (l.def.boss && !a.story?.talk.busy) audio.shout(bossVoice(l.def.key), line);
     ui.bubble(l.id, line, 1, s); l.talkTill = a.t + s;
   }
 
@@ -260,10 +263,4 @@ export class MobsView {
 function nearRay(l: Live, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number): boolean {
   const x = l.pose.x - ox, y = l.pose.y + l.def.height / 2 - oy, z = l.pose.z - oz, r = l.def.height / 2 + l.def.half + 1.2, k = x * dx + y * dy + z * dz;
   return k > -r && k < max + r && x * x + y * y + z * z - k * k < r * r;
-}
-/** Голоса у мобов свои не записаны: каждому достаётся голос одного из героев, всегда один и тот же. */
-function voiceOf(id: string): HeroId {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return HEROES[h % HEROES.length].id;
 }

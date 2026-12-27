@@ -5,6 +5,8 @@ import type { Ctx } from './context';
 import { Flag, h, Live, Mover } from './dom';
 
 const RAD = Math.PI / 180;
+/** Предел раздвижки, доля высоты экрана: прыжок на Shift ещё влезает целиком. */
+const WIDEST = 0.3;
 
 export function createCrosshair(ctx: Ctx) {
   const arms = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy], i) => {
@@ -31,7 +33,7 @@ export function createCrosshair(ctx: Ctx) {
       // Угол разброса → пиксели при текущем вертикальном угле обзора.
       const fov = f.zoom && WEAPONS[weapon].zoomFov > 0 ? WEAPONS[weapon].zoomFov : ctx.settings.fov;
       const px = (Math.tan(f.spread) * innerHeight * 0.5) / Math.tan(fov * 0.5 * RAD);
-      const gap = Math.min(innerHeight * 0.16, Math.max(innerHeight * 0.006, px));
+      const gap = Math.min(innerHeight * WIDEST, Math.max(innerHeight * 0.006, px));
       for (const a of arms) a.set(gap);
       const seen = f.alive && f.aimName !== '';
       if (seen) {

@@ -7,6 +7,7 @@ import { canvasTexture } from '../../../gfx/kit';
 import { skinMaterial } from '../../../world/surfaces';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 import type { Skin } from '../../../world/skins/types';
+import { cloth, electro, ice as frozen, metal } from '../../../world/skins/crumbs';
 
 const NEON = ['#22e2f5', '#8dff4a', '#ff3fa0', '#22e2f5', '#ffb04a', '#8dff4a'] as const;
 const MONO = 'Consolas, Menlo, "DejaVu Sans Mono", monospace';
@@ -166,20 +167,20 @@ function core(glow: boolean) {
 }
 
 export const CABLES_SKINS: Record<string, Skin> = {
-  floor: { u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.cyan), glowMap: () => floorTiles(true, TONE.cyan) },
-  plum: { u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.plum), glowMap: () => floorTiles(true, TONE.plum) },
-  coal: { u: 2.4, v: 2.4, rough: 0.34, metal: 0.2, glow: 1.6, map: () => floorTiles(false, TONE.coal), glowMap: () => floorTiles(true, TONE.coal) },
-  grate: { u: 1, v: 1, rough: 0.42, metal: 0.35, glow: 1.1, map: () => grating(false), glowMap: () => grating(true) },
-  rack: { u: 2.4, v: 4.8, rough: 0.5, metal: 0.2, glow: 2.6, map: () => racks(false), glowMap: () => racks(true) },
-  panel: { u: 3.6, v: 3.6, rough: 0.46, metal: 0.15, glow: 1.5, map: () => panels(false), glowMap: () => panels(true) },
-  beam: { u: 0.5, v: 1, rough: 0.4, metal: 0.4, map: beam },
-  trim: { u: 0.7, v: 0.7, rough: 0.5, glow: 1.5, map: () => stripes(false), glowMap: () => stripes(true) },
-  duct: { u: 1.6, v: 1.6, rough: 0.34, metal: 0.55, map: duct },
-  plate: { u: 1.2, v: 1.2, rough: 0.36, metal: 0.4, map: plate },
-  rubber: { u: 1.2, v: 1.2, rough: 0.92, flat: true, glow: 1.6, map: () => rubber(false), glowMap: () => rubber(true) },
-  ice: { u: 4, v: 4, rough: 0.08, metal: 0.05, map: ice },
-  frost: { u: 3.6, v: 3.6, rough: 0.6, glow: 1.5, map: () => frost(false), glowMap: () => frost(true) },
-  core: { u: 3, v: 6, rough: 0.52, glow: 2.2, map: () => core(false), glowMap: () => core(true) },
+  floor: { crumb: metal(['#2b3470', '#3a4590', '#22e2f5']), u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.cyan), glowMap: () => floorTiles(true, TONE.cyan) },
+  plum: { crumb: metal(['#4a2c6e', '#6a4496']), u: 2.4, v: 2.4, rough: 0.3, metal: 0.15, glow: 1.5, map: () => floorTiles(false, TONE.plum), glowMap: () => floorTiles(true, TONE.plum) },
+  coal: { crumb: metal(['#1b2044', '#2b3264']), u: 2.4, v: 2.4, rough: 0.34, metal: 0.2, glow: 1.6, map: () => floorTiles(false, TONE.coal), glowMap: () => floorTiles(true, TONE.coal) },
+  grate: { crumb: metal(['#5564b8', '#8fa0e8']), u: 1, v: 1, rough: 0.42, metal: 0.35, glow: 1.1, map: () => grating(false), glowMap: () => grating(true) },
+  rack: { crumb: electro(['#2b3470', '#22e2f5', '#8dff4a']), u: 2.4, v: 4.8, rough: 0.5, metal: 0.2, glow: 2.6, map: () => racks(false), glowMap: () => racks(true) },
+  panel: { crumb: electro(['#39448a', '#22e2f5', '#ff3fa0']), u: 3.6, v: 3.6, rough: 0.46, metal: 0.15, glow: 1.5, map: () => panels(false), glowMap: () => panels(true) },
+  beam: { crumb: metal(['#46529c', '#6a79c8']), u: 0.5, v: 1, rough: 0.4, metal: 0.4, map: beam },
+  trim: { crumb: metal(['#1a1c3e', '#ff3fa0']), u: 0.7, v: 0.7, rough: 0.5, glow: 1.5, map: () => stripes(false), glowMap: () => stripes(true) },
+  duct: { crumb: metal(['#8f9ed8', '#c4d0f8']), u: 1.6, v: 1.6, rough: 0.34, metal: 0.55, map: duct },
+  plate: { crumb: metal(['#4a568f', '#7a88c8']), u: 1.2, v: 1.2, rough: 0.36, metal: 0.4, map: plate },
+  rubber: { crumb: cloth(['#23263c', '#3a4064'], ['#15172a', '#6a74a0']), u: 1.2, v: 1.2, rough: 0.92, flat: true, glow: 1.6, map: () => rubber(false), glowMap: () => rubber(true) },
+  ice: { crumb: frozen(), u: 4, v: 4, rough: 0.08, metal: 0.05, map: ice },
+  frost: { crumb: frozen(['#e6f4ff', '#bfe4ff', '#ffffff'], { extra: 'snow' }), u: 3.6, v: 3.6, rough: 0.6, glow: 1.5, map: () => frost(false), glowMap: () => frost(true) },
+  core: { crumb: electro(['#4a4270', '#ffb04a', '#e6d5a8']), u: 3, v: 6, rough: 0.52, glow: 2.2, map: () => core(false), glowMap: () => core(true) },
 };
 
 const clock = { value: 0 };

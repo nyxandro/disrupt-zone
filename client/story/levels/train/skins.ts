@@ -4,6 +4,7 @@
  */
 import type { ExtraSkin, Skin } from '../../../world/skins/types';
 import type { SurfaceMat } from '../../../../shared/maps/types';
+import { cloth, earth, metal, tile, wood } from '../../../world/skins/crumbs';
 import { canvasTexture } from '../../../gfx/kit';
 import { blotches, fill, grain, rng, type G } from '../../../world/skins/paint';
 
@@ -161,24 +162,24 @@ const armor = () => canvasTexture(1024, 1024, (g, w, h) => {
 });
 
 export const SKINS: Record<string, Skin> = {
-  deck: { u: 3, v: 3, rough: 0.5, metal: 0.2, map: () => deck('#5b6796', 'rgba(196,212,255,.6)') },
-  planks: { u: 3, v: 3, rough: 0.85, map: planks },
-  grate: { u: 0.6, v: 0.6, rough: 0.5, metal: 0.3, map: grate },
-  tread: { u: 1, v: 1, rough: 0.6, metal: 0.2, map: tread }, step: { u: 1, v: STEP, rough: 0.7, map: riser },
-  frame: { u: 1, v: 1, rough: 0.7, flat: true, map: frame },
-  warn: { u: 0.6, v: 0.6, rough: 0.6, map: warn, glowMap: warnGlow, glow: 0.8 },
-  hullIce: { u: TALL, v: TALL, rough: 0.7, flat: true, map: () => hull({ base: '#dfe9ff', low: '#7d95d8', band: '#c9dafc', line: '#ff5a46', ribs: true, seed: 11 }) },
-  hullRed: { u: TALL, v: TALL, rough: 0.6, flat: true, map: () => hull({ base: '#d8483c', low: '#8c2436', band: '#f0dcc0', line: '#ffc928', seed: 23 }) },
-  hullBlue: { u: TALL, v: TALL, rough: 0.6, flat: true, map: () => hull({ base: '#2f7f9a', low: '#1f4a78', band: '#e4f2ea', line: '#7cff9b', seed: 37 }) },
-  hullGold: { u: TALL, v: TALL, rough: 0.4, map: hullGold },
-  boxTeal: { u: TALL, v: TALL, rough: 0.8, flat: true, map: () => corrugated('#1fa7a0', '#0d4f62', 71) },
-  boxRust: { u: TALL, v: TALL, rough: 0.8, flat: true, map: () => corrugated('#e8743a', '#7a2c2c', 83) },
-  roof: { u: 4, v: 4, rough: 0.9, flat: true, map: roof },
-  lino: { u: 2.4, v: 2.4, rough: 0.24, map: lino }, dinerWall: { u: TALL, v: TALL, rough: 0.8, flat: true, map: dinerWall },
-  qaWall: { u: TALL, v: TALL, rough: 0.4, map: qaWall }, qaFloor: { u: 2.4, v: 2.4, rough: 0.3, map: qaFloor },
-  vipFloor: { u: 3.6, v: 3.6, rough: 1, flat: true, map: vipFloor }, vipWall: { u: TALL, v: TALL, rough: 0.55, map: vipWall },
-  ceil: { u: 2, v: 2, rough: 1, flat: true, map: ceil }, bellows: { u: 1, v: 1, rough: 0.9, flat: true, map: bellows },
-  armor: { u: 5, v: 5, rough: 0.42, metal: 0.25, map: armor },
+  deck: { crumb: metal(['#5b6796', '#8a97c4']), u: 3, v: 3, rough: 0.5, metal: 0.2, map: () => deck('#5b6796', 'rgba(196,212,255,.6)') },
+  planks: { crumb: wood(['#8f6a4a', '#a87c54'], 0.375, '#e0b27a'), u: 3, v: 3, rough: 0.85, map: planks },
+  grate: { crumb: metal(['#6a7494', '#aab6dc']), u: 0.6, v: 0.6, rough: 0.5, metal: 0.3, map: grate },
+  tread: { crumb: metal(['#6a7494', '#ffc020']), u: 1, v: 1, rough: 0.6, metal: 0.2, map: tread }, step: { crumb: metal(['#4a5484', '#ffc020']), u: 1, v: STEP, rough: 0.7, map: riser },
+  frame: { crumb: metal(['#39406f', '#5a64a0']), u: 1, v: 1, rough: 0.7, flat: true, map: frame },
+  warn: { crumb: metal(['#ffc020', '#26244a']), u: 0.6, v: 0.6, rough: 0.6, map: warn, glowMap: warnGlow, glow: 0.8 },
+  hullIce: { crumb: metal(['#dfe9ff', '#7d95d8', '#ff5a46'], '#c6cfdd', { extra: 'snow' }), u: TALL, v: TALL, rough: 0.7, flat: true, map: () => hull({ base: '#dfe9ff', low: '#7d95d8', band: '#c9dafc', line: '#ff5a46', ribs: true, seed: 11 }) },
+  hullRed: { crumb: metal(['#d8483c', '#8c2436', '#f0dcc0']), u: TALL, v: TALL, rough: 0.6, flat: true, map: () => hull({ base: '#d8483c', low: '#8c2436', band: '#f0dcc0', line: '#ffc928', seed: 23 }) },
+  hullBlue: { crumb: metal(['#2f7f9a', '#1f4a78', '#e4f2ea']), u: TALL, v: TALL, rough: 0.6, flat: true, map: () => hull({ base: '#2f7f9a', low: '#1f4a78', band: '#e4f2ea', line: '#7cff9b', seed: 37 }) },
+  hullGold: { crumb: metal(['#6b1030', '#8a1a40', '#ffcf5c'], '#f0c878'), u: TALL, v: TALL, rough: 0.4, map: hullGold },
+  boxTeal: { crumb: metal(['#1fa7a0', '#0d4f62']), u: TALL, v: TALL, rough: 0.8, flat: true, map: () => corrugated('#1fa7a0', '#0d4f62', 71) },
+  boxRust: { crumb: metal(['#e8743a', '#7a2c2c']), u: TALL, v: TALL, rough: 0.8, flat: true, map: () => corrugated('#e8743a', '#7a2c2c', 83) },
+  roof: { crumb: earth(['#ffffff', '#dbe9ff', '#b9cdf4'], ['#c9dafc', '#6a7494'], { extra: 'snow' }), u: 4, v: 4, rough: 0.9, flat: true, map: roof },
+  lino: { crumb: cloth(['#efe2cf', '#c8483c'], ['#a88a68', '#6a5240']), u: 2.4, v: 2.4, rough: 0.24, map: lino }, dinerWall: { crumb: wood(['#e8c9a0', '#c8483c', '#a8623c'], 0.25, '#f0d0a0'), u: TALL, v: TALL, rough: 0.8, flat: true, map: dinerWall },
+  qaWall: { crumb: tile(['#dff2ec', '#a9cbc4', '#ffffff'], 0.25, 0.25), u: TALL, v: TALL, rough: 0.4, map: qaWall }, qaFloor: { crumb: tile(['#a9cbc4', '#7fa8a6', '#ff2fd0'], 0.6), u: 2.4, v: 2.4, rough: 0.3, map: qaFloor },
+  vipFloor: { crumb: cloth(['#7a1b3c', '#efb84a']), u: 3.6, v: 3.6, rough: 1, flat: true, map: vipFloor }, vipWall: { crumb: wood(['#164a43', '#2a7a6c', '#efb84a'], 0.3, '#c98a5a'), u: TALL, v: TALL, rough: 0.55, map: vipWall },
+  ceil: { crumb: wood(['#efe2cf', '#d8c4a8'], 0.5, '#f0d8b0'), u: 2, v: 2, rough: 1, flat: true, map: ceil }, bellows: { crumb: cloth(['#2f3560', '#5a64a0'], ['#1a1e3e', '#5a64a0']), u: 1, v: 1, rough: 0.9, flat: true, map: bellows },
+  armor: { crumb: metal(['#4a4a72', '#ff5a46', '#8a8ab8']), u: 5, v: 5, rough: 0.42, metal: 0.25, map: armor },
 };
 const cap = (top: string, bottom?: string): { top?: SurfaceMat | ExtraSkin; bottom?: SurfaceMat | ExtraSkin } => ({ top: `train:${top}` as SurfaceMat, ...(bottom ? { bottom: `train:${bottom}` as SurfaceMat } : {}) });
 /** Верх бортов и потолков — заснеженная крыша. */

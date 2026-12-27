@@ -7,7 +7,7 @@ type Mark = StoryHud['marks'][number];
 /** Значок и цвет метки: жёлтая — сделай, розовая — беда, салатовая — береги. */
 const LOOK: Readonly<Record<string, { icon: IconId; cls: string }>> = {
   goal: { icon: 'goal', cls: 'k-do' }, use: { icon: 'use', cls: 'k-do' }, item: { icon: 'item', cls: 'k-do' },
-  kill: { icon: 'kill', cls: 'k-bad' }, boss: { icon: 'skull', cls: 'k-bad' }, down: { icon: 'heal', cls: 'k-help' }, defend: { icon: 'defend', cls: 'k-keep' },
+  kill: { icon: 'kill', cls: 'k-bad' }, hire: { icon: 'skull', cls: 'k-bad' }, boss: { icon: 'skull', cls: 'k-bad' }, down: { icon: 'heal', cls: 'k-help' }, defend: { icon: 'defend', cls: 'k-keep' },
 };
 /** Поля, куда метку за краем экрана не пускаем: сверху цель и босс, снизу приборы. Доли высоты экрана. */
 const SIDE = 0.07, TOP = 0.2, LOW = 0.36;
