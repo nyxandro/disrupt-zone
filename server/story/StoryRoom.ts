@@ -136,9 +136,11 @@ export class StoryRoom extends BattleRoom implements StageHost {
 
   private remove(p: Player) {
     this.stage.leave(p);
-    if (p.bot) this.buddies.forget(p.id);
+    this.buddies.forget(p.id);
     this.state.players.delete(p.id);
     this.bodies.delete(p.id);
+    // Последним: ссылка на того, у кого больше нет тела, роняет комнату при первом же попадании.
+    this.mobs.forget(p);
   }
   protected newBot(team: number): Player {
     const p = super.newBot(team), old = this.vets.shift();

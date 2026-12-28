@@ -13,8 +13,12 @@ const CROWD_HEAVY = [1, 1, 1.25, 1.6] as const;
 const HEAVY_HP = 300;
 /** Все места под носом или за спиной: сколько порция ждёт, пока отряд сдвинется, и как часто проверяет снова. */
 const PATIENCE = sec(3), GIVE_UP = sec(12), RETRY = sec(0.2);
+/** Первому вакансию закрыли, а выйти по-прежнему негде: остальных ждём уже по столько, иначе отряд стоял бы минуту без единого врага. */
+const NEXT_UP = sec(1);
 /** В тесноте лучшего места ждать нечего: просто предупреждаем дольше. */
 const PATIENCE_TIGHT = sec(1);
+/** Тамбур поезда втроём занимают так, что и четырёх метров не остаётся нигде. Сцена пуста, а цель «очистите» висит: через CRAMPED_AFTER лезут по одному и вплотную, лишь бы не под самые ноги. */
+const CRAMPED = 2.2, CRAMPED_AFTER = sec(3);
 /**
  * Каждый выходит секунды на две дольше: во столько раз короче паузы между порциями, чтобы бой отряда не стал вялым.
  * Одиночке паузы не режем: прикрыть его некому, и передышка между порциями — единственное время поднять здоровье.
@@ -51,8 +55,8 @@ export class WaveRun implements Wave {
 
   get left(): number { return this.queue.length + this.alive().length; }
   alive(): MobBody[] { return this.refs.filter((r) => r.alive).map((r) => r.m); }
-  /** Последние недобитые, когда их уже пора искать. */
-  few(): MobBody[] { const a = this.queue.length ? [] : this.seen(); return a.length <= FEW && this.quiet > FEW_AFTER ? a : []; }
+  /** Последние недобитые, когда их уже пора искать. Переманенную турель не ищем: пока она наша, ранить её нельзя. */
+  few(): MobBody[] { const a = this.queue.length ? [] : this.seen(); return a.length <= FEW && this.quiet > FEW_AFTER ? a.filter((m) => !(m.s.flags & MOB.ALLY)) : []; }
   /** Кто уже вылез. */
   seen(): MobBody[] { return this.alive().filter((m) => !(m.s.flags & MOB.INSIDE)); }
 
@@ -69,22 +73,24 @@ export class WaveRun implements Wave {
       const late = this.stuck ? this.h.tick - this.stuck : 0, only = late < (this.tight ? PATIENCE_TIGHT : PATIENCE) ? 'good' : 'far';
       while (room-- > 0 && this.queue.length) {
         if (this.send(only)) { if (only === 'good') this.stuck = 0; continue; }
+        const empty = !this.alive().length;
+        if (this.tight && empty && late > CRAMPED_AFTER && this.send(only, CRAMPED)) { this.stuck = this.h.tick - CRAMPED_AFTER; continue; }
         // Отряд занял всё место и не сходит с него: вакансия закрыта, иначе волна не кончилась бы никогда.
-        if (late > GIVE_UP) { this.queue.shift(); this.stuck = 0; } else this.stuck ||= this.h.tick;
+        if (late > GIVE_UP) { this.queue.shift(); this.stuck = empty ? this.h.tick - GIVE_UP + NEXT_UP : 0; } else this.stuck ||= this.h.tick;
         next = RETRY;
         break;
       }
       if (next !== RETRY) this.stuck = 0;
     }
   }
-  /** Выпустить первого из очереди, кому есть где выйти. */
-  private send(only: 'good' | 'far'): boolean {
+  /** Выпустить первого из очереди, кому есть где выйти. near — насколько близко к игроку сейчас можно, если сценарий не сказал своего. */
+  private send(only: 'good' | 'far', near?: number): boolean {
     const tried = new Set<string>();
     for (let i = 0; i < this.queue.length; i++) {
       const q = this.queue[i], def = mobDef(q.kind), key = `${q.kind}${q.at.join()}`;
       if (tried.has(key)) continue;
       tried.add(key);
-      const how = q.how ?? (def.boss ? 'none' : 'hatch'), place: Place | null = how === 'none' ? { at: q.at[this.turn++ % q.at.length], warn: 0 } : this.mobs.exits.choose(def, Exits.how(def, how), q.at, { turn: this.turn++, only: only === 'good' && q.near !== undefined ? 'far' : only, close: q.close, near: q.near });
+      const how = q.how ?? (def.boss ? 'none' : 'hatch'), place: Place | null = how === 'none' ? { at: q.at[this.turn++ % q.at.length], warn: 0 } : this.mobs.exits.choose(def, Exits.how(def, how), q.at, { turn: this.turn++, only: only === 'good' && q.near !== undefined ? 'far' : only, close: q.close, near: q.near ?? near });
       if (!place) continue;
       this.queue.splice(i, 1);
       this.refs.push(this.mobs.spawn(q.kind, place.at, { yaw: q.yaw, how, warn: place.warn, close: place.close }));

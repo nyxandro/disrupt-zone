@@ -7,6 +7,7 @@ import type { World } from '../../shared/sim/world';
 import type { Crumb } from '../world/skins/crumbs';
 import { crumbOf } from '../world/surfaces';
 import { touchOf } from '../world/touch';
+import { CraterAtlas, type Tile } from './craterBake';
 import { BOND, FAMILY, FLAT, REBAR, craterMaterial } from './craterShade';
 
 /** Сколько выбоин держим и сколько кусков поверхности они занимают все вместе. */
@@ -24,7 +25,7 @@ const WIDE = 1.75;
 /** Щели между соседними блоками карты меньше этого не замечаем, м. */
 const EPS = 2e-3;
 
-interface Spot { x: number; y: number; z: number; axis: number; sign: number; dmg: number; r: number; level: number; crumb: Crumb; seed: number; age: number; slots: number[] }
+interface Spot { x: number; y: number; z: number; axis: number; sign: number; dmg: number; r: number; level: number; crumb: Crumb; seed: number; age: number; slots: number[]; tiles: Map<string, Tile> }
 /** Что случилось от попадания: на какую ступень перешло место (0 — ни на какую) и в яме ли точка. */
 export interface Dig { step: 0 | 1 | 2 | 3; inside: boolean }
 
@@ -35,9 +36,11 @@ const sizeOf = (dmg: number) => { for (let i = 1; i < AT.length; i++) if (dmg < 
 export class Craters {
   readonly mesh: THREE.InstancedMesh;
   private readonly shade = craterMaterial();
+  /** Готовые слепки формы: у каждой плоскости, на которую вышла выбоина, свой. */
+  private readonly atlas = new CraterAtlas(this.shade.uniforms.uNoise);
   private readonly spots: Spot[] = [];
   private readonly free = Array.from({ length: SLOTS }, (_, i) => SLOTS - 1 - i);
-  private readonly data: Record<'aC' | 'aK' | 'aS' | 'aTop' | 'aNear' | 'aDeep', THREE.InstancedBufferAttribute>;
+  private readonly data: Record<'aC' | 'aK' | 'aS' | 'aT' | 'aTop' | 'aNear' | 'aDeep', THREE.InstancedBufferAttribute>;
   /** Блок под каждым куском рисунка: ворота открылись — выбоины на них видеть не должны. */
   private readonly boxOf = new Int32Array(SLOTS).fill(-1);
   private clock = 0;
@@ -45,16 +48,18 @@ export class Craters {
 
   constructor(public world: World) {
     const g = new THREE.PlaneGeometry(1, 1), attr = (name: string, n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(SLOTS * n), n); g.setAttribute(name, a); return a; };
-    this.data = { aC: attr('aC', 4), aK: attr('aK', 4), aS: attr('aS', 4), aTop: attr('aTop', 3), aNear: attr('aNear', 3), aDeep: attr('aDeep', 3) };
+    this.data = { aC: attr('aC', 4), aK: attr('aK', 4), aS: attr('aS', 4), aT: attr('aT', 3), aTop: attr('aTop', 3), aNear: attr('aNear', 3), aDeep: attr('aDeep', 3) };
     this.mesh = new THREE.InstancedMesh(g, this.shade.material, SLOTS);
     // Цвета заводим сразу: появление атрибута позже пересобрало бы шейдер посреди боя.
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SLOTS * 3).fill(1), 3);
     this.mesh.instanceMatrix.array.fill(0);
     // Следы пуль и подков рисуются позже и ложатся поверх.
     this.mesh.name = 'craters'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.visible = false;
+    [this.shade.uniforms.uShape.value, this.shade.uniforms.uMarks.value] = this.atlas.textures;
+    this.mesh.add(this.atlas.herald); this.mesh.onBeforeRender = (gl) => this.atlas.bake(gl);
   }
-  /** Сколько шагов вглубь делает взгляд: на слабой видеокарте меньше. */
-  set detail(k: number) { this.shade.uniforms.uSteps.value = k < 0.5 ? 5 : k < 0.8 ? 8 : 12; }
+  /** Сколько шагов вглубь делает самый косой взгляд: на слабой видеокарте меньше. */
+  set detail(k: number) { this.shade.uniforms.uSteps.value = k < 0.5 ? 8 : k < 0.8 ? 16 : 24; }
   get count(): number { return this.spots.filter((s) => s.slots.length > 0).length; }
 
   /** Есть ли в этой точке уже скол глубже щербины: след пули там повис бы над дырой. */
@@ -72,7 +77,7 @@ export class Craters {
       if (d < near && d < Math.max(SAME, q.r * 0.9) ** 2) { s = q; near = d; }
     }
     if (!s) {
-      s = { x, y, z, axis, sign, dmg: 0, r: 0, level: 0, crumb, seed: Math.random() * 40, age: this.clock, slots: [] };
+      s = { x, y, z, axis, sign, dmg: 0, r: 0, level: 0, crumb, seed: Math.random() * 40, age: this.clock, slots: [], tiles: new Map() };
       this.spots.push(s);
       if (this.spots.length > MAX + SORE) this.forget((q) => q.level === 0);
     } else if (s.level < 1) {
@@ -98,7 +103,19 @@ export class Craters {
   }
   private wipe(s: Spot): void {
     for (const i of s.slots) { this.mesh.instanceMatrix.array.fill(0, i * 16, i * 16 + 16); this.boxOf[i] = -1; this.free.push(i); }
-    s.slots.length = 0; this.mesh.instanceMatrix.needsUpdate = true;
+    for (const t of s.tiles.values()) this.atlas.give(t);
+    s.slots.length = 0; s.tiles.clear(); this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  /** Слепок выбоины s на плоскости p поперёк axis: один на все куски этой плоскости. */
+  private print(s: Spot, axis: number, sign: number, p: number, flags: number): Tile | null {
+    const key = `${axis}${sign}${p.toFixed(3)}`, there = s.tiles.get(key);
+    if (there) return there;
+    let t = this.atlas.take(s.r);
+    while (!t && this.forget((q) => q !== s && q.tiles.size > 0)) t = this.atlas.take(s.r);
+    if (!t) return null;
+    s.tiles.set(key, t);
+    this.atlas.order(t, { x: s.x, y: s.y, z: s.z, r: s.r, family: FAMILY[s.crumb.family], level: s.level, seed: s.seed, flags, cell: s.crumb.cell ?? [1, 1], axis, plane: p });
+    return t;
   }
 
   /** Разложить выбоину по граням блоков вокруг: рисунок не свисает с угла, а переходит на соседнюю грань. */
@@ -107,7 +124,7 @@ export class Craters {
     while (this.count >= MAX && this.forget((q) => q !== s && q.slots.length > 0 && q.level < s.level + 1));
     const { world } = this, b = world.b, S = s.r * WIDE, c = [s.x, s.y, s.z], plane = c[s.axis], touch = touchOf(world), { crumb } = s;
     const flags = (crumb.bond ? BOND : 0) + (crumb.flat ? FLAT : 0) + (crumb.rebar ? REBAR : 0), cell = crumb.cell ?? [1, 1], n: [number, number, number] = [0, 0, 0];
-    for (const i of [...world.near(s.x - S, s.z - S, s.x + S, s.z + S)]) {
+    blocks: for (const i of [...world.near(s.x - S, s.z - S, s.x + S, s.z + S)]) {
       const mat = world.mats[i], o = i * 6;
       if (!mat || mat === 'glass' || mat === 'window' || mat === 'clip' || b[o + 1] > s.y + S || b[o + 4] < s.y - S) continue;
       for (let axis = 0; axis < 3; axis++) for (const sign of [-1, 1]) {
@@ -120,14 +137,15 @@ export class Craters {
         if (a1 - a0 < 0.01 || b1 - b0 < 0.01) continue;
         P.set(0, 0, 0).setComponent(axis, p + sign * 0.03).setComponent(A, (a0 + a1) / 2).setComponent(B, (b0 + b1) / 2);
         if (axis !== s.axis && this.buried(P, i)) continue;
-        const slot = this.free.pop(); if (slot === undefined) return;
+        const tile = this.print(s, axis, sign, p, flags); if (!tile) break blocks;
+        const slot = this.free.pop(); if (slot === undefined) break blocks;
         s.slots.push(slot); this.boxOf[slot] = i; n.fill(0); n[axis] = sign;
         Z.set(n[0], n[1], n[2]); X.set(0, 0, 0).setComponent(A, 1); Y.crossVectors(Z, X); const flip = Y.getComponent(B) < 0; if (flip) X.negate(); Y.crossVectors(Z, X);
         M.makeBasis(X.multiplyScalar(a1 - a0), Y.multiplyScalar(b1 - b0), Z).setPosition(P.setComponent(axis, p + sign * 0.002)); this.mesh.setMatrixAt(slot, M);
         P.set(s.x, s.y, s.z); if (axis !== s.axis) P.setComponent(axis, p); else P.setComponent(A, THREE.MathUtils.clamp(c[A], a0, a1)).setComponent(B, THREE.MathUtils.clamp(c[B], b0, b1));
         if (touch) touch.light(P.x, P.y, P.z, n[0], n[1], n[2], light); else light.setRGB(1, 1, 1);
         this.mesh.setColorAt(slot, light);
-        this.data.aC.setXYZW(slot, s.x, s.y, s.z, s.r); this.data.aK.setXYZW(slot, FAMILY[crumb.family], s.level, s.seed, flags); this.data.aS.setXYZW(slot, cell[0], cell[1], 0, 0);
+        this.data.aC.setXYZW(slot, s.x, s.y, s.z, s.r); this.data.aK.setXYZW(slot, FAMILY[crumb.family], s.level, s.seed, flags); this.data.aS.setXYZW(slot, cell[0], cell[1], 0, 0); this.data.aT.setXYZ(slot, ...this.atlas.place(tile));
         for (const [name, hex] of [['aTop', crumb.colors[0]], ['aNear', crumb.under[0]], ['aDeep', crumb.under[1]]] as const) { rgb.set(hex); this.data[name].setXYZ(slot, rgb.r, rgb.g, rgb.b); }
       }
     }

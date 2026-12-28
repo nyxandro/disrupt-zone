@@ -73,10 +73,16 @@ function survey(world: World, nav: Nav): Victim[] {
   return out;
 }
 
+/** Середина и полувысота того, что от предмета ещё стоит: у побитого верх опустился, и прежняя середина висит в пустоте над обломками. */
+export function remains(world: World, v: Victim): { y: number; hy: number } {
+  const low = v.y - v.hy, top = Math.min(v.y + v.hy, world.topOf(v.i) ?? Infinity);
+  return { y: (low + top) / 2, hy: (top - low) / 2 };
+}
 /** Ближайшая к глазам точка предмета; k — какую долю предмета считать целью, от середины: по самой кромке легко промазать. */
-export function nearest(v: Victim, x: number, y: number, z: number, k: number, out: { x: number; y: number; z: number; d: number }): void {
+export function nearest(world: World, v: Victim, x: number, y: number, z: number, k: number, out: { x: number; y: number; z: number; d: number }): void {
+  const left = remains(world, v);
   const c = (a: number, m: number, h: number) => Math.max(m - h * k, Math.min(m + h * k, a));
-  out.x = c(x, v.x, v.hx); out.y = c(y, v.y, v.hy); out.z = c(z, v.z, v.hz);
+  out.x = c(x, v.x, v.hx); out.y = c(y, left.y, left.hy); out.z = c(z, v.z, v.hz);
   out.d = Math.hypot(out.x - x, out.y - y, out.z - z);
 }
 
@@ -89,7 +95,7 @@ function foothold(world: World, nav: Nav, v: Victim): number {
     if (!nav.ground[n] || !nav.main[n] || Math.abs(nav.x[n] - v.x) > reach || Math.abs(nav.z[n] - v.z) > reach) continue;
     const eye = nav.y[n] + PLAYER.eye;
     if (Math.abs(eye - v.y) > v.hy + ARM) continue;
-    nearest(v, nav.x[n], eye, nav.z[n], 0.7, near);
+    nearest(world, v, nav.x[n], eye, nav.z[n], 0.7, near);
     if (near.d < bd && opens(world, v, nav.x[n], eye, nav.z[n], near.x, near.y, near.z)) { bd = near.d; best = n; }
   }
   return best;

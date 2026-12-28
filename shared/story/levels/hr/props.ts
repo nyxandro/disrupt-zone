@@ -49,8 +49,8 @@ type Kind = keyof typeof HR_PROPS;
 /** Прикручено то, что держит задание, стоит ориентиром или закрывает от огня; остальное разваливается до конца. */
 const BREAK: Record<Kind, Breakable> = {
   // мебель
-  chairs: movable('plastic', 150), cabinet: movable('metal', 210), cloudSofa: movable('soft', 240), planter: movable('plant', 130), trolley: movable('metal', 130), ticket: movable('electronics', 130), inbox: movable('electronics', 130),
-  mannequin: movable('plastic', 80), gift: movable('paper', 130), boxes: movable('paper', 130), cutout: movable('wood', 130), ladder: movable('wood', 130),
+  chairs: movable('plastic', 150, 0.35), cabinet: movable('metal', 210, 1.2), cloudSofa: movable('soft', 240, 0.7), planter: movable('plant', 130, 0.6, 0.7), trolley: movable('metal', 130, 0.4, 1.05), ticket: movable('electronics', 130, 1), inbox: movable('electronics', 130, 1.15),
+  mannequin: movable('plastic', 80, 0.85, 1.55), gift: movable('paper', 130, 0.85), boxes: movable('paper', 130, 0.5, 0.5), cutout: movable('wood', 130, 1.15), ladder: movable('wood', 130),
   // прикручено
   reception: fixed('plastic', 450), turnstile: fixed('metal', 250), tree: fixed('plant', 450), statue: fixed('metal', 600), pipe: fixed('glass', 260), liftdoor: fixed('metal', 260), board: fixed('electronics', 260), chandelier: fixed('glass', 200), tub: fixed('wood', 260),
   // на тумбе лежит личное дело

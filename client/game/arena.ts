@@ -22,6 +22,7 @@ import { Words } from './words';
 import { Projectiles } from './projectiles';
 import { StoryLayer } from '../story/layer';
 import type { PropStage } from '../net/sync';
+import type { WreckView } from '../world';
 import { hitSound, rubble } from '../world/rubble';
 
 const RAD = 180 / Math.PI;
@@ -152,6 +153,7 @@ export class Arena {
   }
   /** Стук пули о стену. Подкова летит на глазах, поэтому и стучит, когда долетит. */
   knock(weapon: number, from: THREE.Vector3, at: V3, vol: number) {
+    (this.parts.worldView as WreckView).quirks.graze(this.parts, weapon, from, at);
     const sound = hitSound(this.parts.world, from, at) ?? 'impactWall', play = () => this.parts.audio.play(sound, { at, vol });
     if (weapon === W.DARIOLET) this.after(shoeTime(from.distanceTo(v2.set(...at))), play); else play();
   }

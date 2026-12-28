@@ -37,6 +37,8 @@ const APART = 1.9;
 /** Дальше стены от точки быть не может: тогда это не дверь. */
 const DOOR_FAR = 4;
 const FROM_SKY = 12;
+/** Столько ровного пола вокруг нужно падающему с потолка, даже самому узкому: иначе он приземлится на край и свалится. */
+const LANDING = 0.5;
 
 export interface Place { at: V3; /** Тиков предупреждения. */ warn: number; /** Выйдет, даже если на него не смотрят. */ close?: boolean }
 export interface Choice {
@@ -73,29 +75,31 @@ export class Exits {
   /** Место выхода: из точек сценария по очереди, а если все под носом или за спиной — поблизости от них. */
   choose(def: MobDef, how: EntryHow, points: readonly V3[], o: Choice): Place | null {
     const warn = def.hp >= HEAVY_HP ? WARN_HEAVY : WARN, tight = Math.max(warn, WARN_TIGHT), n = points.length, own = Array.from({ length: n }, (_, i): Option => ({ p: points[(o.turn + i) % n], from: null }));
-    if (o.close) return { at: this.settle(def, how, own[0].p), warn, close: true };
+    if (o.close) return { at: this.settle(def, how, own[0].p) ?? own[0].p, warn, close: true };
     const close = o.near !== undefined;
     // Соседние места считаем, только когда свои не подошли.
     let more: Option[] | null = null;
     const near = () => (more ??= how === 'door' || n >= PLENTY ? [] : own.flatMap(({ p }) => this.nearby(def, how, p).map((q): Option => ({ p: q, from: p }))));
     const low = o.near ?? this.near;
-    for (const gap of low < NEAR ? [NEAR, low] : [NEAR]) for (const side of [AHEAD, ASIDE]) {
+    // hang — ровного пола нет нигде: берём точку самого сценария, пусть и на краю.
+    for (const hang of [false, true]) for (const gap of low < NEAR ? [NEAR, low] : [NEAR]) for (const side of [AHEAD, ASIDE]) {
       const find = (list: readonly Option[], shared: boolean): Place | null => {
         for (const q of list) {
           if (!this.fits(q.p, gap, side) || (!shared && this.taken(q.p)) || !this.roomy(def, how, q)) continue;
-          const at = this.settle(def, how, q.p);
-          if (at === q.p || this.fits(at, gap, side)) return { at, warn: gap < NEAR ? tight : warn, close };
+          const at = this.settle(def, how, q.p) ?? (hang ? q.p : null);
+          if (at && (at === q.p || this.fits(at, gap, side))) return { at, warn: gap < NEAR ? tight : warn, close };
         }
         return null;
       };
-      const r = find(own, false) ?? find(near(), false) ?? find(own, true);
+      const r = hang ? find(own, true) : find(own, false) ?? find(near(), false) ?? find(own, true);
       if (r) return r;
     }
     if (o.only === 'good') return null;
-    let best = own[0].p, bd = -1;
-    for (const q of [...own, ...near()]) { const d = this.gap(q.p) + (this.taken(q.p) ? 0 : 2); if (d > bd && this.roomy(def, how, q)) { bd = d; best = q.p; } }
-    const at = this.settle(def, how, best);
-    return o.only === 'far' && this.gap(at) < Math.min(FACE, low) ? null : { at, warn: tight, close };
+    const face = Math.min(FACE, low), far = (list: readonly Option[]) => list.map((q) => ({ q, d: this.gap(q.p) + (this.taken(q.p) ? 0 : 2) })).sort((a, b) => b.d - a.d);
+    let at: V3 | null = null;
+    for (const { q } of far([...own, ...near()])) if (this.roomy(def, how, q) && (at = this.settle(def, how, q.p))) break;
+    if (!at || this.gap(at) < face) { const { p } = far(own)[0].q; if (!at || this.gap(p) >= face) at = this.settle(def, how, p) ?? p; }
+    return o.only === 'far' && this.gap(at) < face ? null : { at, warn: tight, close };
   }
 
   /** До ближайшего из живых, хоть бы и лежачего. */
@@ -153,16 +157,16 @@ export class Exits {
       || level.uses.some((u) => Math.hypot(u.x - x, u.z - z) < 1.3 && Math.abs(u.y - y) < 3);
   }
 
-  /** Подвинуть люк так, чтобы он лёг на ровный пол целиком, а не на край и не под стол. */
-  private settle(def: MobDef, how: EntryHow, p: V3): V3 {
-    if (how !== 'hatch') return p;
-    const { world } = this.h, r = radius(def, how), lies = (x: number, y: number, z: number) => flat(world, x, y, z, r) && world.free(x, y + 0.05, z, Math.min(def.height, PLAYER.height), PLAYER.half);
+  /** Подвинуть люк или место приземления так, чтобы под ним был ровный пол целиком, а не край и не стол. null — рядом такого нет. */
+  private settle(def: MobDef, how: EntryHow, p: V3): V3 | null {
+    if (how !== 'hatch' && how !== 'drop') return p;
+    const { world } = this.h, r = how === 'hatch' ? radius(def, how) : Math.max(LANDING, def.half), lies = (x: number, y: number, z: number) => flat(world, x, y, z, r) && world.free(x, y + 0.05, z, Math.min(def.height, PLAYER.height), PLAYER.half);
     if (lies(p[0], p[1], p[2])) return p;
     for (const d of [0.35, 0.7, 1.05, 1.4]) for (const [sx, sz] of AROUND) {
       const x = p[0] + sx * d, z = p[2] + sz * d, y = floorAt(world, x, p[1], z, 0.9);
       if (y !== -Infinity && Math.abs(y - p[1]) < 0.5 && lies(x, y, z) && world.sees(p[0], p[1] + 0.9, p[2], x, y + 0.9, z)) return [x, y, z];
     }
-    return p;
+    return null;
   }
 
   /** Ровный кусок стены, в который врежем дверь: сперва за спиной у выходящего, если сценарий сказал, куда он смотрит, иначе ближайший. */

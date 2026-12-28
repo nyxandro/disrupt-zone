@@ -34,6 +34,8 @@ export class Strikes {
 
   clear(): void { for (const s of this.list) s.cancel(); this.list = []; this.beams.clear(); }
 
+  forget(p: Player): void { for (const s of this.list) s.hit.delete(p); for (const b of this.beams.values()) b.burn.delete(p); }
+
   strike(o: StrikeOpt): { readonly over: boolean; cancel(): void } {
     const { host } = this.k, delay = sec(o.delay), ring = o.shape === 'ring';
     if (ring && (o.r2 === undefined || !o.life)) throw new Error(`STRIKE_RING_BAD: волне «${o.look}» нужны r2 и life`);

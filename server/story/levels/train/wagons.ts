@@ -82,8 +82,8 @@ function* testers(s: Stage): Flow {
 // ───────────────────────── 5. Соседний состав, 6. Вагон начальства ─────────────────────────
 const SERVERS: readonly V3[] = [[PX - 1.8, 0, -47.6], [PX + 2, 0, -46.4], [PX - 0.6, 0, -41.8], [PX + 2.2, 0, -43.4]];
 const FORK_A: readonly V3[] = [[PX - 0.8, 0, -52.2], [PX + 0.8, 0, -52.4]], FORK_B: readonly V3[] = [[PX, 0, -64], [PX - 1.6, 0, -64.4], [PX + 1.6, 0, -64.4]];
-/** Лезут следом: с ближнего края стрелки, а если там отряд — с прицепа с серверами или с дальнего края. */
-const BEHIND: readonly V3[] = [...FORK_A, SERVERS[0], SERVERS[1], FORK_B[1], FORK_B[2]];
+/** Лезут следом: с ближнего края стрелки, а если там отряд — с дальнего. Через щель от прицепа с серверами перепрыгивает только вирус. */
+const BEHIND: readonly V3[] = [...FORK_A, FORK_B[1], FORK_B[2]], LEAP: readonly V3[] = [...BEHIND, SERVERS[0], SERVERS[1]];
 const SUITE: readonly V3[] = [[PX, 0, -79.4], [PX - 1, 0, -80.6]], SOFA: readonly V3[] = [[PX - 0.4, 0, -76], [PX + 0.6, 0, -75]];
 
 const YARD_SPAWN = [{ x: 0, y: 0, z: -25.4, yaw: 0 }, { x: 1.5, y: 0, z: -24.6, yaw: 0 }, { x: -1.5, y: 0, z: -24.6, yaw: 0 }] as const;
@@ -123,11 +123,11 @@ function* neighbours(s: Stage): Flow {
   yield* s.reach(right(-69, -51.2), 'any');
   s.say('director', 'Развилка через километр. Соседний состав уйдёт в «Инициативы на следующий год». Прощайте.');
   s.mood('fight');
-  const one = s.wave([{ kind: 'intern', at: [...FORK_B, ...FORK_A, SERVERS[0], SERVERS[1]], n: 3 }, { kind: 'train:conductor', at: [FORK_B[0], FORK_A[0]], n: 1 }, { kind: 'drone', at: [[PX - 7, 6, -58], [PX + 5, 6, -62]], n: 1 }], { max: 3 + s.size * 2, every: 2.2 });
+  const one = s.wave([{ kind: 'intern', at: [...FORK_B, ...FORK_A], n: 3 }, { kind: 'train:conductor', at: [FORK_B[0], FORK_A[0]], n: 1 }, { kind: 'drone', at: [[PX - 7, 6, -58], [PX + 5, 6, -62]], n: 1 }], { max: 3 + s.size * 2, every: 2.2 });
   yield* power(s);
   s.say('director', 'Кто дал им батарейки? Уволить того, кто дал батарейки.');
   s.goal('Держите стрелку, чтобы составы не разошлись', { hint: 'Отпустил — откатывается. Держат двое, третий прикрывает', at: [PX, 1.2, -58], icon: 'defend' });
-  const late = s.wave([{ kind: 'virus', at: BEHIND, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: BEHIND, n: 3 }], { max: 3 + s.size * 2, every: 2 });
+  const late = s.wave([{ kind: 'virus', at: LEAP, n: 1 }, { kind: 'train:freeze', at: [FORK_B[1], FORK_B[2]], n: 1 }, { kind: 'bug', at: BEHIND, n: 3 }], { max: 3 + s.size * 2, every: 2 });
   yield* s.use('fork');
   yield* mop(s, 'Стрелка наша. Добейте остальных', one, late);
   s.cue('forked');

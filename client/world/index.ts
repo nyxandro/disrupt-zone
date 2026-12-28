@@ -99,7 +99,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
   };
   stow();
   const breakage = new Breakage({ map, world, merger, contact, casters, live: parts, models, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
-  const quirks = new Quirks(breakage.puffs, (p) => breakage.near(p));
+  const quirks = new Quirks(breakage.puffs, (p) => breakage.near(p), map.props, parts);
   breakage.detail = WRECKS[quality];
   group.add(breakage.group, sample);
   setTouch(world, { light: (x, y, z, nx, ny, nz, out) => baker.sample(x, y, z, nx, ny, nz, out), prop: (i, x, y, z) => breakage.touch(i, [x, y, z]) });
@@ -137,8 +137,8 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
         if (l.off) continue;
         const seen = l.until >= t && l.sphere.center.distanceTo(eye) < look.liveRange + l.sphere.radius && frustum.intersectsSphere(l.sphere);
         if (l.root) l.root.visible = seen;
-        // Побитое заедает: движется короткими рывками.
-        if (seen && !(l.hurt && Math.sin(t * 5.3 + l.sphere.center.x) + Math.sin(t * 13.7) < 0.55)) l.update?.(dt, t);
+        // Побитое заедает: движется короткими рывками. Кроме того, что качается само от толчков (push).
+        if (seen && !(l.hurt && !l.root?.userData.push && Math.sin(t * 5.3 + l.sphere.center.x) + Math.sin(t * 13.7) < 0.55)) l.update?.(dt, t);
       }
       lights.update(dt, camera); pickups.update(dt, t, camera); decor?.update?.(dt, t, camera);
       if (air.group.visible) air.update(t, camera);

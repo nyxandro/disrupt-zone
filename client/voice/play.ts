@@ -64,6 +64,7 @@ export class Ear {
   drop() { this.tell({ hush: true }); }
 
   dispose() {
+    this.tell({ bye: true });
     this.node.port.onmessage = null;
     this.node.disconnect(); this.pan.disconnect();
     if (this.decoder && this.decoder.state !== 'closed') this.decoder.close();

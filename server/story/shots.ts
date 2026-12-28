@@ -32,6 +32,9 @@ export class Shots {
 
   clear(): void { for (const s of this.list) this.hush(s.p); this.list = []; }
 
+  /** Игрок ушёл: снаряды, которые за ним гнались, летят дальше прямо. */
+  forget(p: Player): void { for (const s of this.list) if (s.target === p) s.target = null; }
+
   shoot(m: MobBody | null, kind: MobShot, from: V3, at: V3 | Player, o: ShotOpt): void {
     const def = PROJECTILES[kind];
     if (!def) throw new Error(`MOB_SHOT_UNKNOWN: снаряда «${kind}» нет`);

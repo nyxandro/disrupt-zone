@@ -62,7 +62,8 @@ const pick = <T>(a: readonly T[], k: number): T => a[Math.min(a.length - 1, Math
 export class MobSystem implements Mobs, Harm {
   /** Добыча с погибшего: вероятность уже разыграна, осталось положить. Ставит сцена. */
   onLoot: ((at: V3, def: MobDef) => void) | null = null;
-  squad: readonly Player[] = [];
+  /** Всегда нынешний состав: сценарий и мозги спрашивают его и между ходами мобов, когда кто-то уже мог уйти. */
+  get squad(): readonly Player[] { return this.host.squad; }
   readonly shots: Shots;
   /** Люки, двери и всё, откуда вылезают. */
   readonly exits: Exits;
@@ -132,6 +133,18 @@ export class MobSystem implements Mobs, Harm {
     return to;
   }
 
+  /** Игрок ушёл из комнаты: ни мобы, ни их снаряды и удары его больше не помнят. Турель, которую он переманил, дослужит свой срок ничьей. */
+  forget(p: Player): void {
+    for (const u of this.units) {
+      if (u.foe === p) { u.foe = null; u.s.foe = ''; }
+      if (u.allyBy === p) u.allyBy = null;
+      if (u.lastBy === p) u.lastBy = null;
+      if (u.seenBy === p) u.seenBy = null;
+    }
+    this.mercy.delete(p.id);
+    this.shots.forget(p); this.strikes.forget(p);
+  }
+
   clear(): void {
     this.shots.clear(); this.strikes.clear(); this.mercy.clear();
     for (const u of this.units) u.alive = false;
@@ -151,7 +164,6 @@ export class MobSystem implements Mobs, Harm {
   tick(stage: Stage): void {
     this.stage = stage;
     const { host } = this, { paused, tick } = host;
-    this.squad = host.squad;
     // Погибших в этот тик от рук игроков убираем до хода; появившиеся по ходу дела начнут думать со следующего тика.
     if (this.units.some((u) => !u.alive)) { this.units = this.units.filter((u) => u.alive); this.shown = null; }
     const { units } = this, n = units.length;

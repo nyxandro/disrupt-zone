@@ -215,7 +215,8 @@ export function stepPlayer(s: SimPlayer, cmd: Cmd, world: World, dt: number, emi
   }
 
   // Моча: зажата F, пока есть запас.
-  const wantPee = !!(b & BTN.PEE) && (!busy || down);
+  // На удар струя прерывается: руки заняты клавиатурой, и урон обязан совпасть с размахом на экране.
+  const wantPee = !!(b & BTN.PEE) && (!busy || down) && !s.quick && s.swingT === 0;
   const canPee = s.peeing ? s.bladder > 0 : s.bladder >= PEE.minToStart;
   const pee = wantPee && canPee;
   if (pee !== s.peeing) { s.peeing = pee; emit({ k: 'pee', on: pee }); }

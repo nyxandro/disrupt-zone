@@ -176,7 +176,7 @@ class App {
     // На паузе кадры не показательны, а после гибели весь экран перекрашивает браузер: его медлительность чёткостью не вылечить.
     const verdict = renderer.adapt(real, !a.paused && a.session.self.alive);
     if (verdict === 'changed') this.lighten();
-    else if (verdict === 'advise' && this.quality !== 'low') ui.announce('КОМПЬЮТЕРУ ТЯЖЕЛО', 'Esc, потом «Качество картинки»: «Низкое»', 'warn');
+    else if (verdict === 'advise' && this.quality !== 'low') ui.announce('КОМПЬЮТЕРУ ТЯЖЕЛО', 'Esc, «Настройки», «Картинка»: «Низкое»', 'warn');
   }
   private lighten() { const { renderer, fx, worldView } = this.parts; fx.setLight(renderer.light); worldView.setLight(renderer.light); }
 
@@ -277,6 +277,8 @@ class App {
       this.visit++;
       // Впустили, а показать не вышло: не оставляем в комнате пустого игрока.
       session?.leave(); this.arena = null;
+      // При переезде микрофон с прошлого уровня ещё открыт и ждёт этого, а его не будет: огонёк записи в меню гореть не должен.
+      this.voice.leave(); this.voice.shut();
       this.parts.input.unlock(); endFight();
       const x = explain(e);
       if (x !== e) console.error(`${x.code}: не удалось войти в комнату`, x.cause ?? e);

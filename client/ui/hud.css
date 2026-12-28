@@ -264,6 +264,8 @@
 .dz-onair { position: absolute; left: 50%; top: calc(var(--u) * 86); transform: translateX(-50%); display: none; align-items: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 3) calc(var(--u) * 12) calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 11); border: calc(var(--u) * 2.5) solid var(--paper); background: var(--lime); color: var(--ink); white-space: nowrap; font-size: max(11px, calc(var(--u) * 15)); }
 .dz-onair.is-on { display: flex; }
 .dz-game:has(.dz-boss.is-on) .dz-onair { top: calc(var(--u) * 104); }
+/* Под капчей (client/fx/overlay/captcha.ts) верхняя середина занята её заданием: плашка уходит вправо, под ленту убийств. */
+.dz-game.is-blind:not(.is-paused, .is-ended, .is-board, .is-cinema) .dz-onair { left: auto; right: calc(var(--u) * 22); top: calc(var(--u) * 176); transform: none; }
 .dz-onair .dz-i { font-size: calc(var(--u) * 19); }
 .dz-onair .dz-vu { width: calc(var(--u) * 92); }
 .dz-onair.is-bad { background: var(--pink); }

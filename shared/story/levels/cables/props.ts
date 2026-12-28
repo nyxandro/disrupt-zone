@@ -29,9 +29,9 @@ export const CABLES_PROPS: Record<string, PropDef> = {
 };
 registerBreakables('cables', {
   // техника
-  monitors: movable('electronics', 150), tape: movable('electronics', 310), account: movable('metal', 450), cart: movable('electronics', 130), ups: movable('electronics', 130), phones: movable('plastic', 210), totem: movable('electronics', 130), crac: movable('metal', 350), cryo: movable('metal', 260),
+  monitors: movable('electronics', 150, 0.3, 0.3), tape: movable('electronics', 310, 1.1), account: movable('metal', 450, 1.3), cart: movable('electronics', 130, 0.75), ups: movable('electronics', 130, 0.85, 0.85), phones: movable('plastic', 210), totem: movable('electronics', 130, 0.25, 1.15), crac: movable('metal', 350, 1.35), cryo: movable('metal', 260, 1.45),
   // хлам
-  admin: movable('ceramic', 110), spool: movable('wood', 140), boxes: movable('paper', 90), elka: movable('electronics', 130), iceberg: movable('glass', 130), pilots: movable('plastic', 60), penguin: movable('feather', 40),
+  admin: movable('ceramic', 110, 0.4), spool: movable('wood', 140, 1), boxes: movable('paper', 90, 0.55, 0.55), elka: movable('electronics', 130, 0.25, 1.55), iceberg: movable('glass', 130, 0.55, 1.3), pilots: movable('plastic', 60), penguin: movable('feather', 40),
   // стены
   patch: movable('electronics', 90), camera: movable('electronics', 26), poster: movable('paper', 26), stump: fixed('electronics', 130),
 });

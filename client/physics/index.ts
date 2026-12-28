@@ -23,6 +23,8 @@ export interface WreckPhysics extends Physics {
   rest(prop: number, hulls: readonly Float32Array[] | null): void;
 }
 
+/** Блока сейчас нет. */
+const NONE = -Infinity;
 let ready: Promise<void> | null = null;
 const at: V3 = [0, 0, 0];
 
@@ -38,12 +40,13 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   /** Стоящие на месте блоки, по одному телу на квадрат: тысяча отдельных удорожала каждый шаг. Стёкла — отдельно, они бьются чаще. */
   const tiles = new Map<number, { boxes: number[]; body: RAPIER.Collider | null }>();
   const glass = new Map<number, RAPIER.Collider>();
-  /** Какие блоки сейчас есть в физике: разбитая мебель и открытые ворота выпадают из неё, вернувшиеся — возвращаются. */
-  let there = new Uint8Array(0);
+  /** Какого верха блоки стоят сейчас в физике: разбитая мебель и открытые ворота выпадают из неё (NONE), вернувшиеся — возвращаются, побитая мебель проседает. */
+  let there = new Float64Array(0);
   const movers: RAPIER.RigidBody[] = [];
   /** Остатки побитых предметов вместо их блоков. */
   const rests = new Map<number, RAPIER.Collider>();
   const here = (i: number) => world.solid(i) && (rests.size === 0 || !rests.has(world.propOf[i]));
+  const level = (i: number) => (here(i) ? world.b[i * 6 + 4] : NONE);
   const forget = (prop: number) => { const c = rests.get(prop); if (c) { sim.removeCollider(c, true); rests.delete(prop); } };
 
   const size = (i: number) => { const o = i * 6, b = world.b; return { x: (b[o + 3] - b[o]) / 2, y: (b[o + 4] - b[o + 1]) / 2, z: (b[o + 5] - b[o + 2]) / 2 }; };
@@ -51,7 +54,7 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   const tileOf = (i: number) => { const c = middle(i); return Math.floor(c.x / TILE) * 1000 + Math.floor(c.z / TILE); };
   const dress = (d: RAPIER.ColliderDesc) => d.setFriction(0.8).setRestitution(0.2).setCollisionGroups(groups(STATIC_BIT, 0xffff));
   const pile = (key: number) => {
-    const t = tiles.get(key)!, list = t.boxes.filter((i) => there[i]);
+    const t = tiles.get(key)!, list = t.boxes.filter((i) => there[i] !== NONE);
     if (t.body) sim.removeCollider(t.body, true);
     t.body = list.length ? sim.createCollider(dress(RAPIER.ColliderDesc.compound(list.map((i) => { const h = size(i); return new RAPIER.Cuboid(h.x, h.y, h.z); }), list.map(middle), list.map(() => ({ x: 0, y: 0, z: 0, w: 1 }))))) : null;
   };
@@ -60,12 +63,12 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
   const moversAt = () => world.count - world.movers.reduce((n, m) => n + m.def.boxes.length, 0);
 
   const raise = () => {
-    there = new Uint8Array(world.count);
+    there = new Float64Array(world.count).fill(NONE);
     for (let i = 0, n = moversAt(); i < n; i++) {
       // Невидимые барьеры держат только живых: кукла об воздух биться не должна.
       if (world.clip[i]) continue;
-      there[i] = here(i) ? 1 : 0;
-      if (world.glassOf[i] >= 0) { if (there[i]) glass.set(i, pane(i)); continue; }
+      there[i] = level(i);
+      if (world.glassOf[i] >= 0) { if (there[i] !== NONE) glass.set(i, pane(i)); continue; }
       const key = tileOf(i), t = tiles.get(key);
       if (t) t.boxes.push(i); else tiles.set(key, { boxes: [i], body: null });
     }
@@ -84,17 +87,18 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
     tiles.clear(); glass.clear(); movers.length = 0;
   };
   raise();
-  warm(sim, there.findIndex((on) => on === 1), size, middle);
+  warm(sim, there.findIndex((y) => y !== NONE), size, middle);
   /** Общий мир меняют другие; здесь только догоняем: что исчезло, что вернулось, куда уехали площадки. */
   const dirty = new Set<number>();
   const sync = () => {
     dirty.clear();
     for (const k of [...rests.keys()]) if (world.wrecked.has(k)) forget(k);
     for (let i = 0, n = moversAt(); i < n; i++) {
-      if (world.clip[i] || here(i) === (there[i] === 1)) continue;
-      there[i] ^= 1;
+      if (world.clip[i]) continue;
+      const y = level(i); if (y === there[i]) continue;
+      there[i] = y;
       if (world.glassOf[i] < 0) { dirty.add(tileOf(i)); continue; }
-      if (there[i]) glass.set(i, pane(i)); else { sim.removeCollider(glass.get(i)!, true); glass.delete(i); }
+      if (y !== NONE) glass.set(i, pane(i)); else { sim.removeCollider(glass.get(i)!, true); glass.delete(i); }
     }
     for (const k of dirty) pile(k);
     for (const [k, b] of movers.entries()) { const p = world.movers[k].pos(world.clock, at); b.setNextKinematicTranslation({ x: p[0], y: p[1], z: p[2] }); }

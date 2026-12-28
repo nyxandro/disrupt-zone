@@ -1,4 +1,5 @@
 import { MOVE, PLAYER } from '../config';
+import { GONE, breakable, standing, type PropStage } from '../breakables';
 import { propDef } from '../props';
 import type { MapDef, SurfaceMat } from '../maps/types';
 import type { V3 } from '../protocol';
@@ -17,7 +18,7 @@ export interface Pad { def: PadDef; v: V3; /** Время полёта, с. */ t
 /**
  * Мир из осевых блоков. Один и тот же код у сервера и клиента,
  * поэтому предсказание движения совпадает с сервером до ошибки округления.
- * Меняется он только тремя способами: бьются стёкла (broken), ломаются предметы (setWrecked),
+ * Меняется он только тремя способами: бьются стёкла (broken), ломаются предметы (setStage),
  * сценарий переключает механизмы (setSwitch). Площадки едут сами — по номеру тика (setClock).
  */
 export class World {
@@ -35,6 +36,7 @@ export class World {
   readonly propOf: Int32Array;
   /** Материал блока: стены карты и ворота. У мебели и движущихся площадок — null: чем они крошатся, знает их модель. */
   readonly mats: readonly (SurfaceMat | null)[];
+  /** Разбитые совсем: на их месте пусто. */
   readonly wrecked = new Set<number>();
   /** Включённые сценарием механизмы и открытые ворота. */
   readonly switched = new Map<string, boolean>();
@@ -51,7 +53,8 @@ export class World {
   /** Блок временно убран: открытые ворота, разбитый предмет. */
   private readonly gone: Uint8Array;
   private readonly gateBoxes = new Map<string, number[]>();
-  private readonly propBoxes = new Map<number, number[]>();
+  /** Блоки предмета и прежний верх каждого: у побитого он опускается. */
+  private readonly propBoxes = new Map<number, { i: number; top: number }[]>();
   /** Блоки площадок лежат в конце b подряд: у каждой свой отрезок. */
   private readonly moverStart: number[] = [];
   private readonly moverBoxes: number[] = [];
@@ -83,8 +86,8 @@ export class World {
       for (const l of local) {
         const r = rotateBox(l, pl.rot ?? 0);
         add(pl.x + r[0], pl.y + l[1], pl.z + r[1], pl.x + r[2], pl.y + l[4], pl.z + r[3], -1, 0, null, n);
-        const own = this.propBoxes.get(n);
-        if (own) own.push(glass.length - 1); else this.propBoxes.set(n, [glass.length - 1]);
+        const own = this.propBoxes.get(n), box = { i: glass.length - 1, top: pl.y + l[4] };
+        if (own) own.push(box); else this.propBoxes.set(n, [box]);
       }
     }
     if (!still) for (const gate of map.gates ?? []) {
@@ -136,14 +139,21 @@ export class World {
   }
   /** Работает ли механизм: по умолчанию да, если в описании нет off. */
   works(def: { id: string; off?: boolean }): boolean { return this.switched.get(def.id) ?? !def.off; }
-  /** Разбить предмет карты или вернуть его на место. */
-  setWrecked(prop: number, on: boolean) {
-    if (on) this.wrecked.add(prop); else this.wrecked.delete(prop);
-    for (const i of this.propBoxes.get(prop) ?? []) this.gone[i] = on ? 1 : 0;
+  /** Перевести предмет карты на этап разрушения: побитый держит не выше того, что от него осталось, разбитый — ничего, 0 — снова целый. */
+  setStage(prop: number, stage: PropStage) {
+    if (stage === GONE) this.wrecked.add(prop); else this.wrecked.delete(prop);
+    const p = this.map.props[prop], roof = p.y + standing(breakable(p.kind), stage);
+    for (const { i, top } of this.propBoxes.get(prop) ?? []) {
+      this.b[i * 6 + 4] = Math.min(top, roof);
+      this.gone[i] = stage === GONE || this.b[i * 6 + 1] >= roof ? 1 : 0;
+    }
   }
+  /** Докуда сейчас достаёт основной блок предмета; undefined — столкновений у него нет. */
+  topOf(prop: number): number | undefined { const own = this.propBoxes.get(prop); return own && this.b[own[0].i * 6 + 4]; }
   /** Всё как в начале: стёкла целы, предметы на местах, механизмы в исходном положении. */
   restore() {
     this.broken.clear(); this.wrecked.clear(); this.switched.clear(); this.gone.fill(0);
+    for (const own of this.propBoxes.values()) for (const { i, top } of own) this.b[i * 6 + 4] = top;
     for (const m of this.movers) { const d = m.path.at[m.def.start ?? 0]; m.run = { from: d, to: d, at: 0 }; }
   }
 

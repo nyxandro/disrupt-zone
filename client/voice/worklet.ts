@@ -36,10 +36,13 @@ class Mic extends AudioWorkletProcessor {
   private readonly before: Float32Array<ArrayBuffer>[] = [];
   /** -1 — эфир закрыт, 0 — открыт, больше нуля — столько кусочков хвоста осталось. */
   private tail = -1;
+  /** Страница отпустила узел: пора умереть. */
+  private gone = false;
 
   constructor() {
     super();
     this.port.onmessage = ({ data: m }: MessageEvent<MicIn>) => {
+      if (m.bye) { this.gone = true; return; }
       if (m.gain !== undefined) this.gain = m.gain;
       if (m.air === 'on') { if (this.tail < 0) for (const c of this.before.splice(0)) this.send(c, false); this.tail = 0; }
       else if (m.air === 'tail') { if (this.tail === 0) this.tail = TAIL; }
@@ -48,6 +51,7 @@ class Mic extends AudioWorkletProcessor {
   }
 
   process(inputs: Float32Array[][]): boolean {
+    if (this.gone) return false;
     const x = inputs[0]?.[0];
     // Устройство отключилось или ещё не проснулось: звука нет, но время идёт.
     const n = x ? x.length : 128;
@@ -93,10 +97,12 @@ class Ear extends AudioWorkletProcessor {
   private rate = 1;
   private sum = 0;
   private count = 0;
+  private gone = false;
 
   constructor() {
     super();
     this.port.onmessage = ({ data: m }: MessageEvent<EarIn>) => {
+      if (m.bye) { this.gone = true; return; }
       if (m.hush) { this.cut(0); this.last = true; return; }
       if (m.pcm) this.take(m.pcm);
       if (m.end !== undefined) this.last = m.end;
@@ -124,6 +130,7 @@ class Ear extends AudioWorkletProcessor {
   }
 
   process(_in: Float32Array[][], outputs: Float32Array[][]): boolean {
+    if (this.gone) return false;
     const out = outputs[0][0], step = VOICE_RATE / sampleRate * this.rate, { ring } = this, size = ring.length;
     if (!this.on) {
       if (this.depth < (this.last ? 4 : this.reserve + EAR.packet)) return true;

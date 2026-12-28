@@ -33,13 +33,13 @@ type Kind = keyof typeof CLOUD_PROPS;
 /** Прикручено всё, за чем прячутся от кита и на чём держится дорога; маяк — загадка, громоотвод — мишень молнии: с них летит только крошка. */
 const BREAK: Record<Kind, Breakable> = {
   // причал и зал вылета
-  cabin: fixed('metal', 450), desk: movable('stone', 310), arch: movable('electronics', 170), luggage: movable('cloth', 130), kiosk: movable('electronics', 130), bench: movable('stone', 210),
+  cabin: fixed('metal', 450), desk: movable('stone', 310, 1), arch: movable('electronics', 170), luggage: movable('cloth', 130, 0.6, 0.8), kiosk: movable('electronics', 130, 1.15), bench: movable('stone', 210),
   jetrack: fixed('metal', 450), fountain: fixed('stone', 450), billboard: fixed('electronics', 450),
   // острова
-  cloudtree: movable('plant', 130), palm: movable('plant', 130), crate: movable('wood', 130), cans: movable('metal', 150), server: movable('electronics', 140), parcels: movable('paper', 130), statue: fixed('stone', 450), column: fixed('stone', 400), lighthouse: proof('stone'),
+  cloudtree: movable('plant', 130, 0.6, 0.6), palm: movable('plant', 130, 1.65, 3.2), crate: movable('wood', 130, 1), cans: movable('metal', 150, 0.45, 0.45), server: movable('electronics', 140, 1.1, 2.2), parcels: movable('paper', 130, 0.55, 0.7), statue: fixed('stone', 450), column: fixed('stone', 400), lighthouse: proof('stone'),
   // туча, биллинг, арена
   rod: proof('metal'), winch: proof('metal'), wreck: movable('electronics', 210), stone: fixed('stone', 300), ruin: fixed('stone', 340),
-  meter: fixed('metal', 450), counter: movable('stone', 320), sorter: movable('electronics', 190), sofa: movable('soft', 210), dome: proof('glass'), pediment: proof('stone'), chandelier: fixed('glass', 130), pipe: fixed('metal', 130),
+  meter: fixed('metal', 450), counter: movable('stone', 320), sorter: movable('electronics', 190, 1.4), sofa: movable('soft', 210), dome: proof('glass'), pediment: proof('stone'), chandelier: fixed('glass', 130), pipe: fixed('metal', 130),
   // мелочь
   lamp: movable('glass', 40), sign: movable('metal', 60), balloon: movable('cloth', 20), receipts: movable('paper', 26), garland: movable('glass', 40),
   poster: movable('paper', 40), banner: movable('cloth', 90), ticker: movable('electronics', 110), plaque: movable('metal', 60), screen: movable('electronics', 90),

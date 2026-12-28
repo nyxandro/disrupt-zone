@@ -99,7 +99,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
     case 'prop':
       // Стадию в мире меняет сам разлёт; следом она придёт и из состояния комнаты, уже без эффектов (Arena.setProp).
       shatterProp({ worldView, fx, physics, audio, world: a.parts.world }, e);
-      (worldView as WreckView).quirks.on({ fx, audio, world: a.parts.world }, e.i, e.stage);
+      (worldView as WreckView).quirks.on({ fx, audio, world: a.parts.world }, e.i, e.stage, e.d);
       return;
     case 'glassReset': a.parts.world.broken.clear(); worldView.resetGlass(a.parts.world.broken); fx.mend(); return;
     case 'hurt': {

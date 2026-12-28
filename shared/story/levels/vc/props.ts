@@ -31,12 +31,12 @@ type Kind = keyof typeof VC_PROPS;
 /** На тумбе лежит галстук, по слиткам прыгают через шахту, кучи монет ест бык, рамы лазеров и струны люстр — механизмы: всё это стоит. */
 const BREAK: Record<Kind, Breakable> = {
   // парадный зал
-  fountain: fixed('stone', 520), slot: movable('electronics', 165), stool: movable('metal', 60), gambler: movable('plastic', 70), cashier: fixed('wood', 450), atm: movable('metal', 260), plinth: fixed('stone', 450), scanner: fixed('electronics', 450),
-  rope: movable('cloth', 40), blackjack: movable('wood', 210), wheeltable: movable('wood', 230), sofa: movable('soft', 240), palm: movable('plant', 130), widow: fixed('stone', 520), champagne: movable('glass', 78), coats: movable('cloth', 130), chips: movable('ceramic', 130),
+  fountain: fixed('stone', 520), slot: movable('electronics', 165, 1.4), stool: movable('metal', 60), gambler: movable('plastic', 70, 0.05, 0.7), cashier: fixed('wood', 450), atm: movable('metal', 260, 1.5), plinth: fixed('stone', 450), scanner: fixed('electronics', 450),
+  rope: movable('cloth', 40), blackjack: movable('wood', 210), wheeltable: movable('wood', 230), sofa: movable('soft', 240, 0.65), palm: movable('plant', 130, 0.65, 1.05), widow: fixed('stone', 520), champagne: movable('glass', 78, 0.7, 0.9), coats: movable('cloth', 130, 0.6, 0.6), chips: movable('ceramic', 130, 0.45, 0.45),
   // питч-зал
-  bar: movable('wood', 310), seats: movable('soft', 150), prompter: movable('electronics', 120), mockup: movable('paper', 120), flip: movable('paper', 90),
+  bar: movable('wood', 310), seats: movable('soft', 150, 0.65, 0.65), prompter: movable('electronics', 120), mockup: movable('paper', 120, 1.75), flip: movable('paper', 90, 1.5),
   // хранилище и яма
-  goldstack: fixed('metal', 450), cashcart: movable('paper', 150), counter: movable('wood', 130), desk: movable('electronics', 160), pole: movable('metal', 130), heap: proof('metal'), papers: movable('paper', 13),
+  goldstack: fixed('metal', 450), cashcart: movable('paper', 150, 0.05, 0.95), counter: movable('wood', 130), desk: movable('electronics', 160), pole: movable('metal', 130, 0.3, 1.4), heap: proof('metal'), papers: movable('paper', 13),
   // висит, стоит в ложах, механизмы
   chandelier: fixed('glass', 300), spot: movable('electronics', 40), crowd: movable('plastic', 90), emitter: proof('electronics'), hanger: proof('metal'), croupier: proof('plastic'),
   // стены

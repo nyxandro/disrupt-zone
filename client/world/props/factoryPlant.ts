@@ -116,6 +116,8 @@ const highbayLamp: PropSpec = { variants: 3, base: 1, make(b, v) {
   for (let i = 0; i < 4; i++) rod(b, 0.085, 0.085, 0.018, C.ink, 0, 0.375 + i * 0.03, 0, { seg: 10 }); rod(b, 0.055, 0.055, 0.1, C.steel, 0, 0.42, 0, { seg: 8 }); rod(b, 0.014, 0.014, 0.06, C.ink, 0, 0.52, 0, { seg: 5 });
 } };
 
+/** Маятник крюка: возврат g/L для тросов около полутора метров, затухание за десяток секунд, предел раскачки, рад/с. */
+const SWING = { back: 6.4, calm: 0.35, most: 1.5 } as const;
 const craneHook: PropSpec = { variants: 2, base: 1, make() { /* крюк с тросами качается целиком */ }, live(group, v, seed) {
   // Подвес в верхней точке габарита: качается как маятник.
   const [arm] = rig(group, `crane${v}`, 2.2, () => [{ at: [0, 2.193, 0], make(b) { // тросы с блоком висят всегда, крюк с грузом может сорваться
@@ -124,7 +126,13 @@ const craneHook: PropSpec = { variants: 2, base: 1, make() { /* крюк с тр
     b.cyl(0.04, 0.04, 0.1, C.steel, 0, -1.45, 0, { seg: 8, f: 'metal' }); b.tube([[0, -1.48, 0], [0, -1.6, 0], [0.11, -1.68, 0], [0.12, -1.8, 0], [0, -1.88, 0], [-0.11, -1.82, 0], [-0.13, -1.73, 0]], 0.035, C.orange, { seg: 14, rad: 7, f: 'gloss' });
     if (v === 1) { b.box(0.3, 0.2, 0.14, C.card, 0.01, -2.06, 0, { c: 0.015 }); b.tube([[-0.1, -1.98, 0], [0, -1.83, 0], [0.12, -1.98, 0]], 0.01, C.ink, { seg: 6, rad: 4 }); for (const s of [-1, 1]) tag(b, 'hook', 0.26, 0.01, -2.06, s * 0.0715, s > 0 ? undefined : BACK); }
   } }], 1) as [THREE.Bone];
-  return (_dt, t) => { const a = t + seed; arm.rotation.z = Math.sin(a * 1.15) * 0.045; arm.rotation.x = Math.sin(a * 0.83 + 1) * 0.035; arm.rotation.y = Math.sin(a * 0.3) * 0.3; };
+  // Поверх ленивого качания — маятник от пуль: толчки копит world/quirks.ts, x и y — вдоль осей X и Z модели.
+  const push = new THREE.Vector2(), tilt = new THREE.Vector2(), speed = new THREE.Vector2(); group.userData.push = push;
+  return (dt, t) => {
+    const a = t + seed, d = Math.min(dt, 0.05);
+    speed.add(push).addScaledVector(tilt, -SWING.back * d).multiplyScalar(Math.exp(-SWING.calm * d)).clampLength(0, SWING.most); push.set(0, 0); tilt.addScaledVector(speed, d);
+    arm.rotation.z = Math.sin(a * 1.15) * 0.045 + tilt.x; arm.rotation.x = Math.sin(a * 0.83 + 1) * 0.035 - tilt.y; arm.rotation.y = Math.sin(a * 0.3) * 0.3;
+  };
 } };
 
 export const PLANT = { tank, pipeRun, ventUnit, generator, controlDesk, powerCabinet, turnstile, highbayLamp, craneHook };

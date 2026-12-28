@@ -9,7 +9,7 @@ import { safeStep, type Body } from './body';
 import type { Leisure } from './leisure';
 import type { Contact } from './senses';
 import { chance, rint, rnd } from './skill';
-import { ARM, nearest, opens, type Victim } from './victims';
+import { ARM, nearest, opens, remains, type Victim } from './victims';
 
 /**
  * Как крушит. beat — подбежал и лупит клавиатурой, ходя вокруг; swat — шлёпнул мелочь на бегу (V), не сбавляя шага;
@@ -27,6 +27,8 @@ const RUN = 9, SHOOT = 13, SOAK = 8;
 const PLENTY = 0.6, SPARED = 0.42;
 /** Враг слышен ближе этого, м, — не до мебели. */
 const UNEASY = 10;
+/** Насколько дальше руки может оказаться остаток предмета, чтобы к нему ещё подступить, м. */
+const STOOP = 0.6;
 /** Разнесена такая доля обстановки — хватит, пусть уборщица догоняет: в пустых комнатах не за чем прятаться. */
 const ENOUGH = 0.12;
 
@@ -76,7 +78,7 @@ export class Vandal {
       const along = (dx * self.vx + dz * self.vz) / walk, aside = Math.abs(dx * self.vz - dz * self.vx) / walk;
       // Успеть повернуть голову: то, что уже сбоку, проехали.
       if (along < 0.8 || along > AHEAD || aside > ASIDE || Math.abs(wrapAngle(yawTo(dx, dz) - self.yaw)) > b.skill.turnMax * 0.19) continue;
-      if (!opens(b.world, v, self.x, eye, self.z, v.x, v.y, v.z) || !b.dir.claim(v, self.id, t)) continue;
+      if (!opens(b.world, v, self.x, eye, self.z, v.x, remains(b.world, v).y, v.z) || !b.dir.claim(v, self.id, t)) continue;
       this.start(v, 'swat', t + 60);
       this.nextSwat = t + Math.round(rnd(0.3, 1) * b.skill.vandal);
       return true;
@@ -98,7 +100,7 @@ export class Vandal {
       const s = v.love * (1 - d / SHOOT * 0.7) * (back ? 0.4 : 1) * (hit ? 1.7 : 1) * Math.random();
       if (s > bs) { bs = s; best = v; byHand = hand && (!shot || v.seats > 1 || chance(0.25 + b.who.meleeLove * 0.45)); }
     }
-    if (!best || !opens(b.world, best, self.x, eye, self.z, best.x, best.y, best.z) || !b.dir.claim(best, self.id, t)) return false;
+    if (!best || !opens(b.world, best, self.x, eye, self.z, best.x, remains(b.world, best).y, best.z) || !b.dir.claim(best, self.id, t)) return false;
     const d = Math.hypot(best.x - self.x, best.z - self.z);
     if (byHand) {
       this.start(best, 'beat', t + sec(d / 4 + 1.5 + best.hp / 60));
@@ -133,7 +135,7 @@ export class Vandal {
 
   private start(v: Victim, how: How, until: number): void {
     this.v = v; this.how = how; this.until = until; this.clear = true;
-    this.x = v.x; this.y = v.y; this.z = v.z;
+    this.x = v.x; this.y = remains(this.b.world, v).y; this.z = v.z;
     this.side = chance(0.5) ? 1 : -1; this.heavy = chance(0.5); this.shots = -1;
   }
 
@@ -183,8 +185,9 @@ export class Vandal {
   private beat(self: Player, v: Victim, t: number): boolean {
     const { b, at } = this;
     b.slot = W.KEYBOARD;
-    nearest(v, self.x, self.y + eyeHeight(self), self.z, 0.7, at);
-    if (at.d > ARM) {
+    nearest(b.world, v, self.x, self.y + eyeHeight(self), self.z, 0.7, at);
+    // Дошёл до места, откуда доставал до целого, а осталась низкая куча: ближе подступает сам, кружа.
+    if (at.d > ARM && (b.mover.moving || at.d > ARM + STOOP)) {
       if (b.mover.stuckRow > 1 || !b.mover.moving) return false;
       this.leisure.travel(self, t, null);
       return true;
@@ -196,7 +199,7 @@ export class Vandal {
     const pull = clamp((at.d - 1.4) * 1.5, -0.6, 0.8);
     b.moveX = -az / l * this.side + ax / l * pull; b.moveZ = ax / l * this.side + az / l * pull;
     if (self.shots !== this.shots) { this.shots = self.shots; this.heavy = chance(0.45); if (chance(0.2)) b.keys |= BTN.JUMP; }
-    if (self.weapon === W.KEYBOARD && self.drawT === 0 && b.aim.off < 0.4) b.keys |= this.heavy ? BTN.ALT : BTN.FIRE;
+    if (self.weapon === W.KEYBOARD && self.drawT === 0 && b.aim.off < 0.4 && at.d <= ARM) b.keys |= this.heavy ? BTN.ALT : BTN.FIRE;
     return true;
   }
 
@@ -204,7 +207,7 @@ export class Vandal {
     const { b, at } = this;
     // Один шлепок: попал или нет — бежим дальше.
     if (this.shots >= 0 && self.swingT === 0) return false;
-    nearest(v, self.x, self.y + eyeHeight(self), self.z, 0.3, at);
+    nearest(b.world, v, self.x, self.y + eyeHeight(self), self.z, 0.3, at);
     if (this.shots < 0 && (at.x - self.x) * self.vx + (at.z - self.z) * self.vz < 0) return false;
     this.leisure.travel(self, t, null);
     b.sprint = false;
@@ -218,6 +221,8 @@ export class Vandal {
   private shoot(self: Player, v: Victim, t: number): boolean {
     const { b, gun } = this, def = WEAPONS[gun], eye = self.y + eyeHeight(self);
     if (getAmmo(self, gun) === 0 || self.reloadT > 0 || this.rounds(self, gun) < SPARED) return false;
+    // Верх отлетел, пока стреляли, — опускаем прицел вслед за ним. По укрытию бьют туда, где скрылся враг.
+    if (this.how !== 'flush') this.y = remains(b.world, v).y;
     if ((t + b.phase) % 10 === 0) this.clear = opens(b.world, v, self.x, eye, self.z, this.x, this.y, this.z);
     if (!this.clear) return false;
     b.slot = gun;

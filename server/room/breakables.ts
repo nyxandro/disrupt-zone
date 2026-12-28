@@ -1,6 +1,6 @@
 /** Разрушаемая обстановка: прочность и этапы предметов, что падает следом за чем и когда всё возвращается на место. */
 import { sec } from '../../shared/config';
-import { GONE, breakable, stageOf, type Breakable, type PropStage } from '../../shared/breakables';
+import { GONE, breakable, stageOf, standing, type Breakable, type PropStage } from '../../shared/breakables';
 import type { MapDef } from '../../shared/maps/types';
 import { propDef } from '../../shared/props';
 import type { V3 } from '../../shared/protocol';
@@ -19,8 +19,8 @@ const BLAST = 2.2;
  */
 const BACK = [60, 90] as const, SORE = [240, 300] as const, CLEAR = 3.5;
 const CHECK = 20;
-/** На каком этапе с предмета валится всё, что на нём стояло, — и до какого он ещё не опора. */
-const DROPS = 3;
+/** Держит ли ещё предмет то, что на нём стоит: прикрученный — всегда, прочие — до третьего этапа или пока не просел верх. */
+const holds = (d: Breakable, stage: PropStage) => d.stays === true || (stage < 3 && standing(d, stage) === Infinity);
 /** Насколько близко к предмету точка действия считается висящей на нём, м. */
 const GRIP = 0.12;
 
@@ -73,7 +73,14 @@ function plan(map: MapDef): Layout {
     if (u >= 0) { items[i].under = u; items[u].on.push(i); }
   }
   // Опора того, что само не ломается, и столик под дошираком тоже не разлетаются: иначе верх повиснет в воздухе.
-  const hold = (i: number) => { for (let k = i; k >= 0; k = items[k].under) { const d = items[k].def; if (d && !d.stays) items[k].def = { ...d, stays: true }; } };
+  const hold = (i: number) => {
+    for (let k = i; k >= 0; k = items[k].under) {
+      const d = items[k].def;
+      // Мир игрока о таких опорах не знает и опустил бы преграду под тем, что на ней стоит.
+      if (d?.low !== undefined) throw new Error(`PROP_SUPPORT_SAGS: на карте «${map.id}» предмет «${map.props[k].kind}» с номером ${k} — опора, а в таблице прочности у него есть высота остатка: объяви его прикрученным без неё`);
+      if (d && !d.stays) items[k].def = { ...d, stays: true };
+    }
+  };
   for (const t of items) if (t.under >= 0 && (!t.def || t.def.stays)) hold(t.under);
   for (const k of map.pickups) hold(support(k.x, k.y, k.z, -1));
   // Кнопка, рычаг и предмет-задание тоже не должны остаться в воздухе: держим и то, на чём они стоят, и то, на чём висят.
@@ -141,8 +148,7 @@ export class PropBreaker implements PropDamage {
     const f = blown ? 1 : 1.5 + Math.sqrt(dmg) * 0.6, d: V3 = [dx * f, dy * f, dz * f];
     if (stage === GONE) { this.wreck(t, [x, y, z], d); return; }
     this.set(t.i, stage, [x, y, z], d);
-    // Прикрученное и на последнем этапе держит всё, что на нём стоит.
-    if (stage >= DROPS && !t.def.stays) this.spill(t, d);
+    if (!holds(t.def, stage)) this.spill(t, d);
   }
   private due([min, max]: readonly [number, number]): number { return this.h.tick + sec(min + Math.random() * (max - min)); }
 
@@ -151,7 +157,6 @@ export class PropBreaker implements PropDamage {
     if (!t.def || this.stage[t.i] === GONE) return;
     this.hp[t.i] = 0;
     this.set(t.i, GONE, p, d);
-    this.h.world.setWrecked(t.i, true);
     this.back.set(t.i, this.due(BACK));
     this.spill(t, d);
   }
@@ -163,6 +168,7 @@ export class PropBreaker implements PropDamage {
   private set(i: number, stage: PropStage, p: V3, d: V3): void {
     if (this.stage[i] === 0) this.since[i] = this.h.tick;
     this.stage[i] = stage;
+    this.h.world.setStage(i, stage);
     if (stage === 0) this.h.state.props.delete(String(i)); else this.h.state.props.set(String(i), stage);
     this.h.fx({ k: 'prop', i, stage, p, d });
   }
@@ -172,15 +178,13 @@ export class PropBreaker implements PropDamage {
     if (this.back.size === 0 || this.h.tick % CHECK || this.h.rules.id === 'story') return;
     for (const [i, at] of this.back) {
       const t = this.items[i];
-      if (this.h.tick < at || (t.under >= 0 && this.stage[t.under] >= DROPS && !this.items[t.under].def!.stays) || this.crowded(t)) continue;
+      if (this.h.tick < at || (t.under >= 0 && this.stage[t.under] && !holds(this.items[t.under].def!, this.stage[t.under] as PropStage)) || this.crowded(t)) continue;
       this.mend(t);
     }
   }
   private mend(t: Item): void {
-    const gone = this.stage[t.i] === GONE;
     this.hp[t.i] = t.def!.hp;
     this.back.delete(t.i);
-    if (gone) this.h.world.setWrecked(t.i, false);
     if (this.stage[t.i]) this.set(t.i, 0, [t.x, t.y, t.z], [0, 1, 0]);
     // Стол возвращают вместе с тем, что на нём было.
     for (const k of t.on) if (this.stage[k]) this.mend(this.items[k]);
@@ -198,9 +202,9 @@ export class PropBreaker implements PropDamage {
   reset(): void {
     for (const t of this.items) {
       if (this.stage[t.i] && this.since[t.i] === this.h.tick) this.set(t.i, 0, [t.x, t.y, t.z], [0, 1, 0]);
+      if (this.stage[t.i]) this.h.world.setStage(t.i, 0);
       this.hp[t.i] = t.def?.hp ?? 0; this.stage[t.i] = 0;
     }
-    for (const i of [...this.h.world.wrecked]) this.h.world.setWrecked(i, false);
     this.back.clear();
     this.h.state.props.clear();
   }

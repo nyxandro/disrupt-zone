@@ -48,7 +48,7 @@ export const createUI: CreateUI = (root, actions) => {
   root.append(el);
   // Пустые места интерфейса пропускают щелчки к холсту игры.
   root.style.pointerEvents = 'none';
-  const waiting = new Flag(game, 'is-waiting'), inStory = new Flag(game, 'is-story'), lying = new Flag(game, 'is-lying');
+  const waiting = new Flag(game, 'is-waiting'), inStory = new Flag(game, 'is-story'), lying = new Flag(game, 'is-lying'), blind = new Flag(game, 'is-blind');
   let paused = false;
   finish.guard(() => paused || chat.focused || !!game.hidden);
 
@@ -103,7 +103,7 @@ export const createUI: CreateUI = (root, actions) => {
     },
     hud(f: HudFrame) {
       const now = performance.now();
-      waiting.set(f.phase === 'waiting'); inStory.set(storyOf(f.map) !== null);
+      waiting.set(f.phase === 'waiting'); inStory.set(storyOf(f.map) !== null); blind.set(f.blind > 0);
       hud.update(f, now);
       board.update(f, now);
       pause?.update(f);

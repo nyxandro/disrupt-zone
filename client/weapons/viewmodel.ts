@@ -123,8 +123,10 @@ export const createViewModel: CreateViewModel = () => {
   }
   function quiet(o: THREE.Object3D) { o.traverse((m) => { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; }); }
 
+  /** Клип оборван или сменён: спрятанные им детали снова на виду. Показать их больше некому — это умеет только сам клип. */
+  function drop() { for (const c of active?.carry ?? []) if (c.part) weapons[cur].parts[c.part].visible = true; active = null; }
   function enter(m: Mode, key: string, c: Clip | null, seconds: number, blend: number, blendGun = true) {
-    mode = m; modeKey = key; active = c; time = 0; dur = seconds; prevP = 0; lastP = 0;
+    drop(); mode = m; modeKey = key; active = c; time = 0; dur = seconds; prevP = 0; lastP = 0;
     fade = 1; fadeLen = blend; fadeGun = blendGun;
     gunFrom.p.copy(gun.position); gunFrom.q.copy(gun.quaternion);
     Lf.pos.copy(Ll.pos); Lf.quat.copy(Ll.quat); Rf.pos.copy(Rl.pos); Rf.quat.copy(Rl.quat);
@@ -211,11 +213,11 @@ export const createViewModel: CreateViewModel = () => {
       const switched = cur !== f.weapon;
       if (switched) {
         if (!KITS[f.weapon]) throw new Error(`VIEWMODEL_WEAPON_UNKNOWN: нет вида от первого лица для оружия ${f.weapon}`);
-        if (cur >= 0) weapons[cur].root.visible = false;
+        if (cur >= 0) { drop(); weapons[cur].root.visible = false; }
         cur = f.weapon; weapons[cur].root.visible = true;
         const k = KITS[cur].kick;
         for (const s of [kz, ky, kp, kr]) { s.x = 0; s.v = 0; s.stiffness = k.stiff; s.damping = k.damp; }
-        pumpT = 9; steam = 0; mode = 'none'; modeKey = ''; active = null; lastDraw = 2; time = 0;
+        pumpT = 9; steam = 0; mode = 'none'; modeKey = ''; lastDraw = 2; time = 0;
       }
       if (blow) { if (blow.weapon === cur) strike(blow); blow = null; }
       if (warm > 0 && --warm >= 0) for (let i = 0; i < weapons.length; i++) { const r = weapons[i].root, on = i === cur || warm > 0; r.visible = on; r.scale.setScalar(i === cur || warm === 0 ? 1 : 1e-4); }

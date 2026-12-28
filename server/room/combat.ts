@@ -22,11 +22,13 @@ const SPLASH = { foe: 9, mate: 3, mateMax: 48 } as const;
 
 /** Свежий труп: над ним можно глумиться, даже когда хозяин уже возродился. */
 interface Corpse { id: string; by: string; team: number; x: number; y: number; z: number; until: number; peed: boolean; mocked: boolean }
+/** Чья команда бросила: сам бросивший мог уже выйти из комнаты, а своих его снаряд бить не должен. */
+type Flying = Projectile & { readonly team: number };
 interface Puddle { x: number; y: number; z: number; r: number; until: number }
 
 /** Превращает события симуляции в урон, снаряды, лужи и позор. */
 export class Combat {
-  private projectiles: Projectile[] = [];
+  private projectiles: Flying[] = [];
   private nextId = 1;
   private taunts: { id: string; taunt: number; at: number }[] = [];
   private corpses: Corpse[] = [];
@@ -299,7 +301,7 @@ export class Combat {
   // ───────────── снаряды ─────────────
 
   private launch(p: Player, kind: ProjectileKind, yaw: number, pitch: number, dir?: { x: number; y: number; z: number }) {
-    const pr = launch(kind, p.id, this.nextId++, p.x, p.y + eyeHeight(p), p.z, yaw, pitch, this.h.world, dir);
+    const pr = Object.assign(launch(kind, p.id, this.nextId++, p.x, p.y + eyeHeight(p), p.z, yaw, pitch, this.h.world, dir), { team: p.team });
     this.projectiles.push(pr);
     this.h.fx({ k: 'proj', id: pr.id, kind, owner: p.id, p: [pr.x, pr.y, pr.z], v: [pr.vx, pr.vy, pr.vz] });
   }
@@ -315,7 +317,7 @@ export class Combat {
       if (pr.kind !== 'captcha') {
         const dx = pr.x - x, dy = pr.y - y, dz = pr.z - z, len = Math.hypot(dx, dy, dz);
         if (len > 1e-6) for (const t of this.h.state.players.values()) {
-          if (!t.alive || t.id === pr.owner || (owner && t.team === owner.team)) continue;
+          if (!t.alive || t.id === pr.owner || t.team === pr.team) continue;
           const r = rayPlayer(x, y, z, dx / len, dy / len, dz / len, len, t.x, t.y, t.z, t.crouch, 0.12);
           if (r) { target = t; pr.x = x + (dx / len) * r.t; pr.y = y + (dy / len) * r.t; pr.z = z + (dz / len) * r.t; n = [-dx / len, -dy / len, -dz / len]; break; }
         }
@@ -336,7 +338,7 @@ export class Combat {
     }
   }
 
-  private detonate(pr: Projectile, owner: Player | null, target: Player | null, mob: MobHit | null, box: number) {
+  private detonate(pr: Flying, owner: Player | null, target: Player | null, mob: MobHit | null, box: number) {
     const at: V3 = [pr.x, pr.y, pr.z];
     const { mobs } = this.h;
     if (pr.kind === 'mug') {
@@ -352,7 +354,7 @@ export class Combat {
     }
     if (pr.kind === 'captcha') {
       for (const t of this.h.state.players.values()) {
-        if (!t.alive || t.shieldT > 0 || (owner && t.team === owner.team && t !== owner)) continue;
+        if (!t.alive || t.shieldT > 0 || (t.team === pr.team && t !== owner)) continue;
         const cy = t.y + eyeHeight(t);
         const dist = Math.hypot(t.x - pr.x, cy - pr.y, t.z - pr.z);
         if (dist > CAPTCHA_RADIUS || !this.h.world.sees(pr.x, pr.y + 0.1, pr.z, t.x, cy, t.z)) continue;
@@ -381,7 +383,7 @@ export class Combat {
       mobs!.damage(m.id, owner, direct ? w.damage + splash.damage * 0.5 : splash.damage * k, w.id, { crit: direct && mob!.crit, part: direct ? mob!.part : m.part, at: direct ? at : m.at, dir, push: w.knockback * k });
     }
     for (const t of this.h.state.players.values()) {
-      if (!t.alive || (owner && t.team === owner.team && t !== owner)) continue;
+      if (!t.alive || (t.team === pr.team && t !== owner)) continue;
       const cy = t.y + 0.9;
       const dx = t.x - pr.x, dy = cy - pr.y, dz = t.z - pr.z, dist = Math.hypot(dx, dy, dz);
       if (dist > splash.radius || (t !== target && !this.h.world.sees(pr.x, pr.y, pr.z, t.x, cy, t.z))) continue;

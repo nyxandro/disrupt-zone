@@ -42,13 +42,13 @@ const BREAK: Record<TrainProp, Breakable> = {
   // подвижной состав: только крошка
   tankCar: proof('metal'), ourLoco: proof('metal'), tallCar: proof('metal'), bogie: proof('metal'), buffer: proof('metal'), decal: proof('metal'), cannon: proof('metal'),
   // груз
-  logPile: movable('wood', 260), rackBlock: movable('electronics', 240), cargo: movable('wood', 150), luggage: movable('cloth', 130), coalBin: fixed('metal', 350),
+  logPile: movable('wood', 260, 0.7, 0.7), rackBlock: movable('electronics', 240, 1.65), cargo: movable('wood', 150, 0.8), luggage: movable('cloth', 130, 0.5, 0.65), coalBin: fixed('metal', 350),
   // вагоны изнутри
-  booth: movable('soft', 160), bar: movable('wood', 310), samovar: movable('metal', 40), menuBoard: movable('wood', 60), cabinLamp: movable('glass', 40),
-  qaDesk: movable('electronics', 130), bugTank: movable('glass', 78), ceilDesk: movable('electronics', 90), popup: movable('electronics', 20), kanban: movable('paper', 80), note: movable('paper', 20),
-  vipSofa: movable('soft', 210), champagne: movable('glass', 78), goldBoss: fixed('metal', 450), vipTable: movable('wood', 130),
+  booth: movable('soft', 160, 0.4), bar: movable('wood', 310), samovar: movable('metal', 40), menuBoard: movable('wood', 60), cabinLamp: movable('glass', 40),
+  qaDesk: movable('electronics', 130, 0.75, 0.8), bugTank: movable('glass', 78, 0.45, 0.5), ceilDesk: movable('electronics', 90), popup: movable('electronics', 20), kanban: movable('paper', 80), note: movable('paper', 20),
+  vipSofa: movable('soft', 210, 0.65), champagne: movable('glass', 78, 0.7, 0.75), goldBoss: fixed('metal', 450, 1.1), vipTable: movable('wood', 130),
   // снаружи
-  roofVent: movable('metal', 120), roofFan: movable('metal', 130), snowdrift: movable('glass', 40), icicles: movable('glass', 40), tree: movable('plant', 150),
+  roofVent: movable('metal', 120), roofFan: movable('metal', 130), snowdrift: movable('glass', 40), icicles: movable('glass', 40), tree: movable('plant', 150, 0.65, 0.65),
   arrow: movable('electronics', 80), lantern: movable('glass', 40), doshikSign: fixed('electronics', 260), poster: movable('paper', 26), banner: movable('cloth', 39), garland: movable('glass', 40),
 };
 registerBreakables('train', BREAK);

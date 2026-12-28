@@ -35,13 +35,13 @@ export type CoreProp = keyof typeof CORE_PROPS;
 /** Клавиши финала, рамки воспоминаний, форсунки и постаменты голограмм — механизмы и опоры: с них летит только крошка. */
 const BREAK: Record<CoreProp, Breakable> = {
   // мебель операционной системы
-  bios: movable('electronics', 260), cursorStat: fixed('plastic', 300), folder: movable('paper', 130), diskette: movable('plastic', 130), bin: movable('metal', 130), hourglass: movable('glass', 130), errors: movable('electronics', 130), capcube: movable('plastic', 150), spy: movable('electronics', 70),
+  bios: movable('electronics', 260, 1.9), cursorStat: fixed('plastic', 300), folder: movable('paper', 130, 0.6), diskette: movable('plastic', 130, 1.35), bin: movable('metal', 130, 0.95), hourglass: movable('glass', 130, 0.55, 0.55), errors: movable('electronics', 130, 0.55, 0.8), capcube: movable('plastic', 150, 0.7), spy: movable('electronics', 70, 0.75, 0.75),
   poster: movable('paper', 26), neon: movable('glass', 60), spinner: proof('plastic'), frame: proof('plastic'),
   // воспоминания
-  hrdesk: movable('wood', 210), chairs: movable('plastic', 130), queue: movable('metal', 60), rack: movable('electronics', 240), cablecoil: movable('plastic', 130), handtree: fixed('soft', 260), catloaf: movable('soft', 90), shroomlet: movable('plant', 20),
-  vent: movable('metal', 120), lantern: movable('glass', 26), snow: movable('glass', 40), column: fixed('stone', 340), cloudlet: movable('feather', 60), stele: movable('stone', 190),
+  hrdesk: movable('wood', 210), chairs: movable('plastic', 130), queue: movable('metal', 60), rack: movable('electronics', 240, 1.3), cablecoil: movable('plastic', 130, 0.35, 0.35), handtree: fixed('soft', 260), catloaf: movable('soft', 90), shroomlet: movable('plant', 20),
+  vent: movable('metal', 120), lantern: movable('glass', 26), snow: movable('glass', 40), column: fixed('stone', 340), cloudlet: movable('feather', 60), stele: movable('stone', 190, 0.9),
   // файрвол и планёрка
-  pylon: proof('metal'), bricks: movable('stone', 210), rules: movable('metal', 120), pillar: fixed('metal', 400), flipchart: movable('paper', 90), execchair: movable('soft', 130), carafe: movable('water', 13), mic: movable('electronics', 20), protocol: movable('paper', 20), holo: proof('metal'),
+  pylon: proof('metal'), bricks: movable('stone', 210, 0.25, 0.25), rules: movable('metal', 120), pillar: fixed('metal', 400), flipchart: movable('paper', 90, 1.35), execchair: movable('soft', 130, 0.15, 0.65), carafe: movable('water', 13), mic: movable('electronics', 20), protocol: movable('paper', 20), holo: proof('metal'),
   // рабочий стол исполина и клавиатура
   mug: fixed('ceramic', 450), pencup: fixed('metal', 450), stapler: fixed('metal', 450), mouse: fixed('plastic', 450), desklamp: fixed('metal', 450), sticky: fixed('paper', 200), icon: proof('plastic'), cap: proof('plastic'),
 };

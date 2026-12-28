@@ -14,11 +14,14 @@ export const EAR = {
   over: -1,
 } as const;
 
-/** air: on — эфир открыт, tail — кнопку отпустили, off — тишина сию секунду. */
-export interface MicIn { gain?: number; air?: 'on' | 'tail' | 'off' }
+/**
+ * air: on — эфир открыт, tail — кнопку отпустили, off — тишина сию секунду.
+ * bye — узел больше не нужен: без этих слов браузер держит обработчик и зовёт его до перезагрузки страницы, даже отсоединённый.
+ */
+export interface MicIn { gain?: number; air?: 'on' | 'tail' | 'off'; bye?: true }
 export interface MicOut { pcm: Float32Array<ArrayBuffer>; end: boolean }
-/** hush — забыть всё, что ещё не сыграно. Обратно приходит число: громкость только что сыгранного или EAR.over. */
-export interface EarIn { pcm?: Float32Array<ArrayBuffer>; end?: boolean; hush?: true }
+/** hush — забыть всё, что ещё не сыграно; bye — как у микрофона. Обратно приходит число: громкость только что сыгранного или EAR.over. */
+export interface EarIn { pcm?: Float32Array<ArrayBuffer>; end?: boolean; hush?: true; bye?: true }
 
 /** Среднеквадратичная громкость → 0..1 так, как её слышит ухо: шёпот около нуля, крик у единицы. */
 export const loudness = (rms: number): number => Math.max(0, Math.min(1, (20 * Math.log10(rms + 1e-6) + 52) / 42));

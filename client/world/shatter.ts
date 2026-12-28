@@ -33,7 +33,7 @@ export function shatterProp(p: ShatterParts, e: PropHit): void {
   if (!view.breakage || !physics.chunks) throw new Error('SHATTER_PARTS_MISSING: мир или физика собраны без поддержки битой мебели');
   view.breakage.onSpark ??= (v) => p.audio.play('sparks', { at: v, vol: 0.3 });
   view.breakage.onHeal ??= (i) => physics.rest(i, null);
-  p.world.setWrecked(e.i, e.stage === GONE);
+  p.world.setStage(e.i, e.stage);
   view.breakage.queue(e.i, e.stage, () => play(p, view, physics, e));
 }
 

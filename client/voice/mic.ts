@@ -66,6 +66,7 @@ export class Mic {
 
   close() {
     this.closed = true; this.on = false;
+    this.tell({ bye: true });
     for (const t of this.stream.getTracks()) t.stop();
     this.node.port.onmessage = null;
     this.src.disconnect(); this.node.disconnect();

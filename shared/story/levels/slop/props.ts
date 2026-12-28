@@ -30,8 +30,8 @@ export const SLOP_PROPS = {
 export type SlopProp = keyof typeof SLOP_PROPS;
 
 registerBreakables('slop', {
-  treeSmall: movable('plant', 130), fruit: movable('plant', 160), shrooms: movable('plant', 26), sprouts: movable('plant', 26), lamp: movable('glass', 70), light: movable('electronics', 150),
-  clock: movable('plastic', 130), loaf: movable('soft', 130), sign: movable('wood', 60), bench: movable('wood', 130), easel: movable('wood', 90), slabs: movable('stone', 310),
+  treeSmall: movable('plant', 130), fruit: movable('plant', 160), shrooms: movable('plant', 26), sprouts: movable('plant', 26), lamp: movable('glass', 70), light: movable('electronics', 150, 2.7),
+  clock: movable('plastic', 130, 0.75, 1.75), loaf: movable('soft', 130, 0.65), sign: movable('wood', 60, 1.65), bench: movable('wood', 130), easel: movable('wood', 90), slabs: movable('stone', 310, 0.95),
   // Укрытия: на арене руки за камнями и обломками прячутся от волны, за остальным — от перестрелок.
   rock: fixed('stone', 550), rubble: fixed('stone', 350), stump: fixed('wood', 210), shroomBig: fixed('plant', 450), bus: fixed('metal', 700), column: fixed('stone', 500), tree: fixed('plant', 400), treeBig: fixed('plant', 600), arch: fixed('wood', 400),
   // По деталям домиков ищут лишний, на мостике точка действия, по лестницам ходят, лицо храма — ворота, колодец — край арены.
