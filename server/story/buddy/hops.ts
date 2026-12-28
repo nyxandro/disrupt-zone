@@ -15,6 +15,8 @@ const PATIENCE = { rail: 420, pad: 420, mover: 60 * 45, jet: 60 * 14, jump: 420,
 const LEAP = MOVE.sprint * 0.9;
 /** Столько ждём отправки, не отвлекаясь; дальше можно и передумать. */
 const IDLE = 150;
+/** Столько примеряемся к щели. Она от ожидания не сузится: пробуем другую дорогу, а не стоим, пока приказ не сменится. */
+const HESITATE = 45;
 
 export class HopRun {
   hop: Hop | null = null;
@@ -43,7 +45,7 @@ export class HopRun {
       case 'rail': return this.rail(self, tick, h, next);
       case 'pad': return this.pad(self, h);
       case 'mover': return this.mover(self, tick, h, next);
-      case 'jump': return this.jump(self, h);
+      case 'jump': return this.jump(self, tick, h);
       case 'jet': return this.jet(self, h);
       case 'lift': return this.lift(self, h);
     }
@@ -203,21 +205,21 @@ export class HopRun {
   }
 
   /** Допрыгнет ли с разбега до первого твёрдого места по дороге к точке. */
-  canLeap(self: Player, x: number, y: number, z: number): boolean {
+  canLeap(self: Pick<Player, 'x' | 'y' | 'z'>, x: number, y: number, z: number): boolean {
     const { ground } = this.w, d = ground.landing(self.x, self.y, self.z, x, y, z), [lx, ly, lz] = ground.at;
     return d < Infinity && ground.edge(self.x, self.y, self.z, lx, lz) + LEAP * airTimeOr(ly - self.y) > d - 0.1 && ground.leap(self.x, self.y, self.z, lx, ly, lz);
   }
 
   // ───────────── прыжок ─────────────
 
-  private jump(self: Player, h: Hop): HopState {
+  private jump(self: Player, tick: number, h: Hop): HopState {
     const w = this.w, { ground } = w, [x, y, z] = h.to, d = Math.hypot(x - self.x, z - self.z);
     w.look(x, y + PLAYER.eye, z);
     if (self.grounded && d < 1.3 && Math.abs(self.y - y) < 0.9) return 'done';
     if (this.phase === 0) {
       const off = Math.hypot(h.from[0] - self.x, h.from[2] - self.z);
       if (off > 0.45 && Math.abs(self.y - h.from[1]) < 1) { w.dash(self, h.from[0], h.from[2], true); return 'go'; }
-      if (!ground.trace(self.x, self.y, self.z, x, z, 4) && !this.canLeap(self, x, y, z)) { this.why = `стоит у щели: ${Math.round(d * 10) / 10} м не перепрыгнуть`; w.stand(self, h.from[0], h.from[2]); return 'go'; }
+      if (!ground.trace(self.x, self.y, self.z, x, z, 4) && !this.canLeap(self, x, y, z)) { this.idleAt ||= tick; if (tick - this.idleAt > HESITATE) return 'fail'; this.why = `стоит у щели: ${Math.round(d * 10) / 10} м не перепрыгнуть`; w.stand(self, h.from[0], h.from[2]); return 'go'; }
       this.phase = 1;
     }
     if (self.grounded && Math.min(h.from[1], y) - self.y > 1.5) return 'fail';

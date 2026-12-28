@@ -5,7 +5,6 @@ import { MOB } from '../../../../shared/story/mobs';
 import type { Flow, MobBody, Stage } from '../../api';
 import { sec } from '../../mobs/kit';
 
-const YELLS = ['Меня не предупреждали-и-и!', 'Я ещё на испытательно-о-ом!', 'Мам, меня в прод выкатили-и-и!', 'Это не входит в мои обязанности!', 'Кто поставил тут потоло-о-ок?!'] as const;
 /** Скорость сметённого, м/с: вбок, вверх. Крыша шириной 5.4 м, с такой силой с неё улетают целиком. */
 const ASIDE = 6.5, UP = 5.5;
 
@@ -13,7 +12,7 @@ const ASIDE = 6.5, UP = 5.5;
 export function fling(s: Stage, m: MobBody, v: V3): void {
   [m.vx, m.vy, m.vz] = v; m.grounded = false;
   s.cue('bonk', { p: [m.s.x, m.s.y + m.def.height * 0.8, m.s.z] });
-  s.emote(m, 'say', { line: YELLS[Math.floor(s.rnd() * YELLS.length)] });
+  s.emote(m, 'say');
 }
 /** Кого можно смести: на ногах, не босс и уже вылез из люка. */
 export const light = (m: MobBody): boolean => m.def.move === 'walk' && !m.def.boss && !(m.s.flags & MOB.INSIDE);

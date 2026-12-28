@@ -97,7 +97,7 @@ export class Combat {
     for (let i = 0; i < w.pellets; i++) {
       const d = spreadDir(e.yaw, e.pitch, e.spread, e.seed, i);
       const r = trace(this.h.world, targets, this.h.mobs, view, ex, ey, ez, d, w.range, w.id === W.RAIL, stream ? 0.22 : 0);
-      this.h.props.shot(ex, ey, ez, d.x, d.y, d.z, r.t, r.box, w.damage);
+      this.h.props.shot(ex, ey, ez, d.x, d.y, d.z, r.t, r.box, w.damage * (w.wreck ?? 1));
       const dv: V3 = [d.x, d.y, d.z];
       for (const g of r.glass) this.breakGlass(g.i, g.p, dv);
       for (const h of r.players) {

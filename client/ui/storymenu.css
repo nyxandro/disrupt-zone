@@ -95,5 +95,5 @@
 .dz-keys .dz-keys-r { min-height: calc(var(--u) * 35); }
 .dz-keys small { line-height: 1.1; }
 .dz-keys-h { margin: calc(var(--u) * 9) 0 calc(var(--u) * 5) calc(var(--u) * 4); color: var(--yellow); }
-.dz-keys.is-story { columns: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 8); }
+.dz-keys.is-story { columns: auto; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 6) calc(var(--u) * 8); }
 .dz-keys.is-story .dz-keys-r { padding: calc(var(--u) * 5) calc(var(--u) * 10); border: 0; border-radius: calc(var(--u) * 10); background: var(--lid-2); font-size: max(11px, calc(var(--u) * 13.5)); line-height: 1.15; }

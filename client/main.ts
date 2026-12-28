@@ -324,6 +324,8 @@ class App {
   private travel(a: Arena, roomId: string) {
     this.visit++;
     this.ui.loading('Едем на следующий уровень…');
+    // Мышь остаётся у нас, и сама клавиатура не сбросится: отпущенная под загрузкой W вела бы героя дальше.
+    this.parts.input.release();
     this.arena = null;
     this.parts.input.enabled = false;
     a.session.leave(); a.dispose();
@@ -394,6 +396,7 @@ class App {
       void this.repaint(s.quality);
     }
     this.audio.setVolume(s);
+    this.voice.configure({ on: s.talk, mic: s.mic, people: s.people });
   }
 
   /** Сменить качество картинки: шейдеры другие, поэтому под экраном загрузки. */
@@ -433,6 +436,8 @@ class App {
       toggleFullscreen,
       install: () => install(() => this.showWindow()),
       sound: (id) => this.audio.play(id, { vol: 0.5 }),
+      voiceSupport: () => this.voice.support(),
+      testMic: (onLevel) => this.voice.test(onLevel),
       readNews: (version) => { this.saved.seen = version; save(this.saved); },
     };
   }

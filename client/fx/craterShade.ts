@@ -29,7 +29,7 @@ attribute vec4 aC; attribute vec4 aK; attribute vec4 aS; attribute vec3 aTop; at
 varying vec3 vW; flat varying vec3 vNw; flat varying vec4 vC; flat varying vec4 vK; flat varying vec4 vS; flat varying vec3 vTop; flat varying vec3 vNear; flat varying vec3 vDeep;`;
 
 const BODY = /* glsl */ `
-uniform sampler2D uNoise; uniform float uTime; uniform float uSteps;
+uniform sampler2D uNoise; uniform float uTime; uniform float uSteps; uniform int uRounds; uniform int uCells;
 varying vec3 vW; flat varying vec3 vNw; flat varying vec4 vC; flat varying vec4 vK; flat varying vec4 vS; flat varying vec3 vTop; flat varying vec3 vNear; flat varying vec3 vDeep;
 vec3 crNormal; vec3 crGlow;
 /** 1 вблизи, 0 издалека: рисунок мельче точки экрана не рябит, а гаснет. */
@@ -41,8 +41,8 @@ float n3(vec3 p, float f) { p = (p + vK.z) * f / 16.0; return (textureLod(uNoise
 vec2 onFace(vec3 p) { return abs(vNw.x) > 0.5 ? p.zy : abs(vNw.y) > 0.5 ? p.xz : p.xy; }
 /** Номер и место внутри кирпича или плитки; ряды с перевязкой сдвинуты через один. */
 vec4 brickAt(vec2 uv, vec2 cell) { float row = floor(uv.y / cell.y), bond = mod(vK.w, 2.0); uv.x += bond * mod(row + 1.0, 2.0) * cell.x * 0.5; return vec4(floor(uv.x / cell.x), row, fract(uv / cell)); }
-/** Ближайшая из случайных точек: грани скола у камня и льда. */
-vec2 facet(vec2 p) { vec2 i = floor(p), f = fract(p); float best = 9.0, id = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float a = h2(i + g + vK.z), b = h2(i + g + 19.7 + vK.z); vec2 r = g + vec2(a, b) - f; float d = dot(r, r); if (d < best) { best = d; id = a; } } return vec2(sqrt(best), id); }
+/** Ближайшая из случайных точек в девяти соседних клетках: грани скола у камня и льда. Число клеток снаружи по той же причине, что и uRounds. */
+vec2 facet(vec2 p) { vec2 i = floor(p), f = fract(p); float best = 9.0, id = 0.0; for (int k = 0; k < uCells; k++) { vec2 g = vec2(k % 3 - 1, k / 3 - 1); float a = h2(i + g + vK.z), b = h2(i + g + 19.7 + vK.z); vec2 r = g + vec2(a, b) - f; float d = dot(r, r); if (d < best) { best = d; id = a; } } return vec2(sqrt(best), id); }
 
 /** Глубина выбоины в точке стены, м, и слой: 0 — цело, 1 — ближний слой, 2 — глубокий. */
 vec2 pit(vec3 q) {
@@ -165,9 +165,13 @@ vec4 rim(vec3 q) {
 }
 
 /** Содрано ли здесь покрытие. У железа рисунок вмятины есть всюду, а краска слезла только там, где слой настоящий. */
-bool inside(vec3 q) { vec2 f = pit(q); return vK.x > 4.5 && vK.x < 6.5 ? f.y > 0.75 : f.x > 0.0; }
-vec2 slope(vec3 p, vec3 U, vec3 V) { const float h = 0.005; return vec2(pit(p + U * h).x - pit(p - U * h).x, pit(p + V * h).x - pit(p - V * h).x) / (2.0 * h); }
+bool bare(vec2 f) { return vK.x > 4.5 && vK.x < 6.5 ? f.y > 0.75 : f.x > 0.0; }
 
+/**
+ * Все замеры глубины идут одним циклом с одним вызовом pit: компилятор Direct3D подставляет тело функции в каждое место вызова
+ * и разворачивает циклы с известным числом кругов, и со многими вызовами эта программа собиралась больше минуты.
+ * Поэтому же число кругов приходит снаружи.
+ */
 vec4 crater(vec3 lit) {
   crNormal = vNw; crGlow = vec3(0.0);
   vec3 q = vW, px = dFdx(vW), py = dFdy(vW); float fam = vK.x, L = vK.y, R = vC.w, d = length(q - vC.xyz);
@@ -175,35 +179,65 @@ vec4 crater(vec3 lit) {
   if (d > R * 1.8) return vec4(0.0);
   vec4 edge = rim(q); edge.rgb *= lit;
   vec3 U = abs(vNw.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), V = abs(vNw.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-  if (fam > 4.5 && fam < 6.5) {
-    // Вмятина под краской: саму краску не перерисовываем, только свет и тень на ней.
-    vec2 bend = slope(q, U, V); float k = dot(normalize(vNw + (U * bend.x + V * bend.y) * 1.6) - vNw, V * 0.75 + U * 0.35) * 1.5 - 0.12 * smoothstep(1.0, 0.0, d / R);
-    edge = vec4(k > 0.0 ? lit * 1.1 : vec3(0.02, 0.02, 0.04), clamp(abs(k), 0.0, 0.62) * smoothstep(1.25, 0.8, d / R));
+  bool iron = fam > 4.5 && fam < 6.5;
+  float most = fam < 0.5 ? (L < 1.0 ? 0.018 : L < 2.0 ? 0.04 : 0.12) : fam < 1.5 ? (L < 1.05 ? 0.026 : L < 2.0 ? 0.05 : 0.15) : iron ? 0.1 : fam > 9.5 && fam < 10.5 ? 0.05 : L < 1.0 ? 0.034 : L < 2.0 ? 0.09 : 0.16;
+  const float H = 0.005;
+  const int DENT = 0, COVER = 1, HERE = 2, DOWN = 3, HALVE = 4, FLOOR = 5, SLOPE = 6, OVER = 7;
+  int stage = iron ? DENT : COVER, k = 0; bool done = false;
+  vec2 grad = vec2(0.0), f = vec2(0.0); float cover = 0.0, a = 0.0, b = most, deep = 0.0, over = 0.0; vec3 hit = q, p = q, slide = vec3(0.0);
+  for (int n = 0; n < uRounds; n++) {
+    float i = float(k); vec3 s = q;
+    if (stage == DENT || stage == SLOPE) s = (stage == DENT ? q : p) + (k < 2 ? U : V) * (mod(i, 2.0) < 0.5 ? H : -H);
+    else if (stage == COVER) s = q + px * (i * 0.25 - 0.375) + py * (mod(i * 2.0 + 1.0 - step(1.5, i), 4.0) * 0.25 - 0.375);
+    else if (stage == DOWN) s = q + slide * (most * (i + 1.0) / uSteps);
+    else if (stage == HALVE) s = q + slide * ((a + b) * 0.5);
+    else if (stage == FLOOR) s = p;
+    else if (stage == OVER) s = p + V * deep * 0.9;
+    vec2 v = pit(s); k++;
+    if (stage == DENT || stage == SLOPE) {
+      float g = (mod(i, 2.0) < 0.5 ? v.x : -v.x) / (2.0 * H); if (k < 3) grad.x += g; else grad.y += g;
+      if (k == 4) {
+        k = 0;
+        if (stage == SLOPE) stage = OVER; else {
+          // Вмятина под краской: саму краску не перерисовываем, только свет и тень на ней.
+          float bend = dot(normalize(vNw + (U * grad.x + V * grad.y) * 1.6) - vNw, V * 0.75 + U * 0.35) * 1.5 - 0.12 * smoothstep(1.0, 0.0, d / R);
+          edge = vec4(bend > 0.0 ? lit * 1.1 : vec3(0.02, 0.02, 0.04), clamp(abs(bend), 0.0, 0.62) * smoothstep(1.25, 0.8, d / R));
+          grad = vec2(0.0); stage = COVER;
+        }
+      }
+    } else if (stage == COVER) {
+      // Край сглажен четырьмя пробами внутри точки экрана; цвет берём у пробы, попавшей в выбоину.
+      if (bare(v)) { cover += 0.25; hit = s; }
+      if (k == 4) { if (cover <= 0.0) break; stage = HERE; k = 0; }
+    } else if (stage == HERE) {
+      if (!bare(v)) q = hit;
+      vec3 e = normalize(q - cameraPosition); float in_ = max(0.09, -dot(e, vNw)); slide = (e + vNw * in_) / in_; stage = DOWN; k = 0;
+    } else if (stage == DOWN) {
+      // Идём вглубь, пока не упрёмся: в дно или в кромку слоя.
+      float t = most * (i + 1.0) / uSteps;
+      if (v.x <= t) { b = t; stage = HALVE; k = 0; } else { a = t; if (float(k) >= uSteps) { deep = b; p = q + slide * deep; stage = FLOOR; k = 0; } }
+    } else if (stage == HALVE) {
+      float m = (a + b) * 0.5; if (v.x <= m) b = m; else a = m;
+      if (k == 4) { deep = b; p = q + slide * deep; stage = FLOOR; k = 0; }
+    } else if (stage == FLOOR) { f = v; stage = SLOPE; k = 0; }
+    else { over = v.x; done = true; break; }
   }
-  // Край сглажен четырьмя пробами внутри точки экрана; цвет берём у пробы, попавшей в выбоину.
-  float cover = 0.0; vec3 hit = q;
-  for (int i = 0; i < 4; i++) { float f = float(i); vec3 s = q + px * (f * 0.25 - 0.375) + py * (mod(f * 2.0 + 1.0 - step(1.5, f), 4.0) * 0.25 - 0.375); if (inside(s)) { cover += 0.25; hit = s; } }
-  if (cover <= 0.0) return edge;
-  if (!inside(q)) q = hit;
-  vec3 e = normalize(q - cameraPosition); float in_ = max(0.09, -dot(e, vNw)); vec3 slide = (e + vNw * in_) / in_;
-  float most = fam < 0.5 ? (L < 1.0 ? 0.018 : L < 2.0 ? 0.04 : 0.12) : fam < 1.5 ? (L < 1.05 ? 0.026 : L < 2.0 ? 0.05 : 0.15) : fam > 4.5 && fam < 6.5 ? 0.1 : fam > 9.5 && fam < 10.5 ? 0.05 : L < 1.0 ? 0.034 : L < 2.0 ? 0.09 : 0.16;
-  // Идём вглубь, пока не упрёмся: в дно или в кромку слоя.
-  float a = 0.0, b = most; vec3 p = q; bool found = false;
-  for (int i = 1; i <= 14; i++) { if (float(i) > uSteps) break; float t = most * float(i) / uSteps; p = q + slide * t; if (pit(p).x <= t) { b = t; found = true; break; } a = t; }
-  if (found) for (int i = 0; i < 4; i++) { float m = (a + b) * 0.5; if (pit(q + slide * m).x <= m) b = m; else a = m; }
-  float deep = b; p = q + slide * deep; vec2 f = pit(p); bool side = f.x < deep - 0.004;
-  vec2 grad = slope(p, U, V);
+  if (!done) return edge;
+  bool side = f.x < deep - 0.004;
   crNormal = normalize(vNw + (U * grad.x + V * grad.y) * (side ? 1.0 : 0.3 + 0.5 * crFine));
-  float layer = side ? (pit(p - slide * 0.0).y > 0.5 ? f.y : (deep < 0.02 ? 1.0 : 2.0)) : f.y;
+  float layer = side && f.y <= 0.5 ? (deep < 0.02 ? 1.0 : 2.0) : f.y;
   // Верхняя кромка затеняет дно, чем глубже, тем темнее.
-  float shade = 1.0 - 0.5 * smoothstep(0.0, most, deep) * (deep > 0.01 ? 1.0 : 0.4), over = pit(p + V * deep * 0.9).x; shade *= 1.0 - 0.42 * clamp((deep - over) * 32.0, 0.0, 1.0);
+  float shade = 1.0 - 0.5 * smoothstep(0.0, most, deep) * (deep > 0.01 ? 1.0 : 0.4); shade *= 1.0 - 0.42 * clamp((deep - over) * 32.0, 0.0, 1.0);
   vec3 c = crumbled(p, deep, layer, side) * lit * shade; float alpha = cover + edge.a * (1.0 - cover);
   return vec4(mix(edge.rgb * edge.a, c, cover) / alpha, alpha);
 }`;
 
-export interface CraterMaterial { material: THREE.MeshLambertMaterial; uniforms: { uNoise: THREE.IUniform; uTime: THREE.IUniform<number>; uSteps: THREE.IUniform<number> } }
+/** Кругов цикла на точку: вмятина 4, край 5, спуск до 14, уточнение 4, дно 1, наклон 4, кромка 1. */
+const ROUNDS = 33;
+
+export interface CraterMaterial { material: THREE.MeshLambertMaterial; uniforms: { uNoise: THREE.IUniform; uTime: THREE.IUniform<number>; uSteps: THREE.IUniform<number>; uRounds: THREE.IUniform<number>; uCells: THREE.IUniform<number> } }
 export function craterMaterial(): CraterMaterial {
-  const uniforms = { uNoise: { value: noise() }, uTime: { value: 0 }, uSteps: { value: 12 } };
+  const uniforms = { uNoise: { value: noise() }, uTime: { value: 0 }, uSteps: { value: 12 }, uRounds: { value: ROUNDS }, uCells: { value: 9 } };
   const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);

@@ -29,6 +29,7 @@ export function swayRegion(map: THREE.Texture, kind: keyof typeof PUSH, o: { rou
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2(fract(uv.x), uv.y); vEmissiveMapUv = vMapUv;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n{ float sw = floor(uv.x) / ${LEVELS}.0; vec3 wp = (modelMatrix * vec4(position, 1.0)).xyz; ${PUSH[kind]} }`);
   };
+  m.userData.sway = true;
   m.customProgramCacheKey = () => `dust-sway-${kind}`;
   return { mat: m, u0: 0, v0: 0, u1: 1, v1: 1 };
 }

@@ -69,8 +69,9 @@ export function goodsDefs(): Record<GoodsKind, DebrisDef> {
   const one = [1, 1] as const;
   return {
     tilePart: {
-      capacity: 60, geometry: slab([[-0.05, -0.05], [0.05, -0.05], [0.05, 0.02], [0.024, 0.05], [-0.05, 0.05]], 0.009, 0.002), material: std({ color: '#ffffff', roughness: 0.25 }), cells: one, colors: ['#f8f5ee'], scale: [0.45, 1.25], warp: 0.3,
-      collider: (s) => D.cuboid(0.046 * s, 0.006, 0.046 * s), mass: 0.06, friction: 0.55, bounce: 0.3, life: 8, spread: 1.4, spin: 15, gravity: 1, drag: 0.1, shadow: false,
+      // Целый квадратик 14 см: ровно плитка кухни и туалета, мельче — его осколки.
+      capacity: 60, geometry: slab([[-0.07, -0.07], [0.07, -0.07], [0.07, 0.07], [-0.07, 0.07]], 0.009, 0.002), material: std({ color: '#ffffff', roughness: 0.25 }), cells: one, colors: ['#f8f5ee'], scale: [0.45, 1.05], warp: 0.12,
+      collider: (s) => D.cuboid(0.066 * s, 0.006, 0.066 * s), mass: 0.06, friction: 0.55, bounce: 0.3, life: 8, spread: 1.4, spin: 15, gravity: 1, drag: 0.1, shadow: false,
     },
     flake: {
       capacity: 60, geometry: slab([[-0.06, -0.02], [-0.01, -0.05], [0.055, -0.026], [0.042, 0.03], [-0.004, 0.05], [-0.05, 0.026]], 0.01, 0.003), material: std({ color: '#ffffff', roughness: 1 }), cells: one, colors: ['#f0e4d2'], scale: [0.4, 1.4], warp: 0.4,

@@ -6,7 +6,7 @@ import { CUT_Z } from '../../../../shared/story/levels/train/layout';
 /** Насколько уехали хвост (в +Z) и соседний состав (в -Z), м. */
 export const GONE = { tail: { value: 0 }, side: { value: 0 } };
 /** x, правее которого стоит соседний состав. */
-const SIDE_X = 7.2;
+export const SIDE_X = 7.2;
 const done = new WeakSet<THREE.Material>();
 
 /** Где в мире стоит вершина: у склеенных сеток, у экземпляров (подборы) и у деталей механизмов, чьё место уже посчитано костью. */

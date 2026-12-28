@@ -169,7 +169,7 @@ const stone = (o: Masonry, amount = 18) => surface((g) => { masonry(g, o); blotc
 const HI = 'rgba(255,236,196,.28)', LO = 'rgba(104,58,24,.26)';
 
 export const DUST_SKINS: Record<DustSkin, Skin> = {
-  sandGround: { crumb: earth(['#c99c60', '#e9c994', '#a87a48'], ['#a87a48', '#7d5630']), u: 4, v: 4, rough: 1, flat: true, map: surface(sand) },
+  sandGround: { crumb: earth(['#c99c60', '#d8b279', '#a87a48'], ['#a87a48', '#7d5630']), u: 4, v: 4, rough: 1, flat: true, map: surface(sand) },
   cobble: { crumb: rock(['#ab875a', '#b6946a', '#98754c'], ['#93703f', '#6b4c2c']), u: 4, v: 4, rough: 1, flat: true, map: surface(cobble) },
   sandstone: { crumb: rock(['#d6aa6e', '#e2bf8e', '#bd9b78'], ['#e8cf9e', '#a67a47']), u: 4, v: 4, rough: 1, flat: true, map: stone({ rows: 8, seed: 21, tones: ['#d6aa6e', '#c99c62', '#deb884', '#c39a6c', '#d6ae7e', '#cda47a', '#e2bf8e', '#bd9b78', '#d9a878'], mortar: '#a67a47', gap: 8, round: 13, min: 170, max: 330, wear: 0.3, hi: HI, lo: LO }) },
   sandPlaster: { crumb: stucco(['#d9ae74', '#f0c488', '#b98a54'], '#b0683c'), u: 4, v: 4, rough: 1, flat: true, map: surface(plaster) },

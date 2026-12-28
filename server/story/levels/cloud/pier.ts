@@ -45,7 +45,7 @@ function* boarding(s: Stage): Flow {
   const sky = s.wave([{ kind: 'cloud:invoice', at: air('i2', 4, 7, 3), n: 2 }, { kind: 'drone', at: air('terrace', 3, 7, 1.6), n: 1 }], { every: 1.4 });
   yield* s.reach(isle('terrace'), 'any');
   s.say('director', 'Вы превысили лимит бесплатного воздуха. К вам вылетел архитектор.');
-  s.goal('Разберитесь с архитектором', { hint: 'Чертёж под ногами — уходите: сейчас сверху упадёт колонна', icon: 'kill' });
+  s.goal('Разберитесь с архитектором', { hint: 'Чертёж под ногами — уходите: сейчас сверху упадёт колонна', icon: 'kill', foe: 'cloud:architect' });
   const crew = s.wave([{ kind: 'cloud:architect', at: [[28.5, 14, 51.8]], n: 1 }, { kind: 'chatbot', at: TERRACE, n: 2 }, { kind: 'cloud:invoice', at: air('terrace', 4), n: 1 }], { every: 1.6 });
   yield* s.all(crew.cleared(), sky.cleared());
   yield* s.reach(isle('terrace'));

@@ -13,8 +13,11 @@ import type { CombatHost, PropDamage } from './host';
 const DROP = WEAPONS[W.COOLER].damage, WET = 0.12, SHORT = 0.7;
 /** Взрыв в упор ломает мебель охотнее пуль: три снаряда в стол — и стола нет. Зато с расстоянием слабеет быстрее, чем для людей. */
 const BLAST = 2.2;
-/** Когда разбитое и побитое возвращается в дедматче, с, и как далеко от него должны быть люди, м. */
-const BACK_MIN = 75, BACK_MAX = 110, CLEAR = 3.5;
+/**
+ * Когда в дедматче возвращается разбитое, с, и как далеко от него должны быть люди, м. Побитое чинится куда позже:
+ * стол, простреленный на бегу, доламывают через минуту с того же места, а не с нуля.
+ */
+const BACK = [60, 90] as const, SORE = [240, 300] as const, CLEAR = 3.5;
 const CHECK = 20;
 /** На каком этапе с предмета валится всё, что на нём стояло, — и до какого он ещё не опора. */
 const DROPS = 3;
@@ -133,7 +136,7 @@ export class PropBreaker implements PropDamage {
     if (!t.def || this.stage[t.i] === GONE) return;
     if (dmg === DROP) dmg *= t.def.stuff === 'electronics' ? SHORT : WET;
     const hp = (this.hp[t.i] = Math.max(0, this.hp[t.i] - dmg)), stage = stageOf(t.def, hp);
-    this.back.set(t.i, this.due());
+    this.back.set(t.i, this.due(SORE));
     if (stage <= this.stage[t.i]) return;
     const f = blown ? 1 : 1.5 + Math.sqrt(dmg) * 0.6, d: V3 = [dx * f, dy * f, dz * f];
     if (stage === GONE) { this.wreck(t, [x, y, z], d); return; }
@@ -141,7 +144,7 @@ export class PropBreaker implements PropDamage {
     // Прикрученное и на последнем этапе держит всё, что на нём стоит.
     if (stage >= DROPS && !t.def.stays) this.spill(t, d);
   }
-  private due(): number { return this.h.tick + sec(BACK_MIN + Math.random() * (BACK_MAX - BACK_MIN)); }
+  private due([min, max]: readonly [number, number]): number { return this.h.tick + sec(min + Math.random() * (max - min)); }
 
   /** Разлетается сам, и всё, что на нём стояло, — следом. */
   private wreck(t: Item, p: V3, d: V3): void {
@@ -149,7 +152,7 @@ export class PropBreaker implements PropDamage {
     this.hp[t.i] = 0;
     this.set(t.i, GONE, p, d);
     this.h.world.setWrecked(t.i, true);
-    this.back.set(t.i, this.due());
+    this.back.set(t.i, this.due(BACK));
     this.spill(t, d);
   }
   /** Опора подломилась: стоявшее сверху падает и бьётся. */

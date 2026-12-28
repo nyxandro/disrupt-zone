@@ -41,7 +41,7 @@ export function createCrosshair(ctx: Ctx) {
         if (aimTeam !== f.aimTeam) { aimTeam = f.aimTeam; name.el.classList.toggle('t0', aimTeam === 0); name.el.classList.toggle('t1', aimTeam === 1); }
       }
       named.set(seen);
-      enemy.set(seen && f.aimTeam !== f.myTeam);
+      enemy.set(f.aimFoe || (seen && f.aimTeam !== f.myTeam));
       ally.set(seen && f.aimTeam === f.myTeam);
     },
   };

@@ -1,5 +1,5 @@
 /** Предметы ядра: габариты, прочность и расстановка. Внешний вид — client/story/levels/core/props. */
-import { registerBreakables } from '../../../breakables';
+import { fixed, movable, proof, registerBreakables, type Breakable } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { AnyProp, PropDef } from '../../../props';
 import { CTRL, DESK, FRAMES, HOLOS, HR, KEYS, MEET, PITCH, PORT, ROWS, TABLE, WALL, Y, ZKEY, isHole, keyAt } from './layout';
@@ -32,12 +32,20 @@ export const CORE_PROPS = {
 } satisfies Record<string, PropDef>;
 export type CoreProp = keyof typeof CORE_PROPS;
 
-registerBreakables('core', {
-  folder: { hp: 210, stuff: 'paper' }, diskette: { hp: 240, stuff: 'plastic' }, bin: { hp: 260, stuff: 'metal' }, hourglass: { hp: 160, stuff: 'glass' }, errors: { hp: 260, stuff: 'electronics' }, capcube: { hp: 300, stuff: 'plastic' }, spy: { hp: 70, stuff: 'electronics' },
-  poster: { hp: 26, stuff: 'paper' }, neon: { hp: 60, stuff: 'glass' }, hrdesk: { hp: 420, stuff: 'wood' }, chairs: { hp: 220, stuff: 'plastic' }, queue: { hp: 60, stuff: 'metal' }, rack: { hp: 480, stuff: 'electronics', stays: true }, cablecoil: { hp: 200, stuff: 'plastic' },
-  handtree: { hp: 520, stuff: 'plant', stays: true }, catloaf: { hp: 90, stuff: 'soft' }, shroomlet: { hp: 20, stuff: 'plant' }, vent: { hp: 120, stuff: 'metal' }, lantern: { hp: 26, stuff: 'glass' }, column: { hp: 420, stuff: 'stone' }, stele: { hp: 380, stuff: 'stone' },
-  bricks: { hp: 420, stuff: 'stone' }, rules: { hp: 120, stuff: 'metal' }, flipchart: { hp: 90, stuff: 'paper' }, execchair: { hp: 240, stuff: 'soft' }, carafe: { hp: 13, stuff: 'water' }, mic: { hp: 20, stuff: 'electronics' }, protocol: { hp: 20, stuff: 'paper' },
-});
+/** Клавиши финала, рамки воспоминаний, форсунки и постаменты голограмм — механизмы и опоры: с них летит только крошка. */
+const BREAK: Record<CoreProp, Breakable> = {
+  // мебель операционной системы
+  bios: movable('electronics', 260), cursorStat: fixed('plastic', 300), folder: movable('paper', 130), diskette: movable('plastic', 130), bin: movable('metal', 130), hourglass: movable('glass', 130), errors: movable('electronics', 130), capcube: movable('plastic', 150), spy: movable('electronics', 70),
+  poster: movable('paper', 26), neon: movable('glass', 60), spinner: proof('plastic'), frame: proof('plastic'),
+  // воспоминания
+  hrdesk: movable('wood', 210), chairs: movable('plastic', 130), queue: movable('metal', 60), rack: movable('electronics', 240), cablecoil: movable('plastic', 130), handtree: fixed('soft', 260), catloaf: movable('soft', 90), shroomlet: movable('plant', 20),
+  vent: movable('metal', 120), lantern: movable('glass', 26), snow: movable('glass', 40), column: fixed('stone', 340), cloudlet: movable('feather', 60), stele: movable('stone', 190),
+  // файрвол и планёрка
+  pylon: proof('metal'), bricks: movable('stone', 210), rules: movable('metal', 120), pillar: fixed('metal', 400), flipchart: movable('paper', 90), execchair: movable('soft', 130), carafe: movable('water', 13), mic: movable('electronics', 20), protocol: movable('paper', 20), holo: proof('metal'),
+  // рабочий стол исполина и клавиатура
+  mug: fixed('ceramic', 450), pencup: fixed('metal', 450), stapler: fixed('metal', 450), mouse: fixed('plastic', 450), desklamp: fixed('metal', 450), sticky: fixed('paper', 200), icon: proof('plastic'), cap: proof('plastic'),
+};
+registerBreakables('core', BREAK);
 
 export const CORE_PLACED: PropPlacement[] = [];
 type Turn = 0 | 1 | 2 | 3;

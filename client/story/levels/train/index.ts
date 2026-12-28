@@ -6,6 +6,7 @@ import { GEAR } from './gear';
 import { createLife } from './life';
 import { LOOK } from './look';
 import { PROPS } from './props';
+import './props/spill';
 import { SIDES, SKINS } from './skins';
 
 export const level: LevelClient = {

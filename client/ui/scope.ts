@@ -47,7 +47,7 @@ export function createScope() {
       fps.v.set(Math.round(f.fps)); ping.v.num(Math.round(f.ping), millis);
       shaky.set(f.spread > SHAKY);
       if (f.spread > SHAKY) warn.set(f.tilt > 0 ? 'Тебя осмеяли, руки трясутся' : 'Стой смирно, мажешь');
-      verdict.set(f.aimName && f.aimTeam !== f.myTeam ? `Цель: ${f.aimName}. Можно рендерить.` : f.ammo === 0 ? (f.spare > 0 ? 'Термопаста вытекла. Перезаряжай.' : 'Видеокарта сдохла. Бери другое.') : 'Ищу, на ком прогнать тест.');
+      verdict.set(f.aimFoe ? 'Есть на ком прогнать тест. Можно рендерить.' : f.aimName && f.aimTeam !== f.myTeam ? `Цель: ${f.aimName}. Можно рендерить.` : f.ammo === 0 ? (f.spare > 0 ? 'Термопаста вытекла. Перезаряжай.' : 'Видеокарта сдохла. Бери другое.') : 'Ищу, на ком прогнать тест.');
     },
   };
 }

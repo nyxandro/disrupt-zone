@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import type { WorldView } from '../../../contracts';
 import type { LevelLife, LevelScene } from '../../contracts';
-import { BEAMS, CARS, SIGNS, passIn } from '../../../../shared/story/levels/train/layout';
+import { BEAMS, CARS, CUT_Z, SIGNS, passIn } from '../../../../shared/story/levels/train/layout';
 import { damp } from '../../../gfx/kit';
 import { createLand } from './land';
 import { createPassing } from './passing';
-import { Parting } from './part';
+import { Parting, SIDE_X } from './part';
 import { Chase } from './chase';
 import { SKY_TIME } from './sky';
 import { createTunnel } from './tunnel';
@@ -16,6 +16,8 @@ import { createWeather } from './weather';
 const FOG = new THREE.FogExp2('#2c2f68', 0.0072), OUT = new THREE.Color('#2c2f68'), IN = new THREE.Color('#160f33');
 /** Как быстро разгоняется отцепленное, м/с², и дальше какого расстояния его уже не видно. */
 const PULL = 3.4, LOST = 260;
+/** Отъехало на столько метров — побитого уже не разглядеть. */
+const QUIET = 18;
 
 /** Вентиль открыли: пар бьёт из горловины. */
 function hiss(s: LevelScene, id: string): void {
@@ -30,10 +32,12 @@ export function createLife(s: LevelScene, view: WorldView): LevelLife {
   const { scene, world } = s, land = createLand(), passing = createPassing(), tunnel = createTunnel(), weather = createWeather(s.quality), chase = new Chase(s), parting = new Parting(view.group, scene, world.glassBoxes.length), before = scene.fog;
   scene.fog = FOG; scene.add(land.group, passing.group, tunnel.group, weather.group);
   const eye = new THREE.Vector3();
-  let farewell = false, tail = 0, side = 0, tv = 0, sv = 0, horn = 9, ding = 9, wind = 0, sway = 0, deep = 0;
+  let farewell = false, tail = 0, side = 0, tv = 0, sv = 0, horn = 9, ding = 9, wind = 0, sway = 0, deep = 0, tidy = 0;
   const off = (id: string) => world.switched.get(id) === false;
   /** Бой с Дедлайном: из VIP-вагона уже вышли, а парашют погас. Одного парашюта мало — он гаснет и на повторе прошлого отрезка. */
   const last = () => off('eject') && world.switched.get('vipOut') === true;
+  /** Искры и дым побитых предметов тоже остались бы над рельсами: уехавшие тихо чиним. */
+  const calm = () => world.map.props.forEach((p, i) => { if (p.x > SIDE_X ? side >= QUIET : p.z > CUT_Z && tail >= QUIET) view.setProp(i, 0); });
   /** Отцеплено: ворота за нами закрыты, а не «ещё не открывались». */
   const free = (on: boolean, d: number, v: number, dt: number): [number, number] => (on ? (d > LOST ? [d, v] : [d + v * dt, v + PULL * dt]) : [0, 0]);
   // Вошёл посреди уровня — всё уже давно уехало.
@@ -51,7 +55,10 @@ export function createLife(s: LevelScene, view: WorldView): LevelLife {
       if (deep > 0.05) s.audio.loop('wind', 'train-tunnel', { vol: 0.9 * deep, pitch: 0.55 });
       const arena = last();
       passing.update(clock, t, arena);
+      // Вагон уезжает, а выбоины и следы пуль за ним не едут: стираем их в миг расцепки, иначе повисли бы над рельсами.
+      if ((off('tailShut') && tail === 0) || (arena && side === 0)) s.fx.mend();
       [tail, tv] = free(off('tailShut'), tail, tv, dt); [side, sv] = free(arena, side, sv, dt);
+      if ((tail >= QUIET || side >= QUIET) && (tidy -= dt) < 0) { tidy = 2; calm(); }
       parting.update(tail, side);
       // Состав покачивает: наклоняется не пол, а весь мир вокруг.
       sway += dt; land.group.rotation.z = tunnel.group.rotation.z = Math.sin(sway * 0.9) * 0.0035 + Math.sin(sway * 2.3) * 0.0012;

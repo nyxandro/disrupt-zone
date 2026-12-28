@@ -13,8 +13,12 @@ import { Gibs } from './gibs';
 import type { Made, StoryKit } from './kit';
 
 const PARTS = ['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] as const;
-/** Полоску жизни показываем вблизи или у тех, кому недавно попало. */
-const PLATE_NEAR = 15, PLATE_FAR = 45, PLATE_HURT = 4;
+/** Полоска жизни есть только у тех, кому попало за последние столько секунд, и не дальше стольких метров. Мелькнувший столб её не гасит. */
+const PLATE_HURT = 4, PLATE_FAR = 45, PLATE_HOLD = 0.4;
+/** Реплика босса видна отсюда. */
+const TALK_FAR = 60;
+/** Контур появляется, когда модель собралась из пикселей и перестала просвечивать: сквозь дырявую он был бы виден целиком. Секунд после выхода и после неуязвимости. */
+const FORMED = 0.8, SOLID = 0.5;
 /** Выше этого моб — громадина: за стенами не прячем, из-за угла торчит всегда. */
 const HUGE = 3.2;
 /** Сколько новых моделей лепить за кадр: волна из десяти не должна его ронять. */
@@ -23,7 +27,9 @@ const PER_FRAME = 2;
 export interface Live {
   id: string; m: Mob; def: MobDef; made: Made; f: MobFrame & { p: number[] }; pose: MobPose;
   flash: number; hurtAt: number; talkTill: number;
-  seen: boolean; peekAt: number; lastPeek: number; hidden: boolean; shaded: boolean; plate: boolean;
+  /** С какой секунды его можно обводить. */
+  whole: number;
+  seen: boolean; /** Когда был виден последний раз: для полоски жизни. */ seenAt: number; peekAt: number; lastPeek: number; hidden: boolean; shaded: boolean; plate: boolean;
 }
 interface Dying { l: Live; left: number }
 /** Что моб начал делать: по смене действия играют звуки. */
@@ -69,7 +75,7 @@ export class MobsView {
       const d = this.dying[i];
       d.left -= dt; d.l.f.actTime += dt;
       d.l.made.view.update(dt, t, d.l.f);
-      this.plate(d.l, t);
+      if (d.l.def.boss) this.speech(d.l, t); else this.plate(d.l, t);
       if (d.left <= 0) { this.dying.splice(i, 1); this.free(d.l); this.kit.drop(d.l.made); }
     }
     this.gibs.update(dt);
@@ -84,7 +90,7 @@ export class MobsView {
     }
     const def = mobDef(m.kind), p = PARTS.map((k) => m[k]);
     const l: Live = {
-      id, m, def, made, flash: 0, hurtAt: -99, talkTill: 0, seen: false, peekAt: 0, lastPeek: t, hidden: false, shaded: false, plate: false,
+      id, m, def, made, flash: 0, hurtAt: -99, talkTill: 0, whole: 0, seen: false, seenAt: -99, peekAt: 0, lastPeek: t, hidden: false, shaded: false, plate: false,
       f: { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, speed: 0, hp: 1, act: m.act, actTime: 0, flags: m.flags, p: p as Live['f']['p'], eye: this.a.eye } as Live['f'],
       pose: { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch, flags: m.flags, act: m.act, actAt: m.actAt, p0: 0, p1: 0, p2: 0, p3: 0, p4: 0, p5: 0, p6: 0, p7: 0 },
     };
@@ -119,12 +125,14 @@ export class MobsView {
         if (m.flags & MOB.SOAKED) this.a.parts.fx.aura('pee', top, dt);
       }
     }
-    this.plate(l, t);
+    if (m.flags & MOB.SAFE) l.whole = Math.max(l.whole, t + SOLID);
+    l.made.outline?.update(dt, !l.hidden && t > l.whole && !this.a.story?.film.playing, (m.flags & MOB.RAGE) !== 0, (m.flags & MOB.ALLY) !== 0);
+    if (l.def.boss) this.speech(l, t); else this.plate(l, t);
   }
 
   /** Ещё сидит в люке: модель готова, но на сцене его нет. Выйдет — покажем в тот же кадр. */
   private hide(l: Live, t: number): void {
-    l.seen = false; l.hidden = true; l.lastPeek = t; l.peekAt = 0; l.made.view.root.visible = false;
+    l.seen = false; l.seenAt = -99; l.hidden = true; l.lastPeek = t; l.peekAt = 0; l.whole = t + FORMED; l.made.view.root.visible = false; l.made.outline?.off();
     if (l.plate) this.plate(l, t);
   }
 
@@ -146,19 +154,25 @@ export class MobsView {
     l.made.view.root.traverse((o) => { if (shaded ? o.castShadow : o.userData.casts) { o.userData.casts = true; o.castShadow = !shaded; } });
   }
 
-  /** Имя и полоска жизни. У босса своя полоса во весь экран, над головой у него только реплики. */
+  /** Тонкая полоска жизни недавно раненного, без имени: кто свой, а кто враг, говорит контур. */
   private plate(l: Live, t: number): void {
-    const { ui, renderer } = this.a.parts, cam = renderer.camera, f = l.f, talks = t < l.talkTill;
-    v.set(f.x, f.y + l.def.top, f.z);
-    const d = v.distanceTo(cam.position);
-    // Говорящего за стеной слышно, но не видно: плашка без тела выглядела бы невидимкой.
-    let show = l.seen && (talks ? d < 60 : !l.def.boss && f.hp > 0 && !this.a.story?.film.playing && d < (t - l.hurtAt < PLATE_HURT ? PLATE_FAR : PLATE_NEAR));
-    if (show) { v.project(cam); show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2; }
+    if (l.seen) l.seenAt = t;
+    const d = v.set(l.f.x, l.f.y + l.def.top, l.f.z).distanceTo(this.a.parts.renderer.camera.position);
+    this.place(l, d, l.f.hp > 0 && t - l.hurtAt < PLATE_HURT && t - l.seenAt < PLATE_HOLD && d < PLATE_FAR && !this.a.story?.film.playing, true);
+  }
+  /** У босса своя полоса во весь экран, над головой у него только реплики. Говорящего за стеной слышно, но не видно: плашка без тела выглядела бы невидимкой. */
+  private speech(l: Live, t: number): void {
+    const d = v.set(l.f.x, l.f.y + l.def.top, l.f.z).distanceTo(this.a.parts.renderer.camera.position);
+    this.place(l, d, l.seen && t < l.talkTill && d < TALK_FAR, false);
+  }
+  /** Поставить плашку в точку v; bar — только полоска. */
+  private place(l: Live, d: number, show: boolean, bar: boolean): void {
+    if (show) { v.project(this.a.parts.renderer.camera); show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2; }
     if (!show && !l.plate) return;
     l.plate = show;
     const ally = (l.m.flags & MOB.ALLY) !== 0;
-    ui.nameplate(l.id, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.min(1, Math.max(0.5, 8 / Math.max(4, d))), show,
-      { name: l.def.name, team: ally ? 0 : 1, hp: f.hp * 100, ally, pee: l.m.flags & MOB.SOAKED ? 1 : 0, bot: false });
+    this.a.parts.ui.nameplate(l.id, (v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight, Math.min(1, Math.max(0.5, 8 / Math.max(4, d))), show,
+      { name: l.def.name, team: ally ? 0 : 1, hp: l.f.hp * 100, ally, pee: l.m.flags & MOB.SOAKED ? 1 : 0, bot: false, bar });
   }
 
   // ───────────── свои пули и удары ─────────────
@@ -194,7 +208,7 @@ export class MobsView {
     const { audio } = this.a.parts, { f, def } = l;
     if (how === 'none') return;
     // Из двери выходят ногами, а не выскакивают из-под пола.
-    if (how !== 'door') l.made.view.play('spawn');
+    if (how !== 'door') { l.made.view.play('spawn'); l.whole = Math.max(l.whole, this.a.t + FORMED); }
     if (!def.boss) audio.play('mobSpawn', { at: [f.x, f.y, f.z], vol: 0.55 });
   }
 
@@ -217,10 +231,10 @@ export class MobsView {
   /** Вылетел снаряд: модель дёргается от отдачи. */
   shot(id: string, p: V3): Live | undefined { return this.act(id, 'shot', p); }
 
-  /** Реплика моба: пузырь. Вслух кричат только боссы, и только пока рассказчик молчит; слышно их отовсюду, как и видно. */
+  /** Реплика босса: пузырь и голос, если рассказчик молчит; слышно его отовсюду, как и видно. Рядовые молчат: их реплик сервер не шлёт. */
   private say(l: Live, line: string): void {
     const { a } = this, { ui, audio } = a.parts, s = Math.max(1.8, line.length / 13);
-    if (l.def.boss && !a.story?.talk.busy) audio.shout(bossVoice(l.def.key), line);
+    if (!a.story?.talk.busy) audio.shout(bossVoice(l.def.key), line);
     ui.bubble(l.id, line, 1, s); l.talkTill = a.t + s;
   }
 
@@ -232,7 +246,7 @@ export class MobsView {
     this.live.delete(l.id);
     l.f.hp = 0;
     if (e.line) this.say(l, e.line);
-    l.made.view.flash(0);
+    l.made.view.flash(0); l.made.outline?.off();
     const hold = l.made.view.die(e.impulse);
     if (hold > 0) { l.made.view.root.visible = true; this.dying.push({ l, left: hold }); return l; }
     this.free(l);

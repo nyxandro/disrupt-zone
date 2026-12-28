@@ -70,6 +70,7 @@ export class StoryStage implements Stage {
     this.guides = new Guide(h, this.hands, buddies, {
       few: () => this.waves.flatMap((w) => w.few()),
       all: () => [...this.waves.flatMap((w) => w.seen()), ...(this.chief && this.chief.def.move !== 'script' && this.chief.def.move !== 'fly' ? [this.chief] : [])],
+      seen: () => m.list.filter((x) => x.alive),
     });
     this.strays = new Strays(h, this.hands, this.rescue, { hint: (text) => this.say('clip', text), calls: () => this.chief ? [] : this.awaited, base: () => this.sections[this.section].spawn[0], bring: (x, at) => m.bring(x, at) });
     m.onLoot = (at, def) => this.supplies.drop(lootFor(h.squad, def.hp, h.rnd()), at);
@@ -196,7 +197,7 @@ export class StoryStage implements Stage {
     const { story } = this;
     story.goal = text; story.hint = o.hint ?? ''; story.need = o.need ?? 0; story.have = o.have ?? 0;
     story.until = o.seconds ? this.h.now() + o.seconds * 1000 : 0;
-    this.guides.goal(!o.at ? [] : typeof o.at[0] === 'number' ? [o.at as V3] : o.at as readonly V3[], o.icon ?? 'goal');
+    this.guides.goal(!o.at ? [] : typeof o.at[0] === 'number' ? [o.at as V3] : o.at as readonly V3[], o.icon ?? 'goal', !o.foe ? [] : typeof o.foe === 'string' ? [o.foe] : o.foe);
   }
   progress(have: number) { if (this.story.have !== have) this.story.have = have; }
 

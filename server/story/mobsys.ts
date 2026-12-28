@@ -74,7 +74,6 @@ export class MobSystem implements Mobs, Harm {
   private readonly byId = new Map<string, Unit>();
   private count = 0;
   private stage: Stage | null = null;
-  private talkAt = 0;
   private readonly mercy = new Map<string, { sum: number; at: number }>();
 
   constructor(readonly host: StoryHost, private readonly brains: BrainOf) {
@@ -184,7 +183,6 @@ export class MobSystem implements Mobs, Harm {
       const hid = u.inside, busy = this.exits.tick(u);
       if (hid !== u.inside) this.shown = null;
       if (busy) return;
-      this.say(u, u.def.lines?.spawn, 0.45);
     }
     if (u.has(MOB.STUN) && !u.def.boss) return;
     if ((tick + u.n * 7) % THINK_EVERY === 0 || !u.foe || !this.squad.includes(u.foe)) this.choose(u, tick);
@@ -231,16 +229,10 @@ export class MobSystem implements Mobs, Harm {
     this.strikes.drop(u);
   }
 
-  // ───────────── речь и знаки ─────────────
+  // ───────────── знаки ─────────────
 
-  private emote(u: Unit, what: string, line?: string): void { this.host.fx({ k: 'mobDo', id: u.id, what, line }); }
-  /** Реплика вслух. Говорит кто-то один: хор из десяти стажёров не разобрать. */
-  private say(u: Unit, lines: readonly string[] | undefined, chance: number): void {
-    const { tick } = this.host;
-    if (!lines?.length || tick < this.talkAt || this.host.rnd() > chance) return;
-    this.talkAt = tick + sec(1.6);
-    this.emote(u, 'say', pick(lines, this.host.rnd()));
-  }
+  /** Без слов: рядовые враги молчат. Их реплика видна только на экране «кто тебя уложил» (hurt), вслух говорят одни боссы. */
+  private emote(u: Unit, what: string): void { this.host.fx({ k: 'mobDo', id: u.id, what }); }
 
   // ───────────── просьбы сценария и мозгов ─────────────
 
@@ -486,7 +478,7 @@ export class MobSystem implements Mobs, Harm {
   private die(u: Unit, by: Player | null, weapon: number, hit: { at: V3; dir: V3; push: number }): void {
     if (this.stage && u.brain.onDeath?.(u, this.stage, by)) { u.hp = Math.max(1, u.hp); this.sync(u); return; }
     if (!u.alive) return;
-    const { host } = this, { s, def } = u, k = 2 + hit.push * 1.1, lines = def.lines?.death;
+    const { host } = this, { s, def } = u, k = 2 + hit.push * 1.1, lines = def.boss ? def.lines?.death : undefined;
     let line = '';
     if (lines?.length && host.rnd() < 0.5) line = pick(lines, host.rnd());
     host.fx({ k: 'mobDie', id: u.id, by: by?.id ?? '', kind: s.kind, w: weapon, p: hit.at, impulse: [hit.dir[0] * k, 3 + Math.max(0, hit.dir[1]) * k * 0.5, hit.dir[2] * k], line });

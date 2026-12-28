@@ -97,6 +97,8 @@ export const buildHero: BuildHero = (hero, team) => {
   let ghost = 0, ghostTo = 0;
   return {
     root, joints, rest, gripR: grip(1), gripL: grip(-1), hose,
+    // Пока сетка не прорежена, контуру её не отдаём: он успел бы собрать себе копию полной.
+    shell: { body, near: () => (bp.early ? null : bp.geometry), far: () => bp.far },
     setExpression(e: Expression) { face?.set(e); screen?.set(e); },
     setMouth(k) { face?.setMouth(k); screen?.setMouth(k); },
     update(dt, t, speed) {

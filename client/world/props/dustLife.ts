@@ -50,25 +50,26 @@ function crown(b: Builder, x: number, y: number, z: number, count: number, len: 
   const rnd = seeded(seed);
   for (let ring = 0; ring < 2; ring++) for (let i = 0; i < count; i++) {
     const a = ((i + ring * 0.5) / count) * Math.PI * 2 + (rnd() - 0.5) * 0.25, up = ring ? 0.95 : 0.42, l = len * (ring ? 0.86 : 1);
-    b.art(frond(l, len * 0.4, up, ring ? 1.0 : 1.05, (i + ring + seed) % 3), leafArt(), x, y + (ring ? 0.05 : 0), z, { r: [0, a, 0] });
+    b.as('loose', () => b.art(frond(l, len * 0.4, up, ring ? 1.0 : 1.05, (i + ring + seed) % 3), leafArt(), x, y + (ring ? 0.05 : 0), z, { r: [0, a, 0] }), { at: ring ? 3 : i % 3 ? 2 : 1 });
   }
   // Сухие листья висят юбкой
-  for (let i = 0; i < 4; i++) b.art(frond(len * 0.55, len * 0.24, -0.5, 1.1, 3, 5), leafArt(), x, y - 0.06, z, { r: [0, i * 1.571 + 0.6 + rnd() * 0.5, 0] });
+  for (let i = 0; i < 4; i++) b.as('loose', () => b.art(frond(len * 0.55, len * 0.24, -0.5, 1.1, 3, 5), leafArt(), x, y - 0.06, z, { r: [0, i * 1.571 + 0.6 + rnd() * 0.5, 0] }));
 }
 const BARK = ['#a87a48', '#b98a55', '#946a3c'];
-/** Ствол из перевёрнутых стаканчиков: ступеньки старых черешков. Изгиб — в пределах столкновений у земли. */
-function trunk(b: Builder, h: number, r0: number, r1: number, n: number, bend: (t: number) => readonly [number, number]): void {
+/** Ствол из перевёрнутых стаканчиков: ступеньки старых черешков. Изгиб — в пределах столкновений у земли. from и to — какие по счёту ступеньки делать. */
+function trunk(b: Builder, h: number, r0: number, r1: number, n: number, bend: (t: number) => readonly [number, number], from = 0, to = n): void {
   const sh = h / n;
-  for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, [x, z] = bend(t), [x1, z1] = bend((i + 1) / n), [x0, z0] = bend(i / n), r = r0 + (r1 - r0) * t; b.cyl(r * 1.13, r * 0.9, sh * 1.12, BARK[i % 3]!, x, sh * (i + 0.56), z, { seg: 8, c: 0.016, f: 'soft', r: [(z1 - z0) / sh, i * 0.4, -(x1 - x0) / sh] }); }
+  for (let i = from; i < to; i++) { const t = (i + 0.5) / n, [x, z] = bend(t), [x1, z1] = bend((i + 1) / n), [x0, z0] = bend(i / n), r = r0 + (r1 - r0) * t; b.cyl(r * 1.13, r * 0.9, sh * 1.12, BARK[i % 3]!, x, sh * (i + 0.56), z, { seg: 8, c: 0.016, f: 'soft', r: [(z1 - z0) / sh, i * 0.4, -(x1 - x0) / sh] }); }
 }
 const palm: PropSpec = { variants: 3, base: 0.6, shared: true, make(b, v) {
   const dir = v * 2.1 + 0.5, H = [5.35, 5.15, 5.45][v]!, bend = (t: number) => [Math.sin(dir) * 0.18 * t * t, Math.cos(dir) * 0.18 * t * t] as const, [x, z] = bend(1);
-  trunk(b, H, 0.17, 0.11, 13, bend); b.add(F.turn([[0.3, 0], [0.22, 0.07], [0.15, 0.2]], 9), '#8a6236', 0, 0, 0, { f: 'soft' });
-  b.puff(0.34, 0.34, 0.34, '#7d5a30', x, H, z, { p: 2.4, seg: 2, f: 'soft' });
+  // Переламывается на высоте роста: верх падает целым бревном, пенёк остаётся до конца.
+  b.as('frame', () => { trunk(b, H, 0.17, 0.11, 13, bend, 0, 5); b.add(F.turn([[0.3, 0], [0.22, 0.07], [0.15, 0.2]], 9), '#8a6236', 0, 0, 0, { f: 'soft' }); });
+  b.as('part', () => { trunk(b, H, 0.17, 0.11, 13, bend, 5); b.puff(0.34, 0.34, 0.34, '#7d5a30', x, H, z, { p: 2.4, seg: 2, f: 'soft' }); }, { at: 3 });
   // Кокосы и один лишний: кто-то закинул туда вентилятор
-  for (const [i, a] of [0.3, 1.5, 2.9].entries()) b.puff(0.22, 0.24, 0.22, ['#6b4423', '#7d5228', '#8bbf3f'][i]!, x + Math.sin(a) * 0.2, H - 0.17, z + Math.cos(a) * 0.2, { p: 2, seg: 2, f: 'gloss' });
+  for (const [i, a] of [0.3, 1.5, 2.9].entries()) b.as('part', () => b.puff(0.22, 0.24, 0.22, ['#6b4423', '#7d5228', '#8bbf3f'][i]!, x + Math.sin(a) * 0.2, H - 0.17, z + Math.cos(a) * 0.2, { p: 2, seg: 2, f: 'gloss' }), { at: i ? 1 : 2 });
   crown(b, x, H + 0.08, z, 7, 1.93, v + 3);
-  if (v === 1) b.in(0, 1.75, 0, [0, 0.4, 0], () => { b.box(0.62, 0.3, 0.02, '#6b4420', 0, 0, 0.17, { c: 0.004, r: [0, 0, 0.06] }); b.pic(0.59, 0.27, plaque('palm', 280, 128, '#fff3df', ['ДЕРЕВО', 'РЕШЕНИЙ'], '#2c5a2a', '#2c5a2a'), 0, 0, 0.1812, { r: [0, 0, 0.06] }); });
+  if (v === 1) b.as('loose', () => b.in(0, 1.75, 0, [0, 0.4, 0], () => { b.box(0.62, 0.3, 0.02, '#6b4420', 0, 0, 0.17, { c: 0.004, r: [0, 0, 0.06] }); b.pic(0.59, 0.27, plaque('palm', 280, 128, '#fff3df', ['ДЕРЕВО', 'РЕШЕНИЙ'], '#2c5a2a', '#2c5a2a'), 0, 0, 0.1812, { r: [0, 0, 0.06] }); }));
 } };
 const palmYoung: PropSpec = { variants: 2, base: 0.55, shared: true, make(b, v) {
   trunk(b, 1.05, 0.17, 0.13, 5, () => [0, 0]); b.puff(0.32, 0.3, 0.32, '#7d5a30', 0, 1.08, 0, { p: 2.4, seg: 2, f: 'soft' }); crown(b, 0, 1.14, 0, 5, 1.12, v + 8);
@@ -110,14 +111,14 @@ const camel: PropSpec = { variants: 2, base: 0.62, make(b, v) {
   b.puff(0.16, 0.07, 0.16, dark, 0, 1.97, 0.86, { ...s, p: 2.4, seg: 1 }); b.tube([[0, 1.26, -0.92], [0, 1.1, -1.05], [0.02, 0.84, -1.07]], 0.024, fur, { ...s, seg: 5, rad: 5 }); b.puff(0.08, 0.17, 0.08, HOOF, 0.02, 0.78, -1.07, { ...s, p: 2.4, seg: 1 }); }, { whole: true });
   // Попона, тюки с видеокартами и флагман на горбе
   const [cloth, trim] = ([['#b3302c', '#ffd23f'], ['#1f5f8a', '#ffb347']] as const)[v]!;
-  b.puff(0.66, 0.5, 0.86, cloth, 0, 1.46, -0.16, { ...s, p: 3, seg: 3 }); for (const x of [-1, 1]) {
-    b.box(0.03, 0.5, 0.8, cloth, x * 0.33, 1.18, -0.16, { ...s, c: 0 }); for (let i = 0; i < 6; i++) b.box(0.034, 0.07, 0.05, trim, x * 0.33, 0.91, -0.49 + i * 0.132, { ...s, c: 0 });
-    b.puff(0.2, 0.46, 0.62, ['#c9a468', '#b98f55'][v]!, x * 0.44, 1.12, -0.16, { ...s, p: 4, seg: 3 }); for (const z of [-0.34, 0.02]) b.box(0.21, 0.47, 0.03, '#7a4a22', x * 0.442, 1.12, z, { ...s, c: 0 });
-    b.in(x * 0.42, 1.27, -0.16, [0, x * Q, 0], () => { gpuCard(b, x > 0 ? 0 : 3, -0.02, 0, 0, [-0.12, 0, 0.1], 0.86); gpuCard(b, 2, 0.02, -0.02, -0.07, [-0.05, 0, -0.14], 0.8); });
+  b.as('frame', () => b.puff(0.66, 0.5, 0.86, cloth, 0, 1.46, -0.16, { ...s, p: 3, seg: 3 })); for (const x of [-1, 1]) {
+    b.as('part', () => { b.box(0.03, 0.5, 0.8, cloth, x * 0.33, 1.18, -0.16, { ...s, c: 0 }); for (let i = 0; i < 6; i++) b.box(0.034, 0.07, 0.05, trim, x * 0.33, 0.91, -0.49 + i * 0.132, { ...s, c: 0 }); }, { at: 3 });
+    b.as('part', () => { b.puff(0.2, 0.46, 0.62, ['#c9a468', '#b98f55'][v]!, x * 0.44, 1.12, -0.16, { ...s, p: 4, seg: 3 }); for (const z of [-0.34, 0.02]) b.box(0.21, 0.47, 0.03, '#7a4a22', x * 0.442, 1.12, z, { ...s, c: 0 }); });
+    b.in(x * 0.42, 1.27, -0.16, [0, x * Q, 0], () => { b.as('part', () => gpuCard(b, x > 0 ? 0 : 3, -0.02, 0, 0, [-0.12, 0, 0.1], 0.86), { at: 1 }); b.as('part', () => gpuCard(b, 2, 0.02, -0.02, -0.07, [-0.05, 0, -0.14], 0.8)); });
   }
-  b.box(0.3, 0.05, 0.42, trim, 0, 1.72, -0.16, { ...s, c: 0.012 }); b.in(0, 1.745, -0.13, [0, 0.2, 0], () => gpuCard(b, 1, 0, 0, 0.03, [-0.05, 0, 0], 1.72)); b.tube([[-0.3, 1.5, -0.15], [-0.16, 1.98, -0.12], [0.16, 1.98, -0.12], [0.3, 1.5, -0.15]], 0.014, '#7a4a22', { seg: 8, rad: 4 });
+  b.as('part', () => { b.box(0.3, 0.05, 0.42, trim, 0, 1.72, -0.16, { ...s, c: 0.012 }); b.in(0, 1.745, -0.13, [0, 0.2, 0], () => gpuCard(b, 1, 0, 0, 0.03, [-0.05, 0, 0], 1.72)); b.tube([[-0.3, 1.5, -0.15], [-0.16, 1.98, -0.12], [0.16, 1.98, -0.12], [0.3, 1.5, -0.15]], 0.014, '#7a4a22', { seg: 8, rad: 4 }); }, { at: 3 });
   // Уздечка и бирка поставщика
-  b.tube([[0.108, 1.815, 1.04], [0, 1.908, 1.05], [-0.108, 1.815, 1.04], [0, 1.725, 1.03]], 0.012, cloth, { seg: 12, rad: 4, closed: true }); b.tube([[0, 1.36, 1.1], [0, 1.3, 1.12]], 0.01, cloth, { seg: 1, rad: 4 }); b.pic(0.24, 0.13, plaque(`camel${v}`, 220, 120, '#ffd23f', v ? ['ОБЛАЧНЫЙ', 'ПРОВАЙДЕР'] : ['DATA', 'CAMEL'], INK, INK), 0, 1.24, 1.125);
+  b.as('frame', () => b.tube([[0.108, 1.815, 1.04], [0, 1.908, 1.05], [-0.108, 1.815, 1.04], [0, 1.725, 1.03]], 0.012, cloth, { seg: 12, rad: 4, closed: true })); b.as('loose', () => { b.tube([[0, 1.36, 1.1], [0, 1.3, 1.12]], 0.01, cloth, { seg: 1, rad: 4 }); b.pic(0.24, 0.13, plaque(`camel${v}`, 220, 120, '#ffd23f', v ? ['ОБЛАЧНЫЙ', 'ПРОВАЙДЕР'] : ['DATA', 'CAMEL'], INK, INK), 0, 1.24, 1.125); });
 }, live(group, v, seed) {
   const m = dynamic(new THREE.Mesh(muzzle(v), FINISH.soft)); m.morphTargetInfluences = [0, 0, 0]; m.receiveShadow = true; m.userData.keep = true; group.add(m);
   return (_dt, t) => {

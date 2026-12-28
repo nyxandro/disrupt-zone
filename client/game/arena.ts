@@ -245,7 +245,7 @@ export class Arena {
   frame(now: number, dt: number) {
     this.t += dt;
     for (let i = this.later.length - 1; i >= 0; i--) if (this.t >= this.later[i].at) this.later.splice(i, 1)[0].run();
-    const { input, fx, physics, worldView, screen, audio, renderer } = this.parts;
+    const { input, fx, physics, worldView, screen, audio, renderer, voice } = this.parts;
     const st = this.session.state, self = this.session.self, { story } = this;
 
     // Сначала шлём ввод, потом читаем положения: таков порядок у предсказания Colyseus.
@@ -271,6 +271,8 @@ export class Arena {
       else { o.x = pr.value(p, 'x'); o.y = pr.value(p, 'y'); o.z = pr.value(p, 'z'); o.yaw = pr.value(p, 'yaw'); o.pitch = pr.value(p, 'pitch'); story?.carry(a, o, dt); }
       if (!own) a.cull(this.t, renderer.camera.position, this.parts.world, worldView.sun);
       const src = own ? (sim as unknown as Player) : p;
+      const said = own ? (voice.self.onAir ? voice.self.level : undefined) : voice.talkers.get(p.id);
+      if (said !== undefined) a.speak(said);
       a.update(dt, this.t, o, !own || outside, src, fx, audio, physics, own);
       story?.gear.dress(a, src, own, dt);
       if (src.firing && p.alive) {
@@ -299,10 +301,11 @@ export class Arena {
     // Фоны уровней прохождения записаны тише фонов арен.
     audio.loop(worldView.ambience, 'ambience', { vol: story ? 0.45 : 0.25 });
     audio.update(dt);
-    this.parts.voice.frame(dt);
+    voice.frame(dt);
     if (!story) this.phase();
     this.hud();
     this.parts.ui.story(story ? story.hud(dt) : null);
+    this.parts.ui.voices(voice.hud);
     if (this.t - this.pingAt > 2) { this.pingAt = this.t; this.session.send('ping', this.session.ping); }
     input.endFrame();
   }
@@ -440,7 +443,7 @@ export class Arena {
     this.horse.hold(inHands);
   }
 
-  /** Ники: своих видно всегда, чужих — только в прямой видимости. */
+  /** Ники: своих видно всегда, чужих — только в прямой видимости; кто говорит, того дальше: надо понять, кто орёт. */
   private nameplate(a: Avatar) {
     const { ui, renderer, world } = this.parts;
     const p = a.p, ally = p.team === this.session.self.team;
@@ -453,11 +456,12 @@ export class Arena {
     v1.project(renderer.camera);
     // Ники своих за стеной не должны толпиться на прицеле.
     const clear = a.seen || Math.hypot(v1.x * renderer.camera.aspect, v1.y) > 0.3;
-    const show = p.alive && !this.story?.film.playing && (ally ? clear : a.seen && d < PLATE_RANGE) && v1.z < 1 && Math.abs(v1.x) < 1.1 && Math.abs(v1.y) < 1.2;
+    const voice = this.parts.voice.talkers.get(p.id);
+    const show = p.alive && !this.story?.film.playing && (ally ? clear : a.seen && (d < PLATE_RANGE || voice !== undefined)) && v1.z < 1 && Math.abs(v1.x) < 1.1 && Math.abs(v1.y) < 1.2;
     if (!show && !this.plates.has(p.id)) return;
     if (show) this.plates.add(p.id); else this.plates.delete(p.id);
     ui.nameplate(p.id, (v1.x * 0.5 + 0.5) * innerWidth, (-v1.y * 0.5 + 0.5) * innerHeight, Math.min(1.1, Math.max(0.55, 9 / Math.max(4, d))), show,
-      { name: p.name, team: p.team, hp: p.hp, ally, pee: p.pee, bot: p.bot });
+      { name: p.name, team: p.team, hp: p.hp, ally, pee: p.pee, bot: p.bot, voice });
   }
 
   // ───────────── фаза и показатели ─────────────
@@ -503,18 +507,22 @@ export class Arena {
 
   private hud() {
     const st = this.session.state, self = this.session.self, s = this.session.sim;
-    let aimName = '', aimTeam = 2;
+    let aimName = '', aimTeam = 2, aimFoe = false, tagged = false;
     const d = lookDir(this.parts.input.yaw, this.parts.input.pitch);
     let near = 60;
     for (const a of this.avatars.values()) {
       if (!a.p.alive || a.p === self || !a.seen) continue;
       const h = rayPlayer(this.eye.x, this.eye.y, this.eye.z, d.x, d.y, d.z, near, a.frame.x, a.frame.y, a.frame.z, a.frame.crouch, 0.1);
-      if (h) { near = h.t; aimName = a.p.name; aimTeam = a.p.team; }
+      if (h) { near = h.t; aimName = a.p.name; aimTeam = a.p.team; tagged = near < PLATE_RANGE || this.parts.voice.talkers.has(a.p.id); }
     }
-    // Вблизи имя и так висит над головой; вторая плашка под прицелом закрывала бы цель.
-    if (near < PLATE_RANGE && !s.zoom) aimName = '';
-    const mob = this.story?.mobs.ray(this.eye.x, this.eye.y, this.eye.z, d.x, d.y, d.z, near, 0.05)?.l;
-    if (mob) { aimName = mob.plate || mob.def.boss ? '' : mob.def.name; aimTeam = 1; }
+    // Вблизи и у говорящего имя и так висит над головой; вторая плашка под прицелом закрывала бы цель.
+    if (tagged && !s.zoom) aimName = '';
+    // Кто враг, в прохождении говорит контур: прицел только краснеет. Сквозь стену не краснеет: он выдал бы того, кто за ней.
+    if (this.story && self.alive) {
+      const wall = this.parts.world.ray(this.eye.x, this.eye.y, this.eye.z, d.x, d.y, d.z, near, true);
+      aimFoe = this.story.mobs.ray(this.eye.x, this.eye.y, this.eye.z, d.x, d.y, d.z, wall ? wall.t : near, 0.05) !== null;
+      if (aimFoe) aimName = '';
+    }
     const f: HudFrame = {
       phase: st.phase, secondsLeft: this.secondsLeft, scoreA: st.scoreA, scoreB: st.scoreB, scoreLimit: st.scoreLimit, myTeam: self.team,
       alive: self.alive, hp: self.hp, respawnIn: self.alive ? 0 : Math.max(0, (self.respawnAt - this.session.serverNow) / 1000),
@@ -523,7 +531,7 @@ export class Arena {
       pee: self.pee / 100, wet: self.wet / 100, tilt: s.tiltT / TICK_RATE, blind: self.alive ? self.blindT / TICK_RATE : 0, boost: s.boostT / TICK_RATE, slow: s.slowT / TICK_RATE,
       streak: self.score.streak, zoom: s.zoom && this.third < 0.1, spread: currentSpread(s),
       fps: this.parts.renderer.pace.fps, sharp: this.parts.renderer.sharpness, ping: this.session.ping, players: this.playerRows(), roomTitle: st.title, map: this.parts.world.map.id,
-      isHost: st.hostId === this.session.id, bots: st.bots, botLevel: st.botLevel, aimName, aimTeam,
+      isHost: st.hostId === this.session.id, bots: st.bots, botLevel: st.botLevel, aimName, aimTeam, aimFoe,
     };
     this.parts.ui.hud(f);
   }

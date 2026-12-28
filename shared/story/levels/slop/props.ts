@@ -1,5 +1,5 @@
 /** Предметы леса: габариты, прочность и расстановка. Лицевая сторона смотрит в +Z. */
-import { registerBreakables } from '../../../breakables';
+import { fixed, movable, proof, registerBreakables, type Breakable } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { PropDef } from '../../../props';
 import { ISLES, KEEP } from './land';
@@ -30,10 +30,13 @@ export const SLOP_PROPS = {
 export type SlopProp = keyof typeof SLOP_PROPS;
 
 registerBreakables('slop', {
-  treeSmall: { hp: 180, stuff: 'plant' }, fruit: { hp: 320, stuff: 'plant' }, shrooms: { hp: 26, stuff: 'plant' }, sprouts: { hp: 26, stuff: 'plant' }, clock: { hp: 160, stuff: 'plastic' }, loaf: { hp: 260, stuff: 'soft' },
-  sign: { hp: 60, stuff: 'wood' }, stump: { hp: 420, stuff: 'wood', stays: true }, lamp: { hp: 70, stuff: 'glass' }, bench: { hp: 200, stuff: 'wood' }, rubble: { hp: 700, stuff: 'stone', stays: true }, slabs: { hp: 620, stuff: 'stone' },
-  easel: { hp: 90, stuff: 'wood' }, light: { hp: 150, stuff: 'electronics' }, bus: { hp: 1400, stuff: 'metal', stays: true }, shroomBig: { hp: 900, stuff: 'plant', stays: true }, rock: { hp: 1100, stuff: 'stone', stays: true },
-});
+  treeSmall: movable('plant', 130), fruit: movable('plant', 160), shrooms: movable('plant', 26), sprouts: movable('plant', 26), lamp: movable('glass', 70), light: movable('electronics', 150),
+  clock: movable('plastic', 130), loaf: movable('soft', 130), sign: movable('wood', 60), bench: movable('wood', 130), easel: movable('wood', 90), slabs: movable('stone', 310),
+  // Укрытия: на арене руки за камнями и обломками прячутся от волны, за остальным — от перестрелок.
+  rock: fixed('stone', 550), rubble: fixed('stone', 350), stump: fixed('wood', 210), shroomBig: fixed('plant', 450), bus: fixed('metal', 700), column: fixed('stone', 500), tree: fixed('plant', 400), treeBig: fixed('plant', 600), arch: fixed('wood', 400),
+  // По деталям домиков ищут лишний, на мостике точка действия, по лестницам ходят, лицо храма — ворота, колодец — край арены.
+  house: proof('wood'), bridge: proof('wood'), stairs: proof('wood'), idol: proof('stone'), well: proof('stone'),
+} satisfies Record<SlopProp, Breakable>);
 
 type Put = readonly [kind: SlopProp, x: number, z: number, o?: { y?: number; rot?: 0 | 1 | 2 | 3; yaw?: number; v?: number }];
 const on = (y: number, list: readonly Put[]): PropPlacement[] => list.map(([kind, x, z, o = {}]) => ({ kind: `slop:${kind}`, x, y: o.y ?? y, z, rot: o.rot, yaw: o.yaw, variant: o.v }));

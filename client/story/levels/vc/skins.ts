@@ -163,7 +163,8 @@ export const VC_SKINS: Record<string, Skin> = {
   felt: { crumb: cloth(['#1f7a58', '#2f9a72'], ['#a5633a', '#6a3420']), u: 4, v: 4, rough: 1, flat: true, map: tex(1024, 1024, felt) },
   boards: { crumb: wood(['#5a2c1c', '#7a3e24'], 0.34, '#d9a068', { flat: true }), u: 3.4, v: 3.4, rough: 0.2, map: tex(1024, 1024, boards) },
   riser: { crumb: wood(['#4a2418', '#7a3e24'], 0.5, '#d9a068', { flat: true }), u: 2, v: 2, rough: 1, flat: true, map: tex(256, 256, riser) },
-  bed: { crumb: wood(['#4a2a22', '#6a3e30'], 0.5, '#d9a068', { flat: true }), u: 2, v: 2, rough: 0.5, map: tex(256, 256, gloss('#4a2a22', 'rgba(20,6,4,.6)')) },
+  // Поверх него крутится нарисованное колесо (wheel.ts): выбоина стояла бы на месте, пока колесо едет под ней.
+  bed: { crumb: wood(['#8a1830', '#2a2030', '#f0bd4e'], 0.5, '#d9a068', { flat: true, bare: true }), u: 2, v: 2, rough: 0.5, map: tex(256, 256, gloss('#4a2a22', 'rgba(20,6,4,.6)')) },
   grid: { crumb: electro(['#2a1a3c', '#ff3a9a']), u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.1 },
   gridtop: { crumb: electro(['#2a1a3c', '#ff3a9a']), u: 2, v: 2, rough: 0.36, metal: 0.2, map: tex(512, 512, grid), glowMap: tex(256, 256, gridGlow), glow: 1.6 },
   shaft: { crumb: concrete(['#3a2438', '#5a3a54']), u: 6, v: 5, rough: 0.8, flat: true, map: tex(1024, 1024, shaft), glowMap: tex(1024, 1024, shaftGlow), glow: 1.3 },

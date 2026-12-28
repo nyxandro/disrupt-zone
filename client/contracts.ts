@@ -79,6 +79,8 @@ export interface HeroRig {
   gripL: THREE.Object3D;
   /** Откуда льётся струя: спереди таза, поверх одежды. */
   hose: THREE.Object3D;
+  /** Для контура в прохождении: тело с косточками и две его сетки, подробная и дальняя; null — ещё не готова. */
+  shell: { body: THREE.SkinnedMesh; near(): THREE.BufferGeometry | null; far(): THREE.BufferGeometry | null };
   setExpression(e: Expression): void;
   /** Моргание, вентиляторы, антенны, уши, хвосты, болтающиеся детали. */
   update(dt: number, t: number, speed: number): void;
@@ -272,8 +274,8 @@ export type SoundId =
   | 'pickup' | 'eat' | 'drink' | 'laugh' | 'clap' | 'sad' | 'tilt'
   | 'uiHover' | 'uiClick' | 'uiBack' | 'join' | 'chat' | 'countdown' | 'go' | 'win' | 'lose' | 'streak'
   | StorySound | CrumbSound;
-/** Удар по поверхности: у каждого материала свой; crumble — отвалился кусок. */
-export type CrumbSound = 'hitTile' | 'hitPlaster' | 'hitStone' | 'hitWood' | 'hitMetal' | 'hitGold' | 'hitElectro' | 'hitIce' | 'hitEarth' | 'hitCloth' | 'hitPixel' | 'hitPlastic' | 'crumble';
+/** Удар по поверхности: у каждого материала свой; crumble — отвалился кусок, quack — резиновая уточка. */
+export type CrumbSound = 'hitTile' | 'hitPlaster' | 'hitStone' | 'hitWood' | 'hitMetal' | 'hitGold' | 'hitElectro' | 'hitIce' | 'hitEarth' | 'hitCloth' | 'hitPixel' | 'hitPlastic' | 'crumble' | 'quack';
 /** Прохождение: мобы и боссы, потом механизмы. mobHit — попал по мобу, shieldHit — в щит; useTick — шаг удержания кнопки. */
 export type StorySound =
   | 'mobSpawn' | 'mobHatch' | 'mobWhistle' | 'meow' | 'mobHit' | 'mobCrit' | 'shieldHit' | 'shieldBreak' | 'mobDie' | 'bugBite' | 'virusHop' | 'virusSplit'
@@ -314,6 +316,8 @@ export type CreateAudio = () => AudioEngine;
 export interface Settings {
   sensitivity: number; fov: number; quality: Quality;
   master: number; music: number; voice: number;
+  /** Голосовая связь: включена ли, усиление своего микрофона 0..2 и громкость людей 0..1. Поле voice выше — про голоса в истории. */
+  talk: boolean; mic: number; people: number;
   invertY: boolean; showFps: boolean;
   /** Разворачивать бой на весь экран: во вкладке только так Ctrl+W её не закроет. В приложении — разворачивать всю игру. */
   fullscreen: boolean;
@@ -342,7 +346,19 @@ export interface HudFrame {
   map: string;
   /** Кого видим под прицелом: ник и команда. */
   aimName: string; aimTeam: number;
+  /** Под прицелом враг прохождения: прицел краснеет, но подписи нет — кто враг, видно по контуру. */
+  aimFoe: boolean;
 }
+
+/** Живые голоса игроков, раз в кадр. */
+export interface VoiceHud {
+  /** Кто говорит прямо сейчас, кроме нас, в порядке, в котором начали; level — громкость 0..1. */
+  talkers: { id: string; name: string; hero: number; team: number; level: number }[];
+  /** Наш эфир: silent — сколько секунд микрофон ничего не ловит, heard — сервер подтверждает, что нас пересылает. */
+  self: { onAir: boolean; level: number; silent: number; heard: boolean };
+}
+/** Почему голоса не будет: код и текст, который можно показать игроку. */
+export interface VoiceTrouble { code: string; message: string }
 
 /** Что интерфейс просит сделать. Ошибка из промиса показывается игроку понятным текстом. */
 /** Личные успехи в прохождении: хранятся в браузере игрока. */
@@ -374,6 +390,10 @@ export interface UiActions {
   /** Поставить игру на компьютер как приложение. */
   install(): Promise<void>;
   sound(id: SoundId): void;
+  /** Умеет ли браузер в голосовую связь; null — умеет. */
+  voiceSupport(): Promise<VoiceTrouble | null>;
+  /** Проверить микрофон, никому ничего не отправляя: onLevel получает громкость 0..1 полсотни раз в секунду, null — закончить. Ответ — почему не вышло. */
+  testMic(onLevel: ((level: number) => void) | null): Promise<VoiceTrouble | null>;
   /** Игрок прочитал, что нового в этой версии. */
   readNews(version: string): void;
 }
@@ -413,11 +433,13 @@ export interface UI {
   /** Реплика над головой: экранные координаты в пикселях; visible=false прячет. */
   bubble(id: string, text: string, team: number, seconds: number): void;
   /** Ник, полоска жизни и пузырь над головой; вызывается каждый кадр для видимых. */
-  nameplate(id: string, x: number, y: number, scale: number, visible: boolean, info: { name: string; team: number; hp: number; ally: boolean; pee: number; bot: boolean }): void;
+  nameplate(id: string, x: number, y: number, scale: number, visible: boolean, info: { name: string; team: number; hp: number; ally: boolean; pee: number; bot: boolean; /** Громкость живого голоса 0..1; нет — молчит. */ voice?: number; /** Рядовой враг прохождения: только тонкая полоска, без имени. */ bar?: boolean }): void;
   removeNameplate(id: string): void;
   /** Экран смерти: кто, чем и с какой издёвкой. */
   death(e: { killer: string; hero: number; weapon: number; line: string } | null): void;
   results(r: { winner: number; myTeam: number; scoreA: number; scoreB: number; awards: Award[]; players: PlayerRow[] } | null): void;
+  /** Кто сейчас в эфире и слышно ли нас, каждый кадр. */
+  voices(v: VoiceHud): void;
   /** Подсказка вверху паузы, пока браузер спрашивает про микрофон; null или конец паузы убирает её. */
   micHint(text: string | null): void;
   /** Плашка ошибки: короткий код и понятный текст. */

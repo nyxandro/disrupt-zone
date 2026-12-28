@@ -80,7 +80,7 @@ export class BuddyBrain {
     this.skill = buddySkill(t.host.hard);
     this.react = rint(this.skill.reactMin, this.skill.reactMax);
     this.walker = new Walker(t.atlas, t.ground, t, n);
-    this.gun = new Gunner(t.ground, t.mobs, this.aim, this.skill, n * 2, () => !t.alone);
+    this.gun = new Gunner(t.ground, t.mobs, this.aim, this.skill, n * 2, () => !t.alone, (text) => t.trouble(text));
   }
 
   /** Уже держит рычаг или стоит на плите: такого не переносят. */
@@ -325,14 +325,17 @@ export class BuddyBrain {
     if (!free) { this.mx = walker.dx; this.mz = walker.dz; this.jump ||= walker.jump; }
     if (self.ride > 0) this.sprint = false;
     const dodge = team.dangers.advise(self, t, this.react, free ? gun.wx : this.mx, free ? gun.wz : this.mz, this.sprint ? MOVE.sprint : MOVE.run);
-    this.dodging = !!dodge && !dodge.own;
+    this.dodging = !!dodge && !dodge.own; this.alert = !!dodge?.big;
+    if (this.dodging && dodge!.hurry) this.hurryUntil = t + 12;
     if (dodge && !(walker.busy && self.ride === 0)) {
       if (!dodge.own) { this.mx = dodge.dx; this.mz = dodge.dz; this.sprint = true; this.jump = self.taunt > 0; walker.bide(t); }
       if (dodge.jump) this.jump = true;
       if (dodge.crouch) this.crouch = true;
     } else if (dodge?.crouch) this.crouch = true;
   }
-  private gunFeet = false; private dodging = false;
+  private gunFeet = false; private dodging = false; private alert = false;
+  /** До этого тика не до стрельбы: уносим ноги лицом вперёд, так быстрее. */
+  private hurryUntil = 0;
   private hereAt = 0; private hereKey = '';
   /** Настоящая скорость по земле: её меняют ветер, ленты и мокрый пол. */
   private sx = 0; private sz = 0;
@@ -413,8 +416,8 @@ export class BuddyBrain {
   // ───────────── руки и взгляд ─────────────
 
   private hands(self: Player, t: number): Cmd {
-    const { cmd, aim, walker, gun, t: team } = this, foe = gun.foe, forced = !Number.isNaN(walker.face), strict = t < this.strictUntil || forced;
-    const shoot = !!foe && !(self.gear & GEAR.CARRY) && !forced && this.task !== 'fun' && walker.glass < 0;
+    const { cmd, aim, walker, gun, t: team } = this, foe = gun.foe, forced = !Number.isNaN(walker.face), strict = t < this.strictUntil || forced, hurry = this.dodging && t < this.hurryUntil && !forced;
+    const shoot = !!foe && !(self.gear & GEAR.CARRY) && !forced && !hurry && this.task !== 'fun' && walker.glass < 0;
     let yaw = aim.yaw, pitch = 0, calm = 0.6, rate = 0, sigma = 0.012;
     gun.keys = 0;
     if (shoot) {
@@ -423,11 +426,11 @@ export class BuddyBrain {
         const move = { x: gun.wx, z: gun.wz };
         aside(self, team.humans, team.ground, move);
         this.mx = move.x; this.mz = move.z; this.sprint ||= gun.sprint;
-        if (gun.hop && chance(0.2) && self.grounded) this.jump = true;
+        if (gun.hop && !this.alert && chance(0.2) && self.grounded) this.jump = true;
       }
       yaw = gun.yaw; pitch = gun.pitch; calm = 1; rate = gun.rate; sigma = gun.sigma;
       this.lure(self, t);
-    } else {
+    } else if (hurry) { yaw = yawTo(this.mx, this.mz); calm = 1.3; } else {
       gun.rest(self);
       if (walker.glass >= 0) { this.smash(self, walker.glass); yaw = this.lookYaw; pitch = this.lookPitch; calm = 1; }
       else if (this.task === 'use' && walker.state === 'here' && this.job!.spot.kind !== 'plate') { const { spot } = this.job!; yaw = yawTo(spot.x - self.x, spot.z - self.z); pitch = pitchTo(spot.x - self.x, spot.y + 0.4 - self.y - eyeHeight(self), spot.z - self.z); }

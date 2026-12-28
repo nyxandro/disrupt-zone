@@ -14,8 +14,8 @@ export class Cat extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe), level = Math.abs(foe.y - m.s.y) < 1;
     if (this.cd === 0 && level) {
-      if (d < 1.6 && busy(s, foe, ['slop:cat', 'slop:bun']) < 3) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.12); return; }
-      if (d > 3.2 && d < 10 && offFace(m, foe.x, foe.z) < 0.5 && s.sees(m, foe) && busy(s, foe, ['slop:cat']) < 3) { s.act(m, ACT.SPECIAL); this.shout(m, s, 'curl', 0.12); return; }
+      if (d < 1.6 && busy(s, foe, ['slop:cat', 'slop:bun']) < 3) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
+      if (d > 3.2 && d < 10 && offFace(m, foe.x, foe.z) < 0.5 && s.sees(m, foe) && busy(s, foe, ['slop:cat']) < 3) { s.act(m, ACT.SPECIAL); s.emote(m, 'curl'); return; }
     }
     if (d > 9 || !level) { s.walk(m, spot(foe)); return; }
     // Пока не готов прыгнуть — обходит по дуге на расстоянии разгона.
@@ -79,10 +79,10 @@ export class Shrimp extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     if (s.tick >= this.healAt && s.tick % 12 === m.age % 12) {
       this.flock = this.hurtMost(m, s);
-      if (this.flock) { this.given = 0; s.act(m, ACT.SPECIAL); this.shout(m, s, 'pray', 0.4); return; }
+      if (this.flock) { this.given = 0; s.act(m, ACT.SPECIAL); s.emote(m, 'pray'); return; }
     }
     const seen = this.feet.step(m, s, foe);
-    if (seen && this.cd === 0 && flat(m, foe) < 20) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.3); }
+    if (seen && this.cd === 0 && flat(m, foe) < 20) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); }
   }
   /** Молитва: луч из нимба. Сбить можно крепким попаданием. */
   protected override special(m: MobBody, s: Stage): void {

@@ -16,11 +16,11 @@ export class Intern extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe), level = Math.abs(foe.y - m.s.y) < 1.3;
     if (d < 1.85 && level && this.cd === 0) {
-      if (busy(s, foe, FISTS) < 3) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.2); return; }
+      if (busy(s, foe, FISTS) < 3) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
       this.cd = 12;
     }
     this.away = level && d < 12 && Math.hypot(m.vx, m.vz) > 0.5 ? 0 : this.away + 1;
-    if (this.away > 150 && this.cd === 0 && d > 2.8 && d < 16 && s.sees(m, foe)) { this.lob = true; s.act(m, ACT.WINDUP); this.shout(m, s, 'throw', 0.3); return; }
+    if (this.away > 150 && this.cd === 0 && d > 2.8 && d < 16 && s.sees(m, foe)) { this.lob = true; s.act(m, ACT.WINDUP); s.emote(m, 'throw'); return; }
     const pace = m.def.speed * (0.92 + this.k * 0.22);
     if (!level && this.away > 70 && d < 5) {
       // Под шкафом стоять без толку: отходит, чтобы докинуть.
@@ -79,8 +79,8 @@ export class Hr extends Mind {
     const d = flat(m, foe), turn = this.broken ? 6 : 1.7;
     if (!this.broken && !(m.s.flags & MOB.SHIELD)) s.flag(m, MOB.SHIELD, true);
     if (this.cd === 0 && offFace(m, foe.x, foe.z) < 0.5) {
-      if (d < 2 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup'); return; }
-      if (d > 4.5 && d < 20 && s.sees(m, foe)) { this.throws = 0; s.act(m, ACT.SPECIAL); if (!this.broken) s.flag(m, MOB.SHIELD, false); this.shout(m, s, 'throw', 0.35); return; }
+      if (d < 2 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
+      if (d > 4.5 && d < 20 && s.sees(m, foe)) { this.throws = 0; s.act(m, ACT.SPECIAL); if (!this.broken) s.flag(m, MOB.SHIELD, false); s.emote(m, 'throw'); return; }
     }
     if (this.broken) { s.walk(m, spot(foe), 3.3); return; }
     if (!this.slot || (s.tick + m.age) % 20 === 0) this.slot = this.line(m, s, foe);

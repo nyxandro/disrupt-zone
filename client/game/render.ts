@@ -10,6 +10,9 @@ import { Shaders, visible } from './shaders';
 import { Uploader } from './upload';
 import { WetGlass } from './wetglass';
 
+/** Выдержка: насколько светел кадр. */
+export const EXPOSURE = 1.05;
+
 /**
  * Две сцены: мир и передний план (руки с оружием или витрина меню).
  * Передний план рисуется поверх с чистой глубиной, поэтому ствол не втыкается в стены.
@@ -32,12 +35,13 @@ export class Renderer {
   private quality: Quality = 'medium';
 
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // Трафарет (стенсил) нужен контурам прохождения: client/story/outline.ts. На дедматч он не влияет.
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     // Проверка каждого шейдера заставляет ждать видеокарту; в собранной игре она ни к чему.
     this.gl.debug.checkShaderErrors = import.meta.env.DEV;
     this.shaders = new Shaders(this.gl); this.uploader = new Uploader(this.gl);
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
-    this.gl.toneMappingExposure = 1.05;
+    this.gl.toneMappingExposure = EXPOSURE;
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = THREE.PCFShadowMap;
     const pm = new THREE.PMREMGenerator(this.gl);
@@ -63,10 +67,10 @@ export class Renderer {
     if (this.composer) { for (const p of this.composer.passes) p.dispose(); this.composer.dispose(); this.composer = null; }
     this.gl.shadowMap.enabled = q !== 'low';
     if (q === 'high') {
-      const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
+      // Глубина и трафарет нужны только внутри прохода. Сводить их из четырёх проб в одну, как three делает сам, незачем: трафарет в Windows сводится 140 мс на кадр.
+      const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false });
       const c = new EffectComposer(this.gl, target);
       c.addPass(new RenderPass(this.scene, this.camera));
-      // Проход поверх мира, но под руками (контур врагов), для «высокого» встаёт сюда; для остальных — в draw().
       const front = new RenderPass(this.front, this.frontCamera);
       front.clear = false; front.clearDepth = true;
       c.addPass(front);
@@ -89,6 +93,8 @@ export class Renderer {
     this.camera.updateProjectionMatrix(); this.frontCamera.updateProjectionMatrix();
   }
 
+  /** Кадр сперва рисуется в свой буфер, а краски проявляет последний проход: так на «высоком». */
+  get chained(): boolean { return this.composer !== null; }
   /** Доля полной чёткости, которую автокачество оставило сейчас, 0.6..1. */
   get sharpness(): number { return this.tuner.scale; }
   /** Облегчённый режим для слабых компьютеров: эффекты и мир экономят, вода не искажает картинку. */
@@ -141,7 +147,6 @@ export class Renderer {
     else {
       gl.autoClear = true;
       gl.render(this.scene, this.camera);
-      // Место для прохода поверх мира, но под руками: контур врагов. Цепочке «высокого» — в setQuality.
       gl.autoClear = false;
       gl.clearDepth();
       gl.render(this.front, this.frontCamera);

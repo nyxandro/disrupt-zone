@@ -24,7 +24,7 @@ export class Cursor extends Mind {
   /** Остриё смотрит на точку. */
   private nose(m: MobBody, x: number, y: number, z: number): void { const want = Math.atan2(y - (m.s.y + 0.5), Math.hypot(x - m.s.x, z - m.s.z)); m.s.pitch += Math.max(-0.12, Math.min(0.12, want - m.s.pitch)); }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
-    if (m.actT === 1) { this.shout(m, s, 'aim', 0.2); this.hit = false; }
+    if (m.actT === 1) { s.emote(m, 'aim'); this.hit = false; }
     // Первые две трети замаха ещё ведёт цель, потом замирает: тут и отскакивают.
     if (m.actT < sec(0.5)) { s.face(m, foe.x, foe.z, 9); this.nose(m, foe.x, foe.y + 0.7, foe.z); const [fx, fz] = ahead(m); this.dive = [m.s.x + fx * (flat(m, foe) + 2.4), foe.y + 0.35, m.s.z + fz * (flat(m, foe) + 2.4)]; }
     const [fx, fz] = ahead(m);
@@ -53,7 +53,7 @@ export class ErrorWindow extends Mind {
     if (d > 4.5 && d < 18 && s.sees(m, foe) && ++this.far > 40) { this.far = 0; s.act(m, ACT.SPECIAL); }
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
-    if (m.actT === 1) this.shout(m, s, 'windup', 0.25);
+    if (m.actT === 1) s.emote(m, 'windup');
     if (m.actT < sec(0.35)) s.face(m, foe.x, foe.z, 5);
     if (m.actT >= sec(0.6)) s.act(m, ACT.ATTACK);
   }
@@ -63,7 +63,7 @@ export class ErrorWindow extends Mind {
   }
   protected override special(m: MobBody, s: Stage, foe: Player): void {
     s.face(m, foe.x, foe.z, 5);
-    if (m.actT === 1) this.shout(m, s, 'cast', 0.2);
+    if (m.actT === 1) s.emote(m, 'cast');
     if (m.actT === sec(0.65)) s.shoot(m, 'spam', mobPoint(m.s, 0, 1.2, -0.5), foe, { dmg: 9, speed: 12, lead: 0.4, push: 4 });
     if (m.actT > sec(1.1)) { s.act(m, ACT.IDLE); this.rest(m, s, 1.8); }
   }
@@ -98,7 +98,7 @@ export class Undoer extends Mind {
     const f = this.target;
     if (!f) { s.act(m, ACT.IDLE); return; }
     s.face(m, f.at[0], f.at[2], 6);
-    if (m.actT === 1) { this.shout(m, s, 'undo', 0.8); s.emote(m, 'mark', { p: f.at }); }
+    if (m.actT === 1) { s.emote(m, 'undo'); s.emote(m, 'mark', { p: f.at }); }
     if (m.actT === sec(0.5)) { const { m: q } = (this.rising = s.spawn(f.kind, f.at)); q.hp *= 0.6; raised.add(q); this.live.set(q, f.at); }
     if (m.actT < sec(1.7)) return;
     s.emote(m, 'undone', { p: f.at });
@@ -106,7 +106,7 @@ export class Undoer extends Mind {
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
     s.face(m, foe.x, foe.z, 6);
-    if (m.actT === 1) this.shout(m, s, 'cast', 0.12);
+    if (m.actT === 1) s.emote(m, 'cast');
     if (m.actT < sec(0.6)) return;
     s.shoot(m, 'orb', mobPoint(m.s, 0.5, 1.5, -0.4), foe, { dmg: 11, speed: 8.5, home: 0.7, push: 3, also: 'slow' });
     s.act(m, ACT.RECOVER); this.rest(m, s, 2.8);

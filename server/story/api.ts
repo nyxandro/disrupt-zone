@@ -129,8 +129,11 @@ export interface Stage {
   /** Реплика, после которой история идёт дальше. */
   talk(who: SpeakerKey, text: string): Flow;
   announce(text: string, sub?: string, kind?: 'info' | 'warn' | 'win' | 'lose' | 'streak'): void;
-  /** Цель на экране; need — счётчик. at — куда поставить метки. Новая цель заменяет старую. */
-  goal(text: string, o?: { hint?: string; need?: number; have?: number; seconds?: number; at?: V3 | readonly V3[]; icon?: 'goal' | 'use' | 'kill' | 'defend' | 'item' }): void;
+  /**
+   * Цель на экране; need — счётчик. at — куда поставить метки. Новая цель заменяет старую.
+   * foe — вид врага, о котором говорит цель: имён над врагами нет, поэтому над каждым таким встаёт метка «убей». Несколько видов — по порядку: пока живы первые, вторых не метим.
+   */
+  goal(text: string, o?: { hint?: string; need?: number; have?: number; seconds?: number; at?: V3 | readonly V3[]; icon?: 'goal' | 'use' | 'kill' | 'defend' | 'item'; foe?: string | readonly string[] }): void;
   /** Продвинуть счётчик цели. */
   progress(have: number): void;
   /** Пролёт камеры; мобы и игроки на это время замирают. */

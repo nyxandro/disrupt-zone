@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import type { Builder, PartOptions } from '../../../../world/props/build';
 import { bar, raw, rod } from '../../../../world/props/factoryKit';
 import * as F from '../../../../world/props/forms';
+import { sheath } from '../../../../world/props/sheath';
 import { shape } from '../puffs';
 
-export { bar, raw, rod };
+export { bar, raw, rod, sheath };
 export const C = {
   marble: '#ecdfdf', shade: '#c9b6cf', vein: '#cdb0c4', gold: '#f2bd5a', goldD: '#c88932', coral: '#ff7d6a', red: '#e0604a', wine: '#a83a4c', teal: '#1d6f9a', sky: '#8fd8ff', plum: '#6a4a9c', lilac: '#b79ae0', navy: '#33407e', deep: '#1f2a5c',
   mint: '#8fe0b8', green: '#4fb890', leaf: '#2f9a78', sun: '#ffd27a', ink: '#2a2350', cloud: '#f0ddd8', blush: '#ffd2c4', wood: '#c98b5c', woodD: '#8f5a3c', steel: '#aab6dc', slate: '#4a4876', slateD: '#2f2d52', volt: '#8fa4ff', aqua: '#7ff0ff',
 } as const;
+/** Сердцевина мраморных колонн под осыпавшейся облицовкой. */
+export const CORE = '#d9ab9c';
 export const X90 = [Math.PI / 2, 0, 0] as const, Z90 = [0, 0, Math.PI / 2] as const;
 export const metal: PartOptions = { f: 'metal' }, gloss: PartOptions = { f: 'gloss' }, soft: PartOptions = { f: 'soft' };
 /** Кольцо, лежащее на полу. */

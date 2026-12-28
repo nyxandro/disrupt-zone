@@ -13,6 +13,7 @@ import type { StoryKit } from './kit';
 import { Marks } from './marks';
 import { actSound } from './mob-sounds';
 import { MobsView } from './mobs-view';
+import { Pals, lookThrough } from './outline';
 import { Hands } from './use';
 
 const A: V3 = [0, 0, 0], B: V3 = [0, 0, 0];
@@ -31,6 +32,7 @@ export class StoryLayer {
   clock = 0;
   private readonly hum: Hum;
   private readonly marks = new Marks();
+  private readonly pals: Pals;
   private readonly feed = new HudFeed(this.marks.list);
   private readonly riders = new Map<string, { mover: number; k: number }>();
   /** Горящие лучи: откуда бьют и до какого мига; сервер шлёт их реже, чем рисуются кадры. */
@@ -46,6 +48,7 @@ export class StoryLayer {
     // Шаг великана чувствуют через весь зал: чем сильнее толчок, тем дальше он расходится.
     kit.link.shake = (p, k) => a.shake(p, k, 14 + 24 * k);
     this.mobs = new MobsView(a, kit, (l, act) => actSound(audio, l, act)); this.film = new StoryCamera(a); this.talk = new Talk(ui, audio); this.gear = new Gear(a, kit); this.hands = new Hands(kit.level, audio);
+    this.pals = new Pals(a.parts.renderer.scene, world);
     this.hum = new Hum(world, audio, story);
     this.goal = story.goal;
     fx.clear();
@@ -89,6 +92,8 @@ export class StoryLayer {
   /** После людей: всё, чего в дедматче нет. */
   update(dt: number): void {
     const { a, kit } = this, { t } = a, { state } = a.session, { story } = state, s = a.session.sim, { audio, renderer } = a.parts;
+    lookThrough(renderer);
+    this.pals.update(dt, t, renderer.camera, a.avatars.values(), a.session.id, !this.film.playing);
     this.mobs.update(dt, t, a.session.farTick);
     kit.machines.update(dt, t, this.clock, story);
     kit.entries.update(dt, t, a.eye, (id) => story.mobs.has(id));
@@ -116,7 +121,9 @@ export class StoryLayer {
       for (const h of this.kit.entries.hints(a.eye, HINT_FAR)) if (left > 0 && marks.edge(cam, h.id, h.x, h.y, h.z, 'hire', 'НАЙМ')) left--;
     }
     const prompt = this.film.playing || a.paused ? null : this.hands.update(dt, sim, self, state.players.values(), story, (b) => a.parts.input.holds(b));
-    return this.feed.read(story, state.players.values(), self, sim, serverNow, prompt);
+    const h = this.feed.read(story, state.players.values(), self, sim, serverNow, prompt);
+    for (const m of h.squad) m.voice = a.parts.voice.talkers.get(m.id);
+    return h;
   }
 
   /** Свои действия, которых в дедматче не бывает. */
@@ -132,14 +139,14 @@ export class StoryLayer {
     this.beams.set(id, { at, till: this.a.t + seconds + 0.1 });
   }
 
-  removePlayer(id: string): void { this.riders.delete(id); }
+  removePlayer(id: string): void { this.riders.delete(id); this.pals.drop(id); }
 
   /** Отряд погиб, отрезок начинается заново. */
   retry(): void { this.talk.clear(); this.film.reset(); this.mobs.sweep(); this.kit.machines.clear(); this.kit.entries.clear(); this.beams.clear(); }
 
   dispose(): void {
     const { ui, audio } = this.a.parts;
-    this.film.dispose(); this.mobs.dispose(); this.gear.dispose(); this.talk.clear();
+    this.film.dispose(); this.pals.dispose(); this.mobs.dispose(); this.gear.dispose(); this.talk.clear();
     ui.story(null); ui.finish(null); audio.theme(null);
     this.kit.dispose();
   }

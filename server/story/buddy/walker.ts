@@ -6,7 +6,7 @@ import { wrapAngle } from '../../../shared/sim/math';
 import { BTN, GEAR } from '../../../shared/sim/step';
 import { yawTo } from '../../bots/aim';
 import { chance, rint } from '../../bots/skill';
-import { DROP, HOP, JUMP, newRoute, WALK, type Atlas, type Goal } from './atlas';
+import { DROP, HOP, JUMP, newRoute, WALK, type Atlas, type Goal, type Route } from './atlas';
 import type { Ground } from './ground';
 import { HopRun } from './hops';
 import { parked, show, widest, type Hop } from './links';
@@ -21,6 +21,8 @@ const DETOUR = 1.8, SPARE = 11;
 const OFF_DOWN = 4.5, OFF_UP = 0.85;
 /** Ждать, пока площадку пошлют, дороже, чем обойти: метров дороги. */
 const IDLE_COST = 14;
+/** Дальше этого от конца дороги — уже не «дошёл», м. */
+const ASTRAY = 1.2;
 
 export interface Turns { /** Поиск дороги дорогой: за тик — не больше одного на весь отряд. */ take(): boolean; trouble(text: string): void }
 
@@ -100,12 +102,22 @@ export class Walker {
     if (a < 0 || b < 0) return Infinity;
     const walks = (from: number, to: number) => {
       atlas.search(this.ground.world, [{ node: from, cost: 0 }], { node: to, mover: -1, x: nav.x[to], y: nav.y[to], z: nav.z[to] }, { jet: (self.gear & GEAR.JET) !== 0, seed: this.seed, grudge: this.grudge, avoid: -1, foot: true, far }, trial);
-      return trial.complete;
+      return trial.complete && this.passable(trial);
     };
     // Спрыгнуть легко, а обратно не запрыгнешь: с другого острова проверяем и дорогу домой.
     if (!walks(a, b)) return Infinity;
     const road = trial.n * 0.55;
     return atlas.isle[a] === atlas.isle[b] || walks(b, a) ? road : Infinity;
+  }
+
+  /** Все прыжки по дороге и правда выйдут: сетка не видит перил, и за едой наверх бот ушёл бы, а назад уже не слез. */
+  private passable(r: Route): boolean {
+    for (let i = 0; i < r.n; i++) {
+      if (r.kind[i] !== HOP) continue;
+      const { by, from: [x, y, z], to } = this.atlas.hops[r.node[i] - this.atlas.count];
+      if (by === 'jump' && !this.ground.trace(x, y, z, to[0], to[2], 4) && !this.run.canLeap({ x, y, z }, ...to)) return false;
+    }
+    return true;
   }
 
   /** Идти к точке; near — с какого расстояния считать, что пришёл; foot — только своими силами. */
@@ -353,6 +365,9 @@ export class Walker {
     }
     const d = Math.hypot(g.x - self.x, g.z - self.z);
     if (d > this.near && this.ground.trace(self.x, self.y, self.z, g.x, g.z, 0.8)) { this.dash(self, g.x, g.z, true); this.progress(self, tick, false); return; }
+    // Дошёл, а потом сбили: отбросило за угол или уронило этажом ниже. Конец старой дороги тут ни при чём, ищем новую.
+    const { nav } = this.atlas, n = this.route.node[this.route.n - 1];
+    if (Math.hypot(nav.x[n] - self.x, nav.z[n] - self.z) > ASTRAY || Math.abs(nav.y[n] - self.y) > 1.4) { this.state = 'go'; this.dirty = true; this.progress(self, tick, false); return; }
     // Ближе не подойти: это и есть «на месте».
     this.state = 'here'; this.stuckRow = 0; this.stale = 0;
   }

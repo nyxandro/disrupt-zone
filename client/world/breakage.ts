@@ -71,6 +71,13 @@ let left = 18;
 const tried = new Set<string>();
 const v = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color();
 
+/** Брусок по габариту детали: восемь углов, без граней. Наклейке даём толщину: из плоского многоугольника физика тела не соберёт. */
+const brick = (b: Box): Chunk => {
+  const h = [0, 1, 2].map((k) => Math.max(0.008, (b[k + 3] - b[k]) / 2)), verts = new Float32Array(8 * STRIDE);
+  for (let n = 0; n < 8; n++) for (let k = 0; k < 3; k++) verts[n * STRIDE + k] = (n >> k) & 1 ? h[k] : -h[k];
+  return { x: mid(b, 0), y: mid(b, 1), z: mid(b, 2), hx: h[0], hy: h[1], hz: h[2], verts, faces: [] };
+};
+
 export class Breakage {
   readonly group = new THREE.Group();
   readonly puffs = new Puffs();
@@ -179,8 +186,10 @@ export class Breakage {
   queue(i: number, stage: PropStage, run: () => void): void {
     this.want.delete(i);
     const body = stage && !(stage === GONE && this.far(i)) ? this.body(i) : null, prep: { i: number; run: () => void }[] = [];
-    if (body && !body.ready) prep.push({ i, run: () => { void body.shards; } });
-    if (body && !body.linked && stage < GONE) prep.push({ i, run: () => { void body.near; } });
+    // Цельный каркас не трескается: осколки ему нужны только к разлёту, а прикрученному — никогда.
+    const solid = body?.plan.whole === true, idle = solid && (stage < 3 || breakable(this.o.map.props[i].kind)?.stays === true);
+    if (body && !idle && !body.ready) prep.push({ i, run: () => { void body.shards; } });
+    if (body && !solid && !body.linked && stage < GONE) prep.push({ i, run: () => { void body.near; } });
     // Первый раскол вида — отдельные дела: вместе с разлётом они не уложились бы в кадр. На первом этапе каркас ещё цел, и колем его впрок.
     const early = stage === 1 && body !== null && body.plan.pieces.length > 0;
     if (prep.length && !early) this.jobs.push(...prep);
@@ -294,8 +303,11 @@ export class Breakage {
   /** От чего теперь отскакивают обломки: у треснувшего предмета — от того, что осталось, а не от всего прежнего габарита. null — цел. */
   rest(i: number): Chunk[] | null {
     const it = this.items[i];
-    if (!it.cracked || !it.body || it.stage === GONE) return null;
-    const at = this.place(i); return it.body.shards.flatMap((k, j) => (it.lost.has(j) ? [] : [put(k, at)]));
+    if (!it.body || it.stage === 0 || it.stage === GONE) return null;
+    const at = this.place(i), { plan, model } = it.body;
+    // Пока каркас не раскололся, держат брусья его деталей, а не весь габарит: иначе слетевший мешок и груз со стеллажа повисли бы на невидимом коробе.
+    if (plan.whole || !it.cracked) return [...plan.frame.map((k) => boxOfPart(model, k)), ...plan.pieces.flatMap((q) => (it.gone.has(q.id) || it.open.has(q.id) || q.pane ? [] : [q.box]))].map((b) => put(brick(b), at));
+    return it.body.shards.flatMap((k, j) => (it.lost.has(j) ? [] : [put(k, at)]));
   }
 
   /** Общая сетка кусков: номер куска — в skinIndex. */

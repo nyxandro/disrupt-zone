@@ -67,10 +67,6 @@ export abstract class Mind implements MobBrain {
   }
   /** Отдых между ударами: зависит от сложности и ярости. */
   protected rest(m: MobBody, s: Stage, seconds: number): void { this.cd = sec(seconds * ENOUGH[s.hard] * (0.8 + s.rnd() * 0.4) * (m.s.flags & MOB.RAGE ? 0.65 : 1)); }
-  protected shout(m: MobBody, s: Stage, what: string, chance = 0.25): void {
-    const lines = m.def.lines?.attack;
-    s.emote(m, what, lines && s.rnd() < chance ? { line: lines[Math.floor(s.rnd() * lines.length)] } : undefined);
-  }
 }
 
 /** Сколько мобов этих видов прямо сейчас замахиваются на цель: толпа бьёт по очереди. */

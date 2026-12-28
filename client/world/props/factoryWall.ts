@@ -14,9 +14,10 @@ const X90 = [0, 0, Math.PI / 2] as const, Z90 = [Math.PI / 2, 0, 0] as const;
 const bigFan: PropSpec = { variants: 2, base: 0.8, make(b, v) {
   const c = [C.aqua, C.amber][v]!, paint = [C.frame, C.deep][v]!;
   // Рама из четырёх брусьев и кольцо; за лопастями светится шахта.
-  for (const s of [-1, 1]) { b.box(2.2, 0.2, 0.42, paint, 0, 1.1 + s, 0.21, { c: 0.03 }); b.box(0.2, 1.84, 0.42, paint, s, 1.1, 0.21, { c: 0.03 }); for (const e of [-1, 1]) { b.box(0.62, 0.22, 0.36, paint, s * 0.8, 1.1 + e * 0.8, 0.19, { r: [0, 0, -s * e * 0.785], c: 0.02 }); b.cyl(0.05, 0.05, 0.03, C.chrome, s * 0.99, 1.1 + e * 0.99, 0.43, { r: Z90, seg: 8, f: 'metal' }); } }
-  raw(b, 1.9, 1.9, 0.01, C.ink, 0, 1.1, 0.005); b.lamp(rodForm(0.93, 0.93, 0.02, 22), c, 0.55, 0, 1.1, 0.02, { r: Z90 }); b.add(F.form('fanRing', () => new THREE.TorusGeometry(0.92, 0.06, 5, 26)), C.yellow, 0, 1.1, 0.4, { f: 'gloss' }); b.add(F.form('fanInner', () => new THREE.TorusGeometry(0.5, 0.018, 4, 18)), C.ink, 0, 1.1, 0.43);
-  for (const a of [0.52, 1.57, 2.62]) raw(b, 1.86, 0.035, 0.03, C.ink, 0, 1.1, 0.43, { r: [0, 0, a] }); b.pic(1.4, 0.1, tagArt('hazard'), 0, 0.1, 0.4215); tag(b, v ? 'ventB' : 'vent', 0.34, 0.86, 2.02, 0.4215, [0, 0, -0.06]);
+  b.as('frame', () => { for (const s of [-1, 1]) { b.box(2.2, 0.2, 0.42, paint, 0, 1.1 + s, 0.21, { c: 0.03 }); b.box(0.2, 1.84, 0.42, paint, s, 1.1, 0.21, { c: 0.03 }); } raw(b, 1.9, 1.9, 0.01, C.ink, 0, 1.1, 0.005); b.lamp(rodForm(0.93, 0.93, 0.02, 22), c, 0.55, 0, 1.1, 0.02, { r: Z90 }); }, { whole: true });
+  for (const s of [-1, 1]) for (const e of [-1, 1]) { b.as('part', () => b.box(0.62, 0.22, 0.36, paint, s * 0.8, 1.1 + e * 0.8, 0.19, { r: [0, 0, -s * e * 0.785], c: 0.02 }), { at: s * e > 0 ? 2 : 3 }); b.as('loose', () => b.cyl(0.05, 0.05, 0.03, C.chrome, s * 0.99, 1.1 + e * 0.99, 0.43, { r: Z90, seg: 8, f: 'metal' })); }
+  b.as('part', () => { b.add(F.form('fanRing', () => new THREE.TorusGeometry(0.92, 0.06, 5, 26)), C.yellow, 0, 1.1, 0.4, { f: 'gloss' }); b.add(F.form('fanInner', () => new THREE.TorusGeometry(0.5, 0.018, 4, 18)), C.ink, 0, 1.1, 0.43);
+  for (const a of [0.52, 1.57, 2.62]) raw(b, 1.86, 0.035, 0.03, C.ink, 0, 1.1, 0.43, { r: [0, 0, a] }); }); b.pic(1.4, 0.1, tagArt('hazard'), 0, 0.1, 0.4215); tag(b, v ? 'ventB' : 'vent', 0.34, 0.86, 2.02, 0.4215, [0, 0, -0.06]);
 }, live(group, v, seed) {
   const fan = piece(group, `bigFan${v}`, 2.2, (b) => blades(b, 0.86, 5, C.ink, C.orange), 1); fan.position.set(0, 1.1, 0.2);
   return (_dt, t) => { fan.rotation.z = -(t * 2.1 + seed); };
@@ -69,11 +70,11 @@ const timeClock: PropSpec = { variants: 2, base: 1, shared: true, make(b, v) {
 
 const pipesWall: PropSpec = { variants: 3, base: 0.85, make(b, v) {
   const [p, q, r] = ([[C.teal, C.orange, C.steel], [C.yellow, C.violet, C.steel], [C.red, C.blue, C.shade]] as const)[v]!, up = (x: number, rad: number, c: string, z: number) => { rod(b, rad, rad, 2.2, c, x, 1.1, z, { seg: 11, f: 'gloss' }); for (const y of [0.04, 0.78, 1.7, 2.16]) rod(b, rad + 0.026, rad + 0.026, 0.06, C.frame, x, y, z, { seg: 11 }); };
-  raw(b, 2.3, 0.1, 0.05, C.deep, 0, 0.45, 0.025); raw(b, 2.3, 0.1, 0.05, C.deep, 0, 1.85, 0.025); up(-0.95, 0.1, p, 0.15); up(-0.62, 0.07, r, 0.12); up(0.98, 0.12, q, 0.16);
+  b.as('frame', () => { raw(b, 2.3, 0.1, 0.05, C.deep, 0, 0.45, 0.025); raw(b, 2.3, 0.1, 0.05, C.deep, 0, 1.85, 0.025); up(-0.95, 0.1, p, 0.15); up(0.98, 0.12, q, 0.16); }); b.as('part', () => up(-0.62, 0.07, r, 0.12), { at: 3 });
   // Перемычки с коленами
-  b.tube([[-0.62, 1.35, 0.12], [-0.4, 1.35, 0.17], [0.0, 1.35, 0.17], [0.3, 1.35, 0.17], [0.34, 1.2, 0.17], [0.34, 0.75, 0.17], [0.4, 0.6, 0.17], [0.7, 0.6, 0.17], [0.98, 0.6, 0.16]], 0.06, r, { seg: 18, rad: 7, f: 'gloss' }); b.tube([[-0.95, 0.95, 0.15], [-0.75, 0.95, 0.25], [-0.2, 0.95, 0.26], [-0.1, 0.8, 0.26], [-0.1, 0.05, 0.24]], 0.045, p, { seg: 13, rad: 6, f: 'gloss' });
-  b.cyl(0.09, 0.09, 0.12, C.steel, -0.1, 1.35, 0.17, { r: X90, seg: 10, f: 'metal' }); valve(b, -0.1, 1.35, 0.29, 0.13, C.red); gauge(b, 0.62, 1.42, 0.2, 0.15, v !== 1); rod(b, 0.025, 0.025, 0.3, C.steel, 0.8, 1.42, 0.17, { r: X90, seg: 6 }); gauge(b, -0.1, 0.42, 0.3, 0.08);
-  b.box(0.36, 0.3, 0.12, C.deep, 0.5, 1.95, 0.06, { c: 0.02 }); bar(b, 0.05, 0.05, 0.012, C.lime, 1.8, 0.4, 1.97, 0.125); bar(b, 0.05, 0.05, 0.012, C.alarm, 1.8, 0.5, 1.97, 0.125); bar(b, 0.05, 0.05, 0.012, C.amber, 1.8, 0.6, 1.97, 0.125);
+  b.as('part', () => b.tube([[-0.62, 1.35, 0.12], [-0.4, 1.35, 0.17], [0.0, 1.35, 0.17], [0.3, 1.35, 0.17], [0.34, 1.2, 0.17], [0.34, 0.75, 0.17], [0.4, 0.6, 0.17], [0.7, 0.6, 0.17], [0.98, 0.6, 0.16]], 0.06, r, { seg: 18, rad: 7, f: 'gloss' }), { at: 3 }); b.as('part', () => b.tube([[-0.95, 0.95, 0.15], [-0.75, 0.95, 0.25], [-0.2, 0.95, 0.26], [-0.1, 0.8, 0.26], [-0.1, 0.05, 0.24]], 0.045, p, { seg: 13, rad: 6, f: 'gloss' }));
+  b.as('glued', () => b.cyl(0.09, 0.09, 0.12, C.steel, -0.1, 1.35, 0.17, { r: X90, seg: 10, f: 'metal' })); b.as('loose', () => valve(b, -0.1, 1.35, 0.29, 0.13, C.red)); b.as('loose', () => { gauge(b, 0.62, 1.42, 0.2, 0.15, v !== 1); rod(b, 0.025, 0.025, 0.3, C.steel, 0.8, 1.42, 0.17, { r: X90, seg: 6 }); }); b.as('loose', () => gauge(b, -0.1, 0.42, 0.3, 0.08));
+  b.as('part', () => { b.box(0.36, 0.3, 0.12, C.deep, 0.5, 1.95, 0.06, { c: 0.02 }); bar(b, 0.05, 0.05, 0.012, C.lime, 1.8, 0.4, 1.97, 0.125); bar(b, 0.05, 0.05, 0.012, C.alarm, 1.8, 0.5, 1.97, 0.125); bar(b, 0.05, 0.05, 0.012, C.amber, 1.8, 0.6, 1.97, 0.125); });
 } };
 
 export const WALL = { bigFan, warningBeacon, factorySign, factoryPoster, kpiBoard, timeClock, pipesWall };

@@ -1,5 +1,5 @@
 /** Предметы этажей HR: габариты, прочность и расстановка. Внешний вид — client/story/levels/hr/props. */
-import { registerBreakables, type Breakable, type Stuff } from '../../../breakables';
+import { fixed, movable, proof, registerBreakables, type Breakable } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { PropDef } from '../../../props';
 import { ghost, onWall, solid } from '../../../propsets/helpers';
@@ -46,14 +46,21 @@ export const HR_PROPS = {
 } satisfies Record<string, PropDef>;
 type Kind = keyof typeof HR_PROPS;
 
-const b = (stuff: Stuff, hp: number, stays?: true): Breakable => ({ hp, stuff, ...(stays ? { stays } : {}) });
-const BREAK: Partial<Record<Kind, Breakable>> = {
-  reception: b('plastic', 900, true), chairs: b('plastic', 300), ticket: b('electronics', 180), cabinet: b('metal', 420), cloudSofa: b('soft', 480), planter: b('plant', 200),
-  turnstile: b('metal', 500, true), trolley: b('paper', 200), mannequin: b('plastic', 80), gift: b('paper', 130), post: b('metal', 60), papers: b('paper', 26),
-  lamp: b('glass', 40), poster: b('paper', 40), portrait: b('paper', 260), neon: b('glass', 70), clock: b('plastic', 45), sign: b('plastic', 45), garland: b('glass', 40),
-  boxes: b('paper', 170), cutout: b('wood', 220), inbox: b('electronics', 240), telly: b('glass', 90),
+/** Прикручено то, что держит задание, стоит ориентиром или закрывает от огня; остальное разваливается до конца. */
+const BREAK: Record<Kind, Breakable> = {
+  // мебель
+  chairs: movable('plastic', 150), cabinet: movable('metal', 210), cloudSofa: movable('soft', 240), planter: movable('plant', 130), trolley: movable('metal', 130), ticket: movable('electronics', 130), inbox: movable('electronics', 130),
+  mannequin: movable('plastic', 80), gift: movable('paper', 130), boxes: movable('paper', 130), cutout: movable('wood', 130), ladder: movable('wood', 130),
+  // прикручено
+  reception: fixed('plastic', 450), turnstile: fixed('metal', 250), tree: fixed('plant', 450), statue: fixed('metal', 600), pipe: fixed('glass', 260), liftdoor: fixed('metal', 260), board: fixed('electronics', 260), chandelier: fixed('glass', 200), tub: fixed('wood', 260),
+  // на тумбе лежит личное дело
+  plinth: fixed('stone', 260),
+  // мелочь и стены
+  post: movable('metal', 60), papers: movable('paper', 26), lamp: movable('glass', 40), garland: movable('glass', 40), poster: movable('paper', 40), portrait: movable('paper', 130), neon: movable('glass', 70), clock: movable('plastic', 45), sign: movable('plastic', 45), telly: movable('glass', 90), banner: movable('cloth', 60),
+  // ловушка под конвейером
+  shredder: proof('metal'),
 };
-registerBreakables('hr', BREAK as Record<string, Breakable>);
+registerBreakables('hr', BREAK);
 
 const P: PropPlacement[] = [];
 const put = (kind: Kind, x: number, y: number, z: number, rot: 0 | 1 | 2 | 3 = 0, variant = 0, yaw?: number) => { P.push({ kind: `hr:${kind}`, x, y, z, rot, variant, ...(yaw === undefined ? {} : { yaw }) }); };

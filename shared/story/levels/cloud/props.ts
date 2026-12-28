@@ -1,5 +1,5 @@
 /** Предметы облака: габариты, прочность и расстановка. Внешний вид — client/story/levels/cloud/props. */
-import { registerBreakables, type Breakable, type Stuff } from '../../../breakables';
+import { fixed, movable, proof, registerBreakables, type Breakable } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { PropDef } from '../../../props';
 import { ghost, onWall, solid } from '../../../propsets/helpers';
@@ -30,14 +30,21 @@ export const CLOUD_PROPS = {
 } satisfies Record<string, PropDef>;
 type Kind = keyof typeof CLOUD_PROPS;
 
-const b = (stuff: Stuff, hp: number, stays?: true): Breakable => ({ hp, stuff, ...(stays ? { stays } : {}) });
-const BREAK: Partial<Record<Kind, Breakable>> = {
-  desk: b('stone', 620), arch: b('electronics', 340), luggage: b('cloth', 190), kiosk: b('electronics', 200), bench: b('stone', 420), jetrack: b('metal', 900, true), billboard: b('metal', 900, true),
-  cloudtree: b('plant', 220), palm: b('plant', 240), crate: b('wood', 170), cans: b('metal', 150), server: b('glass', 260), parcels: b('paper', 130), statue: b('stone', 900, true), wreck: b('electronics', 420), stone: b('stone', 520),
-  counter: b('stone', 640), sorter: b('electronics', 380), sofa: b('soft', 420), ruin: b('stone', 460), lamp: b('glass', 40), sign: b('metal', 60), balloon: b('cloth', 20), receipts: b('paper', 26), garland: b('glass', 40),
-  poster: b('paper', 40), banner: b('cloth', 90), ticker: b('electronics', 110), plaque: b('plastic', 60), screen: b('electronics', 90),
+/** Прикручено всё, за чем прячутся от кита и на чём держится дорога; маяк — загадка, громоотвод — мишень молнии: с них летит только крошка. */
+const BREAK: Record<Kind, Breakable> = {
+  // причал и зал вылета
+  cabin: fixed('metal', 450), desk: movable('stone', 310), arch: movable('electronics', 170), luggage: movable('cloth', 130), kiosk: movable('electronics', 130), bench: movable('stone', 210),
+  jetrack: fixed('metal', 450), fountain: fixed('stone', 450), billboard: fixed('electronics', 450),
+  // острова
+  cloudtree: movable('plant', 130), palm: movable('plant', 130), crate: movable('wood', 130), cans: movable('metal', 150), server: movable('electronics', 140), parcels: movable('paper', 130), statue: fixed('stone', 450), column: fixed('stone', 400), lighthouse: proof('stone'),
+  // туча, биллинг, арена
+  rod: proof('metal'), winch: proof('metal'), wreck: movable('electronics', 210), stone: fixed('stone', 300), ruin: fixed('stone', 340),
+  meter: fixed('metal', 450), counter: movable('stone', 320), sorter: movable('electronics', 190), sofa: movable('soft', 210), dome: proof('glass'), pediment: proof('stone'), chandelier: fixed('glass', 130), pipe: fixed('metal', 130),
+  // мелочь
+  lamp: movable('glass', 40), sign: movable('metal', 60), balloon: movable('cloth', 20), receipts: movable('paper', 26), garland: movable('glass', 40),
+  poster: movable('paper', 40), banner: movable('cloth', 90), ticker: movable('electronics', 110), plaque: movable('metal', 60), screen: movable('electronics', 90),
 };
-registerBreakables('cloud', BREAK as Record<string, Breakable>);
+registerBreakables('cloud', BREAK);
 
 const P: PropPlacement[] = [];
 const put = (kind: Kind, x: number, y: number, z: number, rot: 0 | 1 | 2 | 3 = 0, variant = 0, yaw?: number) => { P.push({ kind: `cloud:${kind}`, x, y, z, rot, variant, ...(yaw === undefined ? {} : { yaw }) }); };
@@ -88,7 +95,7 @@ put('rod', -13.4, 17, -20.6, 0, 1); put('stone', -9.2, 17, -21, 0, 0); put('rod'
   const { f, f2, x0, x1, z0, z1, top } = BILL, X0 = x0 + 0.25, X1 = x1 - 0.25, N = z0 + 0.25, S = z1 - 0.25;
   put('pediment', 0, f + 5.4, -56.1, 0, 0); for (const x of [-7.4, -3.4, 3.4, 7.4]) put('column', x, 24, -54.4, 0, 1);
   put('statue', -11.4, 24, -54, 0, 2); put('statue', 11.4, 24, -54, 0, 1); put('cloudtree', -16.4, 24, -53.8, 0, 0); put('cloudtree', 16.6, 24, -53.8, 0, 1); put('lamp', -5.4, 24, -52.9); put('lamp', 5.4, 24, -52.9); put('receipts', 1.4, 24, -53.2, 0, 0);
-  put('dome', 0, top, (z0 + z1) / 2, 0, 0); put('meter', 0, f, -66.2, 0, 0); put('chandelier', -14, f2 + 1.6, -66.4, 0, 0); put('chandelier', 14.4, f2 + 1.6, -66.4, 0, 0);
+  put('dome', 0, top, (z0 + z1) / 2, 0, 0); put('meter', 0, f, -66.2, 0, 0); put('chandelier', -14, f2 + 1.2, -66.4, 0, 0); put('chandelier', 14.4, f2 + 1.2, -66.4, 0, 0);
   for (const z of [-62.4, -67.2, -72]) for (const s of [-1, 1]) put('column', s * 8.9, f, z, 0, 0);
   put('counter', -5.6, f, -61.6, 0, 0); put('counter', 5.6, f, -61.6, 0, 1); put('counter', -6, f, -72.2, 2, 2); put('counter', 6, f, -72.2, 2, 0); put('sofa', -3.4, f, -59, 2, 0); put('sofa', 3.4, f, -59, 2, 1);
   // Западное крыло, первый этаж: удержание клиентов.

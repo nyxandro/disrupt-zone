@@ -10,7 +10,7 @@ export class Cord extends Mind {
   private hit = false;
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe), level = Math.abs(foe.y - m.s.y) < 1.7;
-    if (this.cd === 0 && d < FAR && d > 1.1 && level && m.grounded && s.sees(m, foe) && busy(s, foe, KIND) < 2) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.2); return; }
+    if (this.cd === 0 && d < FAR && d > 1.1 && level && m.grounded && s.sees(m, foe) && busy(s, foe, KIND) < 2) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
     if (d > 6 || !level) { s.walk(m, spot(foe)); return; }
     // Кружит, пока не готова: подставлять голову под выстрел незачем.
     const a = Math.atan2(m.s.x - foe.x, m.s.z - foe.z) + this.side * 0.75, r = 3.6 + Math.sin(s.tick * 0.11 + this.k * 6.3) * 0.9;

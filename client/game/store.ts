@@ -12,7 +12,7 @@ interface Saved { name: string; hero: number; settings: Settings; /** Лучше
 const initial = (): Saved => ({
   // Новичку всё в игре новое: окно с изменениями ему ни к чему.
   name: '', hero: Math.floor(Math.random() * HEROES.length), story: {}, seen: VERSION,
-  settings: { sensitivity: 1, fov: 85, quality: 'medium', master: 0.8, music: 0.35, voice: 0.9, invertY: false, showFps: true, fullscreen: true },
+  settings: { sensitivity: 1, fov: 85, quality: 'medium', master: 0.8, music: 0.35, voice: 0.9, talk: true, mic: 1, people: 1, invertY: false, showFps: true, fullscreen: true },
 });
 
 /** Ник, герой и настройки живут в браузере. Повреждённая запись — это просто чистый старт. */

@@ -96,8 +96,8 @@ export class Chief extends Mind {
     if (this.cd === 0) {
       const crew = this.crew(m, s, 12).length;
       if (d < 3.2 && Math.abs(foe.y - m.s.y) < 1.5) { s.act(m, ACT.WINDUP); return; }
-      if (crew > 0 && this.pack.length < crew) { s.act(m, ACT.SPECIAL); this.shout(m, s, 'yell', 1); return; }
-      if (s.sees(m, foe) && d < 20) { this.shots = 0; s.act(m, ACT.ATTACK); this.shout(m, s, 'throw', 0.4); return; }
+      if (crew > 0 && this.pack.length < crew) { s.act(m, ACT.SPECIAL); s.emote(m, 'yell'); return; }
+      if (s.sees(m, foe) && d < 20) { this.shots = 0; s.act(m, ACT.ATTACK); s.emote(m, 'throw'); return; }
     }
     if (!this.goal || (s.tick + m.age) % 30 === 0) this.goal = this.behind(m, s, foe);
     if (!this.goal) { this.feet.step(m, s, foe); return; }
@@ -125,7 +125,7 @@ export class Chief extends Mind {
   }
   /** Подошли вплотную: крик в лицо расталкивает. */
   protected override windup(m: MobBody, s: Stage): void {
-    if (m.actT === 1) { this.shout(m, s, 'windup', 0.6); s.strike({ shape: 'circle', at: [m.s.x, m.s.y + 0.02, m.s.z], r: 3.4, delay: 0.5, dmg: 8, push: 8.5, up: 3.2, look: 'shout', by: m }); }
+    if (m.actT === 1) { s.emote(m, 'windup'); s.strike({ shape: 'circle', at: [m.s.x, m.s.y + 0.02, m.s.z], r: 3.4, delay: 0.5, dmg: 8, push: 8.5, up: 3.2, look: 'shout', by: m }); }
     if (m.actT < sec(0.5)) return;
     s.emote(m, 'roar'); s.act(m, ACT.RECOVER); this.rest(m, s, 1.6);
   }
@@ -162,7 +162,7 @@ export class Top extends Mind {
     if (!pool.length) { this.cd = 20; return; }
     this.move = pool[Math.floor(s.rnd() * pool.length)]; this.last = this.move; this.shots = 0;
     s.act(m, this.move === 'fan' ? ACT.WINDUP : ACT.SPECIAL);
-    this.shout(m, s, this.move, 0.5);
+    s.emote(m, this.move);
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void { s.face(m, foe.x, foe.z, 5); if (m.actT >= sec(0.55)) s.act(m, ACT.ATTACK); }
   /** Веер монет: стоять между лучами. */

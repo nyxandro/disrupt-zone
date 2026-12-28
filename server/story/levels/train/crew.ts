@@ -13,8 +13,8 @@ export class Freeze extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const seen = this.feet.step(m, s, foe), d = flat(m, foe);
     if (this.cd > 0) return;
-    if (d < 2.7 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.SPECIAL); this.shout(m, s, 'chill', 0.5); return; }
-    if (seen && d < 24) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.25); }
+    if (d < 2.7 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.SPECIAL); s.emote(m, 'chill'); return; }
+    if (seen && d < 24) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); }
   }
   /** Лепит ком: видно, как поднял его над ведром. */
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
@@ -44,8 +44,8 @@ export class Conductor extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe), level = Math.abs(foe.y - m.s.y) < 1.4, seen = s.sees(m, foe);
     if (this.cd === 0 && seen) {
-      if (d < 3.2 && level) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.45); return; }
-      if (d > 4.5 && d < 17) { this.fan = 0; s.act(m, ACT.SPECIAL); this.shout(m, s, 'whistle', 0.5); return; }
+      if (d < 3.2 && level) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
+      if (d > 4.5 && d < 17) { this.fan = 0; s.act(m, ACT.SPECIAL); s.emote(m, 'whistle'); return; }
     }
     if (d > 2.1 || !seen) s.walk(m, spot(foe));
     if (d < 8) s.face(m, foe.x, foe.z, 4);

@@ -5,7 +5,7 @@
 import type { V3 } from '../../shared/protocol';
 import type { Player } from '../../shared/schema';
 import { canTalk, openVoice } from '../../shared/voice';
-import type { AudioEngine } from '../contracts';
+import type { AudioEngine, VoiceHud } from '../contracts';
 import { micFault, voiceSupport, type VoiceFault } from './fault';
 import { Mic, micPermission } from './mic';
 import { Ear } from './play';
@@ -57,6 +57,8 @@ export class Voice {
   /** Кто говорит прямо сейчас, кроме нас: id → громкость 0..1. Обновляется раз в кадр. */
   readonly talkers: ReadonlyMap<string, number>;
   readonly self: SelfVoice = { onAir: false, level: 0, silent: 0, heard: false };
+  /** То же для интерфейса, вместе с нами. */
+  readonly hud: VoiceHud = { talkers: [], self: this.self };
   private readonly heard = new Map<string, number>();
   private readonly ears = new Map<string, Ear>();
   private prefs: VoiceSettings = { on: true, mic: 1, people: 1 };
@@ -69,7 +71,7 @@ export class Voice {
   private asking = false;
   /** Браузер уже пускал к микрофону, пока открыта эта страница. */
   private granted = false;
-  private opening: Promise<boolean> | null = null;
+  private opening: Promise<VoiceFault | null> | null = null;
   private out: GainNode | null = null;
   private ready = false;
   private loading: Promise<void> | null = null;
@@ -99,17 +101,19 @@ export class Voice {
   support(): Promise<VoiceFault | null> { return voiceSupport(); }
   /**
    * Проверить микрофон, никому ничего не отправляя: onLevel получает громкость 50 раз в секунду, null — закончить.
-   * Браузер может спросить разрешение; вернёт false, если микрофона не будет (причина уже показана через fail).
+   * Браузер может спросить разрешение. Ответ — почему микрофона не будет; показывает его тот, кто проверял.
    */
-  async test(onLevel: ((level: number) => void) | null): Promise<boolean> {
+  async test(onLevel: ((level: number) => void) | null): Promise<VoiceFault | null> {
+    // Проверку мог уже закончить бой: нажали B, и закрывать надо было бы чужой эфир.
+    if (!onLevel && !this.probe) return null;
     this.cut();
     // Знак конца фразы тоже не должен уйти в комнату: сперва закрываем эфир, потом забываем о проверке.
     this.mic?.cut();
     this.probe = onLevel;
-    if (!onLevel) { if (this.room) this.rest(); else this.shut(); return true; }
-    if (!await this.open()) { this.probe = null; return false; }
-    if (this.probe) this.mic?.start();
-    return true;
+    if (!onLevel) { if (this.room) this.rest(); else this.shut(); return null; }
+    const bad = await this.open();
+    if (bad) this.probe = null; else if (this.probe) this.mic?.start();
+    return bad;
   }
 
   // ───────────── бой ─────────────
@@ -133,7 +137,7 @@ export class Voice {
     if (this.mic) { this.begin(); return; }
     // Вопрос браузера уже висит: напоминаем о нём, а не задаём второй.
     if (this.asking) { this.hooks.ask(true, false); return; }
-    void this.open();
+    void this.open().then((bad) => { if (bad) this.hooks.fail(bad); });
   }
   /** Кнопку отпустили: последний слог договариваем. */
   release() { this.held = false; this.mic?.stop(); }
@@ -169,20 +173,23 @@ export class Voice {
     const { room, self } = this;
     if (!room) return;
     const now = performance.now(), { state } = room.session;
-    this.heard.clear();
+    this.hud.talkers.length = 0;
     for (const [id, ear] of this.ears) {
-      const p = state.players.get(id);
-      if (!p || !canTalk(p.alive, state.phase)) { ear.hush(); continue; }
-      if (now - ear.heardAt > FRESH_MS) continue;
+      const p = state.players.get(id), can = !!p && canTalk(p.alive, state.phase);
+      if (!can) ear.hush();
+      if (!can || now - ear.heardAt > FRESH_MS) { this.heard.delete(id); continue; }
+      // Уже говорящий остаётся в Map на своём месте, новый встаёт в конец: строки списка не прыгают.
       this.heard.set(id, ear.level);
       this.place(id, ear);
     }
+    for (const [id, level] of this.heard) { const p = state.players.get(id)!; this.hud.talkers.push({ id, name: p.name, hero: p.hero, team: p.team, level }); }
     if (self.onAir && !this.allowed) this.end();
     else if (this.held && !self.onAir && this.allowed) { if (this.mic) this.begin(); else if (this.wait) this.press(); }
     self.silent = self.onAir ? (now - this.loudAt) / 1000 : 0;
     self.heard = self.onAir && now - this.ackAt < HEARD_MS;
     if (!self.onAir) self.level = Math.max(0, self.level - dt * 4);
-    if (this.heard.size || self.onAir) this.musicAt = now;
+    // Людей убрали в ноль — ради тишины музыку не приглушаем.
+    if ((this.heard.size && this.prefs.people > 0) || self.onAir) this.musicAt = now;
     this.audio.yieldMusic(now - this.musicAt < MUSIC_BACK_MS);
   }
 
@@ -244,14 +251,14 @@ export class Voice {
     });
   }
 
-  /** Открыть микрофон; вторая просьба дожидается первой. */
-  private open(): Promise<boolean> {
-    if (this.mic) return Promise.resolve(true);
+  /** Открыть микрофон; вторая просьба дожидается первой. Ответ — почему не вышло. */
+  private open(): Promise<VoiceFault | null> {
+    if (this.mic) return Promise.resolve(null);
     return this.opening ??= this.request().finally(() => { this.opening = null; });
   }
-  private async request(): Promise<boolean> {
+  private async request(): Promise<VoiceFault | null> {
     const bad = await voiceSupport();
-    if (bad) { this.hooks.fail(bad); return false; }
+    if (bad) return bad;
     // Проверка в настройках спрашивает на месте; в бою сперва надо освободить мышь, иначе по запросу нечем щёлкнуть.
     const ask = () => { this.asking = true; this.hooks.ask(true, false); };
     const asks = !this.probe && await micPermission() === 'prompt';
@@ -270,11 +277,10 @@ export class Voice {
         lost: (f) => { this.cut(); this.shut(); this.hooks.fail(f); },
       });
       this.granted = true;
-      return true;
+      return null;
     } catch (e) {
       console.warn('MIC_OPEN_FAILED: микрофон не открылся', e);
-      this.hooks.fail(micFault(e));
-      return false;
+      return micFault(e);
     } finally {
       clearTimeout(timer);
       if (this.asking) { this.asking = false; this.hooks.ask(false, mic !== null); }

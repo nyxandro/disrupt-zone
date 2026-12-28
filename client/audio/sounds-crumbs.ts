@@ -87,6 +87,15 @@ const crumble: Make = (s) => {
   const t = s.r.range(0.24, 0.32); s.tone({ t, f: [[0, 160 * k], [0.05, 62]], d: 0.13, g: 0.8 }); s.noise({ t, d: 0.1, a: 0.001, g: 0.5, color: 'pink', lp: 1900 });
   s.noise({ t: 0.14, d: 0.75, amp: [[0, 0], [0.12, 1], [0.75, 0]], g: 0.24, color: 'pink', bp: [[0, 2300], [0.75, 1300]], q: 0.6 }); fall(s, 18, 0.12, 0.78, 900, 3800, 0.42, 0.012);
 };
+const quack: Make = (s) => {
+  const k = s.r.range(0.92, 1.1), b = s.bus({ drive: 1.8 });
+  // резиновая уточка: сжали — «кви», отпустили — «кря» пониже, внутри шипит воздух
+  for (const [t, d, f0, f1, f2, g] of [[0, 0.11, 620, 1480, 1250, 0.8], [0.15, 0.2, 980, 1180, 520, 1]] as const) {
+    const f = [[0, f0 * k], [d * 0.3, f1 * k], [d, f2 * k]] as const;
+    s.tone({ t, type: 'sawtooth', f, d, a: 0.006, hold: d * 0.6, g: 0.5 * g, bp: 1900 * k, q: 1.6, vib: [31, 45], to: b }); s.tone({ t, type: 'square', f, d, a: 0.006, hold: d * 0.6, g: 0.16 * g, bp: 3100 * k, q: 3, to: b });
+    s.noise({ t, d: d * 1.1, a: 0.01, g: 0.1 * g, hp: 3800 });
+  }
+};
 
 export const CRUMB_SOUNDS = {
   hitTile: { dur: 0.5, db: -18.5, ref: 2.4, gap: 0.022, make: hitTile },
@@ -102,4 +111,5 @@ export const CRUMB_SOUNDS = {
   hitPixel: { dur: 0.36, db: -20, ref: 2.2, gap: 0.03, make: hitPixel },
   hitPlastic: { dur: 0.32, db: -18.5, ref: 2.2, gap: 0.022, make: hitPlastic },
   crumble: { dur: 1, db: -14.5, ref: 4, gap: 0.05, make: crumble },
+  quack: { dur: 0.45, db: -14, ref: 5, gap: 0.15, jitter: 0.08, make: quack },
 } satisfies Record<CrumbSound, SoundDef>;

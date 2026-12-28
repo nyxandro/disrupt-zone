@@ -10,7 +10,7 @@ export class Stamper extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe);
     if (this.cd === 0 && d < 7.5 && d > 0.6 && m.grounded && Math.abs(foe.y - m.s.y) < 1.4 && s.sees(m, foe)) {
-      if (busy(s, foe, PEERS) < 2) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.25); return; }
+      if (busy(s, foe, PEERS) < 2) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
       this.cd = 15;
     }
     if (!s.walk(m, spot(foe), m.def.speed * (0.85 + this.k * 0.3))) { /* шаг — это тоже подскок */ if (m.grounded && (s.tick + m.age) % 26 === 0) { m.vy = 3; m.grounded = false; } }

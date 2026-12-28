@@ -8,6 +8,7 @@ import { CAUSE, W, weaponName } from '../../shared/weapons';
 import type { SoundId, UI } from '../contracts';
 import { fxCause, handleStory } from '../story/events';
 import { isMobShot, landSound, launchSound } from '../story/mob-sounds';
+import type { WreckView } from '../world';
 import { shatterProp } from '../world/shatter';
 import { voicePitch, type Arena } from './arena';
 
@@ -98,6 +99,7 @@ export function handleFx(a: Arena, e: FxEvent): void {
     case 'prop':
       // Стадию в мире меняет сам разлёт; следом она придёт и из состояния комнаты, уже без эффектов (Arena.setProp).
       shatterProp({ worldView, fx, physics, audio, world: a.parts.world }, e);
+      (worldView as WreckView).quirks.on({ fx, audio, world: a.parts.world }, e.i, e.stage);
       return;
     case 'glassReset': a.parts.world.broken.clear(); worldView.resetGlass(a.parts.world.broken); fx.mend(); return;
     case 'hurt': {

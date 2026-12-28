@@ -34,13 +34,14 @@ interface CrateLook { tone: Tone; frame: Tone; text: [string, string]; marks: [F
 function crate(b: Builder, S: number, look: CrateLook, o: { p: number; t: number; n: number; seed: number; roof?: Face }) {
   const H = S / 2, { p, t, n, seed } = o, L = S - p * 1.6, y = H, inset = H - t * 0.72, { tone, frame } = look;
   const arts = [face(`mark${seed}a`, tone, n, seed, look.marks[0]), face(look.text[0], tone, n, seed + 1, FACES[look.text[0]]!), face(`mark${seed}b`, tone, n, seed + 2, look.marks[1]), face(look.text[1], tone, n, seed + 3, FACES[look.text[1]]!)];
+  // Короб с товаром виден, когда слетит стенка; снаружи он закрыт досками.
+  const core = inset - 0.014; b.as('frame', () => b.box(core * 2, S - t * 0.9 - 0.02, core * 2, '#8a5a30', 0, S / 2 - t * 0.2, 0, { c: 0, f: 'soft' }));
   for (let i = 0; i < 4; i++) b.in(0, 0, 0, [0, i * Q, 0], () => {
-    b.pic(L, L, arts[i]!, 0, y, inset);
-    for (const yy of [p / 2, S - p / 2]) timber(b, frame, S - p * 1.9, p, t, 0, yy, H - t / 2, { ends: false, c: 0.012 });
-    if (i % 2 === 0) timber(b, frame, (S - p * 2) * Math.SQRT2 + p * 0.2, p * 0.92, t, 0, y, H - t / 2 - 0.01, { r: [0, 0, Math.PI / 4], ends: false, c: 0.012 });
+    b.as('door', () => { b.pic(L, L, arts[i]!, 0, y, inset); if (i % 2 === 0) timber(b, frame, (S - p * 2) * Math.SQRT2 + p * 0.2, p * 0.92, t, 0, y, H - t / 2 - 0.01, { r: [0, 0, Math.PI / 4], ends: false, c: 0.012 }); }, { inside: 'shelves' });
+    for (const yy of [p / 2, S - p / 2]) b.as(yy > H ? 'part' : 'frame', () => timber(b, frame, S - p * 1.9, p, t, 0, yy, H - t / 2, { ends: false, c: 0.012 }), yy > H ? { at: i < 2 ? 2 : 3 } : {});
   });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) post(b, frame, S, p, p, x * (H - p / 2), y, z * (H - p / 2), { c: 0.016 });
-  const R = S - t * 1.7; b.pic(R, R, face(`roof${seed}`, tone, n, seed + 4, o.roof ?? (() => {})), 0, S - t * 0.45, 0, { r: [-Q, 0, 0] });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.as('frame', () => post(b, frame, S, p, p, x * (H - p / 2), y, z * (H - p / 2), { c: 0.016 }));
+  const R = S - t * 1.7; b.as('part', () => b.pic(R, R, face(`roof${seed}`, tone, n, seed + 4, o.roof ?? (() => {})), 0, S - t * 0.45, 0, { r: [-Q, 0, 0] }), { at: 3 });
 }
 const SMALL: CrateLook[] = [
   { tone: 'fresh', frame: 'worn', text: ['prod', 'gpu'], marks: [corners(TL.up!, BR.gpu!), corners(TL.glass!, BR.prod!)] },
@@ -98,21 +99,19 @@ const DATA_SIGN = [
 const dataCrate: PropSpec = { variants: 3, base: 0.6, shared: true, make(b, v) {
   const tone = (['worn', 'fresh', 'grey'] as const)[v]!, frame = (['fresh', 'dark', 'worn'] as const)[v]!, W = 1.4, H = 1.65, D = 1.1;
   // Поддон
-  for (const x of [-0.6, 0, 0.6]) timber(b, 'dark', D - 0.04, 0.09, 0.14, x, 0.045, 0, { r: [0, Q, 0] });
-  timber(b, tone, W, 0.05, 0.36, 0, 0.115, 0.36); timber(b, tone, W, 0.05, 0.36, 0, 0.115, -0.36);
+  b.as('frame', () => { for (const x of [-0.6, 0, 0.6]) timber(b, 'dark', D - 0.04, 0.09, 0.14, x, 0.045, 0, { r: [0, Q, 0] }); timber(b, tone, W, 0.05, 0.36, 0, 0.115, 0.36); timber(b, tone, W, 0.05, 0.36, 0, 0.115, -0.36); });
   // Стойка с огоньками сидит глубже обрешётки
-  b.box(1.16, 1.36, 0.86, '#2f3350', 0, 0.83, -0.01, { c: 0.02 }); b.pic(1.06, 1.26, leds(), 0, 0.83, 0.4215);
-  for (const x of [-0.565, 0.565]) b.box(0.05, 1.32, 0.04, '#8f98b4', x, 0.83, 0.43, { f: 'metal', c: 0.008 });
-  for (const x of [-1, 1]) for (const z of [-1, 1]) post(b, frame, H - 0.14, 0.11, 0.11, x * (W / 2 - 0.055), 0.14 + (H - 0.14) / 2, z * (D / 2 - 0.055));
+  b.box(1.16, 1.36, 0.86, '#2f3350', 0, 0.83, -0.01, { c: 0.02 }); b.as('door', () => { b.pic(1.06, 1.26, leds(), 0, 0.83, 0.4215); for (const x of [-0.565, 0.565]) b.box(0.05, 1.32, 0.04, '#8f98b4', x, 0.83, 0.43, { f: 'metal', c: 0.008 }); }, { inside: 'tech' });
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.as(x * z > 0 ? 'frame' : 'part', () => post(b, frame, H - 0.14, 0.11, 0.11, x * (W / 2 - 0.055), 0.14 + (H - 0.14) / 2, z * (D / 2 - 0.055)), x * z > 0 ? {} : { at: 3 });
   for (const s of [-1, 1]) {
     for (const y of [0.24, H - 0.1]) timber(b, frame, W - 0.2, 0.12, 0.05, 0, y, s * (D / 2 - 0.03), { ends: false });
     b.in(s * (W / 2 - 0.045), 0.9, 0, [0, s * Q, 0], () => { b.pic(D - 0.2, 1.42, boardsArt(tone, 7, 21 + v, 192, 288), 0, 0, 0); timber(b, frame, 1.52, 0.1, 0.045, 0, 0, 0.02, { r: [0, 0, s * 0.98], ends: false }); });
   }
   b.pic(W - 0.2, 1.42, boardsArt(tone, 7, 25 + v, 256, 288), 0, 0.9, -(D / 2 - 0.05), { r: [0, Math.PI, 0] }); timber(b, frame, 1.62, 0.1, 0.045, 0, 0.9, -(D / 2 - 0.03), { r: [0, 0, 0.78], ends: false });
   timber(b, frame, W - 0.18, 0.11, 0.035, 0, 0.42, D / 2 - 0.045, { ends: false });
-  for (const z of [-0.37, 0, 0.37]) timber(b, tone, W, 0.05, 0.345, 0, H - 0.025, z);
+  for (const z of [-0.37, 0, 0.37]) b.as('part', () => timber(b, tone, W, 0.05, 0.345, 0, H - 0.025, z), { at: z > 0 ? 1 : z < 0 ? 3 : 2 });
   // Табличка прибита криво, как всё в этом стартапе
-  b.in(-0.08, 0.42, D / 2 - 0.02, [0, 0, v === 1 ? -0.06 : 0.05], () => { b.box(0.86, 0.33, 0.016, '#6b4420', 0, 0, 0, { c: 0.004 }); b.pic(0.84, 0.315, DATA_SIGN[v]!(), 0, 0, 0.0095); });
+  b.as('part', () => b.in(-0.08, 0.42, D / 2 - 0.02, [0, 0, v === 1 ? -0.06 : 0.05], () => { b.box(0.86, 0.33, 0.016, '#6b4420', 0, 0, 0, { c: 0.004 }); b.pic(0.84, 0.315, DATA_SIGN[v]!(), 0, 0, 0.0095); }), { at: 1 });
   b.tube([[0.5, 0.22, -0.5], [0.62, 0.3, -0.53], [0.4, 0.5, -0.53], [0.2, 1.1, -0.53]], 0.016, '#ff6b35', { seg: 8, rad: 5 });
 } };
 
@@ -138,8 +137,10 @@ const barrelRust: PropSpec = { variants: BARRELS.length, base: 0.6, make(b, v) {
   const { bg, lo } = BARRELS[v]!;
   // Развёртка тела вращения идёт по номеру точки; пересчитываем её по высоте, иначе надпись смялась бы в рёбрах.
   b.art(F.form('dust-barrel', () => { const g = barrelForm().clone(), P = g.attributes.position!, U = g.attributes.uv!; for (let i = 0; i < P.count; i++) U.setY(i, Math.min(1, P.getY(i) / 0.915)); return g; }), barrelArt(v), 0, 0, 0, { r: [0, -1.047 + (v % 3 - 1) * 0.22, 0] });
-  b.cyl(0.272, 0.272, 0.02, lo, 0, 0.88, 0, { seg: 16, c: 0.004, f: 'metal' }); b.cyl(0.05, 0.05, 0.03, '#c9ccd6', 0.13, 0.9, 0.06, { seg: 8, f: 'metal' });
-  if (v !== 1) b.cyl(0.025, 0.025, 0.025, '#c9ccd6', -0.15, 0.9, -0.08, { seg: 7, f: 'metal' }); else b.puff(0.4, 0.05, 0.36, '#e2bc7a', 0, 0.885, 0, { p: 2.4, seg: 2, f: 'soft' });
+  b.as('part', () => {
+    b.cyl(0.272, 0.272, 0.02, lo, 0, 0.88, 0, { seg: 16, c: 0.004, f: 'metal' }); b.cyl(0.05, 0.05, 0.03, '#c9ccd6', 0.13, 0.9, 0.06, { seg: 8, f: 'metal' });
+    if (v !== 1) b.cyl(0.025, 0.025, 0.025, '#c9ccd6', -0.15, 0.9, -0.08, { seg: 7, f: 'metal' }); else b.puff(0.4, 0.05, 0.36, '#e2bc7a', 0, 0.885, 0, { p: 2.4, seg: 2, f: 'soft' });
+  }, { at: 1 });
   b.add(F.form('dust-barrel-foot', () => new THREE.CircleGeometry(0.31, 14)), bg, 0, 0.004, 0, { r: [-Q, 0, 0], f: 'soft', s: [0.94, 0.94, 1] });
 } };
 
@@ -157,12 +158,12 @@ const bagForm = () => F.form('dust-bag', () => {
 });
 const BAG = ['#dcb878', '#cda55f', '#e8c98d', '#c0985a'];
 const sandbags: PropSpec = { variants: 3, base: 0.45, make(b, v) {
-  const rnd = seeded(v * 5 + 7), bag = (x: number, y: number, z: number, l = 0.6, turn = 0) => b.add(bagForm(), BAG[Math.floor(rnd() * 4)]!, x, y, z, { f: 'soft', s: [l, 0.24, 0.345], r: [(rnd() - 0.5) * 0.08, turn + (rnd() - 0.5) * 0.08, (rnd() - 0.5) * 0.04] });
+  const rnd = seeded(v * 5 + 7), bag = (x: number, y: number, z: number, l = 0.6, turn = 0, at: 0 | 1 | 2 | 3 = 0) => b.as(at ? 'part' : 'frame', () => b.add(bagForm(), BAG[Math.floor(rnd() * 4)]!, x, y, z, { f: 'soft', s: [l, 0.24, 0.345], r: [(rnd() - 0.5) * 0.08, turn + (rnd() - 0.5) * 0.08, (rnd() - 0.5) * 0.04] }), at ? { at } : {});
   for (const z of [-0.13, 0.13]) for (let i = 0; i < 3; i++) bag(-0.545 + i * 0.545, 0.126, z);
   for (const x of [-0.655, 0.655]) bag(x, 0.33, 0, 0.55, Q); for (const z of [-0.115, 0.115]) for (const x of [-0.245, 0.245]) bag(x, 0.33, z, 0.52);
-  for (let i = 0; i < 3; i++) bag(-0.52 + i * 0.52, 0.53, (rnd() - 0.5) * 0.05, 0.57);
-  bag(-0.28, 0.726, 0, 0.58); bag(0.27, 0.726, 0.01, 0.58, 0.05);
-  if (v !== 1) b.in(0.12, 0.31, 0.308, [0, 0, v ? 0.07 : -0.05], () => { timber(b, 'worn', 1.02, 0.3, 0.028, 0, 0, 0); b.pic(0.96, 0.25, v ? plaque('bags2', 384, 100, '#fff3df', ['деф со старта'], '#1f49b8') : plaque('bags0', 384, 100, '#ffd23f', ['SANDBOX, не прод!'], '#1b1a2b'), 0, 0, 0.0152); });
+  for (let i = 0; i < 3; i++) bag(-0.52 + i * 0.52, 0.53, (rnd() - 0.5) * 0.05, 0.57, 0, i === 1 ? 3 : 2);
+  bag(-0.28, 0.726, 0, 0.58, 0, 2); bag(0.27, 0.726, 0.01, 0.58, 0.05, 1);
+  if (v !== 1) b.as('loose', () => b.in(0.12, 0.31, 0.308, [0, 0, v ? 0.07 : -0.05], () => { timber(b, 'worn', 1.02, 0.3, 0.028, 0, 0, 0); b.pic(0.96, 0.25, v ? plaque('bags2', 384, 100, '#fff3df', ['деф со старта'], '#1f49b8') : plaque('bags0', 384, 100, '#ffd23f', ['SANDBOX, не прод!'], '#1b1a2b'), 0, 0, 0.0152); }));
 } };
 
 // ───────────── Леса ─────────────
@@ -170,20 +171,23 @@ const sandbags: PropSpec = { variants: 3, base: 0.45, make(b, v) {
 const PIPE = ['#d9a13a', '#5f8fb8'];
 const scaffold: PropSpec = { variants: 2, base: 0.55, make(b, v) {
   const c = PIPE[v]!, dark = '#7b8296', pipe = (p: [number, number, number], q: [number, number, number], r = 0.026, k = c) => b.tube([p, q], r, k, { seg: 1, rad: 6, f: 'metal' });
+  // Стоят вечно: под ними бегают, а на них лазают. Слетают доски, крестовина и ведро.
+  b.as('frame', () => {
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     b.cyl(0.036, 0.036, 2.45, c, x * 1.44, 1.225, z * 0.64, { seg: 9, f: 'metal' }); b.cyl(0.058, 0.058, 0.03, dark, x * 1.44, 0.015, z * 0.64, { seg: 9, f: 'metal' });
     for (const y of [0.42, 1.42, 2.38]) b.cyl(0.05, 0.05, 0.07, dark, x * 1.44, y, z * 0.64, { seg: 6, f: 'metal' });
   }
   for (const z of [-0.64, 0.64]) { pipe([-1.44, 2.38, z], [1.44, 2.38, z]); }
   for (const x of [-1.44, 1.44]) { for (const y of [0.42, 1.42, 2.38]) pipe([x, y, -0.64], [x, y, 0.64], 0.022); pipe([x, 0.42, -0.64], [x, 1.42, 0.64], 0.017, dark); }
-  // Крест только сзади: спереди под лесами бегают
-  pipe([-1.44, 0.42, -0.66], [1.44, 2.38, -0.66], 0.018, dark); pipe([1.44, 0.42, -0.68], [-1.44, 2.38, -0.68], 0.018, dark);
-  // Настил
   b.box(2.96, 0.11, 0.06, '#8b93a8', 0, 2.52, 0.6, { f: 'metal' }); b.box(2.96, 0.11, 0.06, '#8b93a8', 0, 2.52, -0.6, { f: 'metal' }); b.box(2.9, 0.05, 1.18, '#6b4a2a', 0, 2.55, 0, { c: 0, f: 'soft' });
-  const tones: Tone[] = ['worn', 'fresh', 'grey', 'worn', 'dark']; for (let i = 0; i < 5; i++) timber(b, tones[(i + v * 2) % 5]!, 2.97 - (i % 2) * 0.05, 0.06, 0.268, (i % 3 - 1) * 0.012, 2.67, -0.558 + i * 0.279, { c: 0.012 });
-  b.in(v ? -0.5 : 0.45, 2.5, 0.672, [0, 0, v ? 0.025 : -0.03], () => { b.box(1.36, 0.36, 0.02, '#5a3a1c', 0, 0, 0, { c: 0.004 }); b.pic(1.33, 0.34, v ? plaque('scaf1', 420, 108, '#d8402f', ['КОСТЫЛЬ НЕСУЩИЙ'], '#ffffff', '#ffffff') : plaque('scaf0', 420, 108, '#ffd23f', ['ОСТОРОЖНО: РЕФАКТОР'], '#1b1a2b', '#1b1a2b'), 0, 0, 0.012); });
+  }, { whole: true });
+  // Крест только сзади: спереди под лесами бегают
+  b.as('part', () => pipe([-1.44, 0.42, -0.66], [1.44, 2.38, -0.66], 0.018, dark)); b.as('part', () => pipe([1.44, 0.42, -0.68], [-1.44, 2.38, -0.68], 0.018, dark), { at: 3 });
+  // Настил
+  const tones: Tone[] = ['worn', 'fresh', 'grey', 'worn', 'dark']; for (let i = 0; i < 5; i++) b.as('part', () => timber(b, tones[(i + v * 2) % 5]!, 2.97 - (i % 2) * 0.05, 0.06, 0.268, (i % 3 - 1) * 0.012, 2.67, -0.558 + i * 0.279, { c: 0.012 }), { at: ([2, 3, 1, 3, 2] as const)[i]! });
+  b.as('loose', () => b.in(v ? -0.5 : 0.45, 2.5, 0.672, [0, 0, v ? 0.025 : -0.03], () => { b.box(1.36, 0.36, 0.02, '#5a3a1c', 0, 0, 0, { c: 0.004 }); b.pic(1.33, 0.34, v ? plaque('scaf1', 420, 108, '#d8402f', ['КОСТЫЛЬ НЕСУЩИЙ'], '#ffffff', '#ffffff') : plaque('scaf0', 420, 108, '#ffd23f', ['ОСТОРОЖНО: РЕФАКТОР'], '#1b1a2b', '#1b1a2b'), 0, 0, 0.012); }));
   // Ведро на верёвке сбоку, чтобы не цепляло головы
-  b.tube([[1.2, 2.4, -0.58], [1.2, 1.98, -0.58]], 0.007, '#f0dcb0', { seg: 1, rad: 4 }); b.add(F.turn([[0, 0], [0.085, 0], [0.115, 0.2], [0.122, 0.205], [0.105, 0.2], [0.08, 0.03], [0, 0.03]], 10), '#8d97ad', 1.2, 1.72, -0.58, { f: 'metal' }); b.tube([[1.09, 1.92, -0.58], [1.2, 2.0, -0.58], [1.31, 1.92, -0.58]], 0.006, dark, { seg: 6, rad: 4 });
+  b.as('loose', () => { b.tube([[1.2, 2.4, -0.58], [1.2, 1.98, -0.58]], 0.007, '#f0dcb0', { seg: 1, rad: 4 }); b.add(F.turn([[0, 0], [0.085, 0], [0.115, 0.2], [0.122, 0.205], [0.105, 0.2], [0.08, 0.03], [0, 0.03]], 10), '#8d97ad', 1.2, 1.72, -0.58, { f: 'metal' }); b.tube([[1.09, 1.92, -0.58], [1.2, 2.0, -0.58], [1.31, 1.92, -0.58]], 0.006, dark, { seg: 6, rad: 4 }); });
 } };
 
 export const DUST_CRATES = { woodCrate, woodCrateBig, dataCrate, barrelRust, sandbags, scaffold };

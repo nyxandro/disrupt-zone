@@ -97,11 +97,18 @@
 .dz-boss.is-open .dz-boss-b { box-shadow: 0 0 0 calc(var(--u) * 3) var(--yellow), 0 calc(var(--u) * 6) 0 rgba(12, 11, 24, .5); }
 .dz-boss.is-open .dz-boss-s { background: var(--yellow); animation: dz-throb .5s ease-in-out infinite; }
 
+/* Над головами: свой зелёный, как и его контур; у рядового врага одна тонкая полоска. */
+.dz-game.is-story .dz-pl.is-ally { --t: var(--lime); }
+.dz-game.is-story .dz-sight.is-ally .dz-aim { color: var(--lime); }
+.dz-pl.is-bar .dz-pl-r { display: none; }
+.dz-pl.is-bar .dz-pl-hp { width: calc(var(--u) * 48); height: calc(var(--u) * 5); padding: calc(var(--u) * 1.2); }
+.dz-pl.is-bar:not(.is-ally) .dz-pl-hp i { background: var(--red); }
+
 /* Метки целей */
 .dz-mks { position: absolute; inset: 0; }
 .dz-mk { --c: var(--yellow); position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; transition: opacity .15s; }
 .dz-mk.is-on { visibility: visible; }
-.dz-mk.k-bad { --c: var(--pink); } .dz-mk.k-help { --c: var(--pink); } .dz-mk.k-keep { --c: var(--lime); }
+.dz-mk.k-bad { --c: var(--pink); } .dz-mk.k-help { --c: var(--yellow); } .dz-mk.k-keep { --c: var(--lime); }
 .dz-mk-i { position: absolute; left: calc(var(--u) * -17); top: calc(var(--u) * -17); display: grid; place-items: center; width: calc(var(--u) * 34); height: calc(var(--u) * 34); border-radius: calc(var(--u) * 11); border: calc(var(--u) * 2.5) solid var(--ink); background: var(--c); color: var(--ink); font-size: calc(var(--u) * 19); transform: rotate(-4deg); }
 .dz-mk.k-help .dz-mk-i { animation: dz-alarm .8s ease-in-out infinite; }
 .dz-mk-l { position: absolute; top: calc(var(--u) * 20); left: 0; display: flex; align-items: baseline; gap: calc(var(--u) * 6); padding: calc(var(--u) * 1) calc(var(--u) * 7); border-radius: calc(var(--u) * 6); background: rgba(27, 26, 43, .8); transform: translateX(-50%); white-space: nowrap; font-weight: 600; font-size: max(10.5px, calc(var(--u) * 12.5)); line-height: 1.3; }

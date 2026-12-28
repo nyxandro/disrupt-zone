@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { World } from '../../shared/sim/world';
 import type { Crumb } from '../world/skins/crumbs';
+import { crumbOf } from '../world/surfaces';
 import { touchOf } from '../world/touch';
 import { BOND, FAMILY, FLAT, REBAR, craterMaterial } from './craterShade';
 
@@ -113,6 +114,8 @@ export class Craters {
         const p = sign > 0 ? b[o + axis + 3] : b[o + axis], off = (p - c[axis]) * sign;
         // Своя плоскость целиком; соседняя грань — только если выбоина дошла до внешнего угла этого же блока.
         if (axis === s.axis) { if (sign !== s.sign || Math.abs(p - plane) > EPS) continue; } else if (off < -EPS || off > s.r * 0.95 || b[o + s.axis] > plane + EPS || b[o + s.axis + 3] < plane - EPS || Math.abs((s.sign > 0 ? b[o + s.axis + 3] : b[o + s.axis]) - plane) > EPS) continue;
+        // У наличника, плинтуса и пояска своё нутро: скол в кирпиче на них не заходит, и наоборот, хотя плоскость общая.
+        if (crumbOf(mat, axis, sign, axis === 1 ? p : 0) !== crumb) continue;
         const A = axis === 0 ? 2 : 0, B = axis === 1 ? 2 : 1, a0 = Math.max(b[o + A], c[A] - S), a1 = Math.min(b[o + A + 3], c[A] + S), b0 = Math.max(b[o + B], c[B] - S), b1 = Math.min(b[o + B + 3], c[B] + S);
         if (a1 - a0 < 0.01 || b1 - b0 < 0.01) continue;
         P.set(0, 0, 0).setComponent(axis, p + sign * 0.03).setComponent(A, (a0 + a1) / 2).setComponent(B, (b0 + b1) / 2);

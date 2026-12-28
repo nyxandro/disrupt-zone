@@ -25,7 +25,7 @@ export class Invoice extends Mind {
   /** Зависает и сворачивается: полсекунды, чтобы заметить и отскочить. */
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
     s.face(m, foe.x, foe.z, 12);
-    if (m.actT === 1) this.shout(m, s, 'windup', 0.2);
+    if (m.actT === 1) s.emote(m, 'windup');
     if (m.actT < sec(0.55)) return;
     const d = Math.max(0.1, Math.hypot(foe.x - m.s.x, chestY(foe) - m.s.y, foe.z - m.s.z)), over = 1 + 2.5 / d;
     this.aim = [m.s.x + (foe.x + foe.vx * 0.22 - m.s.x) * over, m.s.y + (chestY(foe) - m.s.y) * over, m.s.z + (foe.z + foe.vz * 0.22 - m.s.z) * over];
@@ -34,7 +34,7 @@ export class Invoice extends Mind {
   protected override attack(m: MobBody, s: Stage, foe: Player): void {
     s.glide(m, this.aim, 13.5);
     if (Math.hypot(foe.x - m.s.x, foe.y + 1.2 - m.s.y, foe.z - m.s.z) < 1.05 && foe.downT === 0) {
-      this.hits = 0; m.s.p0 = 1; s.act(m, ACT.SPECIAL); this.shout(m, s, 'latch', 0.6); s.hurt(foe, BITE + 3, { by: m });
+      this.hits = 0; m.s.p0 = 1; s.act(m, ACT.SPECIAL); s.emote(m, 'latch'); s.hurt(foe, BITE + 3, { by: m });
       return;
     }
     if (m.actT > sec(0.95)) { s.act(m, ACT.RECOVER); this.rest(m, s, 1.6); }
@@ -66,7 +66,7 @@ export class Architect extends Mind {
     if (Math.hypot(m.vx, m.vz) < 0.4 && (s.tick + m.age) % 50 === 0) this.side = -this.side;
     if (this.cd > 0 || !s.sees(m, foe) || flat(m, foe) > 20) return;
     this.turn++; this.shots = 0;
-    s.act(m, this.turn % 3 === 0 ? ACT.SPECIAL : ACT.WINDUP); this.shout(m, s, this.turn % 3 === 0 ? 'fan' : 'windup', 0.4);
+    s.act(m, this.turn % 3 === 0 ? ACT.SPECIAL : ACT.WINDUP); s.emote(m, this.turn % 3 === 0 ? 'fan' : 'windup');
   }
   /** План колонны: круг под целью и по одному там, куда она побежит. */
   protected override windup(m: MobBody, s: Stage, foe: Player): void {

@@ -53,7 +53,7 @@ function* billing(s: Stage): Flow {
   for (const w of [first, ...waves]) yield* w.cleared();
 
   s.say('director', 'Подписки отменены. Подписка на отмену подписок оформлена автоматически. Спишем с кита.');
-  s.goal('Последняя проверка перед выходом', { hint: 'Начальник бодрит остальных: сперва его', icon: 'kill' });
+  s.goal('Последняя проверка перед выходом', { hint: 'Начальник бодрит остальных: сперва его', icon: 'kill', foe: 'chief' });
   const last = s.wave([{ kind: 'chief', at: [HALL[1]], n: 1 }, { kind: 'chatbot', at: [HALL[0], HALL[2], HALL[3]], n: 2 }, { kind: 'cloud:invoice', at: DOME, n: 1 }], { every: 1.2 });
   yield* last.cleared();
   s.mood('explore');

@@ -30,7 +30,7 @@ function* diner(s: Stage): Flow {
   s.say('clip', 'Не смотрите в левое окно. Там только что проехали большие часы. С зубами.');
   yield* s.wait(1.5);
   const check = s.wave([{ kind: 'train:conductor', at: [[0.3, 0, -3.4], [1.2, 0, -2.4], TABLES[1]], n: 1 }, { kind: 'intern', at: [...HALL, ...TABLES], n: 2 }, { kind: 'spammer', at: [HALL[1], TABLES[0]], n: 1 }]);
-  s.goal('Объясните контролёру, где ваш билет', { hint: 'Издали бьёт веером: стойте между билетами. Вблизи — полосой', icon: 'kill' });
+  s.goal('Объясните контролёру, где ваш билет', { hint: 'Издали бьёт веером: стойте между билетами. Вблизи — полосой', icon: 'kill', foe: 'train:conductor' });
   yield* check.cleared();
 
   s.mood('explore'); s.set('qaIn', true);
@@ -143,7 +143,7 @@ function* bosses(s: Stage): Flow {
   s.goal('Заходите к начальству без стука', { at: [PX, 0, -70.5] });
   yield* s.reach(right(-83, -69.3), 'any');
   s.mood('fight');
-  s.goal('Сократите топ-менеджера', { hint: 'Насмешка (T) выводит его из себя, взрывы и рельса — из бюджета', icon: 'kill' });
+  s.goal('Сократите топ-менеджера', { hint: 'Насмешка (T) выводит его из себя, взрывы и рельса — из бюджета', icon: 'kill', foe: 'top' });
   // Одиночке — начальник похлипче и без эйчарки: свиту он и сам назовёт.
   const boss = s.spawn('top', SUITE[0], { how: 'door', hp: s.size > 1 ? 560 : 400 });
   const suite = s.wave([{ kind: 'intern', at: SUITE, n: 1 }, ...(s.size > 1 ? [{ kind: 'hr', at: SOFA, n: 1 }] : [])]);

@@ -20,6 +20,9 @@ const blankFrame = (): CharacterFrame => ({
   pee: 0, wet: 0, tilt: false, blind: false, boost: false, slow: false, shield: false, frozen: false,
 });
 
+/** Живой голос → рот: шёпот едва шевелит губами, обычная речь уже распахивает. Шире, чем в жизни, зато смешно. */
+const gape = (level: number) => Math.min(1, Math.max(0, (level - 0.25) * 1.9));
+
 /** Игрок глазами остальных: модель, шаги, струи и ауры. Для себя используется на экране смерти и в насмешках. */
 export class Avatar {
   view: CharacterView;
@@ -63,7 +66,7 @@ export class Avatar {
   private peekAt = 0;
   private lastPeek = 0;
   /** Героя не видно из-за стен: модель не рисуем вовсе. */
-  private behind = false;
+  behind = false;
   private shaded = false;
 
   /**
@@ -134,6 +137,9 @@ export class Avatar {
       audio.loop('pee', p.id, { at: own ? undefined : at, vol: own ? 0.5 : 0.8 });
     }
   }
+
+  /** Громкость живого голоса, 0..1; звать каждый кадр до update, пока человек говорит. */
+  speak(level: number) { this.view.voice(gape(level)); }
 
   dispose(physics: Physics) {
     physics.release(this.p.id);

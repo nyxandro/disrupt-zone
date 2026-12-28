@@ -91,7 +91,7 @@ export interface StoryHud {
   left: number;
   section: number; sections: number;
   boss: { name: string; title: string; hp: number; shield: boolean; open: boolean } | null;
-  squad: { id: string; name: string; hero: number; hp: number; bot: boolean; self: boolean; alive: boolean; /** 0..1 сколько ещё продержится лёжа; -1 — на ногах. */ down: number; /** 0..1 как далеко зашла помощь. */ help: number }[];
+  squad: { id: string; name: string; hero: number; hp: number; bot: boolean; self: boolean; alive: boolean; /** 0..1 сколько ещё продержится лёжа; -1 — на ногах. */ down: number; /** 0..1 как далеко зашла помощь. */ help: number; /** Громкость живого голоса 0..1; нет — молчит. */ voice?: number }[];
   /** Метки целей в пикселях экрана; edge — цель за краем, стрелка показывает angle. */
   marks: { id: string; x: number; y: number; edge: boolean; angle: number; dist: number; icon: string; text: string }[];
   /** Подсказка у механизма: «E — открыть ворота»; k — ход удержания. */

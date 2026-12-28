@@ -1,6 +1,7 @@
 /** Куда идти: метки на экранах людей и подсказки ботам-напарникам. */
 import type { V3 } from '../../shared/protocol';
 import { Mark } from '../../shared/schema';
+import { MOB } from '../../shared/story/mobs';
 import type { MobBody, Zone } from './api';
 import { held, type Hands, type Spot } from './hands';
 import type { BuddyMind, Orders, StoryHost } from './host';
@@ -17,15 +18,17 @@ interface MarkAt { at: V3; icon: string; text: string }
 
 export class Guide {
   private goals: MarkAt[] = [];
+  /** Виды врагов, которых назвала цель. */
+  private named: readonly string[] = [];
   private readonly wants: Want[] = [];
   private manual: Orders | null = null;
   private sent = '';
 
-  /** foes: few — недобитые, которых пора показать людям; all — за кем боты идут сами. */
-  constructor(private readonly h: StoryHost, private readonly hands: Hands, private readonly buddies: BuddyMind, private readonly foes: { few(): readonly MobBody[]; all(): readonly MobBody[] }) {}
+  /** foes: few — недобитые, которых пора показать людям; all — за кем боты идут сами; seen — все, кто на сцене. */
+  constructor(private readonly h: StoryHost, private readonly hands: Hands, private readonly buddies: BuddyMind, private readonly foes: { few(): readonly MobBody[]; all(): readonly MobBody[]; seen(): readonly MobBody[] }) {}
 
-  clear() { this.goals = []; this.wants.length = 0; this.manual = null; this.tick(true); }
-  goal(at: readonly V3[], icon: string) { this.goals = at.map((p) => ({ at: p, icon, text: '' })); this.tick(true); }
+  clear() { this.goals = []; this.named = []; this.wants.length = 0; this.manual = null; this.tick(true); }
+  goal(at: readonly V3[], icon: string, named: readonly string[]) { this.goals = at.map((p) => ({ at: p, icon, text: '' })); this.named = named; this.tick(true); }
 
   /** Добавить подсказку; вернёт, как её убрать. Дело сделано — и личная подсказка сценария тоже устарела. */
   want(w: Want): () => void {
@@ -79,6 +82,13 @@ export class Guide {
 
   // ───────────── метки ─────────────
 
+  /** Живые того вида, до которого дошла очередь. Переманенный на нашу сторону — уже не цель. */
+  private wanted(): readonly MobBody[] {
+    if (!this.named.length) return [];
+    const here = this.foes.seen().filter((m) => !(m.s.flags & MOB.ALLY)), kind = this.named.find((k) => here.some((m) => m.def.key === k));
+    return here.filter((m) => m.def.key === kind);
+  }
+
   private mark() {
     const { marks } = this.h.state.story, want = new Map<string, MarkAt>();
     this.goals.forEach((g, i) => want.set(`goal:${i}`, g));
@@ -91,7 +101,7 @@ export class Guide {
       if (!s.moved && this.goals.some((g) => Math.hypot(g.at[0] - s.at[0], g.at[1] - s.at[1], g.at[2] - s.at[2]) < NEAR_GOAL)) continue;
       want.set(`use:${id}`, { at: s.at, icon: item ? 'item' : 'use', text: s.def.prompt });
     }
-    for (const m of this.foes.few()) want.set(`kill:${m.id}`, { at: [m.s.x, m.s.y + m.def.top, m.s.z], icon: 'kill', text: '' });
+    for (const m of [...this.wanted(), ...this.foes.few()]) want.set(`kill:${m.id}`, { at: [m.s.x, m.s.y + m.def.top, m.s.z], icon: 'kill', text: '' });
     for (const k of [...marks.keys()]) if (!want.has(k)) marks.delete(k);
     for (const [k, w] of want) {
       const old = marks.get(k), [x, y, z] = w.at;

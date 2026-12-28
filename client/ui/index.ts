@@ -27,6 +27,7 @@ import { createNews } from './news';
 import { createPlates } from './plates';
 import { createScoreboard } from './scoreboard';
 import { createStoryHud } from './storyhud';
+import { createVoices } from './voices';
 import { createWheel } from './wheel';
 
 export const createUI: CreateUI = (root, actions) => {
@@ -40,8 +41,8 @@ export const createUI: CreateUI = (root, actions) => {
   const plates = createPlates(), hud = createHud(ctx), feed = createKillFeed(), chat = createChat(ctx);
   const announcer = createAnnouncer(), wheel = createWheel(ctx), board = createScoreboard();
   const death = createDeath(), results = createResults(), loading = createLoading();
-  const story = createStoryHud(), dialog = createDialog(), cinema = createCinema(), finish = createFinish(ctx), news = createNews(ctx);
-  const game = h('div', 'dz-game', plates.el, story.el, hud.el, cinema.el, feed.el, chat.el, death.el, dialog.el, announcer.el, wheel.el, board.el, results.el, finish.el);
+  const story = createStoryHud(), dialog = createDialog(), cinema = createCinema(), finish = createFinish(ctx), news = createNews(ctx), voices = createVoices();
+  const game = h('div', 'dz-game', plates.el, story.el, hud.el, cinema.el, feed.el, chat.el, death.el, dialog.el, announcer.el, wheel.el, board.el, results.el, finish.el, voices.el);
   game.hidden = true;
   el.append(game, news.el, loading.el, errors.el);
   root.append(el);
@@ -79,7 +80,7 @@ export const createUI: CreateUI = (root, actions) => {
       ui.setPaused(false); ui.scoreboard(false); chat.open(false); wheel.open(false);
       death.show(null, ''); results.show(null);
       finish.show(null); story.update(null, 0); dialog.clear(); ui.cinema(null);
-      plates.clear(); feed.clear(); chat.clear(); announcer.clear();
+      plates.clear(); feed.clear(); chat.clear(); announcer.clear(); voices.clear();
     },
     setRooms(list) { rooms = list; menu?.setRooms(list); },
     setNews: news.set,
@@ -146,6 +147,7 @@ export const createUI: CreateUI = (root, actions) => {
       game.classList.toggle('is-ended', r !== null || finish.open);
       if (r) { death.show(null, ''); announcer.clear(); }
     },
+    voices(v) { voices.update(v, performance.now()); },
     micHint(text) { pause?.hint(text); },
     error: errors.show,
     loading: loading.show,

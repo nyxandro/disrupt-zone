@@ -65,10 +65,11 @@ export const meeting: Section = {
       s.mood('fight');
       s.say('director', it.line);
       s.announce(`ПУНКТ ${i + 1}`, it.text, 'warn');
-      s.goal('Переживите доклад', { hint: i === 1 ? 'Длинная стрелка — по ногам, короткая — по голове' : i === 2 ? 'Сначала откатчика, он воскрешает убитых. Потом топ-менеджера' : 'Докладчики бьют по разметке. Уходите с неё', icon: 'defend' });
       // Одиночке топ-менеджер не по зубам: вместо него приходит начальник.
+      const heavy = s.size === 1 ? 'chief' : 'top';
+      s.goal('Переживите доклад', { hint: i === 1 ? 'Длинная стрелка — по ногам, короткая — по голове' : i === 2 ? `Сначала откатчика, он воскрешает убитых. Потом ${heavy === 'top' ? 'топ-менеджера' : 'начальника'}` : 'Докладчики бьют по разметке. Уходите с неё', icon: 'defend', foe: i === 2 ? ['core:undo', heavy] : undefined });
       const waves: Wave[] = [s.wave(it.mobs, { every: 1.5 })], left = () => waves.reduce((n, w) => n + w.left, 0);
-      if (it.boss) waves.push(s.wave([s.size === 1 ? { ...it.boss, kind: 'chief' } : it.boss], { exact: s.hard < 2 }));
+      if (it.boss) waves.push(s.wave([{ ...it.boss, kind: heavy }], { exact: s.hard < 2 }));
       let voting = false;
       const talk = s.go(reports(s, it.who, () => voting));
       // Голосовать дают, когда зал немного остынет; топ-менеджера с плит не перекричать, поэтому на третьем пункте — когда выведут всех.

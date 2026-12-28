@@ -26,7 +26,7 @@ export class Chatbot extends Mind {
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
     if (m.actT === 1) {
       this.off = s.rnd() < 0.34 ? (s.rnd() < 0.5 ? -1 : 1) * (0.16 + s.rnd() * 0.2) : 0;
-      this.shout(m, s, this.off ? 'hallucinate' : 'windup', this.off ? 0.8 : 0.15);
+      s.emote(m, this.off ? 'hallucinate' : 'windup');
     }
     s.face(m, foe.x, foe.z, 7); lookAt(m, foe.x, chestY(foe), foe.z, 1.3);
     if (m.actT >= sec(0.55)) { this.shots = 0; s.act(m, ACT.ATTACK); }
@@ -75,7 +75,7 @@ export class Drone extends Mind {
     if (m.actT === 1) {
       const y = foe.y;
       this.mark = s.strike({ shape: 'circle', at: [m.s.x, y + 0.02, m.s.z], r: 2.3, delay: 2.05, dmg: 0, look: 'bomb' });
-      this.shout(m, s, 'windup', 0);
+      s.emote(m, 'windup');
     }
     if (m.actT < sec(0.42)) return;
     m.s.p0 = 0; this.mark = null;
@@ -127,7 +127,7 @@ export class Turret extends Mind {
     if (this.aim(m, s, foe.x, chestY(foe), foe.z, 1.35) && this.cd === 0) s.act(m, ACT.WINDUP);
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
-    if (m.actT === 1) this.shout(m, s, 'windup', 0);
+    if (m.actT === 1) s.emote(m, 'windup');
     this.aim(m, s, foe.x, chestY(foe), foe.z, 1.1);
     if (m.actT >= sec(0.45)) { this.shots = 0; s.act(m, ACT.ATTACK); }
   }
@@ -168,12 +168,12 @@ export class Troll extends Mind {
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const d = flat(m, foe);
     if (this.angry > 0) this.angry--;
-    if (d < 2 && this.cd === 0 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup'); return; }
+    if (d < 2 && this.cd === 0 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); return; }
     if (this.angry > 0) { s.walk(m, spot(foe), m.def.speed * 1.55); return; }
     const seen = this.feet.step(m, s, foe);
     lookAt(m, foe.x, chestY(foe), foe.z, 1.5);
     if (this.charge > 0) { this.charge--; return; }
-    if (seen && this.cd === 0 && d > 4) { this.yaw = m.s.yaw; this.pitch = m.s.pitch; s.act(m, ACT.SPECIAL); this.shout(m, s, 'aim', 0.4); }
+    if (seen && this.cd === 0 && d > 4) { this.yaw = m.s.yaw; this.pitch = m.s.pitch; s.act(m, ACT.SPECIAL); s.emote(m, 'aim'); }
   }
   /** Лазер догоняет цель с отставанием, а последнюю четверть секунды стоит на месте: в этот миг и надо отпрыгнуть. */
   protected override special(m: MobBody, s: Stage, foe: Player): void {
@@ -208,7 +208,7 @@ export class Spammer extends Mind {
   private shots = 0;
   protected roam(m: MobBody, s: Stage, foe: Player): void {
     const seen = this.feet.step(m, s, foe, m.def.speed * 1.1);
-    if (seen && this.cd === 0 && flat(m, foe) < 17) { s.act(m, ACT.WINDUP); this.shout(m, s, 'windup', 0.4); }
+    if (seen && this.cd === 0 && flat(m, foe) < 17) { s.act(m, ACT.WINDUP); s.emote(m, 'windup'); }
   }
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
     s.face(m, foe.x, foe.z, 7);

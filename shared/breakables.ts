@@ -34,8 +34,8 @@ export const proof = (stuff: Stuff): Breakable => ({ hp: 1, stuff, stays: true, 
 
 /** Доли прочности, ниже которых наступают этапы 1, 2 и 3; на нуле — 4. */
 const STAGE_AT = [0.8, 0.55, 0.25] as const;
-/** Мелочь прочнее первого числа проходит все этапы, между числами — два (треснула и нет её), слабее второго бьётся сразу. */
-const SMALL = 60, TINY = 26;
+/** Мелочь прочнее первого числа проходит все этапы, между числами — два (треснула и нет её), слабее второго бьётся сразу: это одна пуля токеномёта. */
+const SMALL = 60, TINY = 25;
 
 /** Какой этап у предмета, когда от прочности осталось hp. Одна функция у сервера и у лаборатории. */
 export function stageOf(d: Breakable, hp: number): PropStage {
@@ -49,51 +49,57 @@ export function stageOf(d: Breakable, hp: number): PropStage {
 const b = movable, heavy = fixed;
 
 /**
- * Мелочь и экраны — пара попаданий, мебель — от трети до целой обоймы, крупное — две обоймы.
- * Числа стартовые: вполовину от тех, что были при базуке, но не ниже 130. Окончательно подбираются прогоном .lab/wreck.mts.
+ * Прочность офиса — в пулях токеномёта, по 13: мелочь и экраны — 2–3, растения и коробки — 5, стул — 10, мебель — 7–14, стойка ресепшена — 17.
+ * Подобрано прогонами .lab/wreck-fit.mts: боты-мидлы разносят в офисе около сотни предметов за 10 минут, крупное не исчезает с одного выстрела:
+ * Рельса (78) и Дариолет (53 × wreck) всегда оставляют хотя бы один битый вид, поэтому у крупного — от 91.
  */
 const BREAKABLES: Partial<Record<PropKind, Breakable>> = {
   // рабочие места
-  desk: b('wood', 390), bossDesk: b('wood', 310), chair: b('plastic', 135), gamerChair: b('soft', 145), partition: b('soft', 380),
-  monitor: b('electronics', 48), monitorDual: b('electronics', 72), laptopOpen: b('electronics', 39), deskClutter: b('paper', 39), paperStack: b('paper', 20), rubberDuck: b('plastic', 13),
+  desk: b('wood', 182), bossDesk: b('wood', 208), chair: b('plastic', 130), gamerChair: b('soft', 130), partition: b('soft', 91),
+  monitor: b('electronics', 26), monitorDual: b('electronics', 39), laptopOpen: b('electronics', 26), deskClutter: b('paper', 26), paperStack: b('paper', 20), rubberDuck: b('plastic', 13),
   // кухня
-  waterCooler: b('water', 120), coffeeMachine: b('electronics', 120), counter: b('wood', 230), fridge: b('metal', 350), microwave: b('electronics', 60),
-  kitchenTable: b('wood', 140), barStool: b('metal', 80), vending: b('electronics', 450),
+  waterCooler: b('water', 65), coffeeMachine: b('electronics', 65), counter: b('wood', 130), fridge: b('metal', 182), microwave: b('electronics', 39),
+  kitchenTable: b('wood', 130), barStool: b('metal', 39), vending: b('electronics', 156),
   // отдых
-  sofa: b('soft', 280), beanbag: b('soft', 130), arcade: b('electronics', 210), pingpong: b('wood', 410), aquarium: b('water', 130),
+  sofa: b('soft', 130), beanbag: b('soft', 65), arcade: b('electronics', 130), pingpong: b('wood', 182), aquarium: b('water', 91),
   // переговорки
-  meetingTable: b('wood', 280), whiteboard: b('plastic', 130), tv: b('electronics', 117),
+  meetingTable: b('wood', 182), whiteboard: b('plastic', 65), tv: b('electronics', 39),
   // серверная
-  serverRack: b('electronics', 260), cableMess: proof('electronics'),
+  serverRack: b('electronics', 143), cableMess: proof('electronics'),
   // туалет
-  toilet: b('ceramic', 130), urinal: b('ceramic', 110), sink: b('ceramic', 130), mirror: b('glass', 24),
+  toilet: b('ceramic', 91), urinal: b('ceramic', 65), sink: b('ceramic', 91), mirror: b('glass', 26),
   // прочее
-  plant: b('plant', 140), bigPlant: b('plant', 145), shelf: b('wood', 270), printer: b('electronics', 130), boxStack: b('paper', 145), trashBin: b('plastic', 50),
-  receptionDesk: b('wood', 380), goldenRobot: b('metal', 450), floorLamp: b('glass', 52), ceilingLamp: b('glass', 52),
-  poster: b('paper', 78), posterWide: b('paper', 104), neonSign: b('glass', 78), clock: b('plastic', 39), extinguisher: b('metal', 40), ledTicker: b('electronics', 78),
+  plant: b('plant', 65), bigPlant: b('plant', 65), shelf: b('wood', 130), printer: b('electronics', 91), boxStack: b('paper', 65), trashBin: b('plastic', 50),
+  receptionDesk: b('wood', 221), goldenRobot: b('metal', 208), floorLamp: b('glass', 26), ceilingLamp: b('glass', 26),
+  poster: b('paper', 26), posterWide: b('paper', 26), neonSign: b('glass', 39), clock: b('plastic', 26), extinguisher: b('metal', 40), ledTicker: b('electronics', 39),
 
+  /*
+   * Завод и пески — те же ступени, что в офисе: лампа, куст и курица — 1 пуля, бумага и тряпки — 2, мелкая техника, бочка и горшки — 3, ящик, коробки, мешки, щит и робот — 5
+   * (по этапу почти на каждую пулю), крупное — 6–8, генератор — 10, погрузчик и машины — 14–18. Прикрученное стоит вечно: обшивка начинает слетать с 3–5 пуль, до скелета — 8–16.
+   * Прогон .lab/wreck.mts, мидлы: около 50 разлётов за 10 минут. Больше сотни не вышло бы и с прочностью в одну пулю: девять пуль из десяти там летят в стены и пол.
+   */
   // завод: линия
-  conveyor: heavy('metal', 450), conveyorEnd: heavy('metal', 400), roboArm: b('electronics', 130), press: heavy('metal', 700), cncMachine: heavy('electronics', 450), scanGate: heavy('electronics', 260),
+  conveyor: heavy('metal', 195), conveyorEnd: heavy('metal', 182), roboArm: b('electronics', 65), press: heavy('metal', 260), cncMachine: heavy('electronics', 208), scanGate: heavy('electronics', 130),
   // агенты и роботы
-  agentWorker: b('electronics', 65), chargePod: b('electronics', 300), deliveryBot: b('electronics', 78), drone: b('electronics', 26), bossHologram: b('electronics', 90),
+  agentWorker: b('electronics', 65), chargePod: b('electronics', 104), deliveryBot: b('electronics', 65), drone: b('electronics', 26), bossHologram: b('electronics', 65),
   // склад
-  palletBoxes: b('paper', 52), palletLow: b('paper', 52), forklift: b('metal', 450), barrelGroup: b('metal', 350), crateMetal: b('metal', 91), cableReel: b('wood', 143),
-  rackTall: heavy('metal', 500), containerBlue: heavy('metal', 700),
+  palletBoxes: b('paper', 65), palletLow: b('paper', 65), forklift: b('metal', 182), barrel: b('metal', 39), barrelGroup: b('metal', 91), crateMetal: b('metal', 65), cableReel: b('wood', 65),
+  rackTall: heavy('metal', 195), containerBlue: heavy('metal', 260),
   // инженерия
-  ventUnit: b('metal', 350), generator: b('electronics', 400), controlDesk: b('electronics', 91), powerCabinet: b('electronics', 91), turnstile: b('metal', 91),
-  highbayLamp: b('glass', 13), warningBeacon: b('glass', 13), factorySign: b('metal', 26), factoryPoster: b('paper', 26), kpiBoard: b('electronics', 39), timeClock: b('electronics', 40), bigFan: heavy('metal', 210),
-  tank: heavy('metal', 700), pipeRun: heavy('metal', 500), pipesWall: heavy('metal', 400), craneHook: heavy('metal', 300),
+  ventUnit: b('metal', 78), generator: b('electronics', 130), controlDesk: b('electronics', 65), powerCabinet: b('electronics', 65), turnstile: b('metal', 65),
+  highbayLamp: b('glass', 13), warningBeacon: b('glass', 13), factorySign: b('metal', 26), factoryPoster: b('paper', 26), kpiBoard: b('electronics', 39), timeClock: b('electronics', 39), bigFan: heavy('metal', 104),
+  tank: heavy('metal', 260), pipeRun: heavy('metal', 182), pipesWall: heavy('metal', 130), craneHook: heavy('metal', 78),
 
   // песчаный город: ящики и укрытия
-  woodCrate: b('wood', 130), woodCrateBig: b('wood', 130), dataCrate: b('electronics', 130), barrelRust: b('metal', 65), sandbags: b('sand', 130), scaffold: heavy('wood', 300),
+  woodCrate: b('wood', 65), woodCrateBig: b('wood', 78), dataCrate: b('electronics', 78), barrelRust: b('metal', 39), sandbags: b('sand', 65), scaffold: heavy('wood', 156),
   // техника
-  oldCar: b('metal', 550), cyberPickup: b('metal', 650), dieselGen: b('electronics', 400), solarPanel: b('glass', 65), satDish: b('metal', 39),
+  oldCar: b('metal', 208), cyberPickup: b('metal', 234), dieselGen: b('electronics', 130), solarPanel: b('glass', 39), satDish: b('metal', 26),
   // базар
-  gpuStall: b('wood', 104), clayPot: b('ceramic', 45), clayPots: b('ceramic', 65), rugStack: b('cloth', 130), stoneWell: heavy('stone', 550), camel: heavy('cloth', 400),
-  palm: b('plant', 300), palmYoung: b('plant', 130), dryBush: b('plant', 13), chicken: b('feather', 13), bombDeploy: b('electronics', 50),
+  gpuStall: b('wood', 78), clayPot: b('ceramic', 26), clayPots: b('ceramic', 39), rugStack: b('cloth', 78), stoneWell: heavy('stone', 234), camel: heavy('cloth', 156),
+  palm: b('plant', 78), palmYoung: b('plant', 65), dryBush: b('sand', 13), chicken: b('feather', 13), bombDeploy: b('electronics', 52),
   // стены и верёвки
-  wantedPoster: b('paper', 26), shutters: b('wood', 26), oldDoor: b('wood', 52), awning: b('cloth', 39), wallRug: b('cloth', 26), acUnit: b('electronics', 52), wallLantern: b('glass', 13), laundryLine: b('cloth', 40),
-  siteArrow: proof('wood'), graffiti: proof('stone'), siteMark: proof('stone'), cableBundle: proof('electronics'),
+  wantedPoster: b('paper', 26), siteArrow: b('wood', 26), shutters: b('wood', 26), oldDoor: b('wood', 65), awning: b('cloth', 26), wallRug: b('cloth', 26), acUnit: b('electronics', 39), wallLantern: b('glass', 13), laundryLine: b('cloth', 26),
+  graffiti: proof('stone'), siteMark: proof('stone'), cableBundle: proof('electronics'),
 };
 
 const own = new Map<string, Breakable>();

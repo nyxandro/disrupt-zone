@@ -36,7 +36,8 @@ const graffiti: PropSpec = { variants: GRAFFITI_COUNT, base: 1, make: (b, v) => 
 const siteMark: PropSpec = { variants: 2, base: 1, make: (b, v) => { b.pic(3.4, 3.4, markArt(v), 0, 0.012, 0, { r: [-Q, 0, 0] }); } };
 const wantedPoster: PropSpec = { variants: WANTED_COUNT, base: 0.95, make(b, v) {
   const t = ((v * 7) % 5 - 2) * 0.008;
-  b.in(0, 0.625, 0.004, [0, 0, t], () => { b.box(0.86, 1.194, 0.006, '#c9a467', 0, 0, 0, { c: 0, f: 'soft' }); b.pic(0.86, 1.194, wantedArt(v), 0, 0, 0.0042); for (const x of [-0.39, 0.39]) for (const y of [-0.55, 0.55]) b.puff(0.036, 0.036, 0.022, '#4a4d5e', x, y, 0.008, { p: 2, seg: 1, f: 'metal' }); });
+  // Рваный край прозрачный, поэтому лист сам себе не каркас: называем его вместе с подложкой.
+  b.in(0, 0.625, 0.004, [0, 0, t], () => { b.as('frame', () => { b.box(0.86, 1.194, 0.006, '#c9a467', 0, 0, 0, { c: 0, f: 'soft' }); b.pic(0.86, 1.194, wantedArt(v), 0, 0, 0.0042); }); for (const x of [-0.39, 0.39]) for (const y of [-0.55, 0.55]) b.puff(0.036, 0.036, 0.022, '#4a4d5e', x, y, 0.008, { p: 2, seg: 1, f: 'metal' }); });
 } };
 
 // ───────────── Ставни и двери ─────────────
@@ -55,10 +56,11 @@ const shutters: PropSpec = { variants: 4, base: 0.9, make(b, v) {
   timber(b, 'grey', 1.2, 0.07, 0.13, 0, 0.035, 0.067, { ends: true }); timber(b, 'grey', 1.18, 0.08, 0.09, 0, 1.46, 0.047, { ends: true }); b.box(1.12, 1.36, 0.02, '#2a2230', 0, 0.75, 0.012, { c: 0 });
   for (const s of [-1, 1]) {
     if (gone && s > 0) { b.pic(0.54, 1.34, windowArt(), 0.28, 0.75, 0.024); timber(b, 'grey', 1.34, 0.045, 0.03, 0.28, 0.75, 0.034, { r: [0, 0, Q], ends: false }); timber(b, 'grey', 0.54, 0.045, 0.03, 0.28, 0.86, 0.036, { ends: false }); continue; }
-    b.in(s * 0.285, 0.75, 0.062, [0, 0, 0], () => {
+    // Створки падают по одной.
+    b.as('part', () => b.in(s * 0.285, 0.75, 0.062, [0, 0, 0], () => {
       b.pic(0.48, 1.28, slatsArt(tone), 0, 0, 0.004); for (const x of [-0.245, 0.245]) post(b, tone, 1.35, 0.07, 0.05, x, 0, 0.004, { ends: true }); for (const y of [-0.64, 0, 0.64]) timber(b, tone, 0.46, 0.075, 0.05, 0, y, 0.002, { ends: false });
       for (const y of [-0.5, 0.5]) b.box(0.13, 0.03, 0.012, '#3a3d4d', s * 0.2, y, 0.034, { c: 0, f: 'metal' });
-    });
+    }), { at: s > 0 ? 2 : 3 });
   }
   if (v === 2) { b.in(0, 0.8, 0.112, [0, 0, 0.28], () => timber(b, 'worn', 1.16, 0.13, 0.03, 0, 0, 0)); b.in(0.02, 0.8, 0.13, [0, 0, -0.04], () => b.pic(0.5, 0.26, plaque('shut2', 250, 130, '#fff3df', ['ЗАКРЫТО', 'НА РЕФАКТОР'], '#b3241c', '#b3241c'), 0, 0, 0.002)); }
   if (!gone && v !== 2) b.puff(0.05, 0.05, 0.03, '#ffc93c', 0.05, 0.72, 0.096, { p: 2, seg: 1, f: 'metal' });
@@ -70,12 +72,15 @@ const DOORS = [
 const oldDoor: PropSpec = { variants: DOORS.length, base: 0.7, make(b, v) {
   const { tone, sign, bg, ink } = DOORS[v]!, frame: Tone = v === 1 ? 'dark' : 'worn';
   for (const s of [-1, 1]) post(b, frame, 2.22, 0.12, 0.11, s * 0.56, 1.11, 0.056); timber(b, frame, 1.25, 0.14, 0.12, 0, 2.28, 0.06); b.box(1.0, 0.05, 0.12, '#c9a870', 0, 0.025, 0.06, { c: 0.01, f: 'soft' });
-  b.pic(1.0, 2.17, whole(paperMat(picture(`dust-door-${tone}`, 256, 512, (g, w, h) => { planks(g, 0, 0, w, h, 5, tone, 51 + v, { vertical: true }); const l = g.createLinearGradient(0, h * 0.7, 0, h); l.addColorStop(0, 'rgba(214,170,104,0)'); l.addColorStop(1, 'rgba(214,170,104,.6)'); g.fillStyle = l; g.fillRect(0, h * 0.7, w, h * 0.3); }), 0.75)), 0, 1.125, 0.045);
+  // За дверью — ничего: доски отлетают по одной, и это становится видно.
+  b.as('frame', () => { b.box(1.0, 2.17, 0.016, '#241c2c', 0, 1.125, 0.012, { c: 0 }); b.pic(0.72, 0.5, plaque('door404', 324, 225, '#241c2c', ['404', 'комната', 'не найдена'], '#7cf0ff'), 0, 1.35, 0.0208, { r: [0, 0, 0.05] }); });
+  const leaf = whole(paperMat(picture(`dust-door-${tone}`, 256, 512, (g, w, h) => { planks(g, 0, 0, w, h, 5, tone, 51 + v, { vertical: true }); const l = g.createLinearGradient(0, h * 0.7, 0, h); l.addColorStop(0, 'rgba(214,170,104,0)'); l.addColorStop(1, 'rgba(214,170,104,.6)'); g.fillStyle = l; g.fillRect(0, h * 0.7, w, h * 0.3); }), 0.75)), plank = (leaf.u1 - leaf.u0) / 5;
+  for (let i = 0; i < 5; i++) b.as('part', () => b.pic(0.2, 2.17, { ...leaf, u0: leaf.u0 + plank * i, u1: leaf.u0 + plank * (i + 1) }, -0.4 + i * 0.2, 1.125, 0.045), { at: ([2, 3, 1, 2, 3] as const)[i]! });
   // Кованые полосы с заклёпками, кольцо
-  for (const y of [0.42, 1.86]) { b.box(0.98, 0.085, 0.022, '#4a4650', 0, y, 0.054, { c: 0.006, f: 'metal' }); for (let i = 0; i < 4; i++) b.puff(0.034, 0.034, 0.022, '#7a7684', -0.39 + i * 0.26, y, 0.067, { p: 2, seg: 1, f: 'metal' }); }
-  b.box(0.1, 0.16, 0.014, '#4a4650', 0.36, 1.06, 0.052, { c: 0.004, f: 'metal' }); b.add(F.form('dust-doorring', () => new THREE.TorusGeometry(0.062, 0.012, 5, 12)), '#ffc93c', 0.36, 1.0, 0.07, { f: 'metal' }); b.puff(0.04, 0.04, 0.04, '#ffc93c', 0.36, 1.07, 0.068, { p: 2, seg: 1, f: 'metal' });
-  if (sign) b.in(-0.03, 1.5, 0.06, [0, 0, v % 2 ? 0.04 : -0.05], () => { b.box(0.74, 0.34, 0.014, '#5a3a1c', 0, 0, 0, { c: 0 }); b.pic(0.72, 0.32, plaque(`door${v}`, 324, 144, bg, [...sign], ink, ink), 0, 0, 0.008); });
-  else { b.box(0.3, 0.2, 0.02, '#4a4650', 0, 1.55, 0.05, { c: 0.006, f: 'metal' }); b.box(0.24, 0.14, 0.01, '#14101c', 0, 1.55, 0.061, { c: 0 }); for (const s of [-1, 1]) { b.puff(0.045, 0.04, 0.012, '#fffbea', s * 0.05, 1.555, 0.067, { p: 2, seg: 1, f: 'gloss' }); b.puff(0.018, 0.024, 0.008, INK, s * 0.05 + 0.006, 1.55, 0.074, { p: 2, seg: 1 }); } }
+  for (const y of [0.42, 1.86]) b.as('part', () => { b.box(0.98, 0.085, 0.022, '#4a4650', 0, y, 0.054, { c: 0.006, f: 'metal' }); for (let i = 0; i < 4; i++) b.puff(0.034, 0.034, 0.022, '#7a7684', -0.39 + i * 0.26, y, 0.067, { p: 2, seg: 1, f: 'metal' }); }, { at: y > 1 ? 3 : 2 });
+  b.as('loose', () => { b.box(0.1, 0.16, 0.014, '#4a4650', 0.36, 1.06, 0.052, { c: 0.004, f: 'metal' }); b.add(F.form('dust-doorring', () => new THREE.TorusGeometry(0.062, 0.012, 5, 12)), '#ffc93c', 0.36, 1.0, 0.07, { f: 'metal' }); b.puff(0.04, 0.04, 0.04, '#ffc93c', 0.36, 1.07, 0.068, { p: 2, seg: 1, f: 'metal' }); });
+  if (sign) b.as('loose', () => b.in(-0.03, 1.5, 0.06, [0, 0, v % 2 ? 0.04 : -0.05], () => { b.box(0.74, 0.34, 0.014, '#5a3a1c', 0, 0, 0, { c: 0 }); b.pic(0.72, 0.32, plaque(`door${v}`, 324, 144, bg, [...sign], ink, ink), 0, 0, 0.008); }));
+  else b.as('loose', () => { b.box(0.3, 0.2, 0.02, '#4a4650', 0, 1.55, 0.05, { c: 0.006, f: 'metal' }); b.box(0.24, 0.14, 0.01, '#14101c', 0, 1.55, 0.061, { c: 0 }); for (const s of [-1, 1]) { b.puff(0.045, 0.04, 0.012, '#fffbea', s * 0.05, 1.555, 0.067, { p: 2, seg: 1, f: 'gloss' }); b.puff(0.018, 0.024, 0.008, INK, s * 0.05 + 0.006, 1.55, 0.074, { p: 2, seg: 1 }); } });
 } };
 
 const wallLantern: PropSpec = { variants: 2, base: 0.95, make(b, v) {
@@ -120,10 +125,10 @@ const HUNG: { k: string; p: readonly P2[]; print: number; x: number; tilt?: numb
 const laundryLine: PropSpec = { variants: HUNG.length, base: 0.95, shared: true, make(b, v) {
   const rope = (x: number) => 0.86 + 0.12 * (x / 2.5) ** 2;
   b.tube([-2.5, -1.6, -0.7, 0, 0.7, 1.6, 2.5].map((x) => [x, rope(x), 0] as [number, number, number]), 0.011, '#efe2c4', { seg: 12, rad: 4, f: 'soft' });
-  for (const h of HUNG[v]!) {
+  for (const [i, h] of HUNG[v]!.entries()) b.as('part', () => {
     for (const s of [0, 1]) b.art(garment(h.k, s ? h.p.map(([x, y]) => [-x, y] as const).reverse() : h.p, h.print, s === 1), cloth(), h.x, rope(h.x) + 0.002, s ? -0.007 : 0.007, { r: [0, s * Math.PI, 0] });
     const w = Math.abs(h.p[0]![0]) * 0.8; for (const x of h.k === 'sock' ? [0] : [-w, w]) b.box(0.024, 0.085, 0.036, x > 0 ? '#e0a45a' : '#4aa8c0', h.x + x, rope(h.x) + 0.004, 0, { c: 0 });
-  }
+  }, { at: ([2, 3, 1] as const)[i % 3]! });
 } };
 
 export const DUST_WALLS = { siteArrow, graffiti, siteMark, wantedPoster, shutters, oldDoor, wallLantern, laundryLine };

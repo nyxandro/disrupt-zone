@@ -1,5 +1,5 @@
 /** Предметы казино-банка: габариты, прочность и расстановка. Внешний вид — client/story/levels/vc/props. */
-import { registerBreakables, type Breakable, type Stuff } from '../../../breakables';
+import { fixed, movable, proof, registerBreakables, type Breakable } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { PropDef } from '../../../props';
 import { ghost, onWall, solid } from '../../../propsets/helpers';
@@ -28,14 +28,21 @@ export const VC_PROPS = {
 } satisfies Record<string, PropDef>;
 type Kind = keyof typeof VC_PROPS;
 
-const b = (stuff: Stuff, hp: number, stays?: true): Breakable => ({ hp, stuff, ...(stays ? { stays } : {}) });
-const BREAK: Partial<Record<Kind, Breakable>> = {
-  fountain: b('stone', 1600, true), slot: b('electronics', 330), gambler: b('plastic', 70), cashier: b('wood', 900, true), atm: b('metal', 520, true), plinth: b('stone', 900, true), scanner: b('electronics', 900, true),
-  rope: b('cloth', 40), blackjack: b('wood', 420), wheeltable: b('wood', 460), sofa: b('soft', 480), palm: b('plant', 170), widow: b('stone', 1300, true), champagne: b('glass', 60), coats: b('cloth', 200), chips: b('ceramic', 260), stool: b('metal', 60),
-  bar: b('wood', 620), seats: b('soft', 300), prompter: b('electronics', 120), mockup: b('paper', 120), flip: b('paper', 90), goldstack: b('metal', 900, true), cashcart: b('paper', 150), counter: b('electronics', 220), desk: b('electronics', 320), pole: b('metal', 200),
-  crowd: b('plastic', 90), unicorn: b('ceramic', 90), portrait: b('paper', 90), neon: b('glass', 60), sign: b('glass', 45), poster: b('paper', 40), sconce: b('glass', 30), bottles: b('glass', 60), ticker: b('electronics', 110), chart: b('electronics', 160), cellopen: b('metal', 90), clocks: b('glass', 60), fan: b('metal', 90),
+/** На тумбе лежит галстук, по слиткам прыгают через шахту, кучи монет ест бык, рамы лазеров и струны люстр — механизмы: всё это стоит. */
+const BREAK: Record<Kind, Breakable> = {
+  // парадный зал
+  fountain: fixed('stone', 520), slot: movable('electronics', 165), stool: movable('metal', 60), gambler: movable('plastic', 70), cashier: fixed('wood', 450), atm: movable('metal', 260), plinth: fixed('stone', 450), scanner: fixed('electronics', 450),
+  rope: movable('cloth', 40), blackjack: movable('wood', 210), wheeltable: movable('wood', 230), sofa: movable('soft', 240), palm: movable('plant', 130), widow: fixed('stone', 520), champagne: movable('glass', 78), coats: movable('cloth', 130), chips: movable('ceramic', 130),
+  // питч-зал
+  bar: movable('wood', 310), seats: movable('soft', 150), prompter: movable('electronics', 120), mockup: movable('paper', 120), flip: movable('paper', 90),
+  // хранилище и яма
+  goldstack: fixed('metal', 450), cashcart: movable('paper', 150), counter: movable('wood', 130), desk: movable('electronics', 160), pole: movable('metal', 130), heap: proof('metal'), papers: movable('paper', 13),
+  // висит, стоит в ложах, механизмы
+  chandelier: fixed('glass', 300), spot: movable('electronics', 40), crowd: movable('plastic', 90), emitter: proof('electronics'), hanger: proof('metal'), croupier: proof('plastic'),
+  // стены
+  bullhead: fixed('metal', 450), unicorn: movable('ceramic', 90), portrait: movable('paper', 90), neon: movable('glass', 60), sign: movable('glass', 45), poster: movable('paper', 40), sconce: movable('glass', 40), bottles: movable('glass', 90), ticker: movable('electronics', 110), chart: movable('electronics', 130), cellopen: movable('metal', 90), clocks: movable('glass', 60), curtain: fixed('cloth', 130), fan: movable('metal', 90),
 };
-registerBreakables('vc', BREAK as Record<string, Breakable>);
+registerBreakables('vc', BREAK);
 
 const P: PropPlacement[] = [];
 type Rot = 0 | 1 | 2 | 3;

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { dynamic, glass, type Builder } from './build';
 import { displayArt, flow, screen, tag, tagArt } from './factoryArt';
 import { sparks } from './factoryFx';
-import { C, bar, fuse, liveMaterial, raw, rig, rod, rodForm, tiled, track, type Bone } from './factoryKit';
+import { C, bar, botHand, botHead, fuse, liveMaterial, raw, rig, rod, rodForm, tiled, track, type Bone } from './factoryKit';
 import * as F from './forms';
 import { fill, line, onTick, picture, tickShared } from './paint';
 import type { PropSpec } from './spec';
@@ -59,13 +59,14 @@ function legs(b: Builder, xs: readonly number[]) {
 }
 const conveyor: PropSpec = { variants: 3, base: 0.62, make(b, v) {
   const paint = [C.orange, C.teal, C.yellow][v]!, name = (['speed', 'speedB', 'speedC'] as const)[v]!;
-  legs(b, [-1.05, 1.05]); raw(b, 3, 0.1, 1.06, C.ink, 0, 0.495, 0); raw(b, 3, 0.38, 0.03, C.deep, 0, 0.26, 0); // низ закрыт: столкновение сплошное, и видно должно быть так же
- 
-  b.art(F.quad(3, 1.06), { mat: beltMat(), u0: 0, u1: LONG / TILE, v0: 0, v1: 1 }, 0, 0.551, 0, { r: UP });
+  // Лоток с роликами стоит до конца: детали едут по нему и без ленты. Низ закрыт: столкновение сплошное, и видно должно быть так же.
+  b.as('frame', () => { legs(b, [-1.05, 1.05]); raw(b, 3, 0.06, 1.06, C.ink, 0, 0.475, 0); raw(b, 3, 0.38, 0.03, C.deep, 0, 0.26, 0); for (let i = 0; i < 12; i++) rod(b, 0.032, 0.032, 1.05, C.steel, -1.375 + i * 0.25, 0.514, 0, { r: [Math.PI / 2, 0, 0], seg: 6 }); }, { whole: true });
+  // Лента рвётся посередине: сперва сползает одна половина, потом другая.
+  for (const s of [-1, 1]) b.as('part', () => b.art(F.quad(1.5, 1.06), { mat: beltMat(), u0: s < 0 ? 0 : LONG / TILE / 2, u1: s < 0 ? LONG / TILE / 2 : LONG / TILE, v0: 0, v1: 1 }, s * 0.75, 0.551, 0, { r: UP }), { at: s < 0 ? 3 : 2 });
   for (const s of [-1, 1]) {
-    b.box(3, 0.17, 0.06, paint, 0, 0.485, s * 0.563, { c: 0.018 }); bar(b, 3, 0.024, 0.02, C.aqua, 1.5, 0, 0.385, s * 0.55); raw(b, 3, 0.034, 0.036, C.steel, 0, 0.883, s * 0.578);
+    b.as('part', () => { b.box(3, 0.17, 0.06, paint, 0, 0.485, s * 0.563, { c: 0.018 }); tag(b, name, 1.1, s * 0.75, 0.485, s * 0.5945, s > 0 ? undefined : BACK); }); b.as('loose', () => bar(b, 3, 0.024, 0.02, C.aqua, 1.5, 0, 0.385, s * 0.55)); raw(b, 3, 0.034, 0.036, C.steel, 0, 0.883, s * 0.578);
     for (const x of [-1.482, 0, 1.482]) raw(b, 0.036, 0.3, 0.036, C.steel, x, 0.72, s * 0.578);
-    tag(b, name, 1.1, s * 0.75, 0.485, s * 0.5945, s > 0 ? undefined : BACK); b.raw(F.quad(3, 0.31), cover, 0, 0.72, s * 0.58, s > 0 ? {} : { r: BACK });
+    b.raw(F.quad(3, 0.31), cover, 0, 0.72, s * 0.58, s > 0 ? {} : { r: BACK });
   }
   for (const x of [-1.482, 0, 1.482]) raw(b, 0.036, 0.034, 1.12, C.steel, x, 0.883, 0);
   b.raw(F.quad(3, 1.12), cover, 0, 0.893, 0, { r: UP });
@@ -73,11 +74,13 @@ const conveyor: PropSpec = { variants: 3, base: 0.62, make(b, v) {
 
 const conveyorEnd: PropSpec = { variants: 3, base: 0.62, shared: true, make(b, v) {
   const [paint, name, count] = ([[C.teal, 'endWash', 'count2'], [C.steel, 'endOtk', 'count1'], [C.orange, 'endPack', 'count0']] as const)[v]!;
-  b.box(1.0, 0.42, 1.04, C.deep, 0, 0.21, 0, { c: 0.02 }); b.box(1.1, 0.47, 1.18, paint, 0, 0.65, 0, { c: 0.06 }); raw(b, 1.02, 0.02, 0.8, C.ink, 0, 0.889, 0);
+  b.box(1.0, 0.42, 1.04, C.deep, 0, 0.21, 0, { c: 0.02 }); b.box(1.1, 0.47, 1.18, paint, 0, 0.65, 0, { c: 0.06 }); b.as('part', () => raw(b, 1.02, 0.02, 0.8, C.ink, 0, 0.889, 0));
+  // Внутри те, кого не довезли.
+  b.as('part', () => botHead(b, -0.25, 0.46, 0.3, 0.8, C.aqua, 0.3)); b.as('part', () => botHand(b, 0.25, 0.46, 0.34, 1, C.orange, [0.2, -0.4, 0.3])); b.as('part', () => botHead(b, 0.18, 0.46, -0.28, 0.8, C.alarm, 2.8), { at: 3 });
   for (const s of [-1, 1]) {
     // Проём с резиновой занавеской — для ленты с любой стороны.
-    raw(b, 0.03, 0.36, 1.06, C.ink, s * 0.553, 0.7, 0); for (let i = 0; i < 6; i++) raw(b, 0.02, 0.29 - (i % 2) * 0.02, 0.155, i % 2 ? C.rubber : '#3d4684', s * 0.578, 0.72, -0.4 + i * 0.16, { r: [0, 0, s * 0.05] });
-    raw(b, 0.045, 0.04, 1.12, C.yellow, s * 0.575, 0.875, 0); for (const z of [-0.54, 0.54]) raw(b, 0.045, 0.32, 0.04, C.yellow, s * 0.575, 0.7, z);
+    b.as('glued', () => raw(b, 0.03, 0.36, 1.06, C.ink, s * 0.553, 0.7, 0)); for (let i = 0; i < 6; i++) b.as('loose', () => raw(b, 0.02, 0.29 - (i % 2) * 0.02, 0.155, i % 2 ? C.rubber : '#3d4684', s * 0.578, 0.72, -0.4 + i * 0.16, { r: [0, 0, s * 0.05] }));
+    b.as('part', () => { raw(b, 0.045, 0.04, 1.12, C.yellow, s * 0.575, 0.875, 0); for (const z of [-0.54, 0.54]) raw(b, 0.045, 0.32, 0.04, C.yellow, s * 0.575, 0.7, z); });
     const r = s > 0 ? undefined : BACK; tag(b, name, 0.86, 0, 0.7, s * 0.5915, r); screen(b, count, 0.56, 0, 0.32, s * 0.523, r); b.pic(1.0, 0.07, tagArt('hazard'), 0, 0.09, s * 0.5215, r ? { r } : {});
   }
   for (const z of [-0.28, 0.28]) { b.cyl(0.07, 0.07, 0.012, C.steel, -0.3, 0.893, z, { seg: 8, c: 0.002 }); bar(b, 0.3, 0.004, 0.05, C.aqua, 1.4, 0.2, 0.897, z); }
@@ -141,12 +144,13 @@ const HIT = 1.72, CYCLE = 2.7;
 const press: PropSpec = { variants: 2, base: 0.62, make(b, v) {
   const paint = [C.yellow, C.teal][v]!;
   b.box(2.4, 0.72, 1.96, C.deep, 0, 0.36, 0, { c: 0.05 }); b.box(1.9, 0.1, 1.5, C.steel, 0, 0.77, 0, { c: 0.02, f: 'metal' });
-  for (const x of [-1, 1]) for (const z of [-0.78, 0.78]) { rod(b, 0.1, 0.1, 1.7, C.chrome, x, 1.55, z, { seg: 12, f: 'metal' }); b.cyl(0.16, 0.16, 0.1, C.yellow, x, 0.77, z, { seg: 12, c: 0.02 }); }
+  // Стойки держат верхнюю плиту и потому никуда не деваются.
+  b.as('frame', () => { for (const x of [-1, 1]) for (const z of [-0.78, 0.78]) { rod(b, 0.1, 0.1, 1.7, C.chrome, x, 1.55, z, { seg: 12, f: 'metal' }); b.cyl(0.16, 0.16, 0.1, C.yellow, x, 0.77, z, { seg: 12, c: 0.02 }); } });
   b.box(2.4, 0.76, 1.96, paint, 0, 2.7, 0, { c: 0.07 }); b.box(1.7, 0.12, 1.4, C.ink, 0, 3.12, 0, { c: 0.04 }); b.box(0.5, 0.1, 0.9, C.steel, -0.4, 3.15, 0, { c: 0.02 }); raw(b, 2.1, 0.06, 1.7, C.ink, 0, 2.31, 0);
   for (const s of [-1, 1]) {
     const r = s > 0 ? undefined : BACK; tag(b, 'deadline', 2.0, 0, 2.74, s * 0.9815, r); tag(b, 'plans', 1.1, 0, 0.33, s * 0.9815, r); b.pic(2.24, 0.12, tagArt('hazard'), 0, 0.62, s * 0.9815, r ? { r } : {}); bar(b, 2.2, 0.03, 0.02, C.amber, 1.7, 0, 2.36, s * 0.972);
-    tag(b, 'press', 0.7, s * 1.2015, 0.36, 0, [0, s * Math.PI / 2, 0]); b.box(0.1, 1.3, 0.5, C.frame, s * 1.13, 1.6, 0, { c: 0.02 }); bar(b, 0.02, 1.0, 0.06, C.aqua, 1.4, s * 1.185, 1.6, 0); b.pic(1.7, 0.12, tagArt('hazard'), s * 1.2015, 0.62, 0.0, { r: [0, s * Math.PI / 2, 0] });
-    b.puff(0.12, 0.12, 0.05, C.red, s * 0.85, 0.3, s * 0.973, { p: 2, seg: 2, f: 'gloss' });
+    tag(b, 'press', 0.7, s * 1.2015, 0.36, 0, [0, s * Math.PI / 2, 0]); b.as('part', () => { b.box(0.1, 1.3, 0.5, C.frame, s * 1.13, 1.6, 0, { c: 0.02 }); bar(b, 0.02, 1.0, 0.06, C.aqua, 1.4, s * 1.185, 1.6, 0); }); b.pic(1.7, 0.12, tagArt('hazard'), s * 1.2015, 0.62, 0.0, { r: [0, s * Math.PI / 2, 0] });
+    for (const e of [-1, 1]) b.as('loose', () => b.puff(0.12, 0.12, 0.05, e > 0 ? C.red : C.lime, e * 0.85, 0.3, s * 0.973, { p: 2, seg: 2, f: 'gloss' }));
   }
 }, live(group, _v, seed) {
   const [ram, victim] = rig(group, 'press', 3.2, () => [
@@ -193,12 +197,22 @@ const cncMachine: PropSpec = { variants: 2, base: 0.62, make(b, v) {
 // ───────────── Рамка-сканер ─────────────
 const scanGate: PropSpec = { variants: 2, base: 0.62, shared: true, make(b, v) {
   const paint = [C.shade, C.orange][v]!, wave = [flow('gateA', '#0a5f80', '#c8fbff', 0.6), flow('gateB', '#7a3a08', '#fff0c0', 0.6)][v]!, c = [C.aqua, C.amber][v]!;
+  // Под обшивкой скелет с проводами: он стоит до конца, раз рамка держит и пули, и людей.
+  b.as('frame', () => {
+    for (const s of [-1, 1]) {
+      b.box(0.2, 0.14, 0.5, C.ink, s * 0.7, 0.07, 0, { c: 0.02 }); for (const z of [-0.16, 0.16]) raw(b, 0.08, 2.1, 0.06, C.deep, s * 0.708, 1.12, z); for (let i = 0; i < 5; i++) raw(b, 0.1, 0.1, 0.3, C.ink, s * 0.708, 0.36 + i * 0.4, 0);
+      for (let i = 0; i < 6; i++) raw(b, 0.105, 0.03, 0.05, [C.lime, C.red, C.yellow][i % 3]!, s * 0.708, 0.36 + (i % 5) * 0.4, (i % 3 - 1) * 0.09); b.tube([[s * 0.71, 0.2, 0.05], [s * 0.74, 0.7, -0.06], [s * 0.68, 1.3, 0.07], [s * 0.72, 2.0, 0]], 0.018, s > 0 ? C.orange : C.teal, { seg: 8, rad: 4 });
+    }
+    b.box(1.58, 0.27, 0.4, C.deep, 0, 2.26, 0, { c: 0.03 });
+  }, { whole: true });
   for (const s of [-1, 1]) {
-    b.box(0.18, 2.12, 0.46, paint, s * 0.708, 1.06, 0, { c: 0.035 }); b.box(0.2, 0.14, 0.5, C.ink, s * 0.7, 0.07, 0, { c: 0.02 }); b.pic(0.16, 1.8, wave, s * 0.6165, 1.12, 0, { r: [0, -s * Math.PI / 2, 0] });
+    // Обшивка слетает верхом и низом.
+    b.as('part', () => { b.box(0.18, 1.16, 0.46, paint, s * 0.708, 1.54, 0, { c: 0.035 }); b.pic(0.16, 0.95, { ...wave, v0: wave.v0 + (wave.v1 - wave.v0) * 0.472 }, s * 0.6165, 1.545, 0, { r: [0, -s * Math.PI / 2, 0] }); });
+    b.as('part', () => { b.box(0.18, 0.95, 0.46, paint, s * 0.708, 0.485, 0, { c: 0.035 }); b.pic(0.16, 0.85, { ...wave, v1: wave.v0 + (wave.v1 - wave.v0) * 0.472 }, s * 0.6165, 0.645, 0, { r: [0, -s * Math.PI / 2, 0] }); }, { at: 3 });
     for (const z of [-1, 1]) { bar(b, 0.03, 1.8, 0.012, c, 1.7, s * 0.64, 1.12, z * 0.23); b.pic(0.4, 0.05, tagArt('hazard'), s * 0.712, 0.24, z * 0.2315, { r: [0, z > 0 ? 0 : Math.PI, Math.PI / 2], s: [0.6, 2.6, 1] }); }
     raw(b, 0.012, 1.1, 0.26, C.deep, s * 0.794, 1.25, 0); bar(b, 0.012, 0.1, 0.1, C.lime, 1.6, s * 0.794, 1.95, 0);
   }
-  b.box(1.6, 0.28, 0.5, paint, 0, 2.26, 0, { c: 0.045 }); bar(b, 1.2, 0.02, 0.3, c, 1.6, 0, 2.112, 0);
+  for (const s of [-1, 1]) b.as('part', () => b.box(1.6, 0.28, 0.25, paint, 0, 2.26, s * 0.125, { c: 0.045 }), { at: s > 0 ? 2 : 3 }); b.as('loose', () => bar(b, 1.2, 0.02, 0.3, c, 1.6, 0, 2.112, 0));
   for (const s of [-1, 1]) { b.pic(1.0, 0.238, displayArt('gate'), 0, 2.265, s * 0.2515, s > 0 ? {} : { r: BACK }); bar(b, 0.08, 0.08, 0.01, C.alarm, 1.8, -s * 0.65, 2.265, s * 0.246); }
 } };
 

@@ -237,5 +237,40 @@
 .dz-game:has(.dz-pl.is-bare.is-on) .dz-chat { transform: translateY(calc(var(--u) * -56)); }
 /* Карточка смерти ложится по центру снизу: чат на это время уходит выше неё. */
 .dz-game:has(.dz-hud-live.is-dead) .dz-chat:not(.is-open) { width: calc(var(--u) * 262); }
-/* Под открытой таблицей счёта лента только мешает читать её шапку. */
-.dz-game.is-board .dz-feed { visibility: hidden; }
+/* Живой голос. Значок один и тот же над головой, в списке и на портрете отряда. */
+.dz-mic { display: none; place-items: center; flex: none; width: calc(var(--u) * 21); height: calc(var(--u) * 21); border-radius: 50%; background: var(--lime); color: var(--ink); font-size: calc(var(--u) * 14); box-shadow: 0 0 0 calc(var(--u) * 2) var(--ink); }
+.dz-mic.is-on { display: grid; }
+.dz-pl-r .dz-mic { margin: calc(var(--u) * -4) calc(var(--u) * -2) calc(var(--u) * -4) calc(var(--u) * 2); }
+.dz-mate-p, .dz-air-p { position: relative; }
+.dz-mate-p .dz-mic { position: absolute; right: calc(var(--u) * -7); bottom: calc(var(--u) * -6); }
+.dz-voices { position: absolute; inset: 0; z-index: 5; }
+/* Список «в эфире»: под строкой FPS, над чатом. В истории его заменяют портреты отряда, пока их видно. */
+.dz-air { position: absolute; left: calc(var(--u) * 22); top: calc(var(--u) * 48); display: grid; justify-items: start; gap: calc(var(--u) * 5); }
+.dz-air-r { display: none; align-items: center; gap: calc(var(--u) * 11); max-width: calc(var(--u) * 220); padding: calc(var(--u) * 3) calc(var(--u) * 11) calc(var(--u) * 3) calc(var(--u) * 3); border-radius: calc(var(--u) * 9); background: rgba(27, 26, 43, .84); }
+.dz-air-r.is-on { display: flex; animation: dz-pop .2s var(--slap); }
+.dz-air-r b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(11px, calc(var(--u) * 14.5)); }
+.dz-air-f { width: calc(var(--u) * 27); height: calc(var(--u) * 27); }
+.dz-air-f .dz-face { width: 100%; height: 100%; border-width: calc(var(--u) * 2); }
+.dz-air-p .dz-mic { position: absolute; right: calc(var(--u) * -8); bottom: calc(var(--u) * -4); width: calc(var(--u) * 17); height: calc(var(--u) * 17); font-size: calc(var(--u) * 11.5); }
+.dz-air-n { padding: calc(var(--u) * 1) calc(var(--u) * 9); border-radius: calc(var(--u) * 7); background: rgba(27, 26, 43, .84); font-weight: 600; font-size: max(11px, calc(var(--u) * 13)); }
+.dz-air-n:empty { display: none; }
+.dz-game.is-story:not(.is-board, .is-paused, .is-ended, .is-cinema) .dz-air { display: none; }
+.dz-game.is-cinema .dz-air { top: calc(12.5vh + var(--u) * 10); }
+/* На паузе слева крышка меню: список уходит вправо, под ленту убийств. */
+.dz-game.is-paused .dz-air { left: auto; right: calc(var(--u) * 22); top: calc(var(--u) * 150); justify-items: end; }
+/* Таблицы занимают весь экран, свободна только верхняя кромка: список ложится строкой. */
+.dz-game.is-ended:not(.is-paused) .dz-air, .dz-game.is-board .dz-air { top: calc(var(--u) * 12); display: flex; align-items: center; }
+/* Свой эфир: под счётом и табличкой босса, где ничего другого не бывает. */
+.dz-onair { position: absolute; left: 50%; top: calc(var(--u) * 86); transform: translateX(-50%); display: none; align-items: center; gap: calc(var(--u) * 8); padding: calc(var(--u) * 3) calc(var(--u) * 12) calc(var(--u) * 3) calc(var(--u) * 9); border-radius: calc(var(--u) * 11); border: calc(var(--u) * 2.5) solid var(--paper); background: var(--lime); color: var(--ink); white-space: nowrap; font-size: max(11px, calc(var(--u) * 15)); }
+.dz-onair.is-on { display: flex; }
+.dz-game:has(.dz-boss.is-on) .dz-onair { top: calc(var(--u) * 104); }
+.dz-onair .dz-i { font-size: calc(var(--u) * 19); }
+.dz-onair .dz-vu { width: calc(var(--u) * 92); }
+.dz-onair.is-bad { background: var(--pink); }
+.dz-onair.is-bad .dz-vu { display: none; }
+.dz-game.is-cinema .dz-voices .dz-onair { top: calc(12.5vh + var(--u) * 10); }
+.dz-game:is(.is-ended, .is-board) .dz-voices .dz-onair { left: auto; right: calc(var(--u) * 22); top: calc(var(--u) * 12); transform: none; }
+.dz-vu { display: block; height: calc(var(--u) * 10); border-radius: calc(var(--u) * 5); background: rgba(27, 26, 43, .28); overflow: hidden; }
+.dz-vu i { display: block; height: 100%; border-radius: calc(var(--u) * 5); background: var(--ink); transform: scaleX(0); transform-origin: 0 0; }
+/* Под таблицей счёта и под итогами лента только мешает читать верхнюю кромку. */
+.dz-game:is(.is-board, .is-ended) .dz-feed { visibility: hidden; }

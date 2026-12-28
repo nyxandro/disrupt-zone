@@ -16,6 +16,7 @@ import { solidsOf } from './occlude';
 import { createPickups } from './pickups';
 import { buildProp } from './props';
 import type { Model } from './props/build';
+import { Quirks } from './quirks';
 import { StaticMerger } from './statics';
 import { dropSkins, sidesOf, skinMaterial, skinScale } from './surfaces';
 import { setTouch } from './touch';
@@ -23,7 +24,7 @@ import { setTouch } from './touch';
 const WRECKS: Record<Quality, number> = { low: 0.35, medium: 0.7, high: 1 };
 
 /** Мир вместе с тем, что нужно только разлёту мебели (shatter.ts). */
-export interface WreckView extends WorldView { readonly breakage: Breakage }
+export interface WreckView extends WorldView { readonly breakage: Breakage; readonly quirks: Quirks }
 export type { Broken };
 
 interface Live extends LivePart { sphere: THREE.Sphere; update?: PropVisual['update']; /** До какого момента считаем предмет видимым. */ until: number }
@@ -95,6 +96,7 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
   };
   stow();
   const breakage = new Breakage({ map, world, merger, contact, casters, live: parts, models, refreshShadow: () => lights.refreshShadow() }), sample = breakage.sample();
+  const quirks = new Quirks(breakage.puffs, (p) => breakage.near(p));
   breakage.detail = WRECKS[quality];
   group.add(breakage.group, sample);
   setTouch(world, { light: (x, y, z, nx, ny, nz, out) => baker.sample(x, y, z, nx, ny, nz, out), prop: (i, x, y, z) => breakage.touch(i, [x, y, z]) });
@@ -137,11 +139,11 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
       }
       lights.update(dt, camera); pickups.update(dt, t, camera); decor?.update?.(dt, t, camera);
       if (air.group.visible) air.update(t, camera);
-      breakage.update(dt, eye);
+      breakage.update(dt, eye); quirks.update(dt);
     },
     breakGlass: (i) => glass.break(i),
     resetGlass: (broken) => glass.reset(broken),
-    breakage,
+    breakage, quirks,
     setProp: (i, stage) => breakage.set(i, stage), limber: () => breakage.limber(),
     setPickup: (i, kind, x, y, z, active) => pickups.set(i, kind, x, y, z, active),
     setQuality(q) { lights.setQuality(q); stow(); air.group.visible = airy = q !== 'low'; breakage.detail = WRECKS[q]; },

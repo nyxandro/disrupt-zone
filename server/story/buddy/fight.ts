@@ -46,6 +46,8 @@ const BRAKE = 8;
 const STUCK = sec(1.3);
 
 const pool: HitPart[] = [];
+/** О ком уже сказали, что скорость сломана: одного раза на моба хватит. */
+const told = new WeakSet<MobBody>();
 const fit = (w: number, d: number) => { const [a, b, c, e] = REACH[w]; return d <= a || d >= e ? 0 : d < b ? (d - a) / (b - a) : d > c ? (e - d) / (e - c) : 1; };
 /** Разброс сжался до цели такой полуширины. Осмеянный палит не глядя, а на тросе и в полёте не остановиться. */
 const steady = (p: Player, d: number, half: number) => p.tiltT > 0 || p.ride > 0 || (!p.grounded && (p.gear & GEAR.JET) > 0) || currentSpread(p) < Math.max(WEAPONS[p.weapon].spread + 0.014, half / d);
@@ -79,7 +81,8 @@ export class Gunner {
   private crowd = 0;
 
   constructor(private readonly ground: Ground, private readonly mobs: Mobs, private readonly aim: Aim, private readonly skill: Skill, private readonly phase: number,
-    /** Рядом живые люди: стреляем с ленцой, чтобы подвиги доставались им. */ private readonly shy: () => boolean) {}
+    /** Рядом живые люди: стреляем с ленцой, чтобы подвиги доставались им. */ private readonly shy: () => boolean,
+    private readonly trouble: (text: string) => void) {}
 
   reset(): void { this.foes.clear(); this.foe = null; this.peeUntil = 0; this.throwing = null; this.weaponUntil = 0; this.flashUntil = 0; this.still = false; }
 
@@ -97,7 +100,7 @@ export class Gunner {
     if ((t + this.phase) % SCAN === 0) {
       const eye = self.y + eyeHeight(self), blind = self.blindT > CAPTCHA_DIM;
       for (const m of this.mobs.list) {
-        if (!m.alive || m.s.flags & (MOB.ALLY | MOB.SAFE)) { this.foes.delete(m.id); continue; }
+        if (!m.alive || m.s.flags & (MOB.ALLY | MOB.SAFE) || this.lame(m)) { this.foes.delete(m.id); continue; }
         const flat = Math.hypot(m.s.x - self.x, m.s.z - self.z);
         let f = this.foes.get(m.id);
         if ((blind && (!f || t - f.lastSeen > sec(2.5))) || (flat > SIGHT && !m.def.boss)) { if (f) f.seen = false; continue; }
@@ -114,10 +117,20 @@ export class Gunner {
     }
     const f = this.foe;
     if (!f) return;
-    if (!f.m.alive || f.m.s.flags & (MOB.ALLY | MOB.SAFE)) { this.foes.delete(f.m.id); this.foe = null; return; }
+    if (!f.m.alive || f.m.s.flags & (MOB.ALLY | MOB.SAFE) || this.lame(f.m)) { this.foes.delete(f.m.id); this.foe = null; return; }
     if (f.seen) { this.sawAt = t; this.track(f); }
   }
 
+  /** Скорость моба «не число» — ошибка в его ходьбе. Возьмёшь такую в упреждение, и взгляд бота станет «не числом» навсегда: он больше не сделает ни шагу. Не целимся, но и не молчим. */
+  private lame(m: MobBody): boolean {
+    if (!Number.isNaN(m.vx + m.vy + m.vz)) return false;
+    if (!told.has(m)) {
+      told.add(m);
+      this.trouble(`MOB_SPEED_NAN: у моба «${m.def.key}» скорость не число`);
+      console.error(`MOB_SPEED_NAN: моб ${m.def.key} (${m.id}) в (${m.s.x.toFixed(2)}, ${m.s.y.toFixed(2)}, ${m.s.z.toFixed(2)}): скорость не число, напарники в него не целятся`);
+    }
+    return true;
+  }
   /** Самая больная из видимых зон. Щит поверх неё — повод зайти сбоку. */
   private pickPart(self: Player, eye: number, f: Foe): boolean {
     const { world } = this.ground, { def, s } = f.m;
@@ -206,7 +219,7 @@ export class Gunner {
       if (!melee) {
         // Чем меньше осталось, тем охотнее берём другое; пустой ствол под носом у врага не перезаряжают.
         v *= 0.4 + 0.6 * Math.min(1, stock(self, w) * 1.6);
-        if (getAmmo(self, w) === 0) v *= d < 7 ? 0.15 : 0.45;
+        if (getAmmo(self, w) === 0) v *= d < 7 && !def.boss ? 0.15 : 0.45;
       }
       if (w === this.slot) v *= 1.25;
       if (v > bs) { bs = v; best = w; }
@@ -242,8 +255,12 @@ export class Gunner {
     const f = this.foe!;
     this.wx = this.wz = 0; this.sprint = this.hop = false; this.keys = 0;
     if ((t + this.phase) % 8 === 0) this.tricks(self, f, t);
-    if (t >= this.weaponUntil || (WEAPONS[this.slot].mag > 0 && getAmmo(self, this.slot) === 0 && self.reloadT === 0)) {
-      this.slot = this.pickWeapon(self, f);
+    // Начал перезаряжать — дозаряди, если не прижали вплотную. До исполина то два метра, то тридцать: бот метался между пустыми стволами минутами.
+    const dry = WEAPONS[this.slot].mag > 0 && getAmmo(self, this.slot) === 0 && self.reloadT === 0, loading = self.reloadT > 0 && self.weapon === this.slot && (!!f.m.def.boss || f.gap > 5);
+    if (!loading && (t >= this.weaponUntil || dry)) {
+      const w = this.pickWeapon(self, f), empty = WEAPONS[w].mag > 0 && getAmmo(self, w) === 0;
+      // Менять пустой на пустой незачем, пока до врага достаёт и этот.
+      if (!(dry && empty && getSpare(self, this.slot) > 0 && fit(this.slot, f.gap) > 0)) this.slot = w;
       this.weaponUntil = t + rint(40, 90);
     }
     this.point(self, f, t);

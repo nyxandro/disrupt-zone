@@ -67,7 +67,8 @@ export class Carcass {
       const p = model.parts[i], { geometry, material } = model.baked[p.mesh], src = material as THREE.MeshStandardMaterial;
       if (src.transparent) continue;
       const P = geometry.getAttribute('position').array, N = geometry.getAttribute('normal').array, U = geometry.getAttribute('uv').array, I = geometry.index!.array;
-      const f = this.skins.fold(src), dead = f.glow, screen = !f.tint, sampled = src.map && !f.uv && !dead ? sampler(src.map) : null, art = !dead && !!src.map && !sampled;
+      // Листья и бельё чуть светятся на просвет, но это ткань, а не экран; в целой части u у них сила ветра.
+      const f = this.skins.fold(src), sway = src.userData.sway === true, dead = f.glow && !sway, screen = dead && !f.tint, sampled = src.map && !f.uv && !dead ? sampler(src.map) : null, art = !dead && !!src.map && !sampled;
       let k = 0;
       if (art) { const id = this.skins.skin(src); k = ids.indexOf(id); if (k < 0) k = ids.push(id) - 1; }
       const base = verts.length / STRIDE, t = f.tint;
@@ -82,6 +83,7 @@ export class Carcass {
           if (screen) c.copy(DARK); else { const top = Math.max(1, t!.r, t!.g, t!.b); c.setRGB(t!.r / top, t!.g / top, t!.b / top).lerp(DARK, 0.62); }
           rough = wide ? broke : screen ? 0.12 : 0.4; metal = 0;
         } else { if (sampled) sampled(u, w, c); else c.setRGB(1, 1, 1); if (t) c.multiply(t); }
+        if (sway) u -= Math.floor(u);
         if (art && f.uv) { u = f.uv[0] + u * f.uv[2]; w = f.uv[1] + w * f.uv[3]; }
         if (screen) { const l = Math.hypot(nx, nz) || 1; u = ((x - at.x) * nz - (z - at.z) * nx) / l; w = (y - at.y) / Math.max(0.3, l); }
         verts.push(x, y, z, nx, ny, nz, c.r, c.g, c.b, rough, metal, u, w); box.expandByPoint(v.set(x, y, z));

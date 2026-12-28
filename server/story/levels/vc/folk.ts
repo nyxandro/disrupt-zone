@@ -20,10 +20,10 @@ export class Shark extends Mind {
     this.depth(m, 0, 0.08);
     const d = flat(m, foe), level = Math.abs(foe.y - m.s.y) < 1.3;
     if (this.dry === 0) this.dry = s.tick + sec(0.4 + this.k * 1.4);
-    if (this.cd === 0 && d < 1.9 && level) { this.cards = -1; s.act(m, ACT.WINDUP); this.shout(m, s, 'bite', 0.2); return; }
-    if (s.tick >= this.dry && level && d > 3 && m.grounded) { s.act(m, ACT.SPECIAL); this.shout(m, s, 'dive', 0.3); return; }
+    if (this.cd === 0 && d < 1.9 && level) { this.cards = -1; s.act(m, ACT.WINDUP); s.emote(m, 'bite'); return; }
+    if (s.tick >= this.dry && level && d > 3 && m.grounded) { s.act(m, ACT.SPECIAL); s.emote(m, 'dive'); return; }
     const seen = this.feet.step(m, s, foe);
-    if (seen && this.cd === 0 && d < 17) { this.cards = 0; s.act(m, ACT.WINDUP); this.shout(m, s, 'deal', 0.2); }
+    if (seen && this.cd === 0 && d < 17) { this.cards = 0; s.act(m, ACT.WINDUP); s.emote(m, 'deal'); }
   }
   /** Замах: веер визиток либо укус в упор. */
   protected override windup(m: MobBody, s: Stage, foe: Player): void {
@@ -75,7 +75,7 @@ export class Bandit extends Mind {
     const seen = this.feet.step(m, s, foe), d = flat(m, foe);
     if (this.cd > 0) return;
     if (d < 2.6 && Math.abs(foe.y - m.s.y) < 1.4) { s.act(m, ACT.SPECIAL); return; }
-    if (seen && d < 21) { m.s.p0 = REEL.SPIN; s.act(m, ACT.WINDUP); this.shout(m, s, 'pull', 0.35); }
+    if (seen && d < 21) { m.s.p0 = REEL.SPIN; s.act(m, ACT.WINDUP); s.emote(m, 'pull'); }
   }
   /** Подошли вплотную — подпрыгивает и плюхается всем весом. */
   protected override special(m: MobBody, s: Stage): void {
@@ -89,7 +89,7 @@ export class Bandit extends Mind {
     if (m.actT < sec(1.05)) return;
     const q = s.rnd();
     m.s.p0 = q < 0.42 ? REEL.COINS : q < 0.72 ? REEL.BOMB : q < 0.85 ? REEL.CHERRY : REEL.POOP; this.shots = 0;
-    s.act(m, ACT.ATTACK); s.emote(m, 'result', m.s.p0 === REEL.POOP ? { line: 'Ноль! Как и выручка!' } : {});
+    s.act(m, ACT.ATTACK); s.emote(m, 'result');
   }
   protected override attack(m: MobBody, s: Stage, foe: Player): void {
     const t = m.actT - sec(0.4);

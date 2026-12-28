@@ -172,9 +172,11 @@ const bossHologram: PropSpec = { variants: 2, base: 0.7, make(b) {
   b.cyl(0.6, 0.68, 0.12, C.deep, 0, 0.06, 0, { seg: 20, c: 0.025 }); b.cyl(0.52, 0.58, 0.07, C.steel, 0, 0.15, 0, { seg: 20, f: 'metal', c: 0.015 }); b.lamp(rodForm(0.4, 0.4, 0.02, 20), C.aqua, 2, 0, 0.19, 0); b.cyl(0.2, 0.26, 0.05, C.ink, 0, 0.215, 0, { seg: 14 });
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; bar(b, 0.1, 0.03, 0.02, i % 2 ? C.amber : C.aqua, 1.8, Math.sin(a) * 0.64, 0.06, Math.cos(a) * 0.64, { r: [-0.65, a, 0] }); }
 }, live(group, v, seed) {
-  const node = dynamic(new THREE.Group()), body = new THREE.Mesh(bossGeometry(), holoMat(v ? 1 : 0)); node.add(body); group.add(node);
+  // Три узла, а не один: гаснет по частям — сперва верхняя надпись, потом нижняя, последним сам начальник.
+  const body = new THREE.Mesh(bossGeometry(), holoMat(v ? 1 : 0));
   ring ??= new THREE.CylinderGeometry(0.685, 0.685, 0.26, 28, 1, true);
-  const rings = [0, 1].map((i) => { const m = new THREE.Mesh(ring!, haloMat((v ? 1 - i : i) as 0 | 1)); m.position.y = i ? 0.5 : 2.32; node.add(m); return m; });
+  const rings = [0, 1].map((i) => { const m = new THREE.Mesh(ring!, haloMat((v ? 1 - i : i) as 0 | 1)); m.position.y = i ? 0.5 : 2.32; group.add(dynamic(new THREE.Group()).add(m)); return m; });
+  group.add(dynamic(new THREE.Group()).add(body));
   body.renderOrder = 2; for (const r of rings) r.renderOrder = 3;
   return (dt, t) => {
     tickShared(dt, t); const a = t + seed; body.rotation.y = Math.sin(a * 0.55) * 0.5 + (v ? Math.sin(a * 9) * 0.03 : 0); body.rotation.x = Math.sin(a * (v ? 6 : 2.4)) * 0.03; body.position.y = Math.sin(a * 1.2) * 0.035;

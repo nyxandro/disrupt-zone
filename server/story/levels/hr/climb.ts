@@ -20,7 +20,7 @@ export const conveyor: Section = {
       { kind: 'hr:stamper', at: [[7.6, 0, -16], [7.6, 0, -31]], n: 1 },
     ], { max: 7 });
     s.say('clip', 'Начальник! Прячется за спинами и орёт, от крика остальные звереют. Его — первым.');
-    s.goal('Заткни начальника', { icon: 'kill' });
+    s.goal('Заткни начальника', { icon: 'kill', foe: 'chief' });
     yield* guards.cleared();
     s.mood('explore');
     s.goal('Возьми личное дело', { hint: 'E — взять, ещё раз E — бросить. С папкой в руках не побегаешь', at: [14.6, 1.6, -24], icon: 'item' });
@@ -57,7 +57,7 @@ export const atrium: Section = {
     s.mood('explore');
     yield* s.cinema({ from: [-24, 3, -6], to: [-20, 9, 2], look: [9, 20, 14], seconds: 5, title: 'АТРИУМ', sub: 'Пятнадцать метров карьерного роста' });
     s.say('hr', 'Ой, вы всё ещё здесь? Поднимайтесь ко мне. Шучу. Охрана!');
-    s.mood('fight'); s.goal('Разберись с турникетами-турелями', { hint: 'Капча (Q) переманит турель, кулер (5) её закоротит', icon: 'kill' });
+    s.mood('fight'); s.goal('Разберись с турникетами-турелями', { hint: 'Капча (Q) переманит турель, кулер (5) её закоротит', icon: 'kill', foe: 'turret' });
     const ground = s.wave([
       { kind: 'turret', at: [[-15, 0, 1.6], [-20, 0, 15.4]], n: 1.3, how: 'drop' },
       { kind: 'intern', at: [[-4, 0, 22], [6, 0, 9], [-27, 0, 27]], n: 3 },

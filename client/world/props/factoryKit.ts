@@ -25,6 +25,15 @@ export const raw = (b: Builder, w: number, h: number, d: number, color: string, 
 export const rodForm = (rt: number, rb: number, h: number, seg = 8) => F.form(`rod${rt},${rb},${h},${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg));
 export const rod = (b: Builder, rt: number, rb: number, h: number, color: string, x: number, y: number, z: number, o: PartOptions = {}) => b.add(rodForm(rt, rb, h, o.seg), color, x, y, z, o);
 
+/** Голова агента: на полках, в ящиках и на поддонах. Склад запчастей, а не фильм ужасов — все с дурацкими лицами. */
+export function botHead(b: Builder, x: number, y: number, z: number, s: number, on: string, yaw: number) {
+  b.in(x, y, z, [0, yaw, 0], () => { b.box(0.42 * s, 0.34 * s, 0.34 * s, C.white, 0, 0.17 * s, 0, { c: 0.06 * s }); for (const f of [-1, 1]) { raw(b, 0.33 * s, 0.2 * s, 0.02, C.ink, 0, 0.17 * s, f * 0.168 * s); for (const e of [-1, 1]) bar(b, 0.06 * s, 0.07 * s, 0.01, on, 1.5, e * 0.08 * s, 0.18 * s, f * (0.17 * s + 0.01)); } });
+}
+/** Кисть агента с мнением о происходящем: пальцем вверх. */
+export function botHand(b: Builder, x: number, y: number, z: number, s: number, color: string, r: R3) {
+  b.in(x, y, z, r, () => { rod(b, 0.07, 0.1, 0.07, C.ink, 0, 0.035, 0, { seg: 7 }); raw(b, 0.21, 0.13, 0.11, color, 0, 0.13, 0); raw(b, 0.05, 0.15, 0.05, color, -0.025, 0.26, 0); for (const f of [-0.083, 0.032, 0.085]) raw(b, 0.046, 0.05, 0.08, C.rust, f, 0.2, 0.03); }, s);
+}
+
 // ───────────── Живые детали ─────────────
 
 export interface Bone { at: R3; /** Номер родительской кости; без него кость держится за сам предмет. */ up?: number; make?(b: Builder): void }

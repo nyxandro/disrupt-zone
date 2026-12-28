@@ -5,6 +5,7 @@ import { clock, Flag, h, Live, Mover, plural, reducedMotion } from './dom';
 import { icon } from './icons';
 import { createMarks, createPrompt } from './marks';
 import { portrait } from './portraits';
+import { micBadge } from './voices';
 
 const DOWN_SEC = DOWN.ticks / TICK_RATE;
 /** Сколько висит «дальше начнём отсюда» и подсказка о тросах; тросы объясняем только первые разы. */
@@ -87,7 +88,8 @@ class Mate {
   private readonly name = new Live(h('b', 'dz-mate-n'));
   private readonly note = new Live(h('span', 'dz-mate-t'));
   private readonly fill = h('i');
-  readonly el = h('div', 'dz-mate', this.face, h('div', 'dz-mate-m', h('div', 'dz-mate-r', this.name.el, icon('bot', 'dz-mate-bot')), h('div', 'dz-mate-hp', this.fill), this.note.el));
+  private readonly mic = micBadge();
+  readonly el = h('div', 'dz-mate', h('div', 'dz-mate-p', this.face, this.mic.el), h('div', 'dz-mate-m', h('div', 'dz-mate-r', this.name.el, icon('bot', 'dz-mate-bot')), h('div', 'dz-mate-hp', this.fill), this.note.el));
   private readonly on = new Flag(this.el, 'is-on');
   private readonly bot = new Flag(this.el, 'is-bot');
   private readonly low = new Flag(this.el, 'is-low');
@@ -100,7 +102,7 @@ class Mate {
     this.on.set(!!m);
     if (!m) return;
     if (m.hero !== this.hero) { this.hero = m.hero; this.face.replaceChildren(portrait(m.hero)); }
-    this.name.set(m.name); this.bot.set(m.bot);
+    this.name.set(m.name); this.bot.set(m.bot); this.mic.set(m.voice);
     const lies = m.alive && m.down >= 0, helped = lies && m.help > 0;
     this.dead.set(!m.alive); this.down.set(lies); this.help.set(helped);
     this.low.set(m.alive && !lies && m.hp <= 30);

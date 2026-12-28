@@ -12,6 +12,10 @@ const DT = 1 / TICK_RATE;
 const AHEAD = 60, EVERY = 4;
 const SAMPLES = AHEAD / EVERY + 1;
 const MARGIN = 0.22;
+/** От пули и ловушки хватает шага: считаем с запасом на удачу и пробуем всегда. */
+const SIDESTEP = [{ pace: MOVE.sprint, turn: 0, margin: MARGIN, hurry: false }] as const;
+/** Как уносить ноги от удара по площади: сперва боком, не прерывая стрельбы; не успеть — развернуться и бежать; и так впритык — хотя бы попробовать. turn — сколько метров съедает разворот. */
+const ESCAPES = [{ pace: MOVE.run * 0.95, turn: 0, margin: MARGIN, hurry: false }, { pace: MOVE.sprint, turn: 0.3, margin: MARGIN, hurry: true }, { pace: MOVE.sprint, turn: 0, margin: -0.1, hurry: true }] as const;
 /** Полуширина бегущей волны вместе с телом. */
 const WAVE = 0.75;
 
@@ -29,6 +33,10 @@ export interface Dodge {
   /** Движение не трогаем: хватает присесть или подпрыгнуть. */
   own: boolean;
   jump: boolean; crouch: boolean;
+  /** Боком не успеть: развернуться и бежать. */
+  hurry: boolean;
+  /** Удар по площади, а не пуля: не до прыжков. */
+  big: boolean;
 }
 
 export class Dangers {
@@ -40,7 +48,7 @@ export class Dangers {
   private readonly traps: Trap[];
   private trapsAt = -1;
   private readonly state: HazardState = { phase: 'off', k: 0, pos: [0, 0, 0] };
-  private readonly out: Dodge = { dx: 0, dz: 0, own: true, jump: false, crouch: false };
+  private readonly out: Dodge = { dx: 0, dz: 0, own: true, jump: false, crouch: false, hurry: false, big: false };
   private readonly pt: V3 = [0, 0, 0];
 
   constructor(private readonly world: World, private readonly ground: Ground) {
@@ -107,7 +115,7 @@ export class Dangers {
    */
   first = 0;
   /** С какой скоростью побежит и насколько отстанет, пока разгоняется. */
-  private pace = 0; private lag = 0;
+  private pace = 0; private lag = 0; private margin = MARGIN;
   private pain(p: Player, tick: number, react: number, ux: number, uz: number, len: number, pose: Pose, rail: number): number {
     let sum = 0;
     this.first = AHEAD + 1;
@@ -144,7 +152,7 @@ export class Dangers {
       if (k < 0 || k > AHEAD + 40) continue;
       const q = at(k), dx = q[0] - s.x, dz = q[2] - s.z, dy = q[1] - s.y, d = Math.hypot(dx, dz), ahead = dx * s.fx + dz * s.fz;
       if (dy < -1.6 || dy > 2.6) continue;
-      const m = PLAYER.half + MARGIN;
+      const m = PLAYER.half + this.margin;
       const inside = s.shape === 'circle' ? d < s.r + m : s.shape === 'box' ? ahead > -m && ahead < s.r + m && Math.abs(dx * s.fz - dz * s.fx) < s.w / 2 + m : d < s.r + m && (d < 0.8 || ahead / d > Math.cos(Math.min(Math.PI, s.w / 2 + 0.12)));
       if (inside) hurt(k, 20);
     }
@@ -190,7 +198,7 @@ export class Dangers {
     const wl = Math.hypot(wx, wz), ux = wl > 0 ? wx / wl : 0, uz = wl > 0 ? wz / wl : 0;
     this.pace = speed; this.lag = wl > 0 ? 0.1 * Math.max(0, speed - Math.max(0, p.vx * ux + p.vz * uz)) : 0;
     const bad = this.pain(p, tick, react, ux, uz, 9, 'stand', rail), soon = this.first;
-    o.dx = 0; o.dz = 0; o.own = true; o.jump = false; o.crouch = false;
+    o.dx = 0; o.dz = 0; o.own = true; o.jump = false; o.crouch = false; o.hurry = false; o.big = bad >= HIT;
     if (bad === 0) return null;
     // Дёшево: пригнуться или подпрыгнуть, не меняя дороги.
     if (this.pain(p, tick, react, ux, uz, 9, 'crouch', rail) === 0) { if (soon < 26 || p.crouch) o.crouch = true; return o; }
@@ -205,18 +213,23 @@ export class Dangers {
     // В полёте можно только поджать ноги.
     if (!p.grounded) { o.crouch = soon < 14; return o; }
     // Постоять — тоже ход: ловушка может отработать впереди.
-    this.pace = MOVE.sprint;
     let best = this.pain(p, tick, react, 0, 0, 0, 'stand', -1) + 0.6, bx = 0, bz = 0, own = false;
     if (bad < best) { best = bad; own = true; }
-    const base = Math.atan2(ux, uz);
-    for (let i = 0; i < 12; i++) {
-      const a = (wl > 0 ? base : 0) + ((i & 1 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 6, x = Math.sin(a), z = Math.cos(a);
-      for (const len of LENS) {
-        const c = this.pain(p, tick, react, x, z, len, 'stand', -1) + len * 0.15 + (wl > 0 ? (1 - (x * ux + z * uz)) * 0.3 : 0.2);
-        if (c >= best || !this.ground.trace(p.x, p.y, p.z, p.x + x * len, p.z + z * len, 0.8)) continue;
-        best = c; bx = x; bz = z; own = false;
+    const base = Math.atan2(ux, uz), lag = this.lag;
+    for (const e of o.big ? ESCAPES : SIDESTEP) {
+      if (e.hurry && best < HIT) break;
+      this.pace = e.pace; this.margin = e.margin;
+      for (let i = 0; i < 12; i++) {
+        const a = (wl > 0 ? base : 0) + ((i & 1 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 6, x = Math.sin(a), z = Math.cos(a);
+        this.lag = o.big ? 0.1 * Math.max(0, e.pace - p.vx * x - p.vz * z) + e.turn : lag;
+        for (const len of LENS) {
+          const c = this.pain(p, tick, react, x, z, len, 'stand', -1) + len * 0.15 + (wl > 0 ? (1 - (x * ux + z * uz)) * 0.3 : 0.2);
+          if (c >= best || !this.ground.trace(p.x, p.y, p.z, p.x + x * len, p.z + z * len, 0.8)) continue;
+          best = c; bx = x; bz = z; own = false; o.hurry = e.hurry;
+        }
       }
     }
+    this.margin = MARGIN;
     o.own = own; o.dx = bx; o.dz = bz;
     // Из круга уже не выйти — хоть подпрыгнуть.
     o.jump = best > 10 && soon < 16;
@@ -227,4 +240,6 @@ export class Dangers {
     return !this.traps.length && !this.beams.size && !this.aimed.length && this.strikes.every((s) => s.shape === 'ring' || tick - s.seen < react || Math.hypot(p.x - s.x, p.z - s.z) > s.r + 4);
   }
 }
-const LENS = [1.6, 3.2, 5] as const;
+const LENS = [1.6, 3.2, 5, 8] as const;
+/** Боль от удара по площади не меньше этой: ради такого бросают дела. */
+const HIT = 10;

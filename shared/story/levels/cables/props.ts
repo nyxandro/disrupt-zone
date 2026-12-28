@@ -1,5 +1,5 @@
 /** Предметы уровня «cables»: габариты, прочность и расстановка. */
-import { registerBreakables } from '../../../breakables';
+import { fixed, movable, registerBreakables } from '../../../breakables';
 import type { PropPlacement } from '../../../maps/types';
 import type { LevelProp, PropDef } from '../../../props';
 
@@ -28,10 +28,12 @@ export const CABLES_PROPS: Record<string, PropDef> = {
   penguin: loose(0.6, 0.92, 0.56),
 };
 registerBreakables('cables', {
-  monitors: { stuff: 'electronics', hp: 150 }, tape: { stuff: 'electronics', hp: 620, stays: true }, account: { stuff: 'metal', hp: 900, stays: true }, cart: { stuff: 'electronics', hp: 170 }, ups: { stuff: 'electronics', hp: 260 },
-  admin: { stuff: 'ceramic', hp: 110 }, phones: { stuff: 'plastic', hp: 420 }, pilots: { stuff: 'plastic', hp: 60 }, elka: { stuff: 'plant', hp: 260 }, spool: { stuff: 'wood', hp: 280 }, boxes: { stuff: 'paper', hp: 90 },
-  totem: { stuff: 'electronics', hp: 160 }, patch: { stuff: 'electronics', hp: 90 }, camera: { stuff: 'electronics', hp: 26 }, poster: { stuff: 'paper', hp: 26 }, cryo: { stuff: 'metal', hp: 520, stays: true }, crac: { stuff: 'metal', hp: 700, stays: true },
-  iceberg: { stuff: 'glass', hp: 220 }, penguin: { stuff: 'feather', hp: 40 },
+  // техника
+  monitors: movable('electronics', 150), tape: movable('electronics', 310), account: movable('metal', 450), cart: movable('electronics', 130), ups: movable('electronics', 130), phones: movable('plastic', 210), totem: movable('electronics', 130), crac: movable('metal', 350), cryo: movable('metal', 260),
+  // хлам
+  admin: movable('ceramic', 110), spool: movable('wood', 140), boxes: movable('paper', 90), elka: movable('electronics', 130), iceberg: movable('glass', 130), pilots: movable('plastic', 60), penguin: movable('feather', 40),
+  // стены
+  patch: movable('electronics', 90), camera: movable('electronics', 26), poster: movable('paper', 26), stump: fixed('electronics', 130),
 });
 
 const list: PropPlacement[] = [];

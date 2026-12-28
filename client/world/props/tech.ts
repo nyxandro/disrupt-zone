@@ -12,7 +12,7 @@ import { CHROME, DARK, GOLD, INK, WHITE } from './work';
 const meetingTable: PropSpec = { variants: 2, make(b, v) {
   const [top, leg, strip] = ([['#e0a467', '#4a4f69', '#22d3ee'], ['#4b3f6b', '#ffb020', '#ff4fa3']] as const)[v]!;
   b.plate(3.8, 0.055, 1.5, 0.55, top, 0, 0.7325, 0, { seg: 7, c: 0.018 }); b.plate(3.6, 0.03, 1.32, 0.46, INK, 0, 0.69, 0, { seg: 4 });
-  b.plate(1.5, 0.004, 0.2, 0.09, INK, 0, 0.7595, 0, { c: 0.001 }); for (let i = 0; i < 4; i++) b.box(0.12, 0.003, 0.09, i % 2 ? CHROME : strip, -0.51 + i * 0.34, 0.7615, 0, { c: 0 });
+  b.as('loose', () => { b.plate(1.5, 0.004, 0.2, 0.09, INK, 0, 0.7595, 0, { c: 0.001 }); for (let i = 0; i < 4; i++) b.box(0.12, 0.003, 0.09, i % 2 ? CHROME : strip, -0.51 + i * 0.34, 0.7615, 0, { c: 0 }); });
   for (const s of [-1, 1]) { b.box(0.16, 0.6, 0.62, leg, s * 1.12, 0.38, 0, { c: 0.03 }); b.box(0.3, 0.05, 0.95, leg, s * 1.12, 0.025, 0, { c: 0.018 }); b.box(0.28, 0.04, 0.85, leg, s * 1.12, 0.665, 0, { c: 0.012 }); }
   b.box(2.1, 0.09, 0.07, leg, 0, 0.3, 0, { c: 0.02 });
 } };
@@ -51,6 +51,8 @@ function rackArt() {
 type Unit = 'a' | 'b' | 'c' | 'hdd' | 'fan' | 'hot' | 'ports' | 'blank';
 const RACKS: Unit[][] = [['a', 'ports', 'hdd', 'fan', 'b', 'hot', 'hdd', 'c', 'ports', 'fan'], ['fan', 'c', 'hdd', 'hdd', 'ports', 'a', 'fan', 'b', 'hdd', 'blank'], ['hot', 'fan', 'a', 'ports', 'b', 'ports', 'hdd', 'fan', 'c', 'hdd']];
 const H: Record<Unit, number> = { a: 0.115, b: 0.115, c: 0.115, hdd: 0.21, fan: 0.25, hot: 0.21, ports: 0.115, blank: 0.115 };
+/** На каком этапе из стойки вылетает сервер: по одному, а не все разом. */
+const PULL = [2, 3, 1, 2, 3, 2, 1, 3, 2, 3] as const;
 const serverRack: PropSpec = { variants: 3, shared: true, make(b, v) {
   const art = rackArt(), acc = ['#22d3ee', '#ff4fa3', '#ffd23f'][v]!, body = ['#34374f', '#2b2d45', '#3b3557'][v]!;
   b.box(0.75, 0.09, 1, INK, 0, 0.045, 0, { c: 0.01 }); b.box(0.75, 0.07, 1, body, 0, 2.115, 0, { c: 0.018 });
@@ -58,12 +60,13 @@ const serverRack: PropSpec = { variants: 3, shared: true, make(b, v) {
   b.box(0.66, 2.0, 0.03, '#22243a', 0, 1.085, -0.475, { c: 0.005 }); for (let i = 0; i < 6; i++) b.box(0.5, 0.05, 0.012, INK, 0, 0.45 + i * 0.25, -0.494, { c: 0 }); b.box(0.63, 1.98, 0.8, '#14151f', 0, 1.085, 0.02, { c: 0 });
   let y = 0.13;
   RACKS[v]!.forEach((u, i) => {
-    const h = H[u]; y += h / 2; b.box(0.62, h - 0.014, 0.05, i % 3 === 1 ? '#565b80' : '#41456a', 0, y, 0.44, { c: 0.007 });
+    const h = H[u]; y += h / 2; b.as('door', () => { b.box(0.62, h - 0.014, 0.05, i % 3 === 1 ? '#565b80' : '#41456a', 0, y, 0.44, { c: 0.007 });
     const z = 0.4665;
     if (u === 'fan') for (let k = 0; k < 3; k++) b.pic(0.185, 0.185, art.fan, -0.2 + k * 0.2, y, z);
     else if (u === 'hdd') b.pic(0.56, 0.165, art.hdd, 0, y, z); else if (u === 'hot') { b.pic(0.4, 0.143, art.hot, -0.08, y, z); b.puff(0.07, 0.07, 0.03, '#ff3b47', 0.22, y, z, { p: 2, seg: 2, f: 'gloss' }); }
     else if (u === 'ports') { b.pic(0.34, 0.085, label('ports'), -0.1, y, z); b.tube([[-0.2, y, z], [-0.17, y - 0.04, z + 0.022], [0.1, y - 0.09, z + 0.026], [0.2, y - 0.01, z]], 0.007, acc, { seg: 7, rad: 4 }); b.tube([[-0.05, y, z], [0.0, y - 0.05, z + 0.022], [0.17, y - 0.05, z + 0.024], [0.24, y + 0.01, z]], 0.007, '#7cff5b', { seg: 7, rad: 4 }); }
     else if (u !== 'blank') b.pic(0.54, 0.0778, art[u], 0, y, z);
+    }, { slide: true, inside: 'tech', at: PULL[i]! });
     y += h / 2;
   });
   b.box(0.62, 2.075 - y, 0.04, '#41456a', 0, (y + 2.075) / 2, 0.44, { c: 0.007 }); b.pic(0.5, 0.14, label((['rackProd', 'rackTest', 'rackPalych'] as const)[v]!), 0, (y + 2.075) / 2 + 0.01, 0.4615, { r: [0, 0, 0.03] });
@@ -85,10 +88,10 @@ const PORC = '#fbfbff';
 const toilet: PropSpec = { variants: 2, make(b, v) {
   b.add(F.turn([[0, 0], [0.13, 0], [0.135, 0.03], [0.105, 0.1], [0.1, 0.18], [0.15, 0.29], [0.19, 0.36], [0.2, 0.395], [0.185, 0.405], [0.15, 0.4], [0.13, 0.34], [0.06, 0.25], [0, 0.24]], 18), PORC, 0, 0, 0.09, { f: 'gloss', s: [1, 1, 1.28] });
   b.box(0.22, 0.44, 0.24, PORC, 0, 0.22, -0.19, { f: 'gloss', c: 0.04 });
-  b.add(F.tube([[0.168, 0, 0], [0.12, 0, 0.16], [0, 0, 0.225], [-0.12, 0, 0.16], [-0.168, 0, 0], [-0.12, 0, -0.15], [0, 0, -0.18], [0.12, 0, -0.15]], 0.026, 20, 6, true), ['#ff6b35', '#22b8d6'][v]!, 0, 0.415, 0.085, { f: 'gloss', s: [1, 0.7, 1] });
+  b.as('part', () => b.add(F.tube([[0.168, 0, 0], [0.12, 0, 0.16], [0, 0, 0.225], [-0.12, 0, 0.16], [-0.168, 0, 0], [-0.12, 0, -0.15], [0, 0, -0.18], [0.12, 0, -0.15]], 0.026, 20, 6, true), ['#ff6b35', '#22b8d6'][v]!, 0, 0.415, 0.085, { f: 'gloss', s: [1, 0.7, 1] }));
   b.raw(F.cyl(0.1, 0.1, 0.004, 12, 0), waterMat, 0, 0.29, 0.1);
   b.as('loose', () => b.in(0, 0.43, -0.13, [-1.42, 0, 0], () => { b.plate(0.37, 0.025, 0.4, 0.16, ['#ff6b35', '#22b8d6'][v]!, 0, 0, 0.2, { f: 'gloss', seg: 5 }); b.pic(0.26, 0.106, label('wc'), 0, -0.0135, 0.21, { r: [Math.PI / 2, 0, 0] }); }));
-  b.box(0.44, 0.36, 0.17, PORC, 0, 0.6, -0.265, { f: 'gloss', c: 0.035 }); b.box(0.47, 0.045, 0.19, PORC, 0, 0.8, -0.262, { f: 'gloss', c: 0.016 }); b.cyl(0.03, 0.03, 0.02, CHROME, 0, 0.83, -0.26, { f: 'metal', seg: 10 }); 
+  b.box(0.44, 0.36, 0.17, PORC, 0, 0.6, -0.265, { f: 'gloss', c: 0.035 }); b.as('part', () => { b.box(0.47, 0.045, 0.19, PORC, 0, 0.8, -0.262, { f: 'gloss', c: 0.016 }); b.cyl(0.03, 0.03, 0.02, CHROME, 0, 0.83, -0.26, { f: 'metal', seg: 10 }); });
 } };
 const waterMat = glass('#7fd8ff', 0.8), puddle = mat('#ffe23a', { rough: 0.1 });
 

@@ -22,7 +22,7 @@ export const river: Section = {
     const greet = s.wave([{ kind: 'bug', at: [[-31, H.bank, -8.4], [-24, H.bank, 0], [-20, H.bank, -4]], n: 4 }], { every: 0.8 }), guard = s.wave([{ kind: 'chatbot', at: [-7, H.rockA, -16.6], n: 1 }]);
     yield* gather(s, [-8.4, H.rockA, -19], rocks, 20);
     greet.stop();
-    if (guard.left) s.goal('Снимите чат-бота со скалы', { hint: 'Он тут отвечает за вежливый отказ', icon: 'kill' });
+    if (guard.left) s.goal('Снимите чат-бота со скалы', { hint: 'Он тут отвечает за вежливый отказ', icon: 'kill', foe: 'chatbot' });
     yield* guard.cleared();
 
     s.say('clip', 'Гейзер бьёт, пока кто-то держит кран. Один держит, остальные летят. Это называется командная работа, я читал.');

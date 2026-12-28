@@ -115,7 +115,7 @@ const SKINS: Record<Exclude<SkinId, 'glass' | 'window' | 'clip' | FactoryMat | D
     crumb: metal(['#b9c2d0', '#e4e9f2']),
     u: 1.2, v: 1.2, rough: 0.38, metal: 0.55, map: () => canvasTexture(512, 512, (g, w, h) => { fill(g, '#b9c2d0', 0, 0, w, h); const r = rng(4); for (let i = 0; i < 500; i++) fill(g, r() > 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(30,34,60,.08)', 0, r() * h, w, 1 + r()); }),
   },
-  trim: { crumb: stucco(['#4b4a68', '#6a688c']), u: 2, v: 2, rough: 0.42, map: () => canvasTexture(64, 64, (g, w, h) => { fill(g, '#4b4a68', 0, 0, w, h); grain(g, w, h, 6); }) },
+  trim: { crumb: wood(['#4b4a68', '#6a688c'], 0.4, '#d9b48a'), u: 2, v: 2, rough: 0.42, map: () => canvasTexture(64, 64, (g, w, h) => { fill(g, '#4b4a68', 0, 0, w, h); grain(g, w, h, 6); }) },
   carpet: {
     crumb: cloth(['#7f8bb4', '#929cc4', '#646f98']),
     u: 2, v: 2, rough: 1, flat: true, map: () => canvasTexture(1024, 1024, (g, w, h) => {

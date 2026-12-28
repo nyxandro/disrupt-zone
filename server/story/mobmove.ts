@@ -238,6 +238,8 @@ export class Motion {
 
   /** Дороги нет: идём прямо, пока под ногами есть пол. */
   private grope(u: Unit, to: V3, d: number): void {
+    // Цель ровно над или под ногами: идти некуда, а деление на ноль отправило бы моба в «не число» сквозь пол.
+    if (d < ABOVE) { u.want = 0; return; }
     const dx = (to[0] - u.s.x) / d, dz = (to[2] - u.s.z) / d;
     if (u.grounded && floorAt(this.h.world, u.s.x + dx * 0.7, u.s.y, u.s.z + dz * 0.7, 1.4) === -Infinity) { u.want = 0; return; }
     u.wx = dx; u.wz = dz;

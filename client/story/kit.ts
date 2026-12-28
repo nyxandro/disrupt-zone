@@ -9,9 +9,10 @@ import type { LevelClient, LevelLife, LevelScene, MobView } from './contracts';
 import { Entries } from './entries';
 import { Machines } from './machines';
 import { COMMON_VIEWS } from './mobs';
+import { MobOutline, outlineSamples } from './outline';
 
-/** Модель и то, что она сама положила в сцену мимо своего корня. */
-export interface Made { view: MobView; extras: THREE.Object3D[] }
+/** Модель, то, что она сама положила в сцену мимо своего корня, и её контур; у босса контура нет: его и так не перепутать. */
+export interface Made { view: MobView; extras: THREE.Object3D[]; outline: MobOutline | null }
 
 export class StoryKit {
   /** Часы и тряска боя; пока боя нет, моделям отвечать нечего. */
@@ -25,6 +26,7 @@ export class StoryKit {
   /** Комната на нём уже играла: для следующей собираем заново. */
   used = false;
   private readonly samples = new Map<string, Made>();
+  private pals: ReturnType<typeof outlineSamples> | null = null;
 
   constructor(private readonly parts: Parts, readonly client: LevelClient) {
     const { link } = this, { renderer, world, fx, audio, physics, worldView } = parts;
@@ -46,7 +48,10 @@ export class StoryKit {
       let m: Made;
       try { m = this.build(kind); } catch (e) { console.error(`MOB_VIEW_FAILED: не удалось слепить моба «${kind}»`, e); continue; }
       this.samples.set(kind, m);
-      yield [m.view.root, ...m.extras];
+      const roots = [m.view.root, ...m.extras, ...m.outline?.parts ?? []];
+      // Вместе с первым мобом — то, чем обводят напарников.
+      if (!this.pals && m.outline) { this.pals = outlineSamples(m.view.root); roots.push(...this.pals.parts); }
+      yield roots;
     }
   }
 
@@ -56,7 +61,7 @@ export class StoryKit {
     const { scene } = this.scene, before = new Set(scene.children);
     const view = make(this.scene), extras = scene.children.filter((o) => !before.has(o));
     for (const o of extras) scene.remove(o);
-    return { view, extras };
+    return { view, extras, outline: mobDef(kind).boss ? null : MobOutline.of(view.root) };
   }
 
   /** Модель для боя. Босс один на уровень, поэтому берётся сам образец; у остальных образец остаётся хранить шейдеры. */
@@ -64,18 +69,18 @@ export class StoryKit {
     const ready = mobDef(kind).boss ? this.samples.get(kind) : undefined;
     if (ready) this.samples.delete(kind);
     const m = ready ?? this.build(kind);
-    this.scene.scene.add(m.view.root, ...m.extras);
+    this.scene.scene.add(m.view.root, ...m.extras, ...m.outline?.parts ?? []);
     return m;
   }
   drop(m: Made): void {
-    m.view.dispose();
+    m.outline?.dispose(); m.view.dispose();
     m.view.root.removeFromParent();
     for (const o of m.extras) o.removeFromParent();
   }
 
   dispose(): void {
     for (const m of this.samples.values()) this.drop(m);
-    this.samples.clear();
+    this.samples.clear(); this.pals?.free(); this.pals = null;
     this.life?.dispose(); this.machines.dispose(); this.entries.dispose();
     this.link.clock = () => 0; this.link.shake = () => {};
     this.parts.kit = null;

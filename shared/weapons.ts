@@ -44,6 +44,8 @@ export interface WeaponDef {
   /** Ближний бой: тик удара после замаха и параметры тяжёлого удара (ПКМ). */
   melee?: { hitTick: number; heavyDamage: number; heavyCooldown: number; heavyHitTick: number; heavyKnockback: number };
   splash?: { radius: number; damage: number };
+  /** Во сколько раз охотнее ломает мебель, чем людей. Нет — так же. */
+  wreck?: number;
 }
 
 export const WEAPONS: readonly WeaponDef[] = [
@@ -94,7 +96,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: 6, key: 'dariolet', name: 'Дариолет', short: 'Дариолет', kind: 'hitscan',
     desc: 'Пистолет с головой лошади. Заряжается лаской, стреляет банами.',
     damage: 53, headMult: 4, far: { from: 18, to: 40, damage: 45 }, pellets: 1, spread: 0.006, spreadMove: 0.15, bloom: 0.075, bloomMax: 0.09, bloomFade: 0.14,
-    cooldown: 14, mag: 7, mags: 6, reload: sec(2.2), draw: sec(0.5), auto: false, range: 90, kick: 0.075, knockback: 3,
+    cooldown: 14, mag: 7, mags: 6, reload: sec(2.2), draw: sec(0.5), auto: false, range: 90, kick: 0.075, knockback: 3, wreck: 1.5,
     moveMult: 1.05, zoomFov: 0, reloadText: 'Глажу лошадь…',
   },
 ];
