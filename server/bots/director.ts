@@ -4,10 +4,13 @@ import { WEAPONS } from '../../shared/weapons';
 import { navFor, type Nav } from './nav';
 import type { BotContext } from './types';
 import { Veil } from './veil';
+import { victimsOf, type Victim } from './victims';
 
 /** Звук боя, который бот может услышать. */
 export interface Noise { x: number; y: number; z: number; team: number; by: string; tick: number; reach: number }
 const NOISES = 24;
+/** На сколько тиков предмет занят: ломающий продлевает заявку сам, а от убитого она остывает. */
+const CLAIM = 12;
 
 interface Track { shots: number; alive: boolean; taunt: number; seenTick: number }
 
@@ -24,15 +27,19 @@ export class Director {
   readonly battle = { x: 0, y: 0, z: 0, tick: -1e9 };
   /** Когда команда последний раз заглядывала в точку интереса. */
   readonly visited: readonly [Float64Array, Float64Array];
+  /** Что на карте можно разнести. */
+  readonly victims: readonly Victim[];
 
   private tick = -1;
   private noiseAt = 0;
   private searches = 0;
   private nextPhase = 0;
   private readonly tracks = new Map<string, Track>();
+  /** Кто какой предмет сейчас ломает. */
+  private readonly claims = new Map<string, { i: number; until: number }>();
 
   constructor(world: World) {
-    this.nav = navFor(world); this.veil = new Veil(world);
+    this.nav = navFor(world); this.veil = new Veil(world); this.victims = victimsOf(world, this.nav);
     this.visited = [new Float64Array(this.nav.spots.length).fill(-1e6), new Float64Array(this.nav.spots.length).fill(-1e6)];
   }
 
@@ -52,7 +59,11 @@ export class Director {
       let tr = this.tracks.get(p.id);
       if (!tr) { tr = { shots: p.shots, alive: p.alive, taunt: p.taunt, seenTick: ctx.tick }; this.tracks.set(p.id, tr); }
       tr.seenTick = ctx.tick;
-      if (p.shots !== tr.shots) { tr.shots = p.shots; this.noise(p, WEAPONS[p.weapon].melee ? 9 : p.weapon === 4 ? 14 : 34, true); }
+      if (p.shots !== tr.shots) {
+        tr.shots = p.shots;
+        // Пальбу по мебели слышно так же, но стычка — это не она: иначе все сбегались бы к расстрелянному принтеру, а не в бой.
+        this.noise(p, WEAPONS[p.weapon].melee ? 9 : p.weapon === 4 ? 14 : 34, (this.claims.get(p.id)?.until ?? 0) <= ctx.tick);
+      }
       if (p.taunt !== tr.taunt) { tr.taunt = p.taunt; if (p.taunt) this.noise(p, 15, false); }
       if (p.alive !== tr.alive) {
         tr.alive = p.alive;
@@ -66,6 +77,16 @@ export class Director {
   takeSearch(): boolean {
     if (this.searches <= 0) return false;
     this.searches--;
+    return true;
+  }
+
+  /** Занять предмет на ближайшие тики. false — его уже ломают, и лишние руки там ни к чему. */
+  claim(v: Victim, id: string, tick: number): boolean {
+    let others = 0;
+    for (const [who, c] of this.claims) if (who !== id && c.i === v.i && c.until > tick) others++;
+    if (others >= v.seats) return false;
+    const own = this.claims.get(id);
+    if (own) { own.i = v.i; own.until = tick + CLAIM; } else this.claims.set(id, { i: v.i, until: tick + CLAIM });
     return true;
   }
 
@@ -86,7 +107,7 @@ export class Director {
     for (const n of this.noises) n.tick = -1e9;
     this.battle.tick = -1e9;
     this.visited[0].fill(-1e6); this.visited[1].fill(-1e6);
-    this.tracks.clear();
+    this.tracks.clear(); this.claims.clear();
   }
 }
 

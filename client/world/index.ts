@@ -66,14 +66,17 @@ export const makeWorldView = (build: BuildProp) => (map: MapDef, world: World, s
     if (v.update) updates.set(v.update, (updates.get(v.update) ?? 0) + 1);
     return v;
   });
-  const parts = new Map<number, Live>(), models = visuals.map((v) => (v.object.userData.model as Model | undefined) ?? null);
+  const parts = new Map<number, LivePart>(), models = visuals.map((v) => (v.object.userData.model as Model | undefined) ?? null);
   for (const [i, v] of visuals.entries()) {
     v.object.updateMatrixWorld(true);
     const sphere = new THREE.Box3().setFromObject(v.object).getBoundingSphere(new THREE.Sphere());
     const kept = merger.add(v.object, baker, i);
     if (kept) group.add(v.object);
-    if (v.update && updates.get(v.update)! > 1) shared.add(v.update);
-    else if (kept || v.update) { const l: Live = { root: kept ? v.object : null, sphere, update: v.update, until: Infinity }; live.push(l); parts.set(i, l); }
+    if (v.update && updates.get(v.update)! > 1) {
+      // Движение у таких общее на всех, а узлы свои: при поломке их надо убрать вместе с предметом.
+      shared.add(v.update);
+      if (kept) parts.set(i, { root: v.object });
+    } else if (kept || v.update) { const l: Live = { root: kept ? v.object : null, sphere, update: v.update, until: Infinity }; live.push(l); parts.set(i, l); }
   }
   const decor = look.decor?.();
   if (decor) { merger.add(decor.statics); group.add(...decor.extra); }

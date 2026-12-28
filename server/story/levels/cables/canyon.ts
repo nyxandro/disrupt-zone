@@ -26,7 +26,7 @@ export const canyon: Section = {
     s.goal('Остров техподдержки', { hint: 'Дождись своих', at: spot(-5, Y.desk, 35) });
     yield* s.reach(ISLAND);
 
-    s.mood('fight'); s.go(herd(s, [-2, Y.desk + 4.4, 35]));
+    s.mood('fight'); s.go(herd(s, { y: Y.desk, air: [-2, Y.desk + 4.4, 35] }));
     s.say('clip', 'Техподдержка! Они помогут. Ваш звонок очень важен, поэтому они открывают огонь.');
     s.goal('Закрыть все обращения', { icon: 'kill', hint: 'Нейронки виснут на капче: брось её под ноги' });
     yield* s.wave([{ kind: 'chatbot', n: 1, at: [[-8.6, Y.desk, 33], [1.6, Y.desk, 40], [-12.6, Y.desk, 28]] }, { kind: 'bug', n: 4, at: [[2, Y.desk, 30.6], [-12.6, Y.desk, 40.6]] }, { kind: 'virus', n: 1, at: [[-2, Y.desk, 40]], how: 'drop' }], { every: 1.6 }).cleared();

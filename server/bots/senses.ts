@@ -70,6 +70,9 @@ export class Senses {
     this.edge = Math.acos(skill.fov);
   }
 
+  /** В кадре мелькает кто-то чужой, хотя бот его ещё не разглядел. */
+  get wary(): boolean { return this.glimpses.some((g) => g.inView); }
+
   reset(): void { this.contacts.length = 0; this.glimpses.length = 0; this.ally = null; this.allyDist = Infinity; this.spotted = null; }
 
   update(self: Player, yaw: number, focus: Contact | null, tick: number): void {

@@ -6,10 +6,10 @@
 import * as THREE from 'three';
 import { GONE, breakable, type PropStage, type Stuff } from '../../shared/breakables';
 import type { MapDef } from '../../shared/maps/types';
-import { propDef } from '../../shared/props';
+import { propDef, type AnyProp } from '../../shared/props';
 import type { V3 } from '../../shared/protocol';
 import type { World } from '../../shared/sim/world';
-import { Carcass, Carcasses, boxOf, massOf, put, sampler, soot, type Anchor, type Chunk, type Place, type Shift } from './carve';
+import { Carcass, Carcasses, KEEP, boxOf, massOf, put, sampler, soot, type Anchor, type Chunk, type Place, type Shift } from './carve';
 import type { ContactShadows } from './contact';
 import { withCuts } from './cutaway';
 import { boxOfPart, holding, planOf, type Box, type Piece } from './details';
@@ -20,6 +20,7 @@ import { FINISH, seeded, type Model } from './props/build';
 import { Puffs } from './puffs';
 import type { StaticMerger } from './statics';
 import { STUFF } from './stuff';
+import { speckle, tonesOf } from './tones';
 
 /** Живая часть предмета: узлы, которые мир обновляет каждый кадр. */
 export interface LivePart { root: THREE.Object3D | null; /** Предмет разбит или ещё не вернулся. */ off?: boolean; /** Побит: работает рывками. */ hurt?: boolean }
@@ -37,6 +38,8 @@ export interface Broken {
   panes: THREE.Box3 | null;
   /** Где держались отлетевшие детали: следы от пуль на них повисли бы в воздухе. */
   torn: THREE.Box3[];
+  /** Чем красить его крошку, если у вещества нет своего цвета: первый — главный. */
+  tones: readonly string[] | null;
 }
 /** Что под пулей: насколько далеко ближайшая деталь, какого она цвета и чем отделана. */
 export interface Touched { near: number; color: THREE.Color; finish: 'metal' | 'soft' | 'leaf' | 'plastic' }
@@ -61,13 +64,20 @@ interface Item {
 const RANGE = 42;
 /** Сколько миллисекунд за кадр тратим на раскол: взрыв посреди офиса ломает десяток предметов разом, остальные рассыплются в следующих кадрах. */
 const BUDGET = 4;
+/** Разлёт целиком на части не делится и сам стоит несколько миллисекунд: начинаем его, только если в этом кадре ещё почти ничего не делали. */
+const FRESH = 1.5;
+/**
+ * Колем впрок, пока кадр свободен: столько ближайших видов не дальше стольких метров, список пересматриваем раз в столько секунд.
+ * Тогда к первому выстрелу по предмету он уже разобран. Видов вдвое меньше запаса, чтобы готовое не вытесняло друг друга.
+ */
+const AHEAD = KEEP / 2, AROUND = 14, LOOK = 0.4;
 /** Больше кусков от одного предмета за раз не летит: самая мелочь уходит в крошку. */
 const FLY = 14;
 /** Какая доля каркаса осыпается к этапам 1–3: у подвижного и у прикрученного. */
 const SHED = [0, 0.07, 0.12, 0.5] as const, SHED_FIXED = [0, 0.04, 0.1, 0.33] as const;
 /** Какая доля живых частей слетает к этапам 1–4. */
 const TEAR = [0, 0.2, 0.55, 0.85, 1] as const, TEAR_FIXED = [0, 0, 0.34, 0.6, 0.6] as const;
-let left = 18;
+let left = 10;
 const tried = new Set<string>();
 const v = new THREE.Vector3(), n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tone = new THREE.Color();
 
@@ -103,8 +113,13 @@ export class Breakage {
   private readonly want = new Map<number, PropStage>();
   private readonly hurt = new Set<number>();
   private readonly waiting = new Set<number>();
-  /** Разборы событий, которым не хватило времени в своём кадре. */
-  private readonly jobs: { i: number; run: () => void }[] = [];
+  /** Разборы событий, которым не хватило времени в своём кадре, и раскол под них. run делает один кусочек и говорит, закончено ли. */
+  private readonly jobs: { i: number; run: () => boolean; /** Разлёт, а не кусочек раскола. */ long?: true }[] = [];
+  /** Главные цвета предметов, у которых крошка своего цвета. */
+  private readonly tones = new Map<string, readonly string[]>();
+  /** Что колем впрок и когда снова оглядеться. */
+  private coming: Carcass[] = [];
+  private look = 0;
   private spent = 0;
   private now = 0;
   private readonly eye = new THREE.Vector3();
@@ -122,9 +137,13 @@ export class Breakage {
       // Чтение палитры с холста ждёт видеокарту: делаем его сейчас, под экраном загрузки, а не на первом же разбитом мониторе.
       if (textured(source)) this.skin(fold.material, map); else if (map) sampler(map);
     }
+    for (const [i, p] of o.map.props.entries()) {
+      const d = ruins(p.kind), own = d && STUFF[d.stuff].own, m = o.models[i];
+      if (own && m?.parts.length && !this.tones.has(m.key)) this.tones.set(m.key, speckle(tonesOf(m, own === 'gloss')));
+    }
     this.bodies = new Carcasses((m) => {
       const d = breakable(m.key.slice(0, m.key.lastIndexOf('|')) as never)!;
-      return new Carcass(m, planOf(m, d.stays === true, propDef(m.key.slice(0, m.key.lastIndexOf('|')) as never).wall === true), d.stuff, d.stays === true, { fold: (x) => o.merger.skin(x), skin: (x) => this.skin(o.merger.skin(x).material, x.map) });
+      return new Carcass(m, planOf(m, d.stays === true, propDef(m.key.slice(0, m.key.lastIndexOf('|')) as never).wall === true), d.stuff, d.stays === true, { fold: (x) => o.merger.skin(x), skin: (x) => this.skin(o.merger.skin(x).material, x.map) }, this.tones.get(m.key)?.[0]);
     });
     this.group.add(this.puffs.mesh);
   }
@@ -152,14 +171,18 @@ export class Breakage {
 
   /**
    * Первые расколы браузер выполняет ещё не разогнанным кодом, вшестеро медленнее: разминаемся до боя, на предметах разных видов.
-   * За вызов — один раскол; false — размялись.
+   * Проходим весь путь от удара до починки, кадр между ними не рисуется. За вызов — один предмет; false — размялись.
    */
   limber(): boolean {
-    const { props } = this.o.map, i = left > 0 ? props.findIndex((p, k) => !tried.has(p.kind) && breakable(p.kind) && this.o.models[k]?.parts.length) : -1;
+    const { props } = this.o.map, i = left > 0 ? props.findIndex((p, k) => !tried.has(p.kind) && ruins(p.kind) && this.o.models[k]?.parts.length && !this.items[k].stage && !this.want.has(k)) : -1;
     if (i < 0) return false;
-    tried.add(props[i].kind);
-    const b = this.body(i)!;
-    if (b.shards.length) { this.bundle(b.shards.slice(0, FLY).map((k) => put(k, this.place(i)))).geometry.dispose(); left--; }
+    const p = props[i], at: V3 = [p.x, p.y + propDef(p.kind).size[1] * 0.6, p.z];
+    tried.add(p.kind); left--;
+    while (!this.body(i)!.step());
+    const { shards } = this.items[i].body!;
+    if (shards.length) this.bundle(shards.slice(0, FLY).map((k) => put(k, this.place(i)))).geometry.dispose();
+    for (const s of breakable(p.kind)!.stays ? [1, 2, 3] as const : [1, 2, 3, GONE] as const) { this.hit(i, s, at); this.rest(i); }
+    this.heal(i);
     return true;
   }
 
@@ -182,18 +205,23 @@ export class Breakage {
     return (it.anchor = d.wall ? 'wall' : solid(p.y + 0.1, -1) || solid(p.y + 0.02, -1) ? 'floor' : solid(p.y + d.size[1] - 0.1, 1) ? 'top' : p.y < 0.05 ? 'floor' : 'free');
   }
 
+  /** Что надо доделать с моделью, прежде чем предмет перейдёт на этап; null — всё уже есть. */
+  private prep(i: number, stage: PropStage): (() => boolean) | null {
+    const from = this.items[i].stage;
+    // Издали разлёта не видно, а чинится издали и без кусков.
+    if (((stage === GONE || !stage) && this.far(i)) || (!stage && !from)) return null;
+    const body = this.body(i), touch = stage > 0 && stage < GONE;
+    // Цельный каркас не трескается: осколки ему нужны только к разлёту, поэтому до третьего этапа его не трогаем.
+    return !body || body.ready || (body.plan.whole && touch && stage < 3) ? null : () => body.step(touch);
+  }
   /** Разобрать событие сейчас или, если этот кадр уже занят расколом, в ближайший свободный. */
   queue(i: number, stage: PropStage, run: () => void): void {
     this.want.delete(i);
-    const body = stage && !(stage === GONE && this.far(i)) ? this.body(i) : null, prep: { i: number; run: () => void }[] = [];
-    // Цельный каркас не трескается: осколки ему нужны только к разлёту, а прикрученному — никогда.
-    const solid = body?.plan.whole === true, idle = solid && (stage < 3 || breakable(this.o.map.props[i].kind)?.stays === true);
-    if (body && !idle && !body.ready) prep.push({ i, run: () => { void body.shards; } });
-    if (body && !solid && !body.linked && stage < GONE) prep.push({ i, run: () => { void body.near; } });
-    // Первый раскол вида — отдельные дела: вместе с разлётом они не уложились бы в кадр. На первом этапе каркас ещё цел, и колем его впрок.
-    const early = stage === 1 && body !== null && body.plan.pieces.length > 0;
-    if (prep.length && !early) this.jobs.push(...prep);
-    if (this.spent < BUDGET && !this.jobs.length) this.timed(run); else this.jobs.push({ i, run });
+    const work = this.prep(i, stage), prep = work ? [{ i, run: work }] : [];
+    // Первый раскол вида растягивается на несколько кадров, разлёт — за ним. На первом этапе каркас ещё цел, и колем его впрок.
+    const early = stage === 1 && (this.items[i].body?.plan.pieces.length ?? 0) > 0;
+    if (!early) this.jobs.push(...prep);
+    if (this.spent < FRESH && !this.jobs.length) this.timed(run); else this.jobs.push({ i, run: () => { run(); return true; }, long: true });
     if (early) this.jobs.push(...prep);
   }
   private timed(run: () => void): void { const t = performance.now(); run(); this.spent += performance.now() - t; }
@@ -206,8 +234,11 @@ export class Breakage {
   private settle(): void {
     for (const [i, stage] of this.want) {
       if (this.jobs.some((j) => j.i === i) || (stage > 0 && this.spent >= BUDGET)) continue;
-      this.want.delete(i);
       const it = this.items[i], p = this.o.map.props[i];
+      // Вошедшему посреди боя достаётся сразу десяток побитых предметов: их каркасы тоже колем по кусочкам.
+      const work = stage && stage < GONE ? this.prep(i, stage) : null;
+      if (work && it.stage !== stage) { this.jobs.push({ i, run: work }); continue; }
+      this.want.delete(i);
       if (it.stage === stage) continue;
       this.timed(() => { if (stage < it.stage) this.heal(i); if (stage) this.hit(i, stage, [p.x, p.y + propDef(p.kind).size[1] * 0.7, p.z], false); });
     }
@@ -219,7 +250,7 @@ export class Breakage {
     if (!def) throw new Error(`PROP_NOT_BREAKABLE: предмет «${this.o.map.props[i].kind}» с номером ${i} разбит, хотя в таблице прочности его нет`);
     if (this.waiting.has(i)) this.heal(i);
     if (stage <= it.stage) return null;
-    const live = this.o.live.get(i), body = this.body(i), from = it.stage, spot = this.inside(i, p), far = !fly || this.far(i), at = this.place(i), out: Broken = { stuff: def.stuff, chunks: [], from, to: stage, box: body ? this.outside(i, body.plan.box) : this.bulk(i), panes: null, torn: [] };
+    const live = this.o.live.get(i), body = this.body(i), from = it.stage, spot = this.inside(i, p), far = !fly || this.far(i), at = this.place(i), out: Broken = { stuff: def.stuff, chunks: [], from, to: stage, box: body ? this.outside(i, body.plan.box) : this.bulk(i), panes: null, torn: [], tones: this.tones.get(this.o.models[i]?.key ?? '') ?? null };
     if (!from) it.hit = p;
     if (live?.root) it.bits ??= new LiveBits(live.root, !body);
     const fall = (k: Chunk, where: Box) => { out.torn.push(this.outside(i, where)); if (k.faces.length && !far) out.chunks.push(put(k, at)); };
@@ -238,9 +269,18 @@ export class Breakage {
       let took = [...it.lost].reduce((m, k) => m + massOf(list[k]), 0);
       // Пока сверху что-то стоит, столешница под ним не осыпается.
       const deck = this.bears.has(i) && (s < 3 || def.stays), order = list.map((k, j) => ({ k, j })).filter((x) => !it.lost.has(x.j) && !(deck && x.k.y + x.k.hy > b[4] - 0.03)).sort((x, y) => worth(y.k) - worth(x.k)), go = new Set(it.lost);
-      for (const { k, j } of order) { if (go.size >= list.length - 1 || took >= all * share) break; if (s < 3 && took + massOf(k) > all * share * 1.35) continue; took += massOf(k); go.add(j); }
+      const falls = () => { const held = body!.held(go, root); return held.size ? list.flatMap((_, j) => (held.has(j) ? [] : [j])) : [...go]; };
+      for (const { k, j } of order) {
+        if (go.size >= list.length - 1 || took >= all * share) break;
+        if (go.has(j) || (s < 3 && took + massOf(k) > all * share * 1.35)) continue;
+        go.add(j);
+        if (!def.stays) { took += massOf(k); continue; }
+        // Кусок, на котором держится всё остальное, у прикрученного не выбиваем: иначе одна пуля роняла бы весь остов.
+        const down = falls(), sum = down.reduce((m, n) => m + massOf(list[n]), 0);
+        if (sum > all * share * 1.35) go.delete(j); else { took = sum; for (const n of down) go.add(n); }
+      }
       // Что осталось без опоры, падает вместе с остальным; но хоть что-то от предмета стоять обязано.
-      const held = body!.held(go, root); if (held.size) list.forEach((_, j) => { if (!held.has(j)) go.add(j); });
+      for (const j of falls()) go.add(j);
       for (const j of go) if (!it.lost.has(j)) { it.lost.add(j); fall(list[j], boxOf(list[j])); }
     };
     for (let s = from + 1; s <= stage; s++) {
@@ -256,6 +296,8 @@ export class Breakage {
       // Из-под чего выбили опору, то падает тоже.
       const held = holding(pieces, (q) => !it.gone.has(q.id));
       for (const q of pieces) if (!it.gone.has(q.id) && !held.has(q.id)) drop(q);
+      // Разлетается всё сразу: осыпать каркас по этапам уже незачем.
+      if (stage === GONE && s < GONE) continue;
       // Издали разлёта не видно, и колоть каркас незачем.
       if (s === GONE) { if (!far) body.shards.forEach((k, j) => { if (!it.lost.has(j)) fall(k, boxOf(k)); }); continue; }
       // Нечему было слететь — осыпается сам каркас: ни один этап не проходит незаметно.
@@ -288,7 +330,7 @@ export class Breakage {
     }
     const box = body ? this.outside(i, body.plan.box) : this.bulk(i);
     if (chunks.length) { it.stage = 0; it.wait = this.now + seconds; this.waiting.add(i); this.hurt.delete(i); } else this.heal(i);
-    return { stuff: def.stuff, chunks: chunks.sort((x, y) => massOf(y) - massOf(x)).slice(0, this.fly), from, to: 0, box, panes: null, torn: [] };
+    return { stuff: def.stuff, chunks: chunks.sort((x, y) => massOf(y) - massOf(x)).slice(0, this.fly), from, to: 0, box, panes: null, torn: [], tones: null };
   }
   /** Целый, как в начале. */
   private heal(i: number): void {
@@ -411,10 +453,24 @@ export class Breakage {
     this.now += dt; this.eye.copy(camera);
     this.puffs.update(dt);
     for (const i of this.waiting) if (this.now >= this.items[i].wait) this.heal(i);
-    this.spent = 0;
-    while (this.jobs.length && this.spent < BUDGET) this.timed(this.jobs.shift()!.run);
+    // Время, потраченное на события до этого места, тоже из этого кадра.
+    while (this.jobs.length && this.spent < (this.jobs[0].long ? FRESH : BUDGET)) { const j = this.jobs.shift()!; this.timed(() => { if (!j.run()) this.jobs.unshift(j); }); }
     this.settle();
+    if (!this.jobs.length && this.spent === 0) this.ahead();
+    this.spent = 0;
     for (const i of this.hurt) { this.items[i].bits?.hold(); this.ail(i); }
+  }
+
+  /** В спокойном кадре готовим впрок то, что стоит рядом: по миллисекунде за раз. */
+  private ahead(): void {
+    if (this.now >= this.look) {
+      this.look = this.now + LOOK;
+      const { props } = this.o.map, seen = new Set<string>(), gap = (i: number) => Math.hypot(props[i].x - this.eye.x, (props[i].y - this.eye.y) * 1.5, props[i].z - this.eye.z);
+      const list = props.flatMap((p, i) => { const m = this.o.models[i], d = gap(i); return d < AROUND && m?.parts.length && ruins(p.kind) ? [{ m, d }] : []; }).sort((a, b) => a.d - b.d);
+      this.coming = [];
+      for (const { m } of list) { if (seen.size >= AHEAD) break; if (seen.has(m.key)) continue; seen.add(m.key); const k = this.bodies.of(m); if (!k.ready) this.coming.push(k); }
+    }
+    if (this.coming.length && this.coming[0].step()) this.coming.shift();
   }
 
   /** Побитая техника искрит и дымит, аквариум и кулер подтекают. Чем дальше зашло, тем гуще. */
@@ -439,6 +495,8 @@ export class Breakage {
 }
 
 const mid = (b: Box, k: number) => (b[k] + b[k + 3]) / 2;
+/** Запись о прочности, если предмет теряет части, а не только сыплет крошкой. */
+const ruins = (kind: AnyProp) => { const d = breakable(kind); return d && !d.proof ? d : null; };
 /** Дверца, приоткрытая на долю k: распахнутая чуть провисает, выехавший ящик клюёт носом. */
 function swung(q: Piece, b: Chunk, k: number): Shift {
   const w = q.swing!;

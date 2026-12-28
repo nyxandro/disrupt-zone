@@ -66,8 +66,8 @@ export interface MobDef {
   loot?: number;
   /** Высота полоски жизни и пузыря над ногами. */
   top: number;
-  /** Реплики: появился, бьёт, умирает. */
-  lines?: { spawn?: readonly string[]; attack?: readonly string[]; death?: readonly string[] };
+  /** Реплики. attack — у рядового видна тому, кого он уложил, босс говорит её вслух; death — последние слова, только у боссов: рядовые враги молчат. */
+  lines?: { attack?: readonly string[]; death?: readonly string[] };
 }
 
 const mobs = new Map<string, MobDef>();

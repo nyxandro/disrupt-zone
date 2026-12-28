@@ -8,8 +8,8 @@ import { CRAZE_PEE, type Persona, type Skill } from './skill';
 /** Дальности, на которых оружие хорошо: [начало, полная сила с, полная сила до, конец] и вес. */
 const USE: readonly (readonly [number, number, number, number, number])[] = [
   [0, 3.5, 24, 75, 0.8],
-  [-1, 0, 6.5, 14, 1.08],
-  [9, 19, 70, 200, 0.84],
+  [-1, 0, 6.5, 12.5, 0.97],
+  [5, 13, 70, 200, 1],
   [5.5, 8, 20, 34, 0.82],
   [1, 2.5, 7.5, 12, 0.64],
   [-1, 0, 2.2, 4.6, 0.95],
@@ -17,7 +17,7 @@ const USE: readonly (readonly [number, number, number, number, number])[] = [
 ];
 
 /** Дистанция, которую бот старается держать с этим оружием: [ближе — отходить, дальше — подходить]. */
-export const KEEP: readonly (readonly [number, number])[] = [[6, 19], [1.5, 5], [13, 45], [8.5, 19], [2.6, 7], [0, 0.9], [5, 18]];
+export const KEEP: readonly (readonly [number, number])[] = [[6, 19], [1.5, 5], [9, 45], [8.5, 19], [2.6, 7], [0, 0.9], [5, 18]];
 
 const fit = (w: number, d: number) => {
   const [a, b, c, e] = USE[w];
@@ -52,6 +52,8 @@ export function pickWeapon(self: Player, v: FightView, k: Skill, who: Persona, k
     }
     if (w === W.DIFFUSER && (!v.grounded || v.glass || v.dist < 6.3)) s *= 0.15;
     if (w === W.COOLER && v.blind) s *= 1.4;
+    // Новичков тянет к снайперке: попадать не умеют, зато с прицелом.
+    if (w === W.RAIL) s *= 1 + 0.6 * (1 - k.sense);
     if (w === self.weapon) s *= self.reloadT > 0 ? 1.05 : 1.35;
     if (s > bs) { bs = s; best = w; }
   }

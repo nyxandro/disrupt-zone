@@ -160,13 +160,16 @@ export class Leisure {
     return wrapAngle(move + this.side * EIGHTH);
   }
 
+  /** Поприседать на ходу. */
+  bow(t: number): void { this.bowUntil = t + 9 * rint(4, 8); }
+
   /** Встретил своего — поприседали. */
   private greet(t: number): void {
     const b = this.b;
     if (t < this.bowUntil) { if (Math.floor((this.bowUntil - t) / 9) % 2 === 0) b.keys |= BTN.CROUCH; return; }
     if (t < this.nextBow || b.senses.allyDist > 2.6) return;
     this.nextBow = t + rint(sec(8), sec(20));
-    if (chance(b.who.toxicity * 0.4)) this.bowUntil = t + 9 * rint(4, 8);
+    if (chance(b.who.toxicity * 0.4)) this.bow(t);
   }
 
   // ---- глумление ----

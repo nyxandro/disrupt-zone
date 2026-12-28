@@ -15,7 +15,10 @@ const HEAVY_HP = 300;
 const PATIENCE = sec(3), GIVE_UP = sec(12), RETRY = sec(0.2);
 /** В тесноте лучшего места ждать нечего: просто предупреждаем дольше. */
 const PATIENCE_TIGHT = sec(1);
-/** Каждый теперь выходит секунды на две дольше: во столько раз короче паузы между порциями, чтобы бой не стал вялым. */
+/**
+ * Каждый выходит секунды на две дольше: во столько раз короче паузы между порциями, чтобы бой отряда не стал вялым.
+ * Одиночке паузы не режем: прикрыть его некому, и передышка между порциями — единственное время поднять здоровье.
+ */
 const PACE = 0.7;
 /** Когда осталось столько и новых не будет, их подсвечивают метками. */
 const FEW = 3;
@@ -36,7 +39,7 @@ export class WaveRun implements Wave {
   private readonly every: number;
 
   constructor(private readonly h: StoryHost, private readonly mobs: Mobs, items: readonly WaveItem[], o: { max?: number; every?: number; exact?: boolean }) {
-    this.max = o.max ?? 4 + h.size * 2; this.every = (o.every ?? 1.4) * PACE; this.tight = mobs.exits.near < NEAR;
+    this.max = o.max ?? 4 + h.size * 2; this.every = (o.every ?? 1.4) * (h.size > 1 ? PACE : 1); this.tight = mobs.exits.near < NEAR;
     const lots = items.map((it): Queued[] => {
       const n = it.n ?? 1, heavy = mobDef(it.kind).hp >= HEAVY_HP, at = (typeof it.at[0] === 'number' ? [it.at] : it.at) as readonly V3[];
       if (!at.length) throw new Error(`WAVE_NO_PLACE: волне с «${it.kind}» не сказано, где появляться`);

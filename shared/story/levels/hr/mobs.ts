@@ -68,6 +68,6 @@ export const HR_MOBS: readonly MobDef[] = [
     // Скачет по-лягушачьи и шлёпается печатью вниз: круг на полу показывает куда.
     key: 'hr:stamper', name: 'Штамп-попрыгун', hp: 75, half: 0.45, height: 1.55, move: 'walk', speed: 3.2, loot: 0.18, top: 1.95,
     parts: (_m, out) => { out.push({ x: 0, y: 0.32, z: 0, hx: 0.5, hy: 0.32, hz: 0.4, mult: 0.8 }, { x: 0, y: 1.15, z: 0, r: 0.36, mult: 1.7, crit: true }); },
-    lines: { spawn: ['Шлёп!', 'Отказано!'], attack: ['Печать стоит!', 'Не согласовано!'], death: ['Чернила… кончились…'] },
+    lines: { attack: ['Печать стоит!', 'Не согласовано!'] },
   },
 ];

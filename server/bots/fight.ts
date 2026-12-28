@@ -116,7 +116,8 @@ export class Fight {
   }
   private halt(self: Player, foe: Contact, v: FightView, t: number): boolean {
     const w = this.b.slot;
-    if (!ready(foe, t) || !this.poised || this.friendAhead || foe.p.shieldT > 0 || !self.grounded || self.weapon !== w || self.drawT > BRAKE || self.reloadT > 0 || self.tiltT > 0) return false;
+    // С Рельсой останавливается и невыдержанный: на бегу из неё не стреляют вовсе.
+    if (!ready(foe, t) || !(this.poised || w === W.RAIL) || this.friendAhead || foe.p.shieldT > 0 || !self.grounded || self.weapon !== w || self.drawT > BRAKE || self.reloadT > 0 || self.tiltT > 0) return false;
     if (this.throwing || t < Math.max(this.flashUntil, this.peeUntil, this.roamUntil) || v.dist < KEEP[w][0] || v.dist > (w === W.HALLU ? 12 : KEEP[w][1] * 1.6)) return false;
     // Между выстрелами и очередями бегаем, к следующим успеваем встать.
     switch (w) {
@@ -290,7 +291,8 @@ export class Fight {
       case W.RAIL: {
         const far = d > 9;
         if (far) b.keys |= BTN.ALT;
-        tol = Math.max(0.007, 0.2 / d);
+        // Стажёр дёргает спуск, едва перекрестие задело врага, опытный доводит.
+        tol = Math.max(0.007, 0.2 / d) * (2 - b.skill.sense);
         if (far && (!self.zoom || Math.hypot(self.vx, self.vz) > 1.3)) return;
         break;
       }

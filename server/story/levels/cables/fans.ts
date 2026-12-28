@@ -35,7 +35,8 @@ export const fans: Section = {
     s.goal('Раскрутить верхнюю турбину', { need: SPIN, hint: s.size > 2 ? 'Держите обе плиты сразу, третий прикрывает' : s.size > 1 ? 'Встаньте на обе плиты сразу и отстреливайтесь' : 'Стой на плите и отстреливайся', at: s.size > 1 ? [spot(67, Y.ring, 13), spot(67, Y.ring, 31)] : spot(67, Y.ring, 13), icon: 'defend' });
     s.say('director', 'Внимание. Кто-то использует вентилятор не по назначению. Высылаю назначение.');
     const raid = s.wave([{ kind: 'virus', n: 3, at: [[62, Y.ring, 15.8], [74, Y.ring, 12], [61, Y.ring, 31]], how: 'drop' }, { kind: 'drone', n: 2, at: [[56, 15, 23], [82, 15, 23]] }, { kind: 'cables:cord', n: 3, at: [[74, Y.ring, 26], [60, Y.ring, 10], [74, Y.ring, 32]] }], { every: 2.2 });
-    s.go(herd(s, [67, Y.ring + 3, 23], [67, Y.ring, 10.4]));
+    // Верхний поток может унести отряд с кольца раньше, чем волна кончится: тогда недобитые вылезают уже наверху.
+    s.go(herd(s, { y: Y.ring, air: [67, Y.ring + 3, 23], floor: [[67, Y.ring, 10.4]] }, { y: Y.top, air: [67, Y.top + 3, 11], floor: [[60, Y.top, 7], [76, Y.top, 7], [67, Y.top, 7]] }));
     for (const id of pads) s.arm(id, true);
     for (let spin = 0; spin < SPIN * 60; yield) if (pads.every((id) => s.used(id))) { spin++; s.progress(Math.floor(spin / 60)); if (spin % 30 === 0) s.cue('spin', { n: spin / (SPIN * 60) }); }
     for (const id of pads) s.arm(id, false);

@@ -24,6 +24,7 @@ const LIFE = 7;
 /** Насколько резво летят куски и сколько крошки на этапах 1–4. */
 const FORCE = [0, 0.62, 0.8, 0.75, 1] as const, LITTER = [0, 0.24, 0.42, 0.62, 1] as const;
 const mid = new THREE.Vector3(), half = new THREE.Vector3(), dir = new THREE.Vector3(), at = new THREE.Vector3(), out = new THREE.Vector3(), wide = new THREE.Vector3();
+const haze = new THREE.Color(), tint = new THREE.Color();
 const rnd = (a: number, b: number) => a + Math.random() * (b - a), sym = (k: number) => (Math.random() * 2 - 1) * k;
 const HIT: Record<Stuff, CrumbSound> = { wood: 'hitWood', electronics: 'hitElectro', glass: 'hitIce', plastic: 'hitPlastic', metal: 'hitMetal', soft: 'hitCloth', paper: 'hitCloth', water: 'hitIce', stone: 'hitStone', plant: 'hitWood', ceramic: 'hitTile', cloth: 'hitCloth', feather: 'hitCloth', sand: 'hitEarth' };
 
@@ -57,12 +58,12 @@ function play(p: ShatterParts, view: WreckView, physics: WreckPhysics, e: PropHi
   // Отлетевшее летит назад, к стрелявшему: так удар видно ему самому.
   const v: V3 = last ? [dir.x * 0.45, 1.6 + Math.max(0, dir.y) * 0.3, dir.z * 0.45] : [-out.x * 1.6, 1.7, -out.z * 1.6];
   if (b.chunks.length) physics.chunks.scatter(launch(view, b.chunks, look, e, FORCE[e.stage], !last));
-  for (const [kind, n] of look.crumbs) physics.crumbs(kind, from, v, Math.round(n * litter), size);
+  for (const [kind, n] of look.crumbs) physics.crumbs(kind, from, v, Math.round(n * litter), size, b.tones ? { colors: b.tones } : undefined);
   // Взрыв проскакивает этапы разом: содержимое всех высыпалось бы одной горой и стёрло бы чужие обломки.
   const plenty = view.breakage.plenty * (e.stage - b.from > 1 ? 0.5 : 1);
-  for (const s of spillOf(p.world.map.props[e.i].kind, b.from, e.stage)) physics.crumbs(s.kind, from, v, Math.max(1, Math.round(s.n * plenty)), size, { colors: s.colors });
+  for (const s of spillOf(p.world.map.props[e.i].kind, b.from, e.stage)) physics.crumbs(s.kind, from, v, Math.max(1, Math.round(s.n * plenty)), size, { colors: s.colors ?? (look.crumbs.some(([k]) => k === s.kind) ? b.tones ?? undefined : undefined) });
   at.set(...from); wide.set(...size); if (last) out.copy(dir).multiplyScalar(0.35); else out.negate();
-  puffs.dust(at, wide, out, look.dust, (last ? 7 + 9 * k : 3 + 3 * e.stage) * look.dusty, last ? 0.45 + 0.42 * k : 0.24 + 0.14 * k + 0.06 * e.stage, floor);
+  puffs.dust(at, wide, out, b.tones ? `#${haze.set(look.dust).lerp(tint.set(b.tones[0]), 0.45).getHexString()}` : look.dust, (last ? 7 + 9 * k : 3 + 3 * e.stage) * look.dusty, last ? 0.45 + 0.42 * k : 0.24 + 0.14 * k + 0.06 * e.stage, floor);
   if (look.live === 'sparks' || b.stuff === 'metal') puffs.sparks(at, out, 8 + 6 * e.stage + (last ? 20 * k : 0), 3 + e.stage * 0.5, floor);
   if (b.panes && !b.panes.isEmpty()) { b.panes.getCenter(at); const s = b.panes.getSize(wide); p.fx.glass([at.x, at.y, at.z], [dir.x * 0.3, 0.6, dir.z * 0.3], [s.x, s.y, s.z]); }
   else if (b.stuff === 'glass' && e.stage > 1) p.fx.glass(from, [dir.x * 0.3, 0.6, dir.z * 0.3], [size[0] * 2, size[1] * 2, size[2] * 2]);
@@ -106,9 +107,9 @@ function launch(view: WreckView, list: readonly Chunk[], look: StuffLook, e: Pro
   return { ...view.breakage.bundle(list), pieces, bounce: look.bounce, friction: look.friction, life: LIFE };
 }
 
-/** Точки оболочки куска: крайние по десятку направлений, чуть поджатые, чтобы соседи не распирали друг друга. */
+/** Точки оболочки куска: крайние по сторонам и углам, чуть поджатые, чтобы соседи не распирали друг друга. Рёбра не берём: на глаз не отличить, а физика от лишних вершин дороже. */
 const WAYS: V3[] = [];
-for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) WAYS.push([x, y, z]);
+for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (Math.abs(x) + Math.abs(y) + Math.abs(z) & 1) WAYS.push([x, y, z]);
 function hullOf(s: Chunk): Float32Array {
   const pts = new Float32Array(WAYS.length * 3), V = s.verts;
   WAYS.forEach(([x, y, z], w) => {

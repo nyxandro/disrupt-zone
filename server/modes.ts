@@ -22,7 +22,7 @@ export interface ModeRules {
 export const MODES: Record<string, ModeRules> = {
   deathmatch: {
     id: 'deathmatch', name: 'Командный дедматч',
-    scorePerPlayer: 20, roundMs: 12 * 60_000, respawnMs: 7000, killScore: 1, spawnShieldTicks: sec(1.5), botHushMs: 20_000,
+    scorePerPlayer: 20, roundMs: 14 * 60_000, respawnMs: 7000, killScore: 1, spawnShieldTicks: sec(1.5), botHushMs: 20_000,
     // Ящик возвращает ровно то, с чем появляются.
     spareMags: 0, boxMags: Infinity,
   },

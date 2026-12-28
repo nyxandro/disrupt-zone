@@ -41,25 +41,29 @@ export interface BotSkill extends Skill {
   poise: number;
   /** Шанс вздрогнуть и подпрыгнуть, столкнувшись нос к носу. */
   startle: number;
+  /** Сколько тиков в среднем терпит между срывами на мебели. */
+  vandal: number;
+  /** Шанс разносить укрытие, за которое нырнул враг. */
+  flush: number;
 }
 
 export const SKILLS: Record<BotLevel, BotSkill> = {
   0: {
-    notice: 18, blur: 0.42, refresh: sec(1), poise: 0.7, startle: 0.25,
+    notice: 18, blur: 0.42, refresh: sec(1), poise: 0.7, startle: 0.25, vandal: sec(18), flush: 0.8,
     reactMin: 26, reactMax: 44, fov: Math.cos(0.85), hearing: 0.55,
     gain: 6, turnMax: 3.5, turnAccel: 21, follow: 0.45,
     errStart: 0.17, errEnd: 0.062, settle: 85, headChance: 0.04, retreatHp: 22,
     strafe: 0.45, hop: 0.3, throwChance: 0.3, sense: 0.45, lapse: sec(13), burst: 0, craze: 0.5,
   },
   1: {
-    notice: 14, blur: 0.28, refresh: sec(0.67), poise: 1, startle: 0,
+    notice: 14, blur: 0.28, refresh: sec(0.67), poise: 1, startle: 0, vandal: sec(30), flush: 0.65,
     reactMin: 17, reactMax: 27, fov: Math.cos(1.05), hearing: 0.85,
     gain: 10, turnMax: 5.24, turnAccel: 44, follow: 0.75,
     errStart: 0.1, errEnd: 0.031, settle: 55, headChance: 0.14, retreatHp: 36,
     strafe: 0.8, hop: 0.22, throwChance: 0.45, sense: 0.8, lapse: 0, burst: 9, craze: 0.42,
   },
   2: {
-    notice: 8, blur: 0.175, refresh: sec(0.42), poise: 1, startle: 0,
+    notice: 8, blur: 0.175, refresh: sec(0.42), poise: 1, startle: 0, vandal: sec(36), flush: 0.5,
     reactMin: 12, reactMax: 18, fov: Math.cos(1.2), hearing: 1.1,
     gain: 15, turnMax: 7.5, turnAccel: 80, follow: 0.92,
     errStart: 0.06, errEnd: 0.015, settle: 34, headChance: 0.34, retreatHp: 44,

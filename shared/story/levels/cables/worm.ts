@@ -139,6 +139,6 @@ export const CABLES_MOBS: readonly MobDef[] = [
     // Дикий патч-корд: ползёт змеёй, сворачивается кольцом и бросается вилкой вперёд. Мокрый коротит, как вся электрика.
     key: 'cables:cord', name: 'Гадюка RJ-45', hp: 48, half: 0.3, height: 0.7, move: 'walk', speed: 4.3, traits: ['electric'], loot: 0.12, top: 1.15,
     parts: (m, out) => { humanoid(0.62, 0.3)(m, out); },
-    lines: { spawn: ['Пш-ш-ш… нет линка!', 'Обожми меня!'], attack: ['Два-двадцать!', 'Воткнись!'], death: ['Обрыв… пары…', 'Мой штекер…'] },
+    lines: { attack: ['Два-двадцать!', 'Воткнись!'] },
   },
 ];

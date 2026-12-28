@@ -9,6 +9,8 @@ import type { AnyDebris } from './shapes';
 
 const STEP = 1 / 60;
 const MAX_STEPS = 3;
+/** Сколько миллисекунд за кадр можно догонять время. Иначе медленный кадр тянет за собой три шага вместо одного и сам себя удлиняет; лучше пусть обломки чуть замешкаются. */
+const CATCH_UP = 4;
 /** Неподвижный мир разложен по квадратам: разбитая мебель пересобирает только свой, а не всю карту. */
 const TILE = 12;
 
@@ -143,7 +145,8 @@ export const createPhysics: CreatePhysics = async (scene, first) => {
       if (n > MAX_STEPS) { n = MAX_STEPS; acc = n * STEP; }
       acc -= n * STEP;
       if (!dolls.size && !debris.busy && !chunks.busy) n = 0;
-      for (let i = 0; i < n; i++) {
+      const from = performance.now();
+      for (let i = 0; i < n && (i === 0 || performance.now() - from < CATCH_UP); i++) {
         for (const d of dolls.values()) d.before(STEP);
         debris.before(STEP);
         sim.step();

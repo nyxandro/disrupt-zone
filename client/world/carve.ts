@@ -8,7 +8,7 @@ import type { Stuff } from '../../shared/breakables';
 import { CUTS, cavityMark, cutRough } from './cutaway';
 import { holding, type Box, type Cavity, type Piece, type Plan } from './details';
 import type { Fold } from './fold';
-import { fracture, sow, STRIDE, type Cap, type Soup } from './fracture';
+import { fracture, Pace, sow, STRIDE, type Cap, type Soup } from './fracture';
 import { seeded, type Model } from './props/build';
 import type { LightCube } from './statics';
 import { STUFF } from './stuff';
@@ -20,9 +20,11 @@ export interface Place { x: number; y: number; z: number; yaw: number; cube: Lig
 /** Кто знает материалы мира: сведённый вид материала модели и номер картинки среди материалов кусков. */
 export interface Skins { fold(m: THREE.Material): Fold; skin(m: THREE.MeshStandardMaterial): number }
 
-const DARK = new THREE.Color('#0c0e18'), c = new THREE.Color(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), light = new Float32Array(3);
+const DARK = new THREE.Color('#0c0e18'), WHITE = new THREE.Color('#ffffff'), c = new THREE.Color(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), light = new Float32Array(3);
 /** Сколько расколотых каркасов держим: в среднем по 175 КБ каждый. */
-const KEEP = 40;
+export const KEEP = 40;
+/** Досчитать до конца, не прерываясь. */
+const rush = <T>(g: Generator<void, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
 /** Вид и вариант предмета, разобранный на куски. */
 export class Carcass {
@@ -30,40 +32,60 @@ export class Carcass {
   private cracked: Chunk[] | null = null;
   private links: number[][] | null = null;
   private adrift: Set<number> | null = null;
-  constructor(readonly model: Model, readonly plan: Plan, private readonly stuff: Stuff, private readonly stays: boolean, private readonly skins: Skins) {}
+  private making: Generator<void, void> | null = null;
+  private done = false;
+  /** tone — цвет свежего скола, если он у предмета свой. */
+  constructor(readonly model: Model, readonly plan: Plan, private readonly stuff: Stuff, private readonly stays: boolean, private readonly skins: Skins, private readonly tone: string | null = null) {}
 
-  get ready(): boolean { return this.cracked !== null; }
+  /** Подготовлено всё, что может понадобиться в бою. */
+  get ready(): boolean { return this.done; }
+  /** Цельный прикрученный каркас не трескается и не разлетается: колоть его не нужно вовсе. */
+  private get firm(): boolean { return this.plan.whole && this.stays; }
+  /** Подготовить ещё немного, около миллисекунды. true — готово: всё или, если touch не нужен, хотя бы сами осколки. */
+  step(touch = true): boolean {
+    if (this.done || (!touch && this.cracked)) return true;
+    this.making ??= this.make();
+    if (this.making.next().done) { this.making = null; this.done = true; }
+    return this.done || (!touch && this.cracked !== null);
+  }
+  private *make(): Generator<void, void> {
+    const pace = new Pace(), { pieces, whole } = this.plan;
+    for (const p of pieces) { this.bit(p); if (pace.due) { yield; pace.go(); } }
+    if (this.firm) return;
+    this.cracked = yield* this.crack(pace);
+    if (!whole) this.links = yield* contacts(this.cracked, pace);
+  }
   /** Деталь целиком. */
   bit(p: Piece): Chunk {
     let b = this.bits.get(p.id);
-    if (!b) this.bits.set(p.id, (b = whole(this.soup(p.parts, null))));
+    if (!b) this.bits.set(p.id, (b = whole(rush(this.soup(p.parts, null, new Pace())))));
     return b;
   }
-  /** Каркас, расколотый на куски: одинаково у всех копий и у всех игроков. */
-  get shards(): Chunk[] {
-    if (this.cracked) return this.cracked;
-    const look = STUFF[this.stuff], s = this.soup(this.plan.frame, this.plan.cavities), size = s.box.getSize(new THREE.Vector3());
-    if (!look.shards || !s.tris.length) return (this.cracked = s.tris.length ? [whole(s)] : []);
+  /** Каркас, расколотый на куски: одинаково у всех копий и у всех игроков. Ещё не готов — досчитываем сразу. */
+  get shards(): Chunk[] { while (!this.cracked && !this.step(false)); return this.cracked ?? []; }
+  private *crack(pace: Pace): Generator<void, Chunk[]> {
+    const look = STUFF[this.stuff], s = yield* this.soup(this.plan.frame, this.plan.cavities, pace), size = s.box.getSize(new THREE.Vector3());
+    if (!look.shards || !s.tris.length) return s.tris.length ? [whole(s)] : [];
     const long = size.x > size.z ? 0 : 2, big = Math.cbrt(Math.max(0.0004, size.x * size.y * size.z)), slim = 1 / look.grain;
     // Доска вдоль волокон держится, поперёк — ломается: куски длинные.
     const axes: [number, number, number] = size.y > size.x * 1.5 && size.y > size.z * 1.5 ? [1, slim, 1] : [long === 0 ? slim : 1, 1, long === 2 ? slim : 1];
     const count = Math.round(THREE.MathUtils.clamp(look.shards * (0.7 + big * 0.55) + (this.stays ? 3 : 0), 6, 16)), rnd = seeded(this.model.key.length * 131 + this.plan.frame.length * 7 + 11), heart = s.box.getCenter(new THREE.Vector3());
-    c.set(look.cap);
-    const cap: Cap | null = look.cut === 'hollow' ? null : { r: c.r, g: c.g, b: c.b, rough: cutRough(look.cut, look.rough), metal: look.metal, light: (_x, _y, _z, out, o) => out.fill(1, o, o + 3) };
-    const seeds = sow(s, count, 0, [heart.x, heart.y, heart.z], axes, rnd), list = fracture(s, seeds, axes, cap);
-    this.cracked = list.map((k) => ({ x: k.x, y: k.y, z: k.z, hx: k.hx, hy: k.hy, hz: k.hz, verts: k.verts, faces: k.tris.flatMap((t, n) => (t.length ? [{ skin: s.ids[n], idx: Uint32Array.from(t) }] : [])) }));
-    return this.cracked;
+    // Свежий скол светлее крашеной поверхности. Шкаф, ящик и горшок внутри пусты, пень и валун — сплошные.
+    if (this.tone) c.set(this.tone).lerp(WHITE, 0.22); else c.set(look.cap);
+    const cap: Cap | null = look.cut === 'hollow' ? null : { r: c.r, g: c.g, b: c.b, rough: cutRough(look.cut, look.rough), metal: look.metal, full: !look.vessel && !this.plan.cavities.length, light: (_x, _y, _z, out, o) => out.fill(1, o, o + 3) };
+    const seeds = sow(s, count, 0, [heart.x, heart.y, heart.z], axes, rnd), list = yield* fracture(s, seeds, axes, cap, pace);
+    return list.map((k) => ({ x: k.x, y: k.y, z: k.z, hx: k.hx, hy: k.hy, hz: k.hz, verts: k.verts, faces: k.tris.flatMap((t, n) => (t.length ? [{ skin: s.ids[n], idx: Uint32Array.from(t) }] : [])) }));
   }
   /** Кто из осколков каркаса касается друг друга. Нужно только тем, кто осыпается постепенно. */
-  get near(): number[][] { return (this.links ??= contacts(this.shards)); }
-  get linked(): boolean { return this.links !== null; }
+  get near(): number[][] { while (!this.links && !this.step()); return this.links ?? []; }
   get weight(): number { return this.cracked?.reduce((s, k) => s + k.verts.byteLength, 0) ?? 0; }
 
   /** Треугольники деталей в координатах модели. Экраны и лампы — уже погасшие, прозрачное пропускаем. */
-  private soup(parts: readonly number[], cavities: readonly Cavity[] | null): Soup & { ids: number[] } {
+  private *soup(parts: readonly number[], cavities: readonly Cavity[] | null, pace: Pace): Generator<void, Soup & { ids: number[] }> {
     const verts: number[] = [], tris: number[] = [], skin: number[] = [], ids = [0], box = new THREE.Box3(), { model } = this;
     const broke = cutRough(this.stuff === 'glass' ? 'sign' : 'screen', 0.12), at = new THREE.Vector3(), rnd = seeded(parts.length + 5);
     for (const i of parts) {
+      if (pace.due) { yield; pace.go(); }
       const p = model.parts[i], { geometry, material } = model.baked[p.mesh], src = material as THREE.MeshStandardMaterial;
       if (src.transparent) continue;
       const P = geometry.getAttribute('position').array, N = geometry.getAttribute('normal').array, U = geometry.getAttribute('uv').array, I = geometry.index!.array;
@@ -115,13 +137,14 @@ export class Carcass {
 /** Частота проб поверхности, она же ячейка, в которой две пробы считаются касанием, м: у огромных предметов реже. */
 const PROBE = 0.05, SPARSE = 36;
 /** Кто кого касается. По габаритам судить нельзя: у чаши он накрывает и то, что висит в ней. Поэтому рассыпаем пробы по поверхностям. */
-function contacts(list: readonly Chunk[]): number[][] {
+function* contacts(list: readonly Chunk[], pace: Pace): Generator<void, number[][]> {
   const wide = Math.max(...[0, 1, 2].map((a) => Math.max(...list.map((k) => boxOf(k)[a + 3])) - Math.min(...list.map((k) => boxOf(k)[a])))), probe = Math.max(PROBE, wide / SPARSE);
   const seen = new Map<number, number[]>(), near = list.map(() => new Set<number>()), W = 2048, cell = (v: number) => Math.floor(v / probe) + 1024;
   const meet = (a: readonly number[], b: readonly number[]) => { for (const i of a) for (const j of b) if (i !== j) { near[i].add(j); near[j].add(i); } };
-  list.forEach((k, i) => {
+  for (const [i, k] of list.entries()) {
     const V = k.verts, own = [i];
     for (const { idx } of k.faces) for (let t = 0; t < idx.length; t += 3) {
+      if (t % 48 === 0 && pace.due) { yield; pace.go(); }
       const a = idx[t] * STRIDE, b = idx[t + 1] * STRIDE, c = idx[t + 2] * STRIDE, ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], wx = V[c] - V[a], wy = V[c + 1] - V[a + 1], wz = V[c + 2] - V[a + 2];
       const n = Math.max(1, Math.min(12, Math.ceil(Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, wx * wx + wy * wy + wz * wz)) / probe)));
       for (let p = 0; p <= n; p++) for (let q = 0; q <= n - p; q++) {
@@ -129,8 +152,9 @@ function contacts(list: readonly Chunk[]): number[][] {
         if (!was) seen.set(at, own); else if (!was.includes(i)) seen.set(at, [...was, i]);
       }
     }
-  });
-  for (const [at, ids] of seen) { if (ids.length > 1) meet(ids, ids); for (const step of [1, W, W * W]) { const b = seen.get(at + step); if (b && b !== ids) meet(ids, b); } }
+  }
+  let n = 0;
+  for (const [at, ids] of seen) { if ((++n & 255) === 0 && pace.due) { yield; pace.go(); } if (ids.length > 1) meet(ids, ids); for (const step of [1, W, W * W]) { const b = seen.get(at + step); if (b && b !== ids) meet(ids, b); } }
   return near.map((s) => [...s]);
 }
 const NOBODY: ReadonlySet<number> = new Set();
@@ -205,6 +229,8 @@ export class Carcasses {
     if (this.all.size > KEEP) this.all.delete(this.all.keys().next().value!);
     return k;
   }
+  /** Готовый вид, если он ещё в запасе. */
+  peek(key: string): Carcass | undefined { return this.all.get(key); }
   get bytes(): number { let n = 0; for (const k of this.all.values()) n += k.weight; return n; }
 }
 

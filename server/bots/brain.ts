@@ -16,6 +16,7 @@ import { Mover } from './mover';
 import { Senses, type Contact } from './senses';
 import { chance, newPersona, rint, rnd, rollTaste, skillOf } from './skill';
 import type { BotBrain, BotContext, BotLevel, CreateBotBrain } from './types';
+import { Vandal } from './vandal';
 
 /** Чем бот занят, когда его не отвлекают: гуляет, идёт по следу, бежит за дошираком, прячется, глумится. */
 type Mode = 'roam' | 'hunt' | 'heal' | 'cover' | 'gloat';
@@ -29,6 +30,7 @@ class Brain implements BotBrain {
   private readonly b: Body;
   private readonly fight: Fight;
   private readonly leisure: Leisure;
+  private readonly vandal: Vandal;
   /** Ответ переиспользуется: сервер читает его сразу. */
   private readonly cmd: Cmd = { buttons: 0, yaw: 0, pitch: 0, slot: 0, taunt: 0 };
 
@@ -60,6 +62,7 @@ class Brain implements BotBrain {
     };
     this.fight = new Fight(this.b);
     this.leisure = new Leisure(this.b);
+    this.vandal = new Vandal(this.b, this.leisure);
   }
 
   /** Для отладки: сколько раз бот застревал. */
@@ -69,7 +72,7 @@ class Brain implements BotBrain {
     const b = this.b;
     b.aim.reset(self.yaw);
     this.spawnYaw = self.yaw;
-    b.senses.reset(); b.mover.reset(); this.fight.reset(); this.leisure.reset();
+    b.senses.reset(); b.mover.reset(); this.fight.reset(); this.leisure.reset(); this.vandal.reset();
     rollTaste(b.who, b.skill);
     b.slot = carryWeapon(self, b.who, false, b.world.kit);
     this.mode = 'roam'; this.foe = null; this.trail = null; this.pickup = -1;
@@ -118,6 +121,7 @@ class Brain implements BotBrain {
     const b = this.b;
     if (this.hurtNews) {
       this.hurtNews = false;
+      this.vandal.drop();
       const by = b.dir.players.find((p) => p.id === this.hurtBy);
       if (by && by.alive && by.team !== self.team && by.id !== self.id) {
         const known = b.senses.find(by.id);
@@ -149,6 +153,7 @@ class Brain implements BotBrain {
   private to(mode: Mode, t: number): void {
     if (mode === this.mode) return;
     this.b.mover.stuckRow = 0;
+    this.vandal.drop();
     // Из глумления в погоню путь к трупу больше не нужен; на gloat путь уже проложен в victory.
     if (mode !== 'gloat') this.b.mover.stop();
     this.mode = mode; this.modeSince = t;
@@ -162,6 +167,7 @@ class Brain implements BotBrain {
     this.foe = peace ? null : pickFoe(b, self, before, t - this.hurtTick < 120 ? this.hurtBy : '', t);
     if (this.foe) {
       this.quietSince = t;
+      this.vandal.drop();
       if (this.foe !== before) this.fight.engage();
       this.trail = this.foe;
       // Планы на прогулку после драки уже неактуальны: точка осталась в другом месте.
@@ -201,6 +207,7 @@ class Brain implements BotBrain {
         const c = this.trail;
         if (!c || t - c.last > sec(6.5) || b.mover.stuckRow > 2 || (b.mover.arrived && !this.foe)) { this.trail = null; this.to('roam', t); break; }
         if (this.foe) { this.reloadInCover(self, this.foe, t); break; }
+        if (this.vandal.busy || this.vandal.flush(self, c, t)) break;
         // Чуть дальше по ходу: беглец не стоит там, где пропал.
         const run = Math.min(1.2, (t - c.lastSeen) / 60);
         let n = b.nav.nodeAt(c.x + c.vx * run, c.y, c.z + c.vz * run, 3);
@@ -211,8 +218,10 @@ class Brain implements BotBrain {
       }
       case 'roam':
         if (this.foe) { this.reloadInCover(self, this.foe, t); break; }
+        if (this.vandal.busy || (this.trail && this.vandal.flush(self, this.trail, t))) break;
         if (this.trail && t - this.trail.last < sec(5) && chance(0.15 + b.who.aggression * 0.3)) { this.leisure.dropPlans(); this.to('hunt', t); break; }
         if (this.leisure.lingering) break;
+        if (!peace && t - this.quietSince > sec(1.5) && (!this.trail || t - this.trail.last > sec(3)) && this.vandal.tempt(self, ctx.state.props, t)) break;
         if (b.mover.stuckRow > 2) { b.mover.reset(); this.leisure.choose(self, t); } else if (!b.mover.moving) {
           if (!(b.mover.arrived && this.leisure.arrive(self, t, t - this.quietSince > sec(4)))) this.leisure.choose(self, t);
           else b.mover.stop();
@@ -296,6 +305,7 @@ class Brain implements BotBrain {
     }
     if (this.mode === 'gloat') { this.leisure.gloat(self, t); return; }
     if (this.leisure.lingering) { this.leisure.linger(self, t); return; }
+    if (this.vandal.busy && this.vandal.act(self, t)) return;
     if (this.mode === 'cover' && b.mover.arrived) {
       // Спрятался: смотрит туда, откуда придут.
       const c = this.trail;
@@ -401,7 +411,7 @@ class Brain implements BotBrain {
     let buttons = b.keys | b.mover.keys(mx, mz, b.aim.yaw, Math.hypot(self.vx, self.vz));
     if (b.sprint && buttons & BTN.FWD && !(buttons & BTN.ALT)) buttons |= BTN.SPRINT;
     const def = WEAPONS[self.weapon];
-    if (!this.foe && def.mag > 0 && self.reloadT === 0 && getSpare(self, self.weapon) > 0 && getAmmo(self, self.weapon) < def.mag * 0.7 && !(self.btn & BTN.RELOAD) && t - this.quietSince > 30) buttons |= BTN.RELOAD;
+    if (!this.foe && !this.vandal.busy && def.mag > 0 && self.reloadT === 0 && getSpare(self, self.weapon) > 0 && getAmmo(self, self.weapon) < def.mag * 0.7 && !(self.btn & BTN.RELOAD) && t - this.quietSince > 30) buttons |= BTN.RELOAD;
     cmd.buttons = buttons;
     return cmd;
   }
