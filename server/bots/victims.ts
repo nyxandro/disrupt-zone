@@ -2,7 +2,7 @@ import { breakable, type Stuff } from '../../shared/breakables';
 import { PLAYER } from '../../shared/config';
 import type { MapDef, PropPlacement } from '../../shared/maps/types';
 import { propDef, type AnyProp } from '../../shared/props';
-import { rotateBox, type World } from '../../shared/sim/world';
+import { rotateBox, World } from '../../shared/sim/world';
 import type { Nav } from './nav';
 
 /** Предмет обстановки глазами бота, которому захотелось что-нибудь сломать. */
@@ -43,7 +43,8 @@ const cache = new WeakMap<MapDef, readonly Victim[]>();
 /** Всё, что на карте разваливается до конца. Раскладка одна на все комнаты с этой картой. */
 export function victimsOf(world: World, nav: Nav): readonly Victim[] {
   let list = cache.get(world.map);
-  if (!list) cache.set(world.map, (list = survey(world, nav)));
+  // Осматриваем целую карту: в эту могли въехать посреди боя, когда половина уже просела.
+  if (!list) cache.set(world.map, (list = survey(new World(world.map), nav)));
   return list;
 }
 

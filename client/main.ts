@@ -268,6 +268,7 @@ class App {
       this.arena = arena;
       // Среди накопленного мог быть и приказ ехать дальше: после него этот бой уже закрыт.
       for (const f of early) if (here()) f();
+      if (early.length && here()) arena.recall();
       this.audio.play('join');
       this.parts.input.enabled = true;
       this.onLock(this.parts.input.locked);

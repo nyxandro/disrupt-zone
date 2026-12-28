@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breakable } from '../../shared/breakables';
 import { CAPTCHA_CD, MOVE, MUG_CD, TEAMS, TICK_RATE } from '../../shared/config';
 import { HEROES, type HeroId } from '../../shared/heroes';
 import type { V3 } from '../../shared/protocol';
@@ -126,6 +127,18 @@ export class Arena {
   setProp(i: number, stage: PropStage) {
     if ((this.props.get(i) ?? 0) === stage) return;
     this.props.set(i, stage); this.parts.worldView.setProp(i, stage);
+  }
+
+  /** Выставить битое по состоянию комнаты. Нужно после событий, накопленных под загрузкой: они могли быть ещё из прошлого боя. */
+  recall() {
+    const { world, worldView } = this.parts, { props, broken } = this.session.state;
+    for (const [i, p] of world.map.props.entries()) {
+      if (!breakable(p.kind)) continue;
+      const stage = (props.get(String(i)) ?? 0) as PropStage;
+      world.setStage(i, stage); this.setProp(i, stage);
+    }
+    world.broken.clear(); broken.forEach((_v, key) => { world.broken.add(Number(key)); });
+    worldView.resetGlass(world.broken);
   }
 
   addPlayer(p: Player) {

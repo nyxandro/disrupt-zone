@@ -30,6 +30,8 @@ const AHEAD = 0.5, ASIDE = 0.12;
 const FACE = 4;
 /** Насколько от указанного сценарием места можно отойти, если само оно под носом у игроков или у них за спиной, м. */
 const SPREAD = 6;
+/** На сколько двигаем люк, чтобы под ним был ровный пол, м: по возрастанию. */
+const SHIFTS = [0.35, 0.7, 1.05, 1.4] as const;
 /** Предложили столько мест и больше — соседних не ищем: выбор и так есть, а поиск не бесплатный. */
 const PLENTY = 12;
 /** Ближе друг к другу два выхода не открываем, м. */
@@ -96,8 +98,16 @@ export class Exits {
     }
     if (o.only === 'good') return null;
     const face = Math.min(FACE, low), far = (list: readonly Option[]) => list.map((q) => ({ q, d: this.gap(q.p) + (this.taken(q.p) ? 0 : 2) })).sort((a, b) => b.d - a.d);
-    let at: V3 | null = null;
-    for (const { q } of far([...own, ...near()])) if (this.roomy(def, how, q) && (at = this.settle(def, how, q.p))) break;
+    let at: V3 | null = null, spare: V3 | null = null;
+    // Подвинутая на ровный пол точка могла приехать к игроку вплотную: ищем дальше, а её держим про запас.
+    for (const { q } of far([...own, ...near()])) {
+      if (spare && this.gap(q.p) + SHIFTS[SHIFTS.length - 1] + 0.1 < face) continue;
+      const p = this.roomy(def, how, q) ? this.settle(def, how, q.p) : null;
+      if (!p) continue;
+      spare ??= p;
+      if (this.gap(p) >= face) { at = p; break; }
+    }
+    at ??= spare;
     if (!at || this.gap(at) < face) { const { p } = far(own)[0].q; if (!at || this.gap(p) >= face) at = this.settle(def, how, p) ?? p; }
     return o.only === 'far' && this.gap(at) < face ? null : { at, warn: tight, close };
   }
@@ -162,7 +172,7 @@ export class Exits {
     if (how !== 'hatch' && how !== 'drop') return p;
     const { world } = this.h, r = how === 'hatch' ? radius(def, how) : Math.max(LANDING, def.half), lies = (x: number, y: number, z: number) => flat(world, x, y, z, r) && world.free(x, y + 0.05, z, Math.min(def.height, PLAYER.height), PLAYER.half);
     if (lies(p[0], p[1], p[2])) return p;
-    for (const d of [0.35, 0.7, 1.05, 1.4]) for (const [sx, sz] of AROUND) {
+    for (const d of SHIFTS) for (const [sx, sz] of AROUND) {
       const x = p[0] + sx * d, z = p[2] + sz * d, y = floorAt(world, x, p[1], z, 0.9);
       if (y !== -Infinity && Math.abs(y - p[1]) < 0.5 && lies(x, y, z) && world.sees(p[0], p[1] + 0.9, p[2], x, y + 0.9, z)) return [x, y, z];
     }

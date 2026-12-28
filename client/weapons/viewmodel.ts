@@ -123,8 +123,8 @@ export const createViewModel: CreateViewModel = () => {
   }
   function quiet(o: THREE.Object3D) { o.traverse((m) => { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; }); }
 
-  /** Клип оборван или сменён: спрятанные им детали снова на виду. Показать их больше некому — это умеет только сам клип. */
-  function drop() { for (const c of active?.carry ?? []) if (c.part) weapons[cur].parts[c.part].visible = true; active = null; }
+  /** Клип оборван или сменён: детали, которые он держал в руке или прятал, снова на виду и стоят ровно. Вернуть их больше некому — это умеет только сам клип. */
+  function drop() { for (const c of active?.carry ?? []) if (c.part) { const o = weapons[cur].parts[c.part]; o.visible = true; o.rotation.set(0, 0, 0); } active = null; }
   function enter(m: Mode, key: string, c: Clip | null, seconds: number, blend: number, blendGun = true) {
     drop(); mode = m; modeKey = key; active = c; time = 0; dur = seconds; prevP = 0; lastP = 0;
     fade = 1; fadeLen = blend; fadeGun = blendGun;
